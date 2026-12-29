@@ -107,7 +107,7 @@ impl Pen {
         let head_length = head.map_or(0, length);
         let tail_length = tail.map_or(0, length);
         let head_width = head.or(tail).map_or(0, |_| size.1);
-        let apart = up_whole(add(head_width.max(add(width, width)), 4 * UNIT));
+        let apart = up_whole(add(head_width.max(add(width, width)), 4 * UNIT)).max(12 * UNIT);
         let pitch = i64::from(lane_pitch)
             .max(add(add(radius, width), UNIT))
             .max(add(head_width, add(width, UNIT)));

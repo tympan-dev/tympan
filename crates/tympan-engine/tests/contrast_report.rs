@@ -76,8 +76,11 @@ fn a_faint_text_is_reported_at_the_ratio_its_warning_says() {
     let source = FAINT.split_once("[[allow]]").unwrap().0;
     let report = made(source, Some(&kit), "dark", Want::ReportOnly).report;
     assert_eq!(measured(&report), ["dark", "light"]);
-    let warning = &report.diagnostics()[0];
-    assert_eq!(warning.code(), Code::W002, "{report:?}");
+    let warning = report
+        .diagnostics()
+        .iter()
+        .find(|d| d.code() == Code::W002)
+        .unwrap_or_else(|| panic!("expected W002: {report:?}"));
     let nearest = report.contrast()[0].text_on_fill.as_ref().unwrap();
     assert!(nearest.ratio.0 < nearest.needs.0);
     let said = format!("a contrast of Lc {}", format_lc(nearest.ratio.0));
@@ -147,10 +150,12 @@ fn a_faint_border_and_route_are_w026_matching_reported_lines_contrast() {
     // Accepting W026 on the faint-line fixture excuses it in every theme.
     for theme in ["light", "dark"] {
         let report = made(FAINT_LINE, Some(&FAINT_LINE_KIT), theme, Want::ReportOnly).report;
-        assert!(
-            report.ok() && report.diagnostics().is_empty(),
-            "{theme}: {report:?}"
-        );
+        let non_reading: Vec<_> = report
+            .diagnostics()
+            .iter()
+            .filter(|d| !d.code().is_reading_rule())
+            .collect();
+        assert!(report.ok() && non_reading.is_empty(), "{theme}: {report:?}");
         assert_eq!(report.excused().len(), 1);
         assert_eq!(report.excused()[0].finding.code(), Code::W026);
     }
@@ -235,7 +240,12 @@ fn a_snap_that_fails_in_every_theme_is_reported_once() {
     for grid in report.judged() {
         assert_eq!((grid.width_px, grid.scale, grid.ok), (1, 1, false));
     }
-    let [error] = report.diagnostics() else {
+    let errors: Vec<_> = report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule())
+        .collect();
+    let [error] = errors.as_slice() else {
         panic!("{report:?}");
     };
     assert_eq!(error.code(), Code::X002);
@@ -298,7 +308,13 @@ fn a_colour_missing_in_another_theme_prevents_output() {
             !outcome.report.ok() && outcome.artifact.is_none(),
             "{outcome:?}"
         );
-        let [error] = outcome.report.diagnostics() else {
+        let errors: Vec<_> = outcome
+            .report
+            .diagnostics()
+            .iter()
+            .filter(|d| !d.code().is_reading_rule())
+            .collect();
+        let [error] = errors.as_slice() else {
             panic!("{:?}", outcome.report);
         };
         assert_eq!(error.code(), Code::K003);

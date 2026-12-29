@@ -124,7 +124,7 @@ fn a_failed_render_leaves_the_output_as_it_was() {
     fs::write(dir.join("overflow.toml"), OVERFLOW).unwrap();
     fs::write(dir.join("broken.toml"), "[figure\n").unwrap();
     fs::write(dir.join("loop.toml"), LOOP).unwrap();
-    fs::write(dir.join("good.toml"), GOOD).unwrap();
+    fs::write(dir.join("good.toml"), EDGE).unwrap();
     fs::write(dir.join("out.svg"), BEFORE).unwrap();
     for (figure, status, code) in [
         ("overflow.toml", 1, "G004"),
@@ -232,18 +232,20 @@ fn explain_version_geometry_and_text() {
     assert_eq!(status, 0);
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 514 x 241\n\
-         contrast, light: text on a fill Lc 90.9 at the least ('drying.note'; needs Lc 80), \
+        "examples/boxes.toml: ok, not clean, 0 error(s), 1 warning(s), canvas 558 x 245\n\
+         contrast, light: text on a fill Lc 87.3 at the least ('drying.note'; needs Lc 80), \
          text on the paper Lc 103.3 ('figure.title'; needs Lc 50), \
-         lines Lc 43 ('vegetables'; needs Lc 30)\n\
-         contrast, dark: text on a fill Lc 83.8 at the least ('gardeners.note'; needs Lc 80), \
+         lines Lc 57.7 ('vegetables'; needs Lc 30)\n\
+         contrast, dark: text on a fill Lc 83.4 at the least ('gardeners.note'; needs Lc 80), \
          text on the paper Lc 96.1 ('figure.title'; needs Lc 50), \
-         lines Lc 33.5 ('flowers'; needs Lc 30)\n\
+         lines Lc 37.2 ('flowers'; needs Lc 30)\n\
          reading:\n\
          \x20\x20row 1, left to right: Seed swaps, Drying and sorting, Seed vault (spans 2 rows)\n\
          \x20\x20row 2, left to right: Gardeners, Lending desk\n\
          \x20\x20Seed vault holds: Vegetables, Flowers\n\
-         \x20\x20alone: Seed swaps, Drying and sorting, Gardeners, Lending desk, Vegetables, Flowers\n"
+         \x20\x20alone: Seed swaps, Drying and sorting, Gardeners, Lending desk, Vegetables, Flowers\n\n\
+         warning W034 hollow-box at examples/boxes.toml:40:1\n\
+         \x20\x20Box 'flowers' (112 by 42 units) is 85% empty (15% filled, limit 80% empty). No cure was found.\n"
     );
 }
 
@@ -373,10 +375,10 @@ fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale
         finding["message"]
             .as_str()
             .unwrap()
-            .ends_with("It passes 189 pixels wide."),
+            .ends_with("It passes 238 pixels wide."),
         "{finding}"
     );
-    for (args, width, scale) in [(["--width", "189"], 189, 1), (["--scale", "2"], 150, 2)] {
+    for (args, width, scale) in [(["--width", "238"], 238, 1), (["--scale", "2"], 150, 2)] {
         let (status, out) = tympan(&dir, &["check", name, args[0], args[1], "--theme", "dark"]);
         assert_eq!(status, 0);
         let passed = report(&out);
@@ -442,25 +444,17 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
         report(&out)
     };
     let checked = run(&["check", "f.toml"]);
-    assert_eq!(checked["canvas"]["width"], 473);
-    assert_eq!(checked["judged"][0]["width_px"], 473);
+    assert_eq!(checked["canvas"]["width"], 485);
+    assert_eq!(checked["judged"][0]["width_px"], 485);
     for (file, flag) in [
         ("f.png", "--width"),
         ("f.gif", "--width"),
         ("f.svg", "--snap-width"),
     ] {
-        let mut args = vec![
-            "render",
-            "f.toml",
-            "-o",
-            file,
-            flag,
-            "830",
-            "--deny-warnings",
-        ];
+        let mut args = vec!["render", "f.toml", "-o", file, flag, "830"];
         let fitted = run(&args);
         assert_eq!(fitted["artifacts"][0]["clamped_from"], 830);
-        assert_eq!(fitted["artifacts"][0]["width"], 473);
+        assert_eq!(fitted["artifacts"][0]["width"], 485);
         assert_eq!(fitted["judged"], checked["judged"]);
         args.push("--upscale");
         let filled = run(&args);
@@ -484,24 +478,24 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
     assert_eq!(
         both["judged"],
         serde_json::json!([
-            {"width_px":473,"scale":2,"theme":"light","ok":true},
-            {"width_px":473,"scale":2,"theme":"dark","ok":true}
+            {"width_px":485,"scale":2,"theme":"light","ok":true},
+            {"width_px":485,"scale":2,"theme":"dark","ok":true}
         ])
     );
     assert_eq!(both["contrast"], checked["contrast"]);
     assert_eq!(both["artifacts"].as_array().unwrap().len(), 2);
     for a in both["artifacts"].as_array().unwrap() {
         assert_eq!(a["clamped_from"], 830);
-        assert_eq!(a["width"], 946);
+        assert_eq!(a["width"], 970);
         let png = fs::read(dir.join(a["path"].as_str().unwrap())).unwrap();
-        assert_eq!(png[16..20], 946_u32.to_be_bytes());
+        assert_eq!(png[16..20], 970_u32.to_be_bytes());
     }
     args.extend(["--format", "text"]);
     let (status, out) = tympan(&dir, &args);
     assert_eq!(status, 0);
     let text = String::from_utf8(out).unwrap();
     assert_eq!(
-        text.matches("the figure is 473 wide; it was not enlarged to 830: add --upscale")
+        text.matches("the figure is 485 wide; it was not enlarged to 830: add --upscale")
             .count(),
         1
     );
@@ -824,7 +818,8 @@ fn a_command_prints_its_help_and_succeeds() {
 fn the_text_report_says_what_was_excused() {
     let arguments = ["check", "examples/overrides/allow.toml", "--format", "text"];
     let said = text(&root(), &arguments);
-    let first = "examples/overrides/allow.toml: ok, 0 error(s), 0 warning(s), 1 excused, canvas";
+    let first =
+        "examples/overrides/allow.toml: ok, not clean, 0 error(s), 1 warning(s), 1 excused, canvas";
     assert!(said.starts_with(first), "{said}");
     let entry = "\nexcused G003 box-overlap at examples/overrides/allow.toml:8:10\n  Box 'till'";
     assert!(said.contains(entry), "{said}");
@@ -840,7 +835,7 @@ fn the_text_report_says_what_was_excused() {
     text(&dir, &["md", "render", "page.md"]);
     let said = text(&dir, &["md", "check", "page.md", "--format", "text"]);
     assert!(
-        said.starts_with("ok, 0 error(s), 0 warning(s), 1 excused\n"),
+        said.starts_with("ok, 0 error(s), 1 warning(s), 1 excused\n"),
         "{said}"
     );
     assert!(said.contains("\nexcused G003 box-overlap at "), "{said}");

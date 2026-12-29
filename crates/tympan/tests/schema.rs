@@ -102,8 +102,13 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     let boxes = "zz = 1\n[figure]\nareas = \"g b\"\nzz = 1\ntarget = { zz = 1 }\n\
                  [box.g]\nlabel = \"G\"\nareas = \"a\"\nzz = 1\n[box.a]\nlabel = \"A\"\n\
                  [box.b]\nlabel = \"B\"\nalign_with = { zz = 1 }\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzz = 1\n\
+                 [zone.z]\nover = [\"a\"]\nzz = 1\n\
+                 [callout.c]\nto = \"a\"\nside = \"s\"\nlabel = \"C\"\nzz = 1\n\
                  [[key]]\nlabel = \"K\"\ncolor = \"blue\"\nzz = 1\n\
                  [[allow]]\nzz = 1\n";
+    let key_card = "[figure]\nareas = \"a key\"\n[box.a]\nlabel = \"A\"\n\
+                    [key]\ntitle = \"K\"\nzz = 1\n[[key.entry]]\nlabel = \"E\"\ncolor = \"blue\"\n";
+    fs::write(dir.join("key_card.toml"), key_card).unwrap();
     let chart = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\nkind = \"KIND\"\nzz = 1\n\
                  x = { column = \"k\", zz = 1 }\ny = { zz = 1 }\n\
                  series = [{ column = \"v\", zz = 1 }]\nlines = [{ y = 1, zz = 1 }]\n\
@@ -132,6 +137,7 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     let timeline = tympan(&dir, &["check", "timeline.toml"]);
     let heatmap = tympan(&dir, &["check", "heatmap.toml"]);
     let waffle = tympan(&dir, &["check", "waffle.toml"]);
+    let key_card = tympan(&dir, &["check", "key_card.toml"]);
     let [boxes, line, bar, area, scatter, sequence] =
         ["boxes", "line", "bar", "area", "scatter", "sequence"]
             .map(|f| tympan(&dir, &["check", &format!("{f}.toml")]));
@@ -159,7 +165,10 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         keys("/$defs/box/properties/align_with")
     );
     assert_eq!(read_keys(&boxes, "edge[0]"), keys("/$defs/edge"));
+    assert_eq!(read_keys(&boxes, "zone.z"), keys("/$defs/zone"));
+    assert_eq!(read_keys(&boxes, "callout.c"), keys("/$defs/callout"));
     assert_eq!(read_keys(&boxes, "key[0]"), keys("/$defs/key"));
+    assert_eq!(read_keys(&key_card, "key"), keys("/$defs/key_card"));
     assert_eq!(
         read_keys(&boxes, "allow[0]"),
         keys("/properties/allow/items")
@@ -248,7 +257,10 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
             "/$defs/box",
             "/$defs/box/properties/align_with",
             "/$defs/edge",
+            "/$defs/zone",
+            "/$defs/callout",
             "/$defs/key",
+            "/$defs/key_card",
             "/$defs/chart",
             "/$defs/heatmap",
             "/$defs/waffle",
@@ -274,7 +286,7 @@ fn the_figure_schema_has_the_shapes_and_heads_the_reader_takes() {
     let report: Value = serde_json::from_str(&report).unwrap();
     let schema: Value = serde_json::from_str(FIGURE).unwrap();
     for (path, pointer) in [
-        ("box.a.shape", "/$defs/box/properties/shape/enum"),
+        ("box.a.shape", "/$defs/box/properties/shape/anyOf/0/enum"),
         ("edge[0].to_head", "/$defs/edge/properties/to_head/enum"),
     ] {
         let found = report["diagnostics"].as_array().unwrap();

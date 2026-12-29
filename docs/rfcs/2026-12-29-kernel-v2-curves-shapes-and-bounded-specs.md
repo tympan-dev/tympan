@@ -2,7 +2,7 @@
 rfc: "2026-12-29-kernel-v2-curves-shapes-and-bounded-specs"
 title: "Kernel v2 and bounded specs: certified curves, generic shape envelopes, layout chrome, anchored captions, Alloy 6 and TLA+"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon

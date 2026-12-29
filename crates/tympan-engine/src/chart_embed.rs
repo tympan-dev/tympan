@@ -235,6 +235,20 @@ fn translate_op(mut op: Op, item: usize, dx: i32, dy: i32, group_base: usize) ->
             *centre = shift_point(*centre, dx, dy);
             *group = group.saturating_add(group_base);
         }
+        OpKind::Curve { pieces, .. } => {
+            for p in pieces {
+                p.p0 = shift_point(p.p0, dx, dy);
+                p.p3 = shift_point(p.p3, dx, dy);
+                match &mut p.kind {
+                    tympan_kernel::CurveKind::Line => {}
+                    tympan_kernel::CurveKind::Quad { ctrl } => *ctrl = shift_point(*ctrl, dx, dy),
+                    tympan_kernel::CurveKind::Cubic { c1, c2 } => {
+                        *c1 = shift_point(*c1, dx, dy);
+                        *c2 = shift_point(*c2, dx, dy);
+                    }
+                }
+            }
+        }
         OpKind::Head { tip, .. } => {
             *tip = shift_point(*tip, dx, dy);
         }

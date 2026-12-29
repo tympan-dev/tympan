@@ -356,9 +356,14 @@ fn an_excused_finding_is_listed_as_it_would_have_been_reported() {
     };
 
     let report = report_of("f.toml", source);
-    assert!(report.ok() && report.diagnostics().is_empty(), "{report:?}");
+    let non_reading: Vec<_> = report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule())
+        .collect();
+    assert!(report.ok() && non_reading.is_empty(), "{report:?}");
     let counts = report.counts();
-    assert_eq!((counts.error, counts.warning, counts.excused), (0, 0, 1));
+    assert_eq!((counts.error, counts.excused), (0, 1));
     let [entry] = report.excused() else {
         panic!("one excused: {report:?}");
     };

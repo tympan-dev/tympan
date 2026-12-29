@@ -270,7 +270,7 @@ fn t007_unpaired_backtick_refuses_and_offers_tried_escape_fix() {
 
 #[test]
 fn t008_no_italic_font_refuses_and_offers_tried_bold_rewrite_fix() {
-    // Built-in kit has italic on box, title, note, and edge, but NOT on group (uppercase heading).
+    // Built-in Kit v2.1 supports italic on box, title, note, edge, and group.
     let box_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"The *important* box\"\n";
     assert!(
         run_with_kit(box_src, None, Want::ReportOnly).report.ok(),
@@ -282,8 +282,6 @@ fn t008_no_italic_font_refuses_and_offers_tried_bold_rewrite_fix() {
         run_with_kit(title_src, None, Want::ReportOnly).report.ok(),
         "built-in kit supports *italic* on title"
     );
-
-    // Group headings have no italic -> T008 and tried fix `**framed**`.
     let group_src = r#"
 [figure]
 areas = "g"
@@ -293,14 +291,38 @@ areas = "a"
 [box.a]
 label = "A"
 "#;
-    let group_out = run_with_kit(group_src, None, Want::ReportOnly);
+    assert!(
+        run_with_kit(group_src, None, Want::ReportOnly).report.ok(),
+        "built-in Kit v2.1 supports *italic* on group"
+    );
+
+    // A text role without an italic font -> T008 and tried fix `**framed**`.
+    struct NoItalicKit;
+    impl KitFiles for NoItalicKit {
+        fn read(&self, path: &str) -> Option<Vec<u8>> {
+            (path == "kit.toml").then(|| {
+                b"kit = 1\nname = \"noitalic\"\nextends = \"tympan\"\n\
+                  [text.plain_upright]\nfont = \"sans\"\nsize = 14\nweight = 500\nline_height = 18\n"
+                    .to_vec()
+            })
+        }
+    }
+    let no_italic_src = r#"
+[figure]
+kit = "noitalic"
+areas = "a"
+[box.a]
+label = "A *framed* box"
+text = "plain_upright"
+"#;
+    let group_out = run_with_kit(no_italic_src, Some(&NoItalicKit), Want::ReportOnly);
     assert_eq!(codes(&group_out), [Code::T008], "{:?}", group_out.report);
     let group_fix = &group_out.report.diagnostics()[0].fixes[0];
     assert!(group_fix.ok());
-    let group_repaired = fixes::apply(group_src, group_fix.edits()).expect("apply");
+    let group_repaired = fixes::apply(no_italic_src, group_fix.edits()).expect("apply");
     assert!(group_repaired.contains("**framed**"), "{group_repaired}");
     assert!(
-        run_with_kit(&group_repaired, None, Want::ReportOnly)
+        run_with_kit(&group_repaired, Some(&NoItalicKit), Want::ReportOnly)
             .report
             .ok()
     );

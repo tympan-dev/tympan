@@ -104,6 +104,7 @@ fn pale(kind: &OpKind, background: Rgb8) -> OpKind {
     }
     match &mut kind {
         OpKind::Route { color, .. }
+        | OpKind::Curve { color, .. }
         | OpKind::Head { color, .. }
         | OpKind::Glyphs { color, .. }
         | OpKind::Rule { color, .. }
@@ -264,7 +265,8 @@ fn own_colours(drawing: &Drawing, steps: &[Step]) -> Vec<[u8; 3]> {
                 own.push(*color);
                 own.extend(stem.map(|s| s.color));
             }
-            OpKind::Head { color, .. }
+            OpKind::Curve { color, .. }
+            | OpKind::Head { color, .. }
             | OpKind::Glyphs { color, .. }
             | OpKind::Rule { color, .. }
             | OpKind::Line { color, .. }

@@ -91,6 +91,15 @@ pub fn join(ops: &mut [Op]) {
                         .map(|&p| (p, wide)),
                 );
             }
+            OpKind::Curve { pieces, width, .. } => {
+                wide = *width;
+                if let Some(first) = pieces.first() {
+                    ends.push((first.p0, wide));
+                }
+                if let Some(last) = pieces.last() {
+                    ends.push((last.p3, wide));
+                }
+            }
             OpKind::Head { tip, .. } => ends.push((*tip, wide)),
             OpKind::Polygon { points, .. } => ends.extend(points.first().map(|&p| (p, wide))),
             OpKind::Rect { .. }
@@ -123,6 +132,7 @@ fn broken(kind: &OpKind) -> Option<&Broken> {
     match kind {
         OpKind::Rect { dash, .. } | OpKind::Outline { dash, .. } => dash.as_ref(),
         OpKind::Route { .. }
+        | OpKind::Curve { .. }
         | OpKind::Head { .. }
         | OpKind::Polygon { .. }
         | OpKind::Area { .. }

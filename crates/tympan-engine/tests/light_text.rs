@@ -98,11 +98,12 @@ fn the_letters_of_a_label_stay_apart_on_a_dark_ground() {
         let em = EM * image.width as f64 / canvas(&outcome);
         apart(&image, region(&outcome, &image, LABEL), em)
     };
-    // At 830 pixels the label is 8.9 pixels of em and the gaps between its letters are under a
-    // pixel. Mixed as light they would fill; it is mixed as small type is, and at its own size,
-    // as light. Either way its letters are nearly as far apart as the same letters on light,
-    // at the same place: within 0.05, where 0.03 is measured for small type.
-    for width in [Some(830), None] {
+    // At 690 pixels the label is 8.9 pixels of em (canvas 1086 under Kit v2.1) and the gaps
+    // between its letters are under a pixel. Mixed as light they would fill; it is mixed as
+    // small type is, and at its own size, as light. Either way its letters are nearly as far
+    // apart as the same letters on light, at the same place: within 0.05, where 0.03 is measured
+    // for small type.
+    for width in [Some(690), None] {
         let (on_light, on_dark) = (apart_at("light", width), apart_at("dark", width));
         assert!(
             on_dark >= on_light - 0.05,

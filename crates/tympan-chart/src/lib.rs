@@ -380,6 +380,7 @@ fn bars<'a>(
         | OpKind::Head { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Outline { .. }
+        | OpKind::Curve { .. }
         | OpKind::Symbol { .. } => None,
     });
     which
@@ -495,6 +496,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => {}
         }
     }
@@ -596,6 +598,7 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => None,
         })
     };
@@ -685,6 +688,7 @@ fn alike_waffle(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagno
             | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => None,
         })
         .collect();
@@ -778,6 +782,7 @@ fn steps(chart: &Chart, drawing: &Drawing, n: usize) -> Vec<Drawn> {
         | OpKind::Area { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Outline { .. }
+        | OpKind::Curve { .. }
         | OpKind::Symbol { .. } => None,
     });
     let mut all = Vec::new();
@@ -923,6 +928,7 @@ pub fn crowded_in(
             | OpKind::Polygon { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => continue,
         };
         if !(1..=chart.series.len()).contains(group) {
@@ -1131,6 +1137,7 @@ fn named_at_right(chart: &Chart, placed: &Placed) -> Vec<String> {
         | OpKind::Polygon { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Outline { .. }
+        | OpKind::Curve { .. }
         | OpKind::Symbol { .. } => None,
     });
     let Some(end) = ends.max() else {

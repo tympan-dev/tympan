@@ -119,7 +119,13 @@ fn plain(subject: &Subject) -> Vec<&Name> {
     let boxes = subject.figure.boxes.iter();
     boxes
         .filter(|b| b.container.is_none() && b.symbol.is_none() && b.offset.is_none())
-        .filter(|b| b.table.is_none() && b.text.is_none())
+        .filter(|b| {
+            b.table.is_none()
+                && b.slots.is_none()
+                && b.text.is_none()
+                && !b.is_key
+                && b.kind != tympan_model::figure::BoxContentKind::Ellipsis
+        })
         .filter(|b| !formula(&b.label.value))
         .filter(|b| !b.note.as_ref().is_some_and(|note| formula(&note.value)))
         .map(|b| &b.name.value)

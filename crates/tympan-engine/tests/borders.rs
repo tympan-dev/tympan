@@ -66,8 +66,8 @@ fn a_word_the_kit_lacks_is_k003_with_the_nearest() {
 fn a_label_that_fits_a_plain_box_may_not_fit_under_a_thick_border() {
     let (_, natural) = drawn(&one(""), Want::ReportOnly);
     let label = size(&natural, "jar.label").0;
-    // Room for the label, the padding of 12 and a border of 1 at each side.
-    let width = label.ceil() + 27.0;
+    // Room for the label, the padding of 14 and a border of 1.5 at each side.
+    let width = label.ceil() + 32.0;
     let narrow = |keys: &str| {
         let source = one(&format!("wrap = false\nwidth = {width}\n{keys}"));
         let (outcome, report) = drawn(&source, Want::ReportOnly);
@@ -93,7 +93,7 @@ fn a_thick_border_is_inside_a_box_that_grew_for_it() {
     let (_, plain) = drawn(&long(""), Want::ReportOnly);
     let (outcome, thick) = drawn(&long("border = \"thick\"\n"), Want::Svg);
     let (was, is) = (size(&plain, "jar"), size(&thick, "jar"));
-    assert_eq!((is.0 - was.0, is.1 - was.1), (4.0, 4.0));
+    assert_eq!((is.0 - was.0, is.1 - was.1), (2.0, 2.0));
     let rect = &item(&thick, "jar")["rect"];
     let file = String::from_utf8(outcome.artifact.expect("an SVG")).expect("UTF-8");
     let frames: Vec<[f64; 4]> = file
@@ -130,10 +130,10 @@ fn the_geometry_and_the_plan_give_the_border() {
     };
     let (none, plain) = border("");
     assert_eq!(none, None);
-    assert_eq!((&plain["width"], plain.get("dash")), (&1.into(), None));
+    assert_eq!((&plain["width"], plain.get("dash")), (&1.5.into(), None));
     for (keys, stroke, dash) in [
-        ("border = \"dashed\"\n", 1.0, Some([6, 4])),
-        ("border = \"dotted\"\nshape = \"oval\"\n", 1.0, Some([2, 3])),
+        ("border = \"dashed\"\n", 1.5, Some([6, 4])),
+        ("border = \"dotted\"\nshape = \"oval\"\n", 1.5, Some([2, 3])),
         ("border = \"thick\"\nshape = \"cylinder\"\n", 2.5, None),
     ] {
         let (placed, step) = border(keys);
@@ -175,14 +175,22 @@ fn a_round_corner_is_judged_under_the_border() {
     assert_eq!(found.len(), 1, "{plain}");
     assert_eq!(found[0].0, "K009", "{plain}");
     assert_eq!(codes(&thick), [], "{thick}");
-    // A sound scene at 830 can still cross the corner on the natural grid.
-    let natural = held(border, Want::ReportOnly);
-    assert_eq!(natural["judged"][0]["width_px"], 138);
-    let found = codes(&natural);
-    assert_eq!(found.len(), 1, "{natural}");
+    // A sound scene at 830 can still cross the corner when snapped narrower.
+    let narrow = held(
+        border,
+        Want::Check {
+            width: Some(110),
+            scale: 1,
+            upscale: false,
+            plan: false,
+        },
+    );
+    assert_eq!(narrow["judged"][0]["width_px"], 110);
+    let found = codes(&narrow);
+    assert_eq!(found.len(), 1, "{narrow}");
     assert_eq!(found[0].0, "X002");
-    assert!(found[0].1.contains("--width 155 --scale 1 --upscale"));
-    assert_eq!(codes(&held(border, enlarged(Some(155)))), []);
+    assert!(found[0].1.contains("It passes 123 pixels wide."));
+    assert_eq!(codes(&held(border, enlarged(Some(123)))), []);
 }
 
 /// A participant of a sequence takes no border; it is refused by name.

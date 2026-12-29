@@ -1,14 +1,16 @@
 //! `[figure]`, `[box.<id>]` and the grid keys they share.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
+use tympan_model::pack::{ImportSpec, PresetDecl, PresetValue, ShapeTemplate};
 
 use toml::de::DeValue;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
-    Align, AlignWith, Alignment, BoxDecl, BoxRole, Container, EdgeColor, Grid, Heading,
-    PrintTarget, ScreenTarget, Target, TrackSpec,
+    Align, AlignWith, Alignment, BoxContentKind, BoxDecl, BoxRole, CalloutDecl, Container,
+    EdgeColor, Grid, Heading, HeadingMode, PrintTarget, ScreenTarget, Side, Surface, Target,
+    TrackSpec, ZoneDecl,
 };
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::Name;
@@ -19,6 +21,7 @@ use crate::areas::{self, Picture};
 use crate::read::{Field, Least, Table};
 use crate::rows;
 use crate::sink::{Sink, plural, quote};
+use crate::slots;
 
 const GRID_KEYS: [&str; 7] = [
     "areas",
@@ -29,8 +32,9 @@ const GRID_KEYS: [&str; 7] = [
     "row_gap",
     "padding",
 ];
-const FIGURE_KEYS: [&str; 8] = [
+const FIGURE_KEYS: [&str; 11] = [
     "title",
+    "subtitle",
     "alt",
     "kit",
     "theme",
@@ -38,10 +42,13 @@ const FIGURE_KEYS: [&str; 8] = [
     "math",
     "edge_color",
     "wrap",
+    "imports",
+    "edges",
 ];
-const BOX_KEYS: [&str; 20] = [
+const BOX_KEYS: [&str; 30] = [
     "label",
     "table",
+    "slots",
     "note",
     "symbol",
     "color",
@@ -49,6 +56,14 @@ const BOX_KEYS: [&str; 20] = [
     "shape",
     "border",
     "role",
+    "surface",
+    "accent",
+    "footer",
+    "copies",
+    "kind",
+    "use",
+    "component",
+    "params",
     "text",
     "width",
     "height",
@@ -60,6 +75,7 @@ const BOX_KEYS: [&str; 20] = [
     "reveal",
     "wrap",
     "heading",
+    "heading_mode",
 ];
 
 /// What reading the grids needs besides the table.
@@ -285,8 +301,13 @@ pub(crate) fn located_point(
     Some(Located::new(value, field.node.span, field.path))
 }
 
-/// `shape` names the kit's box style of that outline, so it stands instead of `style`.
-pub(crate) fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
+/// `shape` names a built-in shape OR a declarative parametric shape from an imported pack.
+pub(crate) fn shape(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    decl: &mut BoxDecl,
+    custom_shapes: &BTreeMap<Name, ShapeTemplate>,
+) {
     let Some(name) = table.optional_name(sink, "shape") else {
         return;
     };
@@ -294,6 +315,10 @@ pub(crate) fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) 
         return;
     };
     let value = name.value.as_str();
+    if custom_shapes.contains_key(&name.value) {
+        decl.custom_shape = Some(name);
+        return;
+    }
     if BoxShape::from_name(value).is_none() {
         let names: Vec<&str> = BoxShape::names().collect();
         table.error(sink, Code::S013, &field, || {
@@ -306,13 +331,329 @@ pub(crate) fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) 
                 names.join(", ")
             )
         });
-    } else if decl.style.is_some() || table.get("areas").is_some() {
+    } else if decl.style.is_some()
+        || (table.get("areas").is_some() && value == BoxShape::Text.name())
+    {
         table.error(sink, Code::S013, &field, || {
             "`shape` is for a box that is no container and names no `style`.".to_owned()
         });
     } else if value != BoxShape::Rectangle.name() {
         decl.style = Some(name);
         decl.by_shape = true;
+    }
+}
+
+pub(crate) fn surface_word(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    key: &str,
+) -> Option<Located<Surface>> {
+    let field = table.get(key)?;
+    let words = [
+        ("card", Surface::Card),
+        ("tint", Surface::Tint),
+        ("solid", Surface::Solid),
+        ("wash", Surface::Wash),
+        ("none", Surface::None),
+    ];
+    let value = table.word(sink, &field, &words)?;
+    Some(Located::new(value, field.node.span, field.path))
+}
+
+pub(crate) fn side_word(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    key: &str,
+) -> Option<Located<Side>> {
+    let field = table.get(key)?;
+    let words = [
+        ("n", Side::N),
+        ("e", Side::E),
+        ("s", Side::S),
+        ("w", Side::W),
+    ];
+    let value = table.word(sink, &field, &words)?;
+    Some(Located::new(value, field.node.span, field.path))
+}
+
+pub(crate) fn heading_spec(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+) -> (Option<Located<Heading>>, Option<Located<HeadingMode>>) {
+    let mode_words = [
+        ("inset", HeadingMode::Inset),
+        ("banner", HeadingMode::Banner),
+        ("badge", HeadingMode::Badge),
+    ];
+    let explicit_mode = table.get("heading_mode").and_then(|f| {
+        let v = table.word(sink, &f, &mode_words)?;
+        Some(Located::new(v, f.node.span, f.path))
+    });
+    let Some(field) = table.get("heading") else {
+        return (None, explicit_mode);
+    };
+    let words = [
+        ("nw", Heading::Nw),
+        ("n", Heading::N),
+        ("ne", Heading::Ne),
+        ("sw", Heading::Sw),
+        ("s", Heading::S),
+        ("se", Heading::Se),
+    ];
+    if let Some(raw) = field.node.value.as_table() {
+        let inner = Table::new(raw, field.path.clone(), table.id.clone(), field.node.span);
+        inner.known_keys(sink, &["at", "mode"], |_, _| None);
+        let at = inner.get("at").and_then(|f| {
+            let v = inner.word(sink, &f, &words)?;
+            Some(Located::new(v, f.node.span, f.path))
+        });
+        let mode = inner
+            .get("mode")
+            .and_then(|f| {
+                let v = inner.word(sink, &f, &mode_words)?;
+                Some(Located::new(v, f.node.span, f.path))
+            })
+            .or(explicit_mode);
+        return (at, mode);
+    }
+    if let Some(s) = field.node.value.as_str() {
+        let shorthand = match s {
+            "inset" => Some(HeadingMode::Inset),
+            "banner" => Some(HeadingMode::Banner),
+            "badge" => Some(HeadingMode::Badge),
+            _ => None,
+        };
+        if let Some(mode) = shorthand {
+            return (
+                Some(Located::new(
+                    Heading::Nw,
+                    field.node.span,
+                    field.path.clone(),
+                )),
+                Some(Located::new(mode, field.node.span, field.path)),
+            );
+        }
+    }
+    let at = table
+        .word(sink, &field, &words)
+        .map(|v| Located::new(v, field.node.span, field.path));
+    (at, explicit_mode)
+}
+
+/// Parses `[figure].imports`: array of strings or `{ path = "...", sha256 = "..." }` tables.
+pub(crate) fn imports(sink: &mut Sink, table: &Table<'_, '_>) -> Vec<ImportSpec> {
+    let Some(field) = table.get("imports") else {
+        return Vec::new();
+    };
+    let Some(elements) = table.array(
+        sink,
+        &field,
+        "an array of pack paths or { path, sha256 } tables",
+    ) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for el in elements {
+        if let Some(s) = el.node.value.as_str() {
+            out.push(ImportSpec {
+                path: Located::new(s.to_owned(), el.node.span, el.path.clone()),
+                sha256: None,
+            });
+        } else if let Some(tbl) = el.node.value.as_table() {
+            let inner = Table::new(tbl, el.path.clone(), None, el.node.span);
+            inner.known_keys(sink, &["path", "sha256"], |_, _| None);
+            if let Some(p) = inner.require(sink, "path", "the relative pack path")
+                && let Some(s) = inner.text(sink, &p)
+            {
+                let sha = inner.string(sink, "sha256");
+                out.push(ImportSpec {
+                    path: Located::new(s.to_owned(), p.node.span, p.path),
+                    sha256: sha,
+                });
+            }
+        } else {
+            table.wrong_type(sink, &el, "a pack path string or { path, sha256 } table");
+        }
+    }
+    out
+}
+
+/// Parses `[zone.<id>]` non-hierarchical backdrop region.
+pub(crate) fn zone_decl(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    name: Name,
+    presets: &BTreeMap<Name, PresetDecl>,
+) -> Option<ZoneDecl> {
+    table.known_keys(
+        sink,
+        &[
+            "over",
+            "shape",
+            "surface",
+            "color",
+            "border",
+            "label",
+            "note",
+            "heading",
+            "heading_mode",
+            "footer",
+            "reveal",
+            "use",
+        ],
+        |_, _| None,
+    );
+    let over_field = table.require(sink, "over", "an array of box ids enclosed by the zone")?;
+    let elements = table.array(sink, &over_field, "an array of box ids")?;
+    let mut over = Vec::new();
+    for el in elements {
+        if let Some(s) = table.text(sink, &el) {
+            if let Some(id) = Name::new(s) {
+                over.push(Located::new(id, el.node.span, el.path.clone()));
+            } else {
+                table.error(sink, Code::S005, &el, || {
+                    format!("{} is not a valid box id.", quote(s))
+                });
+            }
+        }
+    }
+    let (heading, heading_mode) = heading_spec(sink, table);
+    let mut decl = ZoneDecl {
+        name: Located::new(name, table.span, table.path.clone()),
+        over,
+        shape: table.optional_name(sink, "shape"),
+        surface: surface_word(sink, table, "surface"),
+        color: table.color(sink),
+        border: table.optional_name(sink, "border"),
+        label: table.string(sink, "label"),
+        note: table.string(sink, "note"),
+        heading,
+        heading_mode,
+        footer: table.string(sink, "footer"),
+        reveal: table.reveal(sink),
+    };
+    // Apply optional `use = "preset"` defaults without overriding explicit zone keys.
+    if let Some(use_names) = read_use_presets(sink, table) {
+        for pname in use_names {
+            if let Some(preset) = presets.get(&pname.value) {
+                if decl.surface.is_none()
+                    && let Some(PresetValue::String(s)) = preset.entries.get("surface")
+                {
+                    decl.surface = parse_surface_str(s)
+                        .map(|v| Located::new(v, pname.span, pname.path.clone()));
+                }
+                if decl.border.is_none()
+                    && let Some(PresetValue::String(s)) = preset.entries.get("border")
+                    && let Some(b) = Name::new(s)
+                {
+                    decl.border = Some(Located::new(b, pname.span, pname.path.clone()));
+                }
+                if decl.color.is_none()
+                    && let Some(PresetValue::String(s)) = preset.entries.get("color")
+                    && let Some(c) = Name::new(s)
+                {
+                    decl.color = Some(Located::new(c, pname.span, pname.path.clone()));
+                }
+                if decl.shape.is_none()
+                    && let Some(PresetValue::String(s)) = preset.entries.get("shape")
+                    && let Some(sh) = Name::new(s)
+                {
+                    decl.shape = Some(Located::new(sh, pname.span, pname.path.clone()));
+                }
+            }
+        }
+    }
+    Some(decl)
+}
+
+/// Parses `[callout.<id>]` box-anchored exterior caption.
+pub(crate) fn callout_decl(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    name: Name,
+) -> Option<CalloutDecl> {
+    table.known_keys(
+        sink,
+        &[
+            "to", "side", "label", "note", "color", "gap", "leader", "reveal",
+        ],
+        |_, _| None,
+    );
+    let to_field = table.require(sink, "to", "the box id this callout anchors to")?;
+    let to_str = table.text(sink, &to_field)?;
+    let to_name = match Name::new(to_str) {
+        Some(n) => Located::new(n, to_field.node.span, to_field.path),
+        None => {
+            table.error(sink, Code::S005, &to_field, || {
+                format!("{} is not a valid box id.", quote(to_str))
+            });
+            return None;
+        }
+    };
+    let side = side_word(sink, table, "side")
+        .unwrap_or_else(|| Located::new(Side::S, table.span, table.path_of("side")));
+    let label_field = table.require(sink, "label", "the caption text of the callout")?;
+    let label_str = table.text(sink, &label_field)?;
+    let label = Located::new(
+        label_str.to_owned(),
+        label_field.node.span,
+        label_field.path,
+    );
+    let leader = table.boolean(sink, "leader").is_some_and(|b| b.value);
+    Some(CalloutDecl {
+        name: Located::new(name, table.span, table.path.clone()),
+        to: to_name,
+        side,
+        label,
+        note: table.string(sink, "note"),
+        color: table.color(sink),
+        gap: table.optional_length(sink, "gap", Least::Zero),
+        leader,
+        reveal: table.reveal(sink),
+    })
+}
+
+fn read_use_presets(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Located<Name>>> {
+    let field = table.get("use")?;
+    if let Some(s) = field.node.value.as_str() {
+        let Some(n) = Name::new(s) else {
+            table.error(sink, Code::S005, &field, || {
+                format!("{} is not a valid preset name.", quote(s))
+            });
+            return None;
+        };
+        return Some(vec![Located::new(n, field.node.span, field.path)]);
+    }
+    let elements = table.array(sink, &field, "a preset name or array of preset names")?;
+    let mut out = Vec::new();
+    for el in elements {
+        if let Some(s) = table.text(sink, &el)
+            && let Some(n) = Name::new(s)
+        {
+            out.push(Located::new(n, el.node.span, el.path));
+        }
+    }
+    Some(out)
+}
+
+fn parse_surface_str(s: &str) -> Option<Surface> {
+    match s {
+        "card" => Some(Surface::Card),
+        "tint" => Some(Surface::Tint),
+        "solid" => Some(Surface::Solid),
+        "wash" => Some(Surface::Wash),
+        "none" => Some(Surface::None),
+        _ => None,
+    }
+}
+
+fn parse_side_str(s: &str) -> Option<Side> {
+    match s {
+        "n" => Some(Side::N),
+        "e" => Some(Side::E),
+        "s" => Some(Side::S),
+        "w" => Some(Side::W),
+        _ => None,
     }
 }
 
@@ -436,20 +777,6 @@ fn align_with(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) -> Option<
     })
 }
 
-fn heading(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Heading>> {
-    let field = table.get("heading")?;
-    let words = [
-        ("nw", Heading::Nw),
-        ("n", Heading::N),
-        ("ne", Heading::Ne),
-        ("sw", Heading::Sw),
-        ("s", Heading::S),
-        ("se", Heading::Se),
-    ];
-    let value = table.word(sink, &field, &words)?;
-    Some(Located::new(value, field.node.span, field.path))
-}
-
 /// The keys a table does not take, each with why.
 const NOT_OF_A_TABLE: [(&str, &str); 6] = [
     ("areas", "a box is a table or holds other boxes, not both"),
@@ -499,6 +826,8 @@ pub(crate) fn declared(
     grids: &mut Grids<'_>,
     table: &Table<'_, '_>,
     name: Name,
+    presets: &BTreeMap<Name, PresetDecl>,
+    custom_shapes: &BTreeMap<Name, ShapeTemplate>,
 ) -> (BoxDecl, Option<Picture>) {
     let valid: Vec<&str> = BOX_KEYS.iter().chain(&GRID_KEYS).copied().collect();
     table.known_keys(sink, &valid, |key, value| {
@@ -514,8 +843,24 @@ pub(crate) fn declared(
         })
     });
     let rows = table.get("table");
+    let kind = match table.get("kind") {
+        Some(field) => match table.word(
+            sink,
+            &field,
+            &[
+                ("normal", BoxContentKind::Normal),
+                ("ellipsis", BoxContentKind::Ellipsis),
+            ],
+        ) {
+            Some(k) => k,
+            None => BoxContentKind::Normal,
+        },
+        None => BoxContentKind::Normal,
+    };
     let label = table.string(sink, "label").unwrap_or_else(|| {
-        let text = if rows.is_some() {
+        let text = if kind == BoxContentKind::Ellipsis {
+            "…".to_owned()
+        } else if rows.is_some() {
             name.to_string()
         } else {
             let mut words = name.as_str().replace(['_', '-'], " ");
@@ -528,16 +873,106 @@ pub(crate) fn declared(
         Located::new(text, table.span, table.path_of("label"))
     });
     let mut decl = BoxDecl::new(Located::new(name, table.span, table.path.clone()), label);
+    decl.kind = kind;
     if let Some(field) = rows {
         decl.table = tabled(sink, grids.source, table, &field, &decl);
+    }
+    if let Some(field) = table.get("slots") {
+        if field.node.value.as_str().is_some() {
+            let id = decl.name.value.as_str();
+            decl.slots = slots::parse_slots(sink, grids.source, field.node.span, id, &field.path);
+        } else {
+            table.wrong_type(sink, &field, "a string, one slot row per line");
+        }
     }
     decl.note = table.string(sink, "note");
     decl.symbol = table.optional_name(sink, "symbol");
     decl.color = table.color(sink);
     decl.style = table.optional_name(sink, "style");
-    shape(sink, table, &mut decl);
+    shape(sink, table, &mut decl, custom_shapes);
     decl.border = table.optional_name(sink, "border");
     decl.role = box_role(sink, table);
+    decl.surface = surface_word(sink, table, "surface");
+    decl.accent = side_word(sink, table, "accent");
+    decl.footer = table.string(sink, "footer");
+    if let Some(field) = table.get("copies") {
+        match field.node.value {
+            DeValue::Integer(n) => match n.as_str().parse::<u8>() {
+                Ok(c) if (2..=4).contains(&c) => {
+                    decl.copies = Some(Located::new(c, field.node.span, field.path));
+                }
+                _ => table.error(sink, Code::S013, &field, || {
+                    format!("{} must be an integer from 2 to 4.", field.path)
+                }),
+            },
+            _ => table.wrong_type(sink, &field, "an integer from 2 to 4"),
+        }
+    }
+
+    // Apply `use = "preset"` shallow merge (local box keys always win so `tympan fix` stays local).
+    if let Some(use_names) = read_use_presets(sink, table) {
+        for pname in use_names {
+            let Some(preset) = presets.get(&pname.value) else {
+                sink.error(
+                    Code::S012,
+                    Some(decl.name.value.as_str()),
+                    Some(&pname.path),
+                    pname.span,
+                    || format!("Unknown preset {}.", quote(pname.value.as_str())),
+                );
+                continue;
+            };
+            if decl.color.is_none()
+                && let Some(PresetValue::String(s)) = preset.entries.get("color")
+                && let Some(c) = Name::new(s)
+            {
+                decl.color = Some(Located::new(c, pname.span, pname.path.clone()));
+            }
+            if decl.surface.is_none()
+                && let Some(PresetValue::String(s)) = preset.entries.get("surface")
+                && let Some(sf) = parse_surface_str(s)
+            {
+                decl.surface = Some(Located::new(sf, pname.span, pname.path.clone()));
+            }
+            if decl.accent.is_none()
+                && let Some(PresetValue::String(s)) = preset.entries.get("accent")
+                && let Some(sd) = parse_side_str(s)
+            {
+                decl.accent = Some(Located::new(sd, pname.span, pname.path.clone()));
+            }
+            if decl.border.is_none()
+                && let Some(PresetValue::String(s)) = preset.entries.get("border")
+                && let Some(b) = Name::new(s)
+            {
+                decl.border = Some(Located::new(b, pname.span, pname.path.clone()));
+            }
+            if decl.role.is_none()
+                && let Some(PresetValue::String(s)) = preset.entries.get("role")
+            {
+                let r = match s.as_str() {
+                    "primary" => Some(BoxRole::Primary),
+                    "quiet" => Some(BoxRole::Quiet),
+                    _ => None,
+                };
+                if let Some(r) = r {
+                    decl.role = Some(Located::new(r, pname.span, pname.path.clone()));
+                }
+            }
+            if decl.style.is_none()
+                && decl.custom_shape.is_none()
+                && let Some(PresetValue::String(s)) = preset.entries.get("shape")
+                && let Some(sh) = Name::new(s)
+            {
+                if custom_shapes.contains_key(&sh) {
+                    decl.custom_shape = Some(Located::new(sh, pname.span, pname.path.clone()));
+                } else if BoxShape::from_name(s).is_some() && s != BoxShape::Rectangle.name() {
+                    decl.style = Some(Located::new(sh, pname.span, pname.path.clone()));
+                    decl.by_shape = true;
+                }
+            }
+        }
+    }
+
     if decl.asks_words()
         && decl.label.value.trim().is_empty()
         && decl.note.as_ref().is_none_or(|n| n.value.trim().is_empty())
@@ -591,13 +1026,22 @@ pub(crate) fn declared(
     });
     match &picture {
         Some(picture) => {
+            let (hdg, mode) = heading_spec(sink, table);
+            decl.heading_mode = mode;
             decl.container = Some(Container {
                 grid: grid(sink, table, picture),
-                heading: heading(sink, table),
+                heading: hdg,
             });
         }
         None => {
+            if decl.slots.is_some() {
+                let (_, mode) = heading_spec(sink, table);
+                decl.heading_mode = mode;
+            }
             for key in GRID_KEYS.iter().chain(&["heading"]) {
+                if *key == "heading" && decl.slots.is_some() {
+                    continue;
+                }
                 if let Some(field) = table.get(key) {
                     table.error(sink, Code::S003, &field, || {
                         if *key == "rows" && field.node.value.as_str().is_some() {
@@ -618,6 +1062,27 @@ pub(crate) fn declared(
         }
     }
     (decl, picture)
+}
+
+/// `[figure].target` string preset: `"column"` (830), `"wide"` (1120), or `"slide"` (1280).
+pub(crate) fn target_preset(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    field: &Field<'_, '_>,
+) -> Option<Target> {
+    let words = [
+        ("column", 830 * 1024),
+        ("wide", 1120 * 1024),
+        ("slide", 1280 * 1024),
+    ];
+    let width = table.word(sink, field, &words)?;
+    Some(Target {
+        print: None,
+        screen: Some(ScreenTarget {
+            width_px: Located::new(width, field.node.span, field.path.clone()),
+            min_px: None,
+        }),
+    })
 }
 
 /// `[figure.target]`: a printed page, a screen page or both. A screen's `min_px` may be left to

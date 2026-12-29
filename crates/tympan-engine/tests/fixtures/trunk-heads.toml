@@ -1,5 +1,6 @@
 [figure]
 alt = "The clerk sends to the store room and to one shelf in it."
+row_gap = 20
 areas = """
 store
 clerk

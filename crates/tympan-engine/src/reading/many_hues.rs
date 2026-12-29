@@ -134,7 +134,6 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
         }
     }
 
-    let has_key = !figure.key.is_empty();
     let mut explained = Vec::new();
     for entry in &figure.key {
         if let Some(color) = &entry.color
@@ -144,8 +143,11 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
             explained.push(intern(role));
         }
     }
+    // Enforce chromatic completeness against `[[key]]` only when the key documents at least one
+    // chromatic colour role; a style-only/border-only legend does not fail unexplained hues (#424).
+    let has_color_key = !explained.is_empty();
 
-    let eval = evaluate_hues(&used, &explained, has_key);
+    let eval = evaluate_hues(&used, &explained, has_color_key);
     if eval.faults == 0 {
         return Vec::new();
     }

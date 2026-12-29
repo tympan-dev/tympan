@@ -245,7 +245,7 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
     decl.symbol = table.optional_name(sink, "symbol");
     decl.color = table.color(sink);
     decl.wrap = table.boolean(sink, "wrap");
-    boxes::shape(sink, &table, &mut decl);
+    boxes::shape(sink, &table, &mut decl, &std::collections::BTreeMap::new());
     if decl.asks_words()
         && let Some(field) = table.get("shape")
     {

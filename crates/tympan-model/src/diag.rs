@@ -179,6 +179,9 @@ codes! {
     S029 = Source 29 "An exception that names an edge by its place in the file.";
     S030 = Source 30 "A `reveal` that cannot hold, or a frame in which nothing new appears.";
     S031 = Source 31 "An item of a timeline whose dates deny that it comes after what it is said to.";
+    S032 = Source 32 "An import path reaches outside the workspace root or uses a disallowed scheme.";
+    S033 = Source 33 "Imports form a cycle or exceed the maximum depth or size budget.";
+    S034 = Source 34 "An imported pack does not match its pinned SHA-256 digest.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -189,6 +192,8 @@ codes! {
     K008 = Kit 8 "Math in a kit without a math font.";
     K009 = Kit 9 "A round corner reaches into a box's padding.";
     K010 = Kit 10 "A box style named text that states no shape.";
+    K011 = Kit 11 "A parametric shape template's content slot reaches outside its interior or onto its boundary.";
+    K012 = Kit 12 "A parametric shape template declares a port span that does not lie on its boundary.";
     T001 = Text 1 "Missing glyph.";
     T002 = Text 2 "Unknown math command.";
     T003 = Text 3 "Math outside what is supported.";
@@ -215,6 +220,7 @@ codes! {
     G016 = Geometry 16 "A leader of a chart runs over a point or another leader.";
     G017 = Geometry 17 "A line ends where the outline of its box is not.";
     G018 = Geometry 18 "An arrow of a timeline that has no way to its item.";
+    G019 = Geometry 19 "An anchored exterior caption sits farther than the allowed gap from its anchor box.";
     A001 = Allow 1 "An exception that matches nothing.";
     A002 = Allow 2 "A key entry that matches nothing drawn.";
     W001 = Taste 1 "Edges cross.";

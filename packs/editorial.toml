@@ -1,0 +1,47 @@
+# Official Tympan editorial shape & preset pack (`pack = 1`).
+# Import via `[figure] imports = ["editorial"]` or `imports = ["../packs/editorial.toml"]`.
+pack = 1
+
+[shape.parallelogram]
+sizing = { kind = "nine_slice", insets = [10, 22, 10, 22], slant = 16 }
+path = "M 16 0 L {W} 0 L {W - 16} {H} L 0 {H} Z"
+ports = { n = [16, "{W}"], s = [0, "{W - 16}"], e = "slant_e", w = "slant_w" }
+
+[shape.folded-note]
+sizing = { kind = "nine_slice", insets = [12, 16, 12, 14], slant = 14 }
+path = "M 0 0 L {W - 14} 0 L {W} 14 L {W} {H} L 0 {H} Z"
+detail = "M {W - 14} 0 L {W - 14} 14 L {W} 14"
+ports = { n = [0, "{W - 14}"], e = [14, "{H}"], s = "all", w = "all" }
+
+[shape.cloud-backdrop]
+sizing = { kind = "proportional", slot = [0.19, 0.23, 0.81, 0.77], aspect = [1.2, 3.2] }
+contour_1000 = "M 175 805 C 55 805 20 660 115 510 C 20 360 65 200 170 205 C 235 105 435 95 500 175 C 575 95 765 105 830 205 C 935 200 980 360 885 510 C 980 660 945 805 825 805 C 745 885 575 885 500 825 C 425 885 255 885 175 805 Z"
+ports = { n = "mid", e = "mid", s = "mid", w = "mid" }
+
+[shape.chevron]
+sizing = { kind = "nine_slice", insets = [10, 22, 10, 22], slant = 14 }
+path = "M 0 0 L {W - 14} 0 L {W} {H / 2} L {W - 14} {H} L 0 {H} L 14 {H / 2} Z"
+ports = { n = [0, "{W - 14}"], s = [0, "{W - 14}"], e = "mid", w = "mid" }
+
+[shape.browser-frame]
+sizing = { kind = "nine_slice", insets = [24, 14, 12, 14] }
+path = "M 0 0 L {W} 0 L {W} {H} L 0 {H} Z"
+detail = "M 0 16 L {W} 16"
+ports = { n = "all", e = "all", s = "all", w = "all" }
+
+[shape.curly-bracket]
+sizing = { kind = "nine_slice", insets = [8, 16, 8, 16] }
+path = "M 12 0 L 4 0 L 4 {H} L 12 {H}"
+ports = { n = "mid", e = "mid", s = "mid", w = "mid" }
+
+[preset.service_card]
+surface = "card"
+accent = "w"
+
+[preset.vault]
+shape = "cylinder"
+surface = "card"
+
+[preset.soft_zone]
+surface = "wash"
+border = "none"

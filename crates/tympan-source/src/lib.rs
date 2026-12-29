@@ -29,16 +29,19 @@ mod chart;
 mod csv;
 mod diff;
 mod edges;
+mod edges_block;
 mod foreign;
 mod inside;
 mod json;
 mod number;
+mod pack;
 mod read;
 mod refs;
 mod reveal;
 mod rows;
 mod sequence;
 mod sink;
+mod slots;
 mod structure;
 mod syntax;
 mod timeline;
@@ -46,6 +49,7 @@ mod timeline;
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::Figure;
+use tympan_model::pack::PackFiles;
 use tympan_model::span::Span;
 
 pub use crate::diff::differences;
@@ -76,7 +80,16 @@ pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Figure, Vec<Diagnostic>> {
     parse_with(file_name, bytes, &NoData)
 }
 
-/// Parses a figure file, reading the data files a chart names through `data`.
+/// Adapter that lets any [`DataFiles`] provider also serve relative local pack files (`#427`).
+struct DataAsPacks<'a>(&'a dyn DataFiles);
+
+impl PackFiles for DataAsPacks<'_> {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        self.0.read(path)
+    }
+}
+
+/// Parses a figure file, reading data files and relative pack imports through `data`.
 ///
 /// # Errors
 ///
@@ -86,6 +99,21 @@ pub fn parse_with(
     file_name: &str,
     bytes: &[u8],
     data: &dyn DataFiles,
+) -> Result<Figure, Vec<Diagnostic>> {
+    parse_with_packs(file_name, bytes, data, &DataAsPacks(data))
+}
+
+/// Parses a figure file with both data files and hermetic relative pack imports (`#427`).
+///
+/// # Errors
+///
+/// As [`parse`].
+#[tauten::pure]
+pub fn parse_with_packs(
+    file_name: &str,
+    bytes: &[u8],
+    data: &dyn DataFiles,
+    packs: &dyn PackFiles,
 ) -> Result<Figure, Vec<Diagnostic>> {
     if bytes.len() > MAX_BYTES {
         let mut sink = Sink::new(file_name, "");
@@ -112,7 +140,7 @@ pub fn parse_with(
     let Some(root) = syntax::read(&mut sink, text) else {
         return Err(sink.finish());
     };
-    structure::figure(sink, text, &root, file_name, data, &mut Vec::new())
+    structure::figure(sink, text, &root, file_name, data, packs, &mut Vec::new())
 }
 
 /// The rewrites that might answer the findings of [`parse`], including keys from other

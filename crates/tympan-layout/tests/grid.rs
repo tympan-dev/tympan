@@ -242,20 +242,36 @@ fn label_and_note_are_one_block() {
     let mut a = leaf("a", "ab\nabcd");
     a.note = Some(at("abcdee".to_owned(), "note"));
     let placed = place(parts(&["a"], vec![a]));
-    // 2 * 22 + 18 = 62 high, padded by 15: 92.
-    assert_eq!(boxed(&placed, "a"), units(24, 24, 98, 116));
+    // 2 * 22 + 3 (label-note gap) + 18 = 65 high, padded by 15: 95 -> even 96.
+    assert_eq!(boxed(&placed, "a"), units(24, 24, 98, 120));
     assert_eq!(
         origins(&placed, &label("a")),
-        [(53 * U, 55 * U), (45 * U, 77 * U)]
+        [(53 * U, 56 * U), (45 * U, 78 * U)]
     );
-    assert_eq!(origins(&placed, &note("a")), [(43 * U, 96 * U)]);
+    assert_eq!(origins(&placed, &note("a")), [(43 * U, 100 * U)]);
     let items = placed.scene().items.clone();
     let (l, n) = (
         &items[item(&placed, &label("a"))],
         &items[item(&placed, &note("a"))],
     );
-    assert_eq!(l.slot, units(43, 39, 79, 83));
-    assert_eq!(n.slot, units(43, 83, 79, 101));
+    assert_eq!(
+        l.slot,
+        Rect {
+            x0: 43 * U,
+            y0: 39 * U,
+            x1: 79 * U,
+            y1: 83 * U + U / 2,
+        }
+    );
+    assert_eq!(
+        n.slot,
+        Rect {
+            x0: 43 * U,
+            y0: 83 * U + U / 2,
+            x1: 79 * U,
+            y1: 105 * U,
+        }
+    );
     assert_eq!(findings(&placed), []);
 }
 
@@ -604,10 +620,7 @@ fn text_whose_ink_fills_its_room_stands_where_the_room_is() {
     moved.offset = Some(at(Point { x: 0, y: U / 4 }, "box.a.offset"));
     let placed = place(parts(&["a"], vec![moved]));
     assert_eq!(findings(&placed), []);
-    assert_eq!(
-        origins(&placed, &label("a")),
-        [(43 * U, 59 * U + 3 * U / 4)]
-    );
+    assert_eq!(origins(&placed, &label("a")), [(43 * U, 59 * U + U / 4)]);
 }
 
 #[test]

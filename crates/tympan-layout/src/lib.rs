@@ -60,6 +60,7 @@ mod ports;
 mod route;
 mod scene;
 mod search;
+mod slots;
 pub(crate) mod solve;
 mod table;
 

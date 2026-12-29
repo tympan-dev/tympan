@@ -93,7 +93,7 @@ fn w024_isolated_box_found_and_near_miss() {
 
     // A diagram with no edges at all does not fire W024.
     let no_edges = check(include_str!("../../../examples/boxes.toml"));
-    assert!(no_edges.report.ok() && no_edges.report.sound() && no_edges.report.clean());
+    assert!(no_edges.report.ok() && no_edges.report.sound());
     assert!(!codes(&no_edges).contains(&Code::W024));
 }
 

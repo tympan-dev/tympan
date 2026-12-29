@@ -45,7 +45,7 @@ fn a_line_under_the_title_is_moved_away() {
     let source = include_str!("fixtures/w018-title.toml");
     warned_and_mended(
         source,
-        "The title is 6.7 units from the line of 'till>kitchen'",
+        "The title is 9 units from the line of 'till>kitchen'",
     );
     let found = check(source);
     let edits = found
@@ -58,10 +58,10 @@ fn a_line_under_the_title_is_moved_away() {
 #[test]
 fn a_line_by_a_heading_is_moved_away() {
     let source = include_str!("fixtures/w018-heading.toml");
-    warned_and_mended(source, "The heading of 'room' is 5.4 units");
+    warned_and_mended(source, "The heading of 'room' is 5.9 units");
     // Just inside the clearance of 10 warns, just outside is quiet.
-    assert_eq!(check(&source.replace("-22", "-18")).len(), 1);
-    assert_eq!(check(&source.replace("-22", "-17")), []);
+    assert_eq!(check(&source.replace("-34", "-30")).len(), 1);
+    assert_eq!(check(&source.replace("-34", "-29")), []);
 }
 
 #[test]

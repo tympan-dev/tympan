@@ -515,6 +515,39 @@ impl Canvas {
                     }
                 }
             }
+            OpKind::Curve {
+                pieces,
+                width,
+                color,
+                dash,
+            } => {
+                let mut path = Vec::new();
+                for (i, piece) in pieces.iter().enumerate() {
+                    if i == 0 {
+                        path.push(Command::MoveTo(at(piece.p0)));
+                    }
+                    match piece.kind {
+                        tympan_kernel::CurveKind::Line => {
+                            path.push(Command::LineTo(at(piece.p3)));
+                        }
+                        tympan_kernel::CurveKind::Quad { ctrl } => {
+                            path.push(Command::QuadTo(at(ctrl), at(piece.p3)));
+                        }
+                        tympan_kernel::CurveKind::Cubic { c1, c2 } => {
+                            path.push(Command::CurveTo(at(c1), at(c2), at(piece.p3)));
+                        }
+                    }
+                }
+                let w = pixels(*width);
+                let mut base_stroke = zeno::Stroke::new(w);
+                base_stroke.cap(Cap::Round).join(Join::Round);
+                let dash_arr;
+                if let Some(d) = dash {
+                    dash_arr = [pixels(d.on), pixels(d.off)];
+                    base_stroke.dash(&dash_arr, 0.0);
+                }
+                self.paint(&path, base_stroke, &Source::Solid(*color));
+            }
             OpKind::Head {
                 kind,
                 tip,

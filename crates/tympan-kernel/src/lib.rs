@@ -13,16 +13,22 @@
 extern crate alloc;
 
 pub mod check;
+pub mod curve;
 pub mod fit;
 pub mod geom;
 pub mod print;
 pub mod route;
 pub mod scene;
+pub mod shape;
 pub mod snap;
 pub mod stroke;
 pub mod tracks;
 
 pub use check::check;
+pub use curve::{
+    CurveKind, CurvePiece, control_hull_ink, cubic_err_1d, curve_in_rect, curve_meets_rect,
+    curve_meets_rect_gap, pieces_meet, pieces_meet_gap, quad_err_1d, transverse_crossing, wang_err,
+};
 pub use fit::{Fit, Lines, Takes, fit, fit_bottom, fit_lines, fit_top};
 pub use geom::{Point, Rect};
 pub use print::print_size_holds;
@@ -30,6 +36,11 @@ pub use route::{check_routes, crossings};
 pub use scene::{
     Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, Stroke, StrokeGroup,
     StrokeGroupKind, admit,
+};
+pub use shape::{
+    BoxKind, CaptionStatus, ConvexPart, HALFPLANE_NORM_LIMIT, HalfPlane, PortSpan, ShapeEnvelope,
+    check_anchored_caption, outward_dot, point_on_port, port_departure_ok, rect_in_halfplane,
+    rect_in_part, slot_in_shape,
 };
 pub use snap::check_merged;
 pub use stroke::{check_strokes, stroke_meets};

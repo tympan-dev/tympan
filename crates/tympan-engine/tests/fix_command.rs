@@ -85,11 +85,11 @@ to = \"q\"
 [[edge]]
 from = \"v\"
 to = \"w\"
-label = \"send\"
+label = \"by\"
 [[edge]]
 from = \"w\"
 to = \"z\"
-label = \"send\"
+label = \"by\"
 ";
 
 fn root() -> PathBuf {
@@ -161,7 +161,7 @@ fn broken_fixture_fixes_in_one_step_and_supports_pick() {
     assert!(applied[0].title.contains("box.desk.width"));
     assert!(fixed.report.not_kept().unwrap().is_empty());
     let new_text = fixed.source.as_deref().unwrap();
-    assert!(new_text.contains("width = 188"));
+    assert!(new_text.contains("width = 194"));
     assert_eq!(fixed.report.fixed_source(), Some(Some(new_text)));
 
     // --code G004 --fix 2 chooses the label wrap instead of widening the box.

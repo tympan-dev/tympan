@@ -264,12 +264,43 @@ pub(super) fn loop_ends(measured: &Measured<'_>, plan: &Plan<'_>) -> (i64, i64) 
 /// How far a self-loop reaches out of its box: up or down with its label, or sideways.
 pub(super) fn loop_reach(measured: &Measured<'_>, plan: &Plan<'_>, vertical: bool) -> i64 {
     let pen = plan.pen;
-    let label = measured
+    if vertical {
+        let label = measured
+            .labels
+            .get(&plan.number)
+            .map_or(0, |t| add(t.height(), add(pen.label_gap, pen.label_gap)));
+        return up_whole(add(pen.lead(), label));
+    }
+    // For a corner loop whose middle label is wider than half the box plus `lead`, extend the
+    // sideways reach so the horizontal crown leg holds the label cleanly above the outer arc.
+    let need = measured
         .labels
         .get(&plan.number)
-        .filter(|_| vertical)
-        .map_or(0, |t| add(t.height(), add(pen.label_gap, pen.label_gap)));
-    up_whole(add(pen.lead(), label))
+        .filter(|_| plan.way().is_some_and(|w| w.leave != w.enter))
+        .map_or(0, |t| {
+            let crown = add(
+                t.width,
+                add(pen.label_gap, add(pen.label_gap, add(2048, 0))),
+            );
+            let box_half = measured.boxes.get(&plan.decl.from.value).map_or(0, |b| {
+                let pad = add(
+                    i64::from(b.style.padding.left),
+                    i64::from(b.style.padding.right),
+                );
+                let stroke = add(i64::from(b.style.stroke), i64::from(b.style.stroke));
+                let raw = add(add(b.head().0, pad), stroke);
+                let w = b
+                    .style
+                    .widths
+                    .iter()
+                    .map(|&s| i64::from(s))
+                    .find(|&s| s >= raw)
+                    .unwrap_or(raw);
+                half(w)
+            });
+            sub(crown, box_half)
+        });
+    up_whole(pen.lead().max(need))
 }
 
 /// Two loops that end on one side of their box need it long enough to keep their ends apart.
@@ -392,10 +423,17 @@ pub(super) fn loop_room(measured: &Measured<'_>, plan: &Plan<'_>, way: Way, need
     } else {
         area.column.checked_sub(1)
     };
+    let reach_x = loop_reach(measured, plan, false);
+    let end_w = measured
+        .ends
+        .get(&(plan.number, true))
+        .map_or(0, |t| add(t.width, pen.label_gap));
+    let lane_x = up_whole(add(reach_x, end_w));
+    let across_x = up_whole(add(lane_x, pen.lead()));
     match column {
-        Some(column) => need.require_column_gap(plan.grid, column, to_i32(across)),
-        None if after => lanes.right = to_i32(pen.lead()),
-        None => lanes.left = to_i32(pen.lead()),
+        Some(column) => need.require_column_gap(plan.grid, column, to_i32(across_x)),
+        None if after => lanes.right = to_i32(lane_x),
+        None => lanes.left = to_i32(lane_x),
     }
     need.require_lanes(plan.grid, lanes);
 }

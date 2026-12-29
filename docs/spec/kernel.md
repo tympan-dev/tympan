@@ -17,6 +17,8 @@ changes only when the facts change.
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span`, `check_merged` | **Proved** (T5, below), including `check_merged` (`check_merged_total`, `check_merged_sound`, `check_merged_exact`) for parted boxes and labels that snapping brings to touch. Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
 | `print`: `print_size_holds` | **Proved** (T6, below). Also tested: equality, one sub-unit to either side, and the ends of `i32`. The engine takes its G011 verdict for a printed page from it |
 | `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. Every exporter draws words through them |
+| `curve`: `quad_err_1d`, `cubic_err_1d`, `wang_err`, `control_hull_ink`, `curve_in_rect`, `curve_meets_rect_gap`, `curve_meets_rect`, `pieces_meet_gap`, `pieces_meet`, `transverse_crossing` | **Proved** (below): total on every input, exact on admitted coordinates for flatness bounds, control hulls and transverse crossings, and sound over the rational swept Bézier envelope (`BezierSweeps`) for containment, rectangle clearance and pairwise curve clearance. Also tested: unit tests on straight, quadratic and cubic pieces |
+| `shape`: `rect_in_halfplane`, `rect_in_part`, `slot_in_shape`, `point_on_port`, `outward_dot`, `port_departure_ok`, `check_anchored_caption` | **Proved** (below): total on every input, exact for half-plane convexity over `ℚ`, port collinearity, outward dot product and four-way anchored-caption classification, and sound for multi-part convex envelopes with boundary curve clearance and strict outward cubic departure for `t ∈ (0, 1]`. Also tested: unit tests on slanted parallelogram envelopes, ports and anchored captions |
 | Everything else | Not written yet |
 
 ## Proved
@@ -214,6 +216,44 @@ put through `fit`, that the rectangle given to the checker is `fit_top` of its h
 test. It is tested: `tympan-text` for every glyph of the kit's two faces, at seven sizes, and the
 audit (`tests/audit`) by the numbers in the SVG as written and as snapped for several widths, to
 the last sub-unit, and by the pixels of each line of text painted alone.
+
+### Curve geometry
+
+The pure rational mathematics lives in [`CurveGeom.lean`](../../proofs/Proofs/CurveGeom.lean)
+(`quad_flatness_bound`, `cubic_flatness_bound`, `bezier_in_control_hull`,
+`bezier_in_swept_chord`, `normal_strip_hit`), and the theorems over the extracted integer
+functions live in [`Curve.lean`](../../proofs/Proofs/Curve.lean). On admitted curve pieces
+(`PieceAdmissible`: all control points within `COORD_LIMIT = 2^27` and stroke half-width within
+`[0, 2^20]`), `BezierSweeps piece x y` means `(x, y) ∈ ℚ²` lies in the swept half-width square
+of the exact Bézier curve at some `t ∈ [0, 1]`:
+
+| Function | Theorems | What they say |
+|---|---|---|
+| `quad_err_1d` | `quad_err_1d_total`, `quad_err_1d_spec`, `curve_ceil_div4_spec`, `curve_abs_i64_spec` | returns on every input; exact outward-rounded `ceil(\|2·ctrl - a - b\| / 4)` on admitted coordinates |
+| `cubic_err_1d` | `cubic_err_1d_total`, `cubic_err_1d_spec` | returns on every input; exact outward-rounded `ceil(max(\|3·c1 - 2·a - b\|, \|3·c2 - a - 2·b\|) / 4)` on admitted coordinates |
+| `wang_err` | `wang_err_total`, `wang_err_spec` | returns on every piece; on admitted pieces gives the exact per-axis flatness bound, which upper-bounds the rational `L_∞` deviation of the curve from its chord |
+| `control_hull_ink` | `control_hull_ink_total`, `control_hull_ink_spec`, `CurveGeom.bezier_in_control_hull` | returns on every piece; exact control-point bounding box grown outward by `half`, containing every rational point of `BezierSweeps` |
+| `curve_in_rect` | `curve_in_rect_total`, `curve_in_rect_spec`, `curve_in_rect_sound` | returns on every input; `true` implies every rational point of `BezierSweeps` lies inside `outer` |
+| `curve_meets_rect_gap`, `curve_meets_rect` | `curve_meets_rect_gap_total`, `curve_meets_rect_gap_sound`, `curve_meets_rect_total`, `curve_meets_rect_sound`, `curve_hull_near_rect_spec`, `curve_side_i64_spec`, `curve_spans_spec`, `CurveGeom.bezier_in_swept_chord` | return on every input; `false` on admitted inputs implies no rational point of `BezierSweeps` is strictly within `gap` (`INK_GAP` for `curve_meets_rect`) on both axes of a non-empty target rectangle |
+| `pieces_meet_gap`, `pieces_meet` | `pieces_meet_gap_total`, `pieces_meet_gap_sound`, `pieces_meet_total`, `pieces_meet_sound`, `curve_axis_overlap_spec`, `curve_normal_overlap_spec` | return on every input; `false` on admitted inputs implies no two rational points of the two pieces' `BezierSweeps` are strictly within `gap` (`INK_GAP` for `pieces_meet`) on both axes (4-axis Minkowski/Helly SAT) |
+| `transverse_crossing` | `transverse_crossing_total`, `transverse_crossing_spec` | returns on every pair; exact on admitted chord endpoints: `true` iff both chords are non-degenerate and `4·(d1 × d2)² ≥ \|\|d1\|\|²·\|\|d2\|\|²` (at least 30°) |
+
+### Shape envelopes and box-anchored captions
+
+The theorems live in [`Shape.lean`](../../proofs/Proofs/Shape.lean) (using the rational convexity
+and outward-departure lemmas `rect_in_halfplane_convex` and `outward_halfplane_cubic` from
+[`CurveGeom.lean`](../../proofs/Proofs/CurveGeom.lean)). Normals are admitted when
+`\|nx\|, \|ny\| ≤ HALFPLANE_NORM_LIMIT = 2^16`:
+
+| Function | Theorems | What they say |
+|---|---|---|
+| `rect_in_halfplane` | `rect_in_halfplane_total`, `rect_in_halfplane_iff`, `point_in_halfplane_spec` | returns on every input; on admitted ordered rectangles and normals, `true` iff every rational point in `[x0, x1] × [y0, y1]` satisfies `nx·x + ny·y ≤ c` |
+| `rect_in_part` | `rect_in_part_total`, `rect_in_part_sound`, `rect_in_part_loop_sound` | returns on every input; `true` implies `r` lies within `part.bounds` and satisfies every half-plane of `part` over `ℚ` |
+| `slot_in_shape` | `slot_in_shape_total`, `slot_in_shape_sound`, `slot_in_some_part_sound`, `slot_clears_boundaries_sound` | returns on every input; `true` implies `slot` lies in some `ConvexPart` (when `part_count > 0`) and no rational point of any boundary curve's `BezierSweeps` enters the open interior of `slot` |
+| `point_on_port` | `point_on_port_total`, `point_on_port_spec` | returns on every input; exact on admitted points: `true` iff `p` lies in `port.a..port.b`'s bounding box and is collinear with it |
+| `outward_dot` | `outward_dot_total`, `outward_dot_spec` | returns on every input; exact `port.nx·(q.x - p0.x) + port.ny·(q.y - p0.y)` on admitted points and normals |
+| `port_departure_ok` | `port_departure_ok_total`, `port_departure_ok_sound` | returns on every input; `true` implies `p0` lies on `port` and for all `t ∈ (0, 1]` the cubic Bézier `C(t)` stays strictly in the outward half-space `n·(C(t) - p0) > 0` |
+| `check_anchored_caption` | `check_anchored_caption_total`, `check_anchored_caption_exact`, `check_anchored_caption_sound`, `check_anchored_caption_loop_exact` | returns on every input; on admitted rectangles, characterizes all four `CaptionStatus` outcomes (`Ok`, `OverlapsAnchor`, `Detached`, `TooCloseForeign`) exactly |
 
 ### Geometry
 

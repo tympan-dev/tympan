@@ -104,6 +104,7 @@ fn ends(figure: &Figure, placed: &Placed) -> Vec<[Option<Point>; 2]> {
             OpKind::Rect { .. }
             | OpKind::Outline { .. }
             | OpKind::Route { .. }
+            | OpKind::Curve { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Symbol { .. }
             | OpKind::Rule { .. }

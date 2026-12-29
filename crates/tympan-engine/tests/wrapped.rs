@@ -66,7 +66,7 @@ fn a_label_wider_than_its_box_is_broken_after_the_wider_box_is_offered() {
     let source = desk("", FRONT, &format!("width = 120\n{}", workshop("Workshop")));
     let fixed = cures(&source, "G004", &["box.desk.label"]);
     assert!(
-        fixed.contains("\"Front desk of\\nthe lending\\nlibrary\""),
+        fixed.contains("\"Front desk\\nof the\\nlending\\nlibrary\""),
         "{fixed}"
     );
     let report = checked(&source);

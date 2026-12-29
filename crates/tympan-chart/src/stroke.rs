@@ -180,6 +180,7 @@ pub(crate) fn strokes_of(ops: &[Op]) -> Vec<Stroke> {
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
             | OpKind::Glyphs { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => {}
         }
     }

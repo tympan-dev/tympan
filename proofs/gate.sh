@@ -66,7 +66,7 @@ stamp "lake build (TautenMachine.Calibrate, Extracted, Proofs, Audit)"
   lake build TautenMachine.Calibrate Extracted Proofs Audit
 )
 
-# 3. Single-session in-Lean kernel calibration (all 29 claims).
+# 3. Single-session in-Lean kernel calibration (all 46 claims).
 stamp "in-Lean calibration (Calibrate.lean)"
 (
   cd "$PROOFS_WORK"

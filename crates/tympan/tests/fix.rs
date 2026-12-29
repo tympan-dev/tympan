@@ -77,18 +77,18 @@ fn fix_rewrites_in_place_atomically_and_prints_text_report() {
     assert_eq!(status, 0);
     let text = String::from_utf8(stdout).unwrap();
     assert!(
-        text.starts_with("broken.toml: ok, 0 error(s), 0 warning(s), canvas 324 x 80\n"),
+        text.starts_with("broken.toml: ok, 0 error(s), 0 warning(s), canvas 346 x 82\n"),
         "{text}"
     );
-    assert!(text.contains("applied 1 fix:\n  G004 Set box.desk.width from 120 to 188 (line 6)\n"));
+    assert!(text.contains("applied 1 fix:\n  G004 Set box.desk.width from 120 to 194 (line 6)\n"));
     assert!(text.contains("changes against the file as it was:\n"));
-    assert!(text.contains("  source: box.desk.width 120 -> 188\n"));
+    assert!(text.contains("  source: box.desk.width 120 -> 194\n"));
     assert!(!text.contains("--- broken.toml"));
 
     // Only broken.toml exists (no leftover temp files) and it holds the fixed text.
     assert_eq!(files_in(&dir), ["broken.toml"]);
     let after = fs::read_to_string(dir.join("broken.toml")).unwrap();
-    assert!(after.contains("width = 188"));
+    assert!(after.contains("width = 194"));
 
     // A second check on the rewritten file passes cleanly without applied/not_kept keys.
     let (status, check_out) = tympan(&dir, &["check", "broken.toml"]);
@@ -117,7 +117,7 @@ fn fix_dry_run_writes_nothing_and_shows_json_source_or_unified_diff() {
         parsed["fixed_source"]
             .as_str()
             .unwrap()
-            .contains("width = 188")
+            .contains("width = 194")
     );
     assert_eq!(fs::read_to_string(dir.join("broken.toml")).unwrap(), BROKEN);
 
@@ -132,7 +132,7 @@ fn fix_dry_run_writes_nothing_and_shows_json_source_or_unified_diff() {
         text.contains("--- broken.toml\n+++ broken.toml\n"),
         "{text}"
     );
-    assert!(text.contains("-width = 120\n+width = 188\n"), "{text}");
+    assert!(text.contains("-width = 120\n+width = 194\n"), "{text}");
     assert_eq!(fs::read_to_string(dir.join("broken.toml")).unwrap(), BROKEN);
 
     // JSON dry-run on an already clean figure: fixed_source is null.
@@ -159,7 +159,7 @@ fn fix_output_flag_leaves_source_alone_and_writes_only_when_kept() {
     assert!(
         fs::read_to_string(dir.join("fixed.toml"))
             .unwrap()
-            .contains("width = 188")
+            .contains("width = 194")
     );
 
     // With kept == 0, -o writes nothing.

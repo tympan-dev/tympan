@@ -55,7 +55,8 @@ pub(crate) fn black(op: &Op) -> Op {
             *color = BLACK;
             *stem = None;
         }
-        OpKind::Head { color, .. }
+        OpKind::Curve { color, .. }
+        | OpKind::Head { color, .. }
         | OpKind::Glyphs { color, .. }
         | OpKind::Rule { color, .. }
         | OpKind::Line { color, .. }
@@ -78,6 +79,15 @@ fn ink(op: &Op) -> Option<Rect> {
         OpKind::Route { points, width, .. } | OpKind::Line { points, width, .. } => {
             about(points.iter(), *width)
         }
+        OpKind::Curve { pieces, .. } => pieces
+            .iter()
+            .map(|p| tympan_kernel::curve::control_hull_ink(*p))
+            .reduce(|a, b| Rect {
+                x0: a.x0.min(b.x0),
+                y0: a.y0.min(b.y0),
+                x1: a.x1.max(b.x1),
+                y1: a.y1.max(b.y1),
+            }),
         OpKind::Rule {
             from, to, width, ..
         } => about([from, to].into_iter(), *width),

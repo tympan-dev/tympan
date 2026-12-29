@@ -323,9 +323,12 @@ impl Caption {
             }
             None => (bleed, 0),
         };
+        // Subtle vertical breathing gap between a box's heading label and its quieter note
+        // (Kit v2.1 editorial typography, #424).
+        let label_note_gap = add(add(UNIT, UNIT), UNIT);
         let note_top = match (&label, &note) {
             (Some(l), Some(n)) => {
-                let top = add(label_end, add(l.below, n.above));
+                let top = add(add(label_end, label_note_gap), add(l.below, n.above));
                 add(top, parting(l, n, sub(top, bleed), note_style))
             }
             _ => bleed,

@@ -76,7 +76,9 @@ pub(crate) fn shown(figure: &Figure, placed: &Placed, snapped: &Drawing) -> Show
                 OpKind::Rect { stroke, .. } | OpKind::Outline { stroke, .. } => {
                     stroke.filter(|_| !route).map(|s| s.width)
                 }
-                OpKind::Route { width, .. } => route.then_some(*width),
+                OpKind::Route { width, .. } | OpKind::Curve { width, .. } => {
+                    route.then_some(*width)
+                }
                 OpKind::Head { .. }
                 | OpKind::Polygon { .. }
                 | OpKind::Area { .. }

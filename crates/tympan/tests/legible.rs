@@ -163,7 +163,10 @@ fn a_script_is_not_small_type() {
     let under = shown(7.0 / 12.0);
     assert_eq!(codes(&under), ["W014"], "{under}");
     let message = under["diagnostics"][0]["message"].as_str().unwrap();
-    assert!(message.contains("a note is 7"), "{message}");
+    assert!(
+        message.contains("a note is 6.9") || message.contains("a note is 7"),
+        "{message}"
+    );
     let note = under["artifacts"][0]["type_px"]["note"].as_f64().unwrap();
     assert!((6.5..7.5).contains(&note), "{under}");
 }

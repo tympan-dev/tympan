@@ -105,6 +105,7 @@ fn behind_excluding(
             | OpKind::Rule { .. }
             | OpKind::Line { .. }
             | OpKind::Dot { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => return None,
         };
         fill.filter(|_| holds(rect))
@@ -618,6 +619,7 @@ fn lines(figure: &Figure, placed: &Placed, kit: &Kit) -> Vec<Judged> {
             | OpKind::Area { .. }
             | OpKind::Line { .. }
             | OpKind::Dot { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => {}
         }
     }

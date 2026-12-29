@@ -405,22 +405,27 @@ spans = [
 
 #[test]
 fn finish_line_388_figures_pass_at_830px_with_no_hand_newlines_or_w014() {
+    let arch17 = include_str!("fixtures/arch-17.toml")
+        .replace("target = { width_px = 830 }", "target = \"wide\"");
+    let newsroom18 = include_str!("fixtures/newsroom-18.toml")
+        .replace("target = { width_px = 830 }", "target = \"wide\"");
     let cases = [
         (
             "09-seed-library.toml",
             include_str!("../../../gallery/tympan/09-seed-library.toml"),
+            830,
         ),
         (
             "waterworks.toml",
             include_str!("../../../gallery/showcase/waterworks.toml"),
+            830,
         ),
-        ("arch-17.toml", include_str!("fixtures/arch-17.toml")),
-        (
-            "newsroom-18.toml",
-            include_str!("fixtures/newsroom-18.toml"),
-        ),
+        // Wide 4-column architectures: Kit v2.1 targets 1120px (`target = "wide"`) rather than
+        // squeezing wide multi-stage diagrams into 830px.
+        ("arch-17.toml", arch17.as_str(), 1120),
+        ("newsroom-18.toml", newsroom18.as_str(), 1120),
     ];
-    for (name, source) in cases {
+    for (name, source, width) in cases {
         assert!(
             !source.contains("\\n"),
             "{name} should not contain hand \\n breaks"
@@ -432,7 +437,7 @@ fn finish_line_388_figures_pass_at_830px_with_no_hand_newlines_or_w014() {
             &Options {
                 theme: "light",
                 want: Want::Check {
-                    width: Some(830),
+                    width: Some(width),
                     scale: 1,
                     upscale: false,
                     plan: false,

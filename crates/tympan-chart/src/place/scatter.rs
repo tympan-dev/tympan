@@ -270,6 +270,7 @@ pub(crate) fn color_of(ops: &[Op], group: usize) -> Option<Rgb8> {
         | OpKind::Area { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Outline { .. }
+        | OpKind::Curve { .. }
         | OpKind::Symbol { .. } => None,
     });
     let first = dots.clone().next()?;

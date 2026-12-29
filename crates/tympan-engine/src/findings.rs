@@ -521,34 +521,60 @@ impl Run<'_> {
                 Some(party)
             }
             ItemRef::BoxLabel(id) => {
-                let decl = self.box_decl(id)?;
-                let name = format!("the label {} of box '{id}'", quoted(&decl.label.value));
-                let mut party = new(name, &decl.label.path, decl.label.span);
-                // A nudged box takes its texts with it.
-                box_override(&mut party, decl, Cause::Obstacle);
-                Some(party)
+                if let Some(decl) = self.box_decl(id) {
+                    let name = format!("the label {} of box '{id}'", quoted(&decl.label.value));
+                    let mut party = new(name, &decl.label.path, decl.label.span);
+                    // A nudged box takes its texts with it.
+                    box_override(&mut party, decl, Cause::Obstacle);
+                    return Some(party);
+                }
+                if let Some(z) = self.figure.zones.iter().find(|z| &z.name.value == id)
+                    && let Some(lbl) = &z.label
+                {
+                    let name = format!("the label {} of zone '{id}'", quoted(&lbl.value));
+                    return Some(new(name, &lbl.path, lbl.span));
+                }
+                None
             }
             ItemRef::BoxNote(id) => {
-                let decl = self.box_decl(id)?;
-                let note = decl.note.as_ref()?;
-                let name = format!("the note {} of box '{id}'", quoted(&note.value));
-                let mut party = new(name, &note.path, note.span);
-                box_override(&mut party, decl, Cause::Obstacle);
-                Some(party)
+                if let Some(decl) = self.box_decl(id) {
+                    let note = decl.note.as_ref().or(decl.footer.as_ref())?;
+                    let name = format!("the note {} of box '{id}'", quoted(&note.value));
+                    let mut party = new(name, &note.path, note.span);
+                    box_override(&mut party, decl, Cause::Obstacle);
+                    return Some(party);
+                }
+                if let Some(z) = self.figure.zones.iter().find(|z| &z.name.value == id)
+                    && let Some(foot) = z.footer.as_ref().or(z.note.as_ref())
+                {
+                    let name = format!("the footer {} of zone '{id}'", quoted(&foot.value));
+                    return Some(new(name, &foot.path, foot.span));
+                }
+                if let Some(c) = self.figure.callouts.iter().find(|c| &c.name.value == id) {
+                    let name =
+                        format!("the callout {} on '{}'", quoted(&c.label.value), c.to.value);
+                    return Some(new(name, &c.label.path, c.label.span));
+                }
+                None
             }
             ItemRef::Row(id, row, part) => {
                 let decl = self.box_decl(id)?;
-                let (said, at) = decl.table.as_ref()?.word(row, *part)?;
-                let name = match part {
-                    RowPart::Name => format!("the row {} of box '{id}'", quoted(said)),
-                    RowPart::Kind => {
-                        format!("the type {} of '{row}' in box '{id}'", quoted(said))
-                    }
-                    RowPart::Keys => {
-                        format!("the key {} of '{row}' in box '{id}'", quoted(said))
-                    }
-                };
-                let mut party = new(name, &at.path, at.span);
+                if let Some((said, at)) = decl.table.as_ref().and_then(|t| t.word(row, *part)) {
+                    let name = match part {
+                        RowPart::Name => format!("the row {} of box '{id}'", quoted(said)),
+                        RowPart::Kind => {
+                            format!("the type {} of '{row}' in box '{id}'", quoted(said))
+                        }
+                        RowPart::Keys => {
+                            format!("the key {} of '{row}' in box '{id}'", quoted(said))
+                        }
+                    };
+                    let mut party = new(name, &at.path, at.span);
+                    box_override(&mut party, decl, Cause::Obstacle);
+                    return Some(party);
+                }
+                let name = format!("the slot '{row}' of box '{id}'");
+                let mut party = new(name, &decl.name.path, decl.name.span);
                 box_override(&mut party, decl, Cause::Obstacle);
                 Some(party)
             }

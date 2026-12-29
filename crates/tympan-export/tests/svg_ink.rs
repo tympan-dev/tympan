@@ -435,6 +435,10 @@ fn rectangles(op: &Op) -> Vec<Rect> {
             origin.x + line.ink.x1,
             origin.y + line.ink.y1,
         )],
+        OpKind::Curve { pieces, .. } => pieces
+            .iter()
+            .map(|p| tympan_kernel::curve::control_hull_ink(*p))
+            .collect(),
         OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. } | OpKind::Area { .. } => {
             panic!("this drawing holds no chart")
         }

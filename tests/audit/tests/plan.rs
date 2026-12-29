@@ -964,7 +964,7 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
             theme,
             Want::Check {
                 width: Some(width),
-                scale: 1,
+                scale: 2,
                 upscale: false,
                 plan: true,
             },
@@ -978,7 +978,12 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
             .collect();
         let refused = run.report.plan() == Some(None)
             && said.iter().any(|s| {
-                let known = ["is a chart", "is a timeline", "a sequence is"];
+                let known = [
+                    "is a chart",
+                    "is a timeline",
+                    "a sequence is",
+                    "an editorial figure",
+                ];
                 s.starts_with("X004") && known.iter().any(|k| s.contains(k))
             });
         return (!refused).then(|| Err(format!("no plan and no refusal: {said:?}")));

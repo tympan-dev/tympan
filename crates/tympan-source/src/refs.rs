@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_model::diag::Code;
-use tympan_model::figure::EdgeDecl;
+use tympan_model::figure::{EdgeDecl, SlotsCard};
 use tympan_model::head::HeadKind;
 use tympan_model::id::{Name, edge_ids};
 use tympan_model::near::closest;
@@ -16,8 +16,8 @@ use tympan_model::table::{Row, Table};
 use crate::inside::Repair;
 use crate::sink::{Sink, list, quote};
 
-/// The table of each box, for one that has one.
-pub(crate) type Tables<'a> = BTreeMap<&'a Name, Option<&'a Table>>;
+/// The table or slots card of each box, for one that has either.
+pub(crate) type Tables<'a> = BTreeMap<&'a Name, (Option<&'a Table>, Option<&'a SlotsCard>)>;
 
 /// The crow's feet of a reference: at the row that refers and at the one referred to.
 fn feet(table: &Table, row: &Row) -> (HeadKind, HeadKind) {
@@ -60,9 +60,12 @@ fn missing<'a>(
     end: &Located<Name>,
     row: &str,
 ) -> Option<Option<&'a Table>> {
-    let table = *tables.get(&end.value)?;
-    let refused = sink.has(&format!("box.{}.table", end.value));
-    (!refused && table.is_none_or(|t| t.row(row).is_none())).then_some(table)
+    let (table, slots) = *tables.get(&end.value)?;
+    let refused = sink.has(&format!("box.{}.table", end.value))
+        || sink.has(&format!("box.{}.slots", end.value));
+    let in_table = table.is_some_and(|t| t.row(row).is_some());
+    let in_slots = slots.is_some_and(|s| s.has_slot(row));
+    (!refused && !in_table && !in_slots).then_some(table)
 }
 
 /// Reports what only the whole figure shows of its rows: an end at a row that is not there
@@ -180,7 +183,7 @@ fn twice(
     id: &str,
     edge: &EdgeDecl,
 ) {
-    let table = tables.get(&edge.from.value).copied().flatten();
+    let table = tables.get(&edge.from.value).and_then(|pair| pair.0);
     let Some(row) = edge.row(false) else { return };
     if table
         .and_then(|t| t.row(row))

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tympan_kernel::{Edge, Item, Rect, Role};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Dash, Op, OpKind, Stem, bends};
-use tympan_model::figure::{EdgeDecl, Side};
+use tympan_model::figure::{EdgeDecl, JoinStyle, RouteStyle, Side};
 use tympan_model::geom::Point;
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
@@ -23,6 +23,7 @@ use crate::place::{Arrangement, Measured, Sides as Border};
 use crate::scene::Out;
 
 use super::coords::segment;
+use super::curve;
 use super::types::{Geometry, Plan, Shape, Trunk, UNIT, Way};
 
 fn point(p: (i64, i64)) -> Point {
@@ -32,19 +33,20 @@ fn point(p: (i64, i64)) -> Point {
     }
 }
 
-/// Appends the items and drawing of every route, and returns the kernel's edges, one a plan in
-/// plan order.
+/// Appends the items and drawing of every route, and returns `(edges, edge_plans)` where
+/// `edge_plans[e]` is the index in `plans` corresponding to `edges[e]`.
 pub(super) fn draw(
     out: &mut Out,
     indexes: &BTreeMap<&Name, usize>,
     plans: &[Plan<'_>],
     geometry: &Geometry,
     stem: Rgb8,
-) -> Vec<Edge> {
+) -> (Vec<Edge>, Vec<usize>) {
     let mut edges = Vec::new();
+    let mut edge_plans = Vec::new();
     let mut ported = Vec::new();
     let mut branches = Vec::new();
-    for (plan, points) in plans.iter().zip(&geometry.points) {
+    for (plan_idx, (plan, points)) in plans.iter().zip(&geometry.points).enumerate() {
         let (Some(points), Some(way)) = (points, plan.way()) else {
             continue;
         };
@@ -55,6 +57,11 @@ pub(super) fn draw(
             continue;
         };
         let pen = plan.pen;
+        let effective_width = if plan.decl.quiet && plan.decl.style.is_none() {
+            pen.width.min(UNIT)
+        } else {
+            pen.width
+        };
         let number = edges.len();
         let item = |role, r| Item {
             role,
@@ -64,19 +71,10 @@ pub(super) fn draw(
             edge: Some(number),
         };
         let first = out.items.len();
-        let legs = points.len().saturating_sub(1);
-        for (i, pair) in points.windows(2).enumerate() {
-            let [a, b] = pair else { continue };
-            let turns = (i > 0, i.saturating_add(1) < legs);
-            let strip = segment(*a, *b, pen.width, turns);
-            out.push(item(Role::Segment, strip), ItemRef::Edge(plan.number));
-        }
-        // The line stops short of each head; its segment runs on to the border.
-        let mut drawn: Vec<Point> = points.iter().map(|&p| point(p)).collect();
         let size = |kind: HeadKind| HeadSize {
             length: kind.length(to_i32(pen.size.0)),
             width: to_i32(pen.size.1),
-            stroke: to_i32(pen.width),
+            stroke: to_i32(effective_width),
         };
         // The tip of the head at an end and the direction the line arrives in, one unit long.
         let arrival = |side: Side| match side {
@@ -89,6 +87,169 @@ pub(super) fn draw(
             (pen.head, points.last().copied(), arrival(way.enter)),
             (pen.tail, points.first().copied(), arrival(way.leave)),
         ];
+        let route_style = plan.decl.route.as_ref().map(|r| r.value);
+        let is_whisker = plan
+            .decl
+            .join
+            .as_ref()
+            .is_some_and(|j| j.value == JoinStyle::Whisker);
+        let use_curve =
+            route_style == Some(RouteStyle::Curve) || (is_whisker && route_style.is_none());
+        let use_direct = route_style == Some(RouteStyle::Direct);
+
+        if (use_curve || use_direct)
+            && let (Some(&p_start), Some(&p_end)) = (points.first(), points.last())
+        {
+            let width = to_i32(effective_width);
+            let p0_tip = point(p_start);
+            let p3_tip = point(p_end);
+            if use_direct {
+                let head_inset = pen.head.map_or(0, |k| i64::from(k.inset(size(k))));
+                let tail_inset = pen.tail.map_or(0, |k| i64::from(k.inset(size(k))));
+                let head_len = pen.head.map_or(0, |k| i64::from(size(k).length));
+                let head_half_w = half(pen.size.1);
+                let (pieces, head_tri) = curve::build_direct(
+                    p0_tip,
+                    p3_tip,
+                    width,
+                    head_inset,
+                    tail_inset,
+                    head_len,
+                    head_half_w,
+                );
+                out.ops.push(Op {
+                    item: from,
+                    parts: false,
+                    kind: OpKind::Curve {
+                        pieces,
+                        width,
+                        color: plan.color.line,
+                        dash: pen.dash.map(|(on, off)| Dash { on, off, grid: 1 }),
+                    },
+                });
+                if let Some(tri) = head_tri {
+                    out.ops.push(Op {
+                        item: to,
+                        parts: false,
+                        kind: OpKind::Polygon {
+                            points: tri.to_vec(),
+                            fill: plan.color.line,
+                        },
+                    });
+                }
+                continue;
+            }
+            // Smooth certified cubic Bézier (`route = "curve"` / `~>` / `join = "whisker"`).
+            let mut p0_draw = p0_tip;
+            let mut p3_draw = p3_tip;
+            for (end, &(kind, tip, (dx, dy))) in ends.iter().enumerate() {
+                let (Some(kind), Some(tip)) = (kind, tip) else {
+                    continue;
+                };
+                let inset = i64::from(kind.inset(size(kind)));
+                let stop = point((
+                    sub(tip.0, inset.saturating_mul(i64::from(dx))),
+                    sub(tip.1, inset.saturating_mul(i64::from(dy))),
+                ));
+                if end == 0 {
+                    p3_draw = stop;
+                } else {
+                    p0_draw = stop;
+                }
+            }
+            let min_arch = if way.leave == way.enter {
+                let excursion = match way.leave {
+                    Side::N => points
+                        .iter()
+                        .map(|p| sub(p_start.1, p.1))
+                        .max()
+                        .unwrap_or(0),
+                    Side::S => points
+                        .iter()
+                        .map(|p| sub(p.1, p_start.1))
+                        .max()
+                        .unwrap_or(0),
+                    Side::W => points
+                        .iter()
+                        .map(|p| sub(p_start.0, p.0))
+                        .max()
+                        .unwrap_or(0),
+                    Side::E => points
+                        .iter()
+                        .map(|p| sub(p.0, p_start.0))
+                        .max()
+                        .unwrap_or(0),
+                };
+                excursion.saturating_mul(4) / 3
+            } else {
+                0
+            };
+            let pieces = curve::build_cubic(
+                p0_draw, p3_draw, way.leave, way.enter, width, is_whisker, min_arch,
+            );
+            out.ops.push(Op {
+                item: from,
+                parts: false,
+                kind: OpKind::Curve {
+                    pieces,
+                    width,
+                    color: plan.color.line,
+                    dash: pen.dash.map(|(on, off)| Dash { on, off, grid: 1 }),
+                },
+            });
+            for (end, &(kind, tip, (dx, dy))) in ends.iter().enumerate() {
+                let (Some(kind), Some(tip)) = (kind, tip) else {
+                    continue;
+                };
+                let (length, reach) = (i64::from(size(kind).length), half(pen.size.1));
+                let back = (
+                    sub(tip.0, length.saturating_mul(i64::from(dx))),
+                    sub(tip.1, length.saturating_mul(i64::from(dy))),
+                );
+                let wing = |p: (i64, i64), sign: i64| {
+                    (
+                        add(
+                            p.0,
+                            reach.saturating_mul(sign).saturating_mul(i64::from(dy)),
+                        ),
+                        add(
+                            p.1,
+                            reach.saturating_mul(sign).saturating_mul(i64::from(dx)),
+                        ),
+                    )
+                };
+                let (one, two) = (wing(back, 1), wing(back, -1));
+                out.ops.push(Op {
+                    item: if end == 0 { to } else { from },
+                    parts: false,
+                    kind: if kind == HeadKind::Triangle {
+                        OpKind::Polygon {
+                            points: vec![point(tip), point(one), point(two)],
+                            fill: plan.color.line,
+                        }
+                    } else {
+                        OpKind::Head {
+                            kind,
+                            tip: point(tip),
+                            direction: (dx, dy),
+                            size: size(kind),
+                            color: plan.color.line,
+                        }
+                    },
+                });
+            }
+            continue;
+        }
+
+        let legs = points.len().saturating_sub(1);
+        for (i, pair) in points.windows(2).enumerate() {
+            let [a, b] = pair else { continue };
+            let turns = (i > 0, i.saturating_add(1) < legs);
+            let strip = segment(*a, *b, effective_width, turns);
+            out.push(item(Role::Segment, strip), ItemRef::Edge(plan.number));
+        }
+        // The line stops short of each head; its segment runs on to the border.
+        let mut drawn: Vec<Point> = points.iter().map(|&p| point(p)).collect();
         for (end, &(kind, tip, (dx, dy))) in ends.iter().enumerate() {
             let (Some(kind), Some(tip)) = (kind, tip) else {
                 continue;
@@ -108,7 +269,7 @@ pub(super) fn draw(
             }
         }
         let radius = to_i32(pen.radius);
-        let width = to_i32(pen.width);
+        let width = to_i32(effective_width);
         for bend in bends(&drawn, radius, width).into_iter().flatten() {
             out.push(item(Role::Mark, bend.ink), ItemRef::Edge(plan.number));
         }
@@ -199,6 +360,7 @@ pub(super) fn draw(
             count: legs,
             trunk: None,
         });
+        edge_plans.push(plan_idx);
     }
     for (edge, trunk) in one_line(&ported) {
         if let Some(edge) = edges.get_mut(edge) {
@@ -206,7 +368,7 @@ pub(super) fn draw(
         }
     }
     paint_stems(&mut out.ops, &branches, stem);
-    edges
+    (edges, edge_plans)
 }
 
 /// Where an edge of a trunk begins and ends.
@@ -495,7 +657,7 @@ fn ends_of<'a>(
     measured: &'a Measured<'_>,
     arrangement: &Arrangement,
     plan: &Plan<'_>,
-    (edge, points): (usize, &'a [(i64, i64)]),
+    (edge, points): (Option<usize>, &'a [(i64, i64)]),
 ) -> Vec<labels::Wanted<'a>> {
     let pen = plan.pen;
     [false, true]
@@ -666,6 +828,7 @@ pub(super) fn label(
     plans: &[Plan<'_>],
     geometry: &Geometry,
     routed: &[usize],
+    edge_plans: &[usize],
 ) -> Result<(), Vec<Diagnostic>> {
     let mut found = Vec::new();
     let margin = crate::place::Sides::new(measured.kit.spacing.margin, 0);
@@ -673,7 +836,8 @@ pub(super) fn label(
     let mut nudged = Vec::new();
     type LabelSideChoice = (Option<bool>, Option<[bool; 4]>, bool);
     let mut sides: BTreeMap<usize, LabelSideChoice> = BTreeMap::new();
-    for (edge, &p) in routed.iter().enumerate() {
+    for &p in routed {
+        let edge = edge_plans.iter().position(|&ep| ep == p);
         let Some(plan) = plans.get(p) else { continue };
         let (Some(text), Some(Some(points)), Some(&(leg, home))) = (
             measured.labels.get(&plan.number),
@@ -708,6 +872,54 @@ pub(super) fn label(
             continue;
         }
         let pen = plan.pen;
+        // For certified curved/direct edges (`edge.is_none()`), place the label beside the actual
+        // curve midpoint so diagonal/curved strokes never slice through the label text (#428).
+        if edge.is_none()
+            && let (Some(&p_start), Some(&p_end)) = (points.first(), points.last())
+        {
+            let mid_x = half(add(p_start.0, p_end.0));
+            let mid_y = half(add(p_start.1, p_end.1));
+            let lw = text.width;
+            let lh = text.height();
+            let gap = pen.label_gap.max(6 * UNIT);
+            let curve_pieces: Vec<tympan_kernel::CurvePiece> = out
+                .ops
+                .iter()
+                .filter_map(|op| match &op.kind {
+                    OpKind::Curve { pieces, .. } => Some(pieces.as_slice()),
+                    _ => None,
+                })
+                .flatten()
+                .copied()
+                .collect();
+            let candidates = [
+                (sub(mid_x, half(lw)), sub(sub(mid_y, gap), lh)),
+                (sub(mid_x, add(lw, gap)), sub(sub(mid_y, gap), lh)),
+                (add(mid_x, gap), sub(sub(mid_y, gap), lh)),
+                (sub(mid_x, half(lw)), add(mid_y, gap)),
+                (sub(mid_x, add(lw, gap)), add(mid_y, gap)),
+                (add(mid_x, gap), add(mid_y, gap)),
+                (sub(sub(mid_x, gap), lw), sub(mid_y, half(lh))),
+                (add(mid_x, gap), sub(mid_y, half(lh))),
+            ];
+            let chosen = candidates
+                .into_iter()
+                .find(|&(lx, ly)| {
+                    let cand = rect(lx, ly, add(lx, lw), add(ly, lh));
+                    let hits_curve = curve_pieces
+                        .iter()
+                        .any(|pc| tympan_kernel::curve::curve_meets_rect(*pc, cand));
+                    let hits_item = out.items.iter().any(|it| {
+                        matches!(it.role, Role::Box | Role::Label)
+                            && tympan_kernel::geom::gap_x(cand, it.rect) < 2 * 1024
+                            && tympan_kernel::geom::gap_y(cand, it.rect) < 2 * 1024
+                    });
+                    !hits_curve && !hits_item
+                })
+                .unwrap_or((sub(mid_x, half(lw)), sub(sub(mid_y, gap), lh)));
+            labels::place_at(out, text, chosen.0, chosen.1, plan.number, plan.color.text);
+            continue;
+        }
         let recip_side = reciprocal_outer_side(plans, geometry, p, forced.map_or(leg, |(_, l)| l));
         let wanted = labels::Wanted {
             text,
@@ -771,7 +983,8 @@ pub(super) fn label(
     }
     // The labels of the ends go in once every edge's own label has its place, but for those of
     // a line whose ends had to go first.
-    for (edge, &p) in routed.iter().enumerate() {
+    for &p in routed {
+        let edge = edge_plans.iter().position(|&ep| ep == p);
         let (Some(plan), Some(Some(points))) = (plans.get(p), geometry.points.get(p)) else {
             continue;
         };

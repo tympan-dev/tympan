@@ -31,13 +31,23 @@ fn report(source: &str) -> Outcome {
 }
 
 fn codes(outcome: &Outcome) -> Vec<String> {
-    let found = outcome.report.diagnostics().iter();
+    let found = outcome
+        .report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule());
     found.map(|d| d.code().to_string()).collect()
 }
 
-/// The text each fix of the one diagnostic of `outcome` writes.
+/// The text each fix of the one non-reading diagnostic of `outcome` writes.
 fn repairs(outcome: &Outcome) -> Vec<String> {
-    let fixes = &outcome.report.diagnostics()[0].fixes;
+    let fixes = &outcome
+        .report
+        .diagnostics()
+        .iter()
+        .find(|d| !d.code().is_reading_rule())
+        .expect("a diagnostic")
+        .fixes;
     fixes.iter().map(|f| f.edits()[0].text.clone()).collect()
 }
 

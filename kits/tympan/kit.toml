@@ -3,9 +3,10 @@
 #
 # The system
 #
-# Rules. Everything that carries structure is a whole number of units, so it is a whole number
-# of pixels at 1x and 2x: a border is 1, a route is 2 and so reads as the stronger of the two.
-# An arrowhead is 5 strokes long and 4 wide, crisp enough to point without crowding hubs.
+# Rules. Visual hierarchy puts nodes first and connectors in support: a container border is 1,
+# a card border and default route are 1.5 (crisp 3 px at 2x, 2 px at 1x), and primary or thick
+# emphasis is 2.5. An arrowhead is 5 strokes long and 4 wide, crisp enough to point without
+# crowding hubs.
 #
 # Type. One unified variable family (Inter + Inter Italic + JetBrains Mono) calibrated to fit
 # 4-5 column diagrams natively at 1x inside 830 pixels: title (Inter 20, semibold), labels
@@ -77,7 +78,7 @@ weight = 600
 optical_size = 14
 tracking = 0
 line_height = 18
-wrap_width = 92
+wrap_width = 136
 features = ["kern", "cv05", "ss01"]
 fallbacks = ["sans"]
 mono = "mono"
@@ -90,7 +91,7 @@ weight = 400
 optical_size = 14
 tracking = 0.125
 line_height = 16
-wrap_width = 100
+wrap_width = 136
 features = ["kern", "cv05", "ss01"]
 fallbacks = ["sans"]
 mono = "mono"
@@ -103,7 +104,7 @@ weight = 500
 optical_size = 14
 tracking = 0.125
 line_height = 16
-wrap_width = 66
+wrap_width = 108
 features = ["kern", "cv05", "ss01"]
 fallbacks = ["sans"]
 mono = "mono"
@@ -120,6 +121,7 @@ uppercase = true
 features = ["kern", "case", "cv05", "ss01"]
 fallbacks = ["sans"]
 mono = "mono"
+italic = "italic"
 
 # ---------------------------------------------------------------- shapes
 
@@ -134,9 +136,9 @@ slate = ["grey", "gray"]
 
 [box.plain]
 radius = 8
-stroke = 1
-padding = [10, 12]
-widths = [68, 92, 120, 152, 200]
+stroke = 1.5
+padding = [10, 14]
+widths = [84, 112, 144, 180, 224, 272]
 
 [box.container]
 radius = 12
@@ -147,7 +149,7 @@ color = "panel"
 
 # Emphasis roles for `[box.<id>] role = "primary" | "quiet"`.
 [role.primary]
-stroke = 2
+stroke = 2.5
 fill_shift = 14
 border_strength = 100
 muted_text = false
@@ -161,63 +163,63 @@ muted_text = true
 [box.cylinder]
 shape = "cylinder"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [26, 12, 10, 12]
-widths = [68, 92, 120, 152, 200]
+widths = [84, 112, 144, 180, 224, 272]
 
 [box.document]
 shape = "document"
 radius = 8
-stroke = 1
+stroke = 1.5
 padding = [10, 12, 16, 12]
-widths = [68, 92, 120, 152, 200]
+widths = [84, 112, 144, 180, 224, 272]
 
 [box.hexagon]
 shape = "hexagon"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [10, 22]
 
 [box.queue]
 shape = "queue"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [10, 22, 10, 16]
 
 [box.diamond]
 shape = "diamond"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [14, 14]
 
 [box.pill]
 shape = "pill"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [8, 6]
 
 [box.oval]
 shape = "oval"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [8, 8]
 
 [box.circle]
 shape = "circle"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [8, 8]
 
 [box.person]
 shape = "person"
 radius = 8
-stroke = 1
+stroke = 1.5
 padding = [34, 16, 12, 16]
 
 [box.cloud]
 shape = "cloud"
 radius = 0
-stroke = 1
+stroke = 1.5
 padding = [6, 8, 6, 8]
 
 # Words without a box: a footnote, a caption, a remark. The padding is what a line keeps clear.
@@ -238,7 +240,7 @@ dash = [2, 3]
 stroke = 2.5
 
 [edge.default]
-stroke = 2
+stroke = 1.5
 corner = 8
 head = "arrow"
 head_length = 5
@@ -247,7 +249,7 @@ label_gap = 4
 label_margin = 8
 
 [edge.dashed]
-stroke = 2
+stroke = 1.5
 corner = 8
 head = "arrow"
 head_length = 5
@@ -257,7 +259,7 @@ label_margin = 8
 dash = [6, 4]
 
 [edge.dotted]
-stroke = 2
+stroke = 1.5
 corner = 8
 head = "arrow"
 head_length = 5
@@ -267,7 +269,7 @@ label_margin = 8
 dash = [2, 3]
 
 [edge.thick]
-stroke = 3
+stroke = 2.5
 corner = 8
 head = "arrow"
 head_length = 4
@@ -295,8 +297,8 @@ muted = "oklch(0.32 0.032 265)"
 neutral = "slate"
 
 [theme.light.derive]
-fill = { mix = 0.08 }
-border = { lightness = 0.72, chroma = 0.55 }
+fill = { mix = 0.12 }
+border = { lightness = 0.62, chroma = 0.72 }
 text = { lightness = 0.30, chroma = 0.16 }
 
 [theme.light.panel_depth]
@@ -353,8 +355,8 @@ muted = "oklch(0.905 0.025 270)"
 neutral = "slate"
 
 [theme.dark.derive]
-fill = { mix = 0.18, hue_shift = true }
-border = { lightness = 0.61, chroma = 0.55, hue_shift = true }
+fill = { mix = 0.20, hue_shift = true }
+border = { lightness = 0.64, chroma = 0.70, hue_shift = true }
 line = { lightness = 0.70, chroma = 0.92 }
 text = { lightness = 0.92, chroma = 0.14 }
 

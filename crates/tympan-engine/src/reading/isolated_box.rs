@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use tympan_kernel::SUBUNITS_PER_UNIT;
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::figure::Figure;
+use tympan_model::figure::{BoxContentKind, Figure};
 use tympan_model::id::{ItemRef, Name};
 
 /// Finds indices of leaf boxes in a connected diagram with no edge on themselves or any ancestor.
@@ -65,7 +65,13 @@ pub(crate) fn findings(figure: &Figure) -> Vec<Diagnostic> {
     let is_leaf_box: Vec<bool> = figure
         .boxes
         .iter()
-        .map(|decl| decl.container.is_none() && !decl.asks_words() && !decl.is_chart)
+        .map(|decl| {
+            decl.container.is_none()
+                && !decl.asks_words()
+                && !decl.is_chart
+                && !decl.is_key
+                && decl.kind != BoxContentKind::Ellipsis
+        })
         .collect();
     let parents: Vec<Option<usize>> = figure
         .boxes

@@ -727,7 +727,7 @@ fn the_fixture_of_an_arrow_with_no_way_is_refused_once() {
         .collect();
     assert_eq!(said.len(), 1, "{said:?}");
     let start = "G018 No way is found for the arrow from 'i1' to 'i2': the most direct one runs \
-                 into the words of 'i2'";
+                 into 'i12'";
     assert!(said[0].starts_with(start), "{said:?}");
 }
 
@@ -924,7 +924,7 @@ fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_ro
     // 2 * label_gap (8).
     let body = "lanes = [\"a\"]\nx = { from = 1, to = 1000 }\nspans = [\n  \
                 { lane = \"a\", label = \"Cast the new bell\", from = 1, to = 60 },\n  \
-                { lane = \"a\", label = \"Hang it\", from = 134, to = 900 },\n]\n";
+                { lane = \"a\", label = \"Hang it\", from = 204, to = 900 },\n]\n";
     let outcome = checked(body);
     assert!(outcome.report.ok(), "{:?}", said(&outcome));
     let right_placed = placed(body);
@@ -946,7 +946,7 @@ fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_ro
     // sits within label_gap of its bar and pushes a close bar before it onto another row.
     let left_body = "lanes = [\"a\"]\nx = { from = 1, to = 1000 }\nspans = [\n  \
                      { lane = \"a\", label = \"Cast the new bell\", from = 940, to = 1000 },\n  \
-                     { lane = \"a\", label = \"Early\", from = 100, to = 866 },\n]\n";
+                     { lane = \"a\", label = \"Early\", from = 100, to = 796 },\n]\n";
     let left_outcome = checked(left_body);
     assert!(left_outcome.report.ok(), "{:?}", said(&left_outcome));
     let left_placed = placed(left_body);

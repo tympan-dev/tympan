@@ -20,12 +20,58 @@
         "$ref": "#/$defs/edge"
       }
     },
-    "key": {
-      "type": "array",
-      "description": "Legend entries for diagrams of boxes, checked against what is drawn",
-      "items": {
-        "$ref": "#/$defs/key"
+    "edges": {
+      "description": "Compact multi-line edge block (`from -> to: \"label\" [attrs]`)",
+      "type": "string"
+    },
+    "zone": {
+      "type": "object",
+      "description": "Non-hierarchical z-layer -1 backdrops enclosing named boxes",
+      "additionalProperties": {
+        "$ref": "#/$defs/zone"
       }
+    },
+    "callout": {
+      "type": "object",
+      "description": "Box-anchored exterior captions",
+      "additionalProperties": {
+        "$ref": "#/$defs/callout"
+      }
+    },
+    "preset": {
+      "type": "object",
+      "description": "Reusable style presets referenced via `use`",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "component": {
+      "type": "object",
+      "description": "Reusable parameterized multi-box component templates",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "shape": {
+      "type": "object",
+      "description": "Declarative parametric shapes audited by the kernel",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "key": {
+      "description": "Legend entries (`[[key]]`) or framed legend card (`[key]`), checked against what is drawn",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        {
+          "$ref": "#/$defs/key_card"
+        }
+      ]
     },
     "allow": {
       "type": "array",
@@ -105,6 +151,10 @@
         "title": {
           "type": "string"
         },
+        "subtitle": {
+          "description": "Quiet subtitle shown directly beneath the figure title",
+          "type": "string"
+        },
         "alt": {
           "description": "What the picture says",
           "type": "string"
@@ -114,6 +164,20 @@
         },
         "kit": {
           "description": "\"tympan\" or the path of a kit directory",
+          "type": "string"
+        },
+        "imports": {
+          "description": "Hermetic shape/preset/component packs (e.g. `[\"editorial\"]` or relative paths)",
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
+        },
+        "edges": {
+          "description": "Compact multi-line edge block (`from -> to: \"label\" [attrs]`)",
           "type": "string"
         },
         "math": {
@@ -133,8 +197,11 @@
           ]
         },
         "target": {
-          "description": "Where the figure is shown: a printed page (width_mm and min_pt), a screen (width_px, and min_px or the kit's), or both",
-          "type": "object",
+          "description": "Where the figure is shown: a named preset (`\"compact\"`, `\"wide\"`, etc.), a printed page (width_mm and min_pt), a screen (width_px, and min_px or the kit's), or both",
+          "type": [
+            "object",
+            "string"
+          ],
           "properties": {
             "width_mm": {
               "type": "number"
@@ -218,6 +285,10 @@
           "description": "One row per line: name: type, then PK, unique and -> box.row; ... N more columns for rows left out",
           "type": "string"
         },
+        "slots": {
+          "description": "Unified compartment rows (`id: \"label\" [meta = ..., color = ..., surface = ...]`, `---`, `... N more`)",
+          "type": "string"
+        },
         "note": {
           "type": "string"
         },
@@ -232,23 +303,31 @@
           "type": "string"
         },
         "shape": {
-          "enum": [
-            "rectangle",
-            "cylinder",
-            "document",
-            "hexagon",
-            "queue",
-            "diamond",
-            "pill",
-            "oval",
-            "circle",
-            "person",
-            "cloud",
-            "text"
+          "description": "Built-in box shape or custom shape name from an imported pack",
+          "anyOf": [
+            {
+              "enum": [
+                "rectangle",
+                "cylinder",
+                "document",
+                "hexagon",
+                "queue",
+                "diamond",
+                "pill",
+                "oval",
+                "circle",
+                "person",
+                "cloud",
+                "text"
+              ]
+            },
+            {
+              "type": "string"
+            }
           ]
         },
         "border": {
-          "description": "A border of the kit: dashed, dotted, thick",
+          "description": "A border of the kit: dashed, dotted, thick, none",
           "type": "string"
         },
         "role": {
@@ -257,6 +336,57 @@
             "primary",
             "quiet"
           ]
+        },
+        "surface": {
+          "description": "Orthogonal fill surface treatment",
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "accent": {
+          "description": "Directional 4-unit accent bar inside one side (`n`, `e`, `s`, `w`)",
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "footer": {
+          "description": "Footer band text at the bottom of a box or slots card",
+          "type": "string"
+        },
+        "copies": {
+          "description": "Stepped stacked copies (1 to 3)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "kind": {
+          "description": "Special content kind (e.g. `\"ellipsis\"`)",
+          "type": "string"
+        },
+        "use": {
+          "description": "Preset name (or list of preset names) from `[preset.*]` or an imported pack",
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "component": {
+          "description": "Component template name from `[component.*]` or an imported pack",
+          "type": "string"
+        },
+        "params": {
+          "description": "Template parameter bindings for `component`",
+          "type": "object"
         },
         "text": {
           "type": "string"
@@ -322,7 +452,18 @@
             "ne",
             "sw",
             "s",
-            "se"
+            "se",
+            "inset",
+            "banner",
+            "badge"
+          ]
+        },
+        "heading_mode": {
+          "description": "Heading rendering mode (`inset`, `banner`, `badge`)",
+          "enum": [
+            "inset",
+            "banner",
+            "badge"
           ]
         },
         "areas": {
@@ -493,12 +634,169 @@
         "wrap": {
           "description": "Automatically wrap this edge's labels; overrides figure.wrap",
           "type": "boolean"
+        },
+        "route": {
+          "description": "Connector routing geometry (`ortho`, `curve`, `direct`)",
+          "enum": [
+            "ortho",
+            "curve",
+            "direct"
+          ]
+        },
+        "join": {
+          "description": "Fan-in/fan-out join geometry (`trunk`, `whisker`)",
+          "enum": [
+            "trunk",
+            "whisker"
+          ]
         }
       },
       "required": [
         "from",
         "to"
       ],
+      "additionalProperties": false
+    },
+    "zone": {
+      "type": "object",
+      "properties": {
+        "over": {
+          "description": "Box ids enclosed by this backdrop zone",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "shape": {
+          "type": "string"
+        },
+        "surface": {
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "color": {
+          "type": "string"
+        },
+        "border": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "heading_mode": {
+          "enum": [
+            "inset",
+            "banner",
+            "badge"
+          ]
+        },
+        "footer": {
+          "type": "string"
+        },
+        "reveal": {
+          "type": "integer"
+        },
+        "use": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "over"
+      ],
+      "additionalProperties": false
+    },
+    "callout": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "description": "Box id this callout anchors to",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "gap": {
+          "type": "number"
+        },
+        "leader": {
+          "type": "boolean"
+        },
+        "reveal": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "to",
+        "side",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "key_card": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "surface": {
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        "entry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      },
       "additionalProperties": false
     },
     "key": {
@@ -535,6 +833,23 @@
             "person",
             "cloud"
           ]
+        },
+        "role": {
+          "description": "A box emphasis role (primary, quiet) for a box swatch",
+          "enum": [
+            "primary",
+            "quiet"
+          ]
+        },
+        "surface": {
+          "description": "A box surface treatment (card, tint, solid, wash, none) for a box swatch",
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
         }
       },
       "required": [
@@ -544,7 +859,9 @@
         { "required": ["color"] },
         { "required": ["style"] },
         { "required": ["border"] },
-        { "required": ["shape"] }
+        { "required": ["shape"] },
+        { "required": ["role"] },
+        { "required": ["surface"] }
       ],
       "additionalProperties": false
     },

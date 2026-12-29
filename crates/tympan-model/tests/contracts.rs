@@ -55,6 +55,7 @@ fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
         file: "f.toml".into(),
         lines: LineIndex::new(""),
         title: None,
+        subtitle: None,
         alt: None,
         kit: None,
         theme: None,
@@ -62,13 +63,19 @@ fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
         grid: Grid::new(areas(rows)),
         boxes,
         edges,
+        zones: Vec::new(),
+        callouts: Vec::new(),
         key: Vec::new(),
+        key_card: Default::default(),
         allows: Vec::new(),
         warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),
         wrap: None,
+        imports: Vec::new(),
+        shapes: Default::default(),
+        imports_digest: String::new(),
     }
 }
 

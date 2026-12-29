@@ -15,7 +15,7 @@ use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::{KitFiles, Options, Want, run_frames};
 use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
-use tympan_kernel::{Role, Scene};
+use tympan_kernel::{CurveKind, CurvePiece, Role, Scene};
 use tympan_model::border::Broken;
 use tympan_model::chart::Kind;
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
@@ -224,6 +224,37 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             }),
             gaps: gaps.iter().map(zoomed_rect).collect(),
         },
+        OpKind::Curve {
+            pieces,
+            width,
+            color,
+            dash,
+        } => OpKind::Curve {
+            pieces: pieces
+                .iter()
+                .map(|piece| CurvePiece {
+                    p0: at(piece.p0),
+                    p3: at(piece.p3),
+                    kind: match piece.kind {
+                        CurveKind::Line => CurveKind::Line,
+                        CurveKind::Quad { ctrl } => CurveKind::Quad { ctrl: at(ctrl) },
+                        CurveKind::Cubic { c1, c2 } => CurveKind::Cubic {
+                            c1: at(c1),
+                            c2: at(c2),
+                        },
+                    },
+                    half: piece.half * ZOOM,
+                })
+                .collect(),
+            width: width * ZOOM,
+            color: *color,
+            dash: dash.map(|mut d| {
+                d.on *= ZOOM;
+                d.off *= ZOOM;
+                d.grid *= ZOOM;
+                d
+            }),
+        },
         OpKind::Outline {
             rect,
             shape,
@@ -380,8 +411,8 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                         s.width *= ZOOM;
                         s
                     }),
-                    round_caps: false,
-                    round_joins: false,
+                    round_caps: shape.round_caps,
+                    round_joins: shape.round_joins,
                 })
                 .collect(),
         },
@@ -394,8 +425,98 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
 /// activation bars (and the paper cutouts around them) carry their participant's header item so
 /// `tympan-sequence::strokes` knows which lane they belong to, while the kernel checks each bar
 /// as a `Stroke` in `scene.strokes` (and cutouts stay inside the sequence area `scene.items[0]`).
+/// Certified curves (`OpKind::Curve`) are checked against their proved Bernstein control hulls,
+/// and curve arrowheads / z-layer -1 zone backdrops / callout leaders are checked inside canvas.
 fn checked_rects(drawing: &Drawing, scene: &Scene, number: usize) -> Vec<Rect> {
     let op = &drawing.ops[number];
+    match &op.kind {
+        OpKind::Curve { pieces, .. } => {
+            return pieces
+                .iter()
+                .map(|p| tympan_kernel::curve::control_hull_ink(*p))
+                .collect();
+        }
+        OpKind::Polygon { points, .. }
+            if scene
+                .items
+                .get(op.item)
+                .is_some_and(|i| i.role == Role::Box) =>
+        {
+            if let Some(first) = points.first() {
+                let mut r = Rect {
+                    x0: first.x,
+                    y0: first.y,
+                    x1: first.x,
+                    y1: first.y,
+                };
+                for p in points.iter().skip(1) {
+                    r.x0 = r.x0.min(p.x);
+                    r.y0 = r.y0.min(p.y);
+                    r.x1 = r.x1.max(p.x);
+                    r.y1 = r.y1.max(p.y);
+                }
+                return vec![r];
+            }
+        }
+        OpKind::Head {
+            kind,
+            tip,
+            direction,
+            size,
+            ..
+        } if scene
+            .items
+            .get(op.item)
+            .is_some_and(|i| i.role == Role::Box) =>
+        {
+            let path = kind.path(*tip, *direction, *size);
+            let mut r = Rect {
+                x0: tip.x,
+                y0: tip.y,
+                x1: tip.x,
+                y1: tip.y,
+            };
+            for cmd in path {
+                let pts: &[Point] = match &cmd {
+                    PathCommand::MoveTo(p) | PathCommand::LineTo(p) => std::slice::from_ref(p),
+                    PathCommand::QuadTo(c, p) => &[*c, *p],
+                    PathCommand::CubicTo(c1, c2, p) => &[*c1, *c2, *p],
+                    PathCommand::Close => &[],
+                };
+                for p in pts {
+                    r.x0 = r.x0.min(p.x);
+                    r.y0 = r.y0.min(p.y);
+                    r.x1 = r.x1.max(p.x);
+                    r.y1 = r.y1.max(p.y);
+                }
+            }
+            return vec![r];
+        }
+        OpKind::Symbol { .. }
+            if op.item == 0 && scene.items.first().is_some_and(|i| i.role != Role::Box) =>
+        {
+            if let Some(ink) = tympan_export::symbol_ink(op) {
+                return vec![ink];
+            }
+        }
+        OpKind::Rect { rect, .. }
+            if op.item == 0 && scene.items.first().is_some_and(|i| i.role != Role::Box) =>
+        {
+            return vec![*rect];
+        }
+        OpKind::Rule {
+            from, to, width, ..
+        } if op.item == 0 && scene.items.first().is_some_and(|i| i.role != Role::Box) => {
+            let half = width.saturating_add(1) / 2;
+            return vec![Rect {
+                x0: from.x.min(to.x).saturating_sub(half),
+                y0: from.y.min(to.y).saturating_sub(half),
+                x1: from.x.max(to.x).saturating_add(half),
+                y1: from.y.max(to.y).saturating_add(half),
+            }];
+        }
+        _ => {}
+    }
     let prior_box = !scene.strokes.is_empty()
         && matches!(&op.kind, OpKind::Rect { .. })
         && drawing.ops[..number]
@@ -634,11 +755,16 @@ pub fn at_width_with(
     if subject.figure.sequence().is_some() {
         scene.strokes = tympan_sequence::strokes(&on_grid);
     }
-    let rects: Vec<[i64; 4]> = scene
+    let mut rects: Vec<[i64; 4]> = scene
         .items
         .iter()
         .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
         .collect();
+    for number in 0..on_grid.ops.len() {
+        for r in checked_rects(&on_grid, &scene, number) {
+            rects.push([r.x0, r.y0, r.x1, r.y1].map(i64::from));
+        }
+    }
     let snapped_file = tympan_engine::run_with(
         "figure.toml",
         source,

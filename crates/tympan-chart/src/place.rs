@@ -572,6 +572,7 @@ impl<'a> Surroundings<'a> {
                 | OpKind::Outline { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Dot { .. }
+                | OpKind::Curve { .. }
                 | OpKind::Symbol { .. } => {}
             }
         }

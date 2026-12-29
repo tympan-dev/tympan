@@ -6,7 +6,8 @@ use std::num::NonZeroUsize;
 use toml::de::DeTable;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
-    AllowDecl, AllowedRule, BoxDecl, EdgeDecl, Fraction, Lane, Port, PortAt, Side, WarningAllow,
+    AllowDecl, AllowedRule, BoxDecl, EdgeDecl, Fraction, JoinStyle, Lane, Port, PortAt, RouteStyle,
+    Side, WarningAllow,
 };
 use tympan_model::geom::Point;
 use tympan_model::head::HeadKind;
@@ -21,7 +22,7 @@ use crate::number;
 use crate::read::{Field, Least, Table, entries, span_of};
 use crate::sink::{Sink, quote};
 
-const EDGE_KEYS: [&str; 20] = [
+const EDGE_KEYS: [&str; 22] = [
     "id",
     "from",
     "to",
@@ -42,7 +43,19 @@ const EDGE_KEYS: [&str; 20] = [
     "label_offset",
     "reveal",
     "wrap",
+    "route",
+    "join",
 ];
+
+/// `"e"`, `"e:1/3"`, `"n:+12"`.
+pub(crate) fn parse_port(text: &str) -> Option<Port> {
+    port(text)
+}
+
+/// `above`, `below`, `left`, `right`, `row:n`, `column:n`.
+pub(crate) fn parse_lane(text: &str) -> Option<Lane> {
+    lane(text)
+}
 
 /// `"e"`, `"e:1/3"`, `"n:+12"`.
 fn port(text: &str) -> Option<Port> {
@@ -398,6 +411,24 @@ pub(crate) fn edge(
     let label_offset = located_point(sink, table, "label_offset");
     let reveal = table.reveal(sink);
     let wrap = table.boolean(sink, "wrap");
+    let route = table.get("route").and_then(|field| {
+        let words = [
+            ("ortho", RouteStyle::Ortho),
+            ("curve", RouteStyle::Curve),
+            ("direct", RouteStyle::Direct),
+        ];
+        let v = table.word(sink, &field, &words)?;
+        Some(Located::new(v, field.node.span, field.path))
+    });
+    let join = table.get("join").and_then(|field| {
+        let words = [
+            ("separate", JoinStyle::Separate),
+            ("trunk", JoinStyle::Trunk),
+            ("whisker", JoinStyle::Whisker),
+        ];
+        let v = table.word(sink, &field, &words)?;
+        Some(Located::new(v, field.node.span, field.path))
+    });
     if table.get("label").is_none() {
         for key in ["label_at", "label_offset"] {
             if let Some(field) = table.get(key) {
@@ -432,6 +463,8 @@ pub(crate) fn edge(
         decl.label_offset = (!is_list).then(|| label_offset.clone()).flatten();
         decl.reveal = reveal.clone();
         decl.wrap = wrap.clone();
+        decl.route = route.clone();
+        decl.join = join.clone();
         decl
     };
     let check_loop_lane = |sink: &mut Sink, any_loop: bool| {

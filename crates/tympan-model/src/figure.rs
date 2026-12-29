@@ -21,6 +21,7 @@ use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
 use crate::id::{ChartPart, EdgeId, ItemRef, Name, edge_ids};
 use crate::outline::BoxShape;
+use crate::pack::{ImportSpec, ShapeTemplate};
 use crate::refined::GridDim;
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
@@ -283,6 +284,178 @@ pub struct Alignment {
     pub y: Align,
 }
 
+/// Visual fill surface of a box, slot, zone or legend card ([Surface v2 RFC]).
+///
+/// [Surface v2 RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-29-surface-v2-and-composable-primitives.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Surface {
+    /// Crisp elevated box fill (default for leaf cards).
+    Card,
+    /// Deeper chromatic tint (highlighted slots, emphasized cards).
+    Tint,
+    /// High-contrast solid chromatic fill with light ink.
+    Solid,
+    /// Ultra-low-chroma background wash (subsystems and soft `[zone.*]` backdrops).
+    Wash,
+    /// Transparent and borderless (borderless layout subgrids).
+    None,
+}
+
+/// Container heading presentation mode ([Surface v2 RFC]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum HeadingMode {
+    /// Quiet tracked uppercase inset heading (default).
+    #[default]
+    Inset,
+    /// Prominent mixed-case semibold subsystem banner header.
+    Banner,
+    /// Compact framed corner badge.
+    Badge,
+}
+
+/// Special content kind of a box ([Surface v2 RFC]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum BoxContentKind {
+    /// Ordinary box, container, table or slots card.
+    #[default]
+    Normal,
+    /// Compact multiplicity ellipsis (`⋯` or `⋮`, auto-oriented along sibling axis).
+    Ellipsis,
+}
+
+/// Connector geometry routing style ([Editorial Kit v2.1 RFC]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum RouteStyle {
+    /// Strict orthogonal Manhattan route (default).
+    #[default]
+    Ortho,
+    /// Smooth cubic Bézier curve checked by `tympan-kernel::curve`.
+    Curve,
+    /// Straight angled connector checked by `tympan-kernel::curve`.
+    Direct,
+}
+
+/// How multiple edges sharing an endpoint merge ([Editorial Kit v2.1 RFC]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum JoinStyle {
+    /// Independent routes (default).
+    #[default]
+    Separate,
+    /// Shared orthogonal trunk stem.
+    Trunk,
+    /// Tangential quarter-circle whisker fan-in/fan-out sharing one stem and single head.
+    Whisker,
+}
+
+/// One row inside a unified `slots = '''...'''` card ([Surface v2 RFC], #88).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum SlotRow {
+    /// A content slot row with optional id (for `box.slot` ports), label, meta tag, and highlight.
+    Item {
+        /// Optional slot id (`[a-z][a-z0-9_-]*`) addressable by edges as `box.slot`.
+        id: Option<String>,
+        /// Primary text (supports inline `**bold**`, `*italic*`, `` `code` ``).
+        label: String,
+        /// Optional right-aligned secondary metadata / badge text.
+        meta: Option<String>,
+        /// Optional highlight colour role.
+        color: Option<Name>,
+        /// Optional highlight surface (`tint`, `solid`, `wash`).
+        surface: Option<Surface>,
+    },
+    /// Horizontal section divider (`---`).
+    Divider,
+    /// Omission row (`... N more`).
+    Ellipsis(String),
+}
+
+/// A parsed `slots = '''...'''` compartment card on a box.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct SlotsCard {
+    /// Source span of the `slots` string.
+    pub span: Span,
+    /// Ordered slot rows.
+    pub rows: Vec<Located<SlotRow>>,
+}
+
+impl SlotsCard {
+    /// Whether any slot item carries the given `id`.
+    #[must_use]
+    pub fn has_slot(&self, id: &str) -> bool {
+        self.rows.iter().any(|r| {
+            matches!(
+                &r.value,
+                SlotRow::Item { id: Some(name), .. } if name == id
+            )
+        })
+    }
+}
+
+/// Non-hierarchical backdrop zone (`[zone.<id>]`, Bluefish `Contain` / Bubble-Set overlay).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ZoneDecl {
+    /// Zone id (`zone.<id>`).
+    pub name: Located<Name>,
+    /// Box ids enclosed by this backdrop zone.
+    pub over: Vec<Located<Name>>,
+    /// Optional shape name (e.g. `"cloud-backdrop"`).
+    pub shape: Option<Located<Name>>,
+    /// Surface mode (`wash` by default).
+    pub surface: Option<Located<Surface>>,
+    /// Colour role.
+    pub color: Option<Located<Name>>,
+    /// Border style (`none` by default on zones).
+    pub border: Option<Located<Name>>,
+    /// Optional heading label.
+    pub label: Option<Located<String>>,
+    /// Optional heading note.
+    pub note: Option<Located<String>>,
+    /// Heading placement.
+    pub heading: Option<Located<Heading>>,
+    /// Heading mode (`banner` by default on zones).
+    pub heading_mode: Option<Located<HeadingMode>>,
+    /// Optional bottom footer summary inside the zone.
+    pub footer: Option<Located<String>>,
+    /// Optional first reveal frame.
+    pub reveal: Option<Located<u8>>,
+}
+
+/// Exterior box-anchored caption (`[callout.<id>]`, checked via `tympan_kernel::check_anchored_caption`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CalloutDecl {
+    /// Callout id (`callout.<id>`).
+    pub name: Located<Name>,
+    /// Anchor box id.
+    pub to: Located<Name>,
+    /// Side of the anchor box where the callout sits.
+    pub side: Located<Side>,
+    /// Caption label.
+    pub label: Located<String>,
+    /// Optional secondary note.
+    pub note: Option<Located<String>>,
+    /// Optional accent/text colour role.
+    pub color: Option<Located<Name>>,
+    /// Optional attachment gap in sub-units (defaults to kit clearance).
+    pub gap: Option<Located<i32>>,
+    /// Draw a quiet leader tick from the callout to its anchor.
+    pub leader: bool,
+    /// Optional first reveal frame.
+    pub reveal: Option<Located<u8>>,
+}
+
+/// Legend card presentation metadata (`[key]` table in Surface v2).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct KeyCard {
+    /// Optional legend card title (e.g. `"Ownership boundary"`).
+    pub title: Option<Located<String>>,
+    /// Surface mode (`card` when placed in `areas`, `none` for bottom strip).
+    pub surface: Option<Located<Surface>>,
+    /// Optional explicit column count (`1` for vertical card, `2+` for compact grid).
+    pub columns: Option<Located<usize>>,
+    /// True when `key` is explicitly placed inside the figure's `areas`.
+    pub in_grid: bool,
+}
+
 /// Visual emphasis of a box ([the look RFC]).
 ///
 /// [the look RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-look.md
@@ -330,6 +503,22 @@ pub struct BoxDecl {
     pub border: Option<Located<Name>>,
     /// Visual emphasis (`primary` or `quiet`), valid on any shape.
     pub role: Option<Located<BoxRole>>,
+    /// Orthogonal visual surface (`card`, `tint`, `solid`, `wash`, `none`).
+    pub surface: Option<Located<Surface>>,
+    /// Optional directional chromatic accent bar (`n`, `e`, `s`, `w`).
+    pub accent: Option<Located<Side>>,
+    /// Container heading mode (`inset`, `banner`, `badge`).
+    pub heading_mode: Option<Located<HeadingMode>>,
+    /// Optional bottom footer text inside a container.
+    pub footer: Option<Located<String>>,
+    /// Stacked card multiplicity echoes (`2..=4`).
+    pub copies: Option<Located<u8>>,
+    /// Special content kind (`normal` or `ellipsis`).
+    pub kind: BoxContentKind,
+    /// Unified compartment/slot card (`slots = '''...'''`).
+    pub slots: Option<SlotsCard>,
+    /// Optional custom parametric shape name from a kit or imported pack.
+    pub custom_shape: Option<Located<Name>>,
     /// A kit text role for the label.
     pub text: Option<Located<Name>>,
     /// Present exactly when the box has `areas`.
@@ -356,6 +545,8 @@ pub struct BoxDecl {
     pub wrap: Option<Located<bool>>,
     /// True when this box holds an embedded `[chart.<id>]` rather than `[box.<id>]`.
     pub is_chart: bool,
+    /// True when this synthetic box marks the `key` legend card placed in `areas`.
+    pub is_key: bool,
 }
 
 impl BoxDecl {
@@ -372,6 +563,14 @@ impl BoxDecl {
             by_shape: false,
             border: None,
             role: None,
+            surface: None,
+            accent: None,
+            heading_mode: None,
+            footer: None,
+            copies: None,
+            kind: BoxContentKind::Normal,
+            slots: None,
+            custom_shape: None,
             text: None,
             container: None,
             table: None,
@@ -385,7 +584,19 @@ impl BoxDecl {
             reveal: None,
             wrap: None,
             is_chart: false,
+            is_key: false,
         }
+    }
+
+    /// Whether this box is an invisible borderless layout subgrid (`surface = "none"` on a
+    /// container).
+    #[must_use]
+    pub fn is_borderless_group(&self) -> bool {
+        self.container.is_some()
+            && self
+                .surface
+                .as_ref()
+                .is_some_and(|s| s.value == Surface::None)
     }
 
     /// Whether it says `shape = "text"`: words without a box.
@@ -543,6 +754,12 @@ pub struct EdgeDecl {
     pub reveal: Option<Located<u8>>,
     /// Whether this edge's labels wrap automatically; overrides `[figure].wrap`.
     pub wrap: Option<Located<bool>>,
+    /// Connector geometry style (`ortho`, `curve`, `direct`).
+    pub route: Option<Located<RouteStyle>>,
+    /// Multi-edge join style (`separate`, `trunk`, `whisker`).
+    pub join: Option<Located<JoinStyle>>,
+    /// True for quiet structural ties (`--` in `edges = '''...'''`).
+    pub quiet: bool,
 }
 
 impl EdgeDecl {
@@ -574,6 +791,9 @@ impl EdgeDecl {
             label_offset: None,
             reveal: None,
             wrap: None,
+            route: None,
+            join: None,
+            quiet: false,
         }
     }
 
@@ -783,6 +1003,10 @@ pub struct KeyDecl {
     pub border: Option<Located<Name>>,
     /// A box shape (any [`BoxShape`] except [`BoxShape::Text`]).
     pub shape: Option<Located<BoxShape>>,
+    /// Optional box emphasis role matched by this key swatch (`primary` / `quiet`).
+    pub role: Option<Located<BoxRole>>,
+    /// Optional visual surface matched by this key swatch (`card` / `tint` / `solid` / `wash`).
+    pub surface: Option<Located<Surface>>,
 }
 
 /// Everything a figure file says, before [`Figure::new`] has checked it ([source and kit RFC,
@@ -797,6 +1021,8 @@ pub struct FigureParts {
     pub lines: LineIndex,
     /// Drawn at the top and given to the SVG.
     pub title: Option<Located<String>>,
+    /// Quiet narrative thesis line drawn directly beneath `title`.
+    pub subtitle: Option<Located<String>>,
     /// The description given to the SVG.
     pub alt: Option<Located<String>>,
     /// The kit, by name or directory; the built-in one when absent.
@@ -811,8 +1037,14 @@ pub struct FigureParts {
     pub boxes: Vec<BoxDecl>,
     /// Every edge, in source order.
     pub edges: Vec<EdgeDecl>,
+    /// Non-hierarchical backdrop zones (`[zone.<id>]`), in source order.
+    pub zones: Vec<ZoneDecl>,
+    /// Exterior box-anchored captions (`[callout.<id>]`), in source order.
+    pub callouts: Vec<CalloutDecl>,
     /// The figure key entries, in source order.
     pub key: Vec<KeyDecl>,
+    /// Legend card presentation metadata (`[key]`).
+    pub key_card: KeyCard,
     /// The declared exceptions of geometry findings, in source order.
     pub allows: Vec<AllowDecl>,
     /// The declared exceptions of warnings, in source order.
@@ -827,6 +1059,12 @@ pub struct FigureParts {
     pub colors: Vec<StatedColor>,
     /// Whether labels wrap automatically at the kit's `wrap_width`; absent, `true`.
     pub wrap: Option<Located<bool>>,
+    /// Hermetic imported pack specs (`[figure].imports`).
+    pub imports: Vec<ImportSpec>,
+    /// Resolved custom parametric shapes from kits or imported packs.
+    pub shapes: BTreeMap<Name, ShapeTemplate>,
+    /// Transitive SHA-256 digest of all imported packs (empty when no packs were imported).
+    pub imports_digest: String,
 }
 
 /// One entry of `[colors]`: a name and the colour it stands for, as written ([kit format,
@@ -1016,8 +1254,13 @@ impl Figure {
                 .any(|(end, row)| {
                     let decl = index.get(&end.value).and_then(|&i| parts.boxes.get(i));
                     decl.is_some_and(|decl| {
-                        let table = decl.table.as_ref();
-                        table.and_then(|t| t.row(&row.value)).is_none()
+                        let in_table = decl
+                            .table
+                            .as_ref()
+                            .and_then(|t| t.row(&row.value))
+                            .is_some();
+                        let in_slots = decl.slots.as_ref().is_some_and(|s| s.has_slot(&row.value));
+                        !in_table && !in_slots
                     })
                 });
             if missing {

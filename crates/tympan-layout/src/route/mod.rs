@@ -38,6 +38,7 @@
 mod assign;
 mod choose;
 mod coords;
+mod curve;
 mod loops;
 mod paint;
 mod plans;

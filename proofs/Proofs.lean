@@ -27,3 +27,6 @@ import Proofs.Tracks
 import Proofs.Std
 import Proofs.Stroke
 import Proofs.StrokeGeom
+import Proofs.CurveGeom
+import Proofs.Curve
+import Proofs.Shape

@@ -322,6 +322,12 @@ impl Writer<'_> {
                     }
                 }
             }
+            OpKind::Curve {
+                pieces,
+                width,
+                color,
+                dash,
+            } => self.curve(pieces, *width, *color, *dash),
             OpKind::Head {
                 kind,
                 tip,
@@ -471,6 +477,59 @@ impl Writer<'_> {
             "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"/>\n",
             hex(color),
             decimal(width)
+        ));
+    }
+
+    fn curve(
+        &mut self,
+        pieces: &[tympan_kernel::CurvePiece],
+        width: i32,
+        color: Rgb8,
+        dash: Option<tympan_model::drawing::Dash>,
+    ) {
+        let mut d = String::new();
+        for (i, piece) in pieces.iter().enumerate() {
+            if i == 0 {
+                d.push('M');
+                d.push_str(&pair(piece.p0));
+            }
+            match piece.kind {
+                tympan_kernel::CurveKind::Line => {
+                    d.push('L');
+                    d.push_str(&pair(piece.p3));
+                }
+                tympan_kernel::CurveKind::Quad { ctrl } => {
+                    d.push('Q');
+                    d.push_str(&pair(ctrl));
+                    d.push(' ');
+                    d.push_str(&pair(piece.p3));
+                }
+                tympan_kernel::CurveKind::Cubic { c1, c2 } => {
+                    d.push('C');
+                    d.push_str(&pair(c1));
+                    d.push(' ');
+                    d.push_str(&pair(c2));
+                    d.push(' ');
+                    d.push_str(&pair(piece.p3));
+                }
+            }
+        }
+        if d.is_empty() {
+            return;
+        }
+        let dash_attr = match dash {
+            Some(dd) => format!(
+                " stroke-dasharray=\"{} {}\"",
+                decimal(dd.on),
+                decimal(dd.off)
+            ),
+            None => String::new(),
+        };
+        self.body.push_str(&format!(
+            "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\" \
+             stroke-linecap=\"round\" stroke-linejoin=\"round\"{dash_attr}/>\n",
+            hex(color),
+            decimal(width),
         ));
     }
 

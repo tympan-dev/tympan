@@ -86,6 +86,7 @@ pub(crate) fn over(ops: &[Op], crossed: usize) -> Vec<(usize, usize)> {
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }
             | OpKind::Outline { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => {}
         }
     }
@@ -159,6 +160,7 @@ pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize, crossed: us
         | OpKind::Area { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Rule { .. }
+        | OpKind::Curve { .. }
         | OpKind::Symbol { .. } => false,
     })
 }

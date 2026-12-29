@@ -12,7 +12,7 @@ where there is one. A figure takes one of these forms:
 
 | A figure of | Top-level tables |
 |---|---|
-| boxes (with or without charts) | `[figure]`, `[box.<id>]`, `[chart.<id>]`, `[[edge]]`, `[[key]]`, `[[allow]]`, `[colors]` |
+| boxes (with or without charts) | `[figure]`, `[box.<id>]`, `[chart.<id>]`, `[[edge]]`, `edges`, `[zone.<id>]`, `[callout.<id>]`, `[preset.<id>]`, `[component.<id>]`, `[shape.<id>]`, `[[key]]` / `[key]`, `[[allow]]`, `[colors]` |
 | one standalone chart | `[figure]`, `[chart.<id>]`, `[[allow]]`, `[colors]` |
 | one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
 | one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[[allow]]`, `[colors]` |
@@ -69,9 +69,12 @@ is never written at a `color` (S005). A label breaks at `\n`; where the kit stat
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `title` | string | none | Drawn above the figure |
+| `subtitle` | string | none | Quiet subtitle drawn beneath the figure title |
 | `alt` | string | the title | What the picture says, for readers who cannot see it |
 | `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
+| `imports` | array of strings or tables | none | Hermetic shape, preset, and component packs (e.g. `["editorial"]`) |
+| `edges` | string | none | Compact multi-line edge block (`from -> to: "label" [attrs]`) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 | `wrap` | true or false | true | Automatically wrap long single-line labels at the kit's `wrap_width` |
 | `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
@@ -140,13 +143,23 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 |---|---|---|---|
 | `label` | string | the id in words; with `table`, the id as written | The text of the box |
 | `table` | rows, below | none | The box is a table: a head and its rows |
+| `slots` | string | none | Unified compartment card rows (`id: "label" [meta = ..., color = ..., surface = ...]`, `---`, `... N more`) with row-level ports |
 | `note` | string | none | A quieter line under it |
+| `footer` | string | none | Quiet footer band along the bottom of a box or slots card |
 | `color` | colour name | none: slate | The box's colour; edges into it take it |
 | `symbol` | name of a kit symbol | none | Drawn beside the label: `store`, `queue`, `service`, `document`, `screen` |
-| `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"`, `"text"` | `"rectangle"` | The outline, or `"text"`: only the words; not with `style` or on a container |
+| `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"`, `"text"`, or a pack shape name | `"rectangle"` | The outline, or `"text"`: only the words; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
-| `border` | name of a kit border: `"dashed"`, `"dotted"`, `"thick"` | the style's own | Its border; see below |
+| `border` | name of a kit border: `"dashed"`, `"dotted"`, `"thick"`, `"none"` | the style's own | Its border; see below |
 | `role` | `"primary"` or `"quiet"` | none | Visual emphasis, valid on any `shape`: `"primary"` steps up to a heavier border and deeper fill; `"quiet"` recedes with a fainter border and muted text |
+| `surface` | `"card"`, `"tint"`, `"solid"`, `"wash"`, `"none"` | `"card"` | Orthogonal surface fill treatment |
+| `accent` | `"n"`, `"e"`, `"s"`, `"w"` | none | Directional 4-unit accent bar painted inside one side of the box |
+| `copies` | integer `1` to `3` | `1` | Stepped stacked copies drawn behind the primary box |
+| `kind` | `"ellipsis"` | none | Special content kind (e.g. an ellipsis separator between repeated stages) |
+| `use` | preset name or array of preset names | none | Apply reusable styles from `[preset.*]` or an imported pack |
+| `component` | component name | none | Instantiate a reusable template from `[component.*]` or an imported pack |
+| `params` | table | none | Parameter bindings passed to `component` |
+| `heading_mode` | `"inset"`, `"banner"`, `"badge"` | `"inset"` | Heading style for containers and slots cards |
 | `text` | name of a kit text role | `box` | The type of its label |
 | `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
@@ -266,6 +279,8 @@ from 0, is in a finding's `path` (for a list of ends, `edge[n].to[i]` or `edge[n
 | `label_offset` | `[x, y]` | `[0, 0]` | Moves the label alone |
 | `reveal` | whole number 1 to 64 | the later of its ends' | The first [frame](#frames) it is in |
 | `wrap` | true or false | `[figure].wrap` | Automatically wrap this edge's `label`, `from_label` and `to_label`; overrides `[figure].wrap` |
+| `route` | `"ortho"`, `"curve"`, `"direct"` | `"ortho"` | Routing geometry: orthogonal legs, certified smooth cubic Bézier, or straight angled direct line |
+| `join` | `"trunk"`, `"whisker"` | none | Shared fan-in/fan-out join style (`whisker` uses tangential quarter-circle tributary curves) |
 
 `label_at` and `label_offset` need a `label`. A head is `none`, `triangle`, `open`,
 `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`,
@@ -306,6 +321,18 @@ offering removing the `[[key]]` table as a tried fix.
 | `style` | `"solid"`, `"dashed"`, `"dotted"`, `"thick"`, or a kit edge style | none | Draws a line sample matching edges of this style |
 | `border` | name of a kit border (`"dashed"`, `"dotted"`, `"thick"`) | none | Draws a box swatch matching boxes with this border |
 | `shape` | any box shape except `"text"` | none | Draws a box swatch matching boxes of this shape |
+| `role` | `"primary"` or `"quiet"` | none | Draws a box swatch matching boxes with this role |
+| `surface` | `"card"`, `"tint"`, `"solid"`, `"wash"`, `"none"` | none | Draws a box swatch matching boxes with this surface |
+
+A grid-placed legend card may also be written as `[key]` with `title`, `surface`, `columns` (`1` to `4`), and `entries` / `entry` (`[[key.entry]]`).
+
+## `[zone.<id>]` and `[callout.<id>]`
+
+Non-hierarchical z-layer `-1` backdrops (`[zone.<id>]`) wrap named boxes without altering grid ownership. Keys: `over` (required array of box ids), `shape`, `surface`, `color`, `border`, `label`, `note`, `heading`, `heading_mode`, `footer`, `reveal`, `use`.
+
+Box-anchored exterior captions (`[callout.<id>]`) sit beside a box and are checked by the kernel against detaching or encroaching on foreign boxes. Keys: `to` (required box id), `side` (`"n"`, `"e"`, `"s"`, `"w"`), `label` (required), `note`, `color`, `gap`, `leader` (boolean), `reveal`.
+
+Top-level `[preset.<id>]`, `[component.<id>]`, and `[shape.<id>]` declare local reusable presets, parameterized components, and kernel-audited parametric shapes (also loadable via `[figure].imports`).
 
 ## `[[allow]]`
 

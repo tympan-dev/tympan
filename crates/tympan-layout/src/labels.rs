@@ -138,8 +138,8 @@ impl Leg {
 pub(crate) struct Wanted<'a> {
     pub text: &'a Text,
     pub color: Rgb8,
-    /// The kernel edge, and the figure's edge number.
-    pub edge: usize,
+    /// The kernel edge (None for certified curved/direct edges), and the figure's edge number.
+    pub edge: Option<usize>,
     pub number: usize,
     /// The corners of the route, ends on the borders.
     pub points: &'a [(i64, i64)],
@@ -280,7 +280,7 @@ fn forbidden(
     avoid((along.0, along.0), 0);
     avoid((along.1, along.1), 0);
     for (i, item) in out.items.iter().enumerate() {
-        let own = item.edge == Some(wanted.edge);
+        let own = wanted.edge.is_some() && item.edge == wanted.edge;
         // How far to keep away across the leg, and along it.
         let (seen, pad, clear) = match item.role {
             Role::Box => (item.rect, wanted.gap, wanted.gap),
@@ -414,6 +414,11 @@ fn end_spot(
     let mut all: Vec<(usize, Leg)> = legs(wanted.points).into_iter().enumerate().collect();
     if to {
         all.reverse();
+        // On a 4-leg corner self-loop's outer arc, prefer the vertical outer leg (leg 2) over
+        // the short horizontal return stub (leg 3) so all three labels group along the outer arc.
+        if wanted.outer_sides.is_some() && all.len() == 4 {
+            all.swap(0, 1);
+        }
     }
     // Where on a leg the label starts when it is as near the end as it may be.
     let near = |leg: Leg| {
@@ -451,7 +456,7 @@ fn end_spot(
                 let will_do = |start| {
                     !apart || {
                         let ink = drawn(wanted, at(start)).ink;
-                        !crate::near::near(ink, Some(wanted.edge), &out.items).taken()
+                        !crate::near::near(ink, wanted.edge, &out.items).taken()
                     }
                 };
                 if let Some(start) = nearest_start(start, low, high, &blocked, will_do) {
@@ -641,7 +646,7 @@ pub(crate) fn fits_outer_arc(
                 rect: slot,
                 slot,
                 parent: None,
-                edge: Some(wanted.edge),
+                edge: wanted.edge,
             });
             true
         });
@@ -688,7 +693,7 @@ pub(crate) fn together(
                     rect: slot,
                     slot,
                     parent: None,
-                    edge: Some(wanted.edge),
+                    edge: wanted.edge,
                 });
                 true
             });
@@ -828,7 +833,7 @@ pub(crate) fn place(
             rect: ink,
             slot,
             parent,
-            edge: Some(wanted.edge),
+            edge: wanted.edge,
         },
         wanted.end.map_or(ItemRef::EdgeLabel(wanted.number), |to| {
             ItemRef::EndLabel(wanted.number, to)
@@ -837,6 +842,52 @@ pub(crate) fn place(
     for (line, x, y) in placed {
         if !line.is_blank() {
             out.ops.push(draw::glyphs(index, line, x, y, wanted.color));
+        }
+    }
+}
+
+/// Places an edge label directly at top-left `(x, y)` (used for certified curved/direct edges
+/// where the label stands clear of the actual curve midpoint rather than an orthogonal leg).
+pub(crate) fn place_at(out: &mut Out, text: &Text, x: i64, y: i64, number: usize, color: Rgb8) {
+    let slot = rect(x, y, add(x, text.width), add(y, text.height()));
+    let base_y = i64::from(tympan_model::text::whole(crate::block::to_i32(add(
+        y, text.above,
+    ))));
+    let mut ink: Option<(i64, i64, i64, i64)> = None;
+    let mut placed = Vec::with_capacity(text.lines.len());
+    for (line, down, _) in &text.lines {
+        let lx = add(x, text.overhang.0);
+        let ly = add(base_y, *down);
+        let run = line.unfitted;
+        if run.x0 < run.x1 && run.y0 < run.y1 {
+            let (x0, y0) = (add(lx, i64::from(run.x0)), add(ly, i64::from(run.y0)));
+            let (x1, y1) = (add(lx, i64::from(run.x1)), add(ly, i64::from(run.y1)));
+            ink = Some(ink.map_or((x0, y0, x1, y1), |(a, b, c, d)| {
+                (a.min(x0), b.min(y0), c.max(x1), d.max(y1))
+            }));
+        }
+        placed.push((line, lx, ly));
+    }
+    let ink_rect = ink.map_or(slot, |(x0, y0, x1, y1)| rect(x0, y0, x1, y1));
+    let slot = rect(
+        i64::from(slot.x0.min(ink_rect.x0)),
+        i64::from(slot.y0.min(ink_rect.y0)),
+        i64::from(slot.x1.max(ink_rect.x1)),
+        i64::from(slot.y1.max(ink_rect.y1)),
+    );
+    let index = out.push(
+        Item {
+            role: Role::Label,
+            rect: ink_rect,
+            slot,
+            parent: None,
+            edge: None,
+        },
+        ItemRef::EdgeLabel(number),
+    );
+    for (line, lx, ly) in placed {
+        if !line.is_blank() {
+            out.ops.push(draw::glyphs(index, line, lx, ly, color));
         }
     }
 }

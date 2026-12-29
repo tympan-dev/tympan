@@ -20,6 +20,10 @@ use tympan_model::span::Span;
 const MIN_BOXES: usize = 4;
 
 /// Pure integer evaluation: returns `[nw_empty, ne_empty, sw_empty, se_empty]`.
+///
+/// Only evaluates 2D quadrants when boxes have genuine 2D spread (both a horizontally separated
+/// pair and a vertically separated pair), preventing 1-row pipelines with one tall card from
+/// triggering false positives (#424). A ±5% central band counts boxes straddling the midline.
 fn evaluate_quarters(rects: &[Rect]) -> [bool; 4] {
     if rects.len() < MIN_BOXES {
         return [false; 4];
@@ -37,24 +41,43 @@ fn evaluate_quarters(rects: &[Rect]) -> [bool; 4] {
     if bx1 <= bx0 || by1 <= by0 {
         return [false; 4];
     }
+    // Require genuine 2D intent: at least two boxes separated horizontally AND two vertically.
+    let mut two_cols = false;
+    let mut two_rows = false;
+    for a in rects {
+        for b in rects {
+            if a.x1 <= b.x0 {
+                two_cols = true;
+            }
+            if a.y1 <= b.y0 {
+                two_rows = true;
+            }
+        }
+    }
+    if !two_cols || !two_rows {
+        return [false; 4];
+    }
     let mx2 = i64::from(bx0).saturating_add(i64::from(bx1));
     let my2 = i64::from(by0).saturating_add(i64::from(by1));
+    // ±5% of total span in doubled coordinates is `span / 10`.
+    let tol_x = i64::from(bx1).saturating_sub(i64::from(bx0)) / 10;
+    let tol_y = i64::from(by1).saturating_sub(i64::from(by0)) / 10;
     let mut occupied = [false; 4];
     for r in rects {
         let rx0 = i64::from(r.x0).saturating_mul(2);
         let ry0 = i64::from(r.y0).saturating_mul(2);
         let rx1 = i64::from(r.x1).saturating_mul(2);
         let ry1 = i64::from(r.y1).saturating_mul(2);
-        if rx0 < mx2 && ry0 < my2 {
+        if rx0 < mx2.saturating_add(tol_x) && ry0 < my2.saturating_add(tol_y) {
             occupied[0] = true;
         }
-        if rx1 > mx2 && ry0 < my2 {
+        if rx1 > mx2.saturating_sub(tol_x) && ry0 < my2.saturating_add(tol_y) {
             occupied[1] = true;
         }
-        if rx0 < mx2 && ry1 > my2 {
+        if rx0 < mx2.saturating_add(tol_x) && ry1 > my2.saturating_sub(tol_y) {
             occupied[2] = true;
         }
-        if rx1 > mx2 && ry1 > my2 {
+        if rx1 > mx2.saturating_sub(tol_x) && ry1 > my2.saturating_sub(tol_y) {
             occupied[3] = true;
         }
     }
@@ -84,12 +107,18 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
         }
     }
 
-    let leaf_rects: Vec<Rect> = figure
+    let mut leaf_rects: Vec<Rect> = figure
         .boxes
         .iter()
         .filter(|decl| decl.container.is_none() && !decl.asks_words())
         .filter_map(|decl| box_rects.get(&decl.name.value).copied())
         .collect();
+    // Include placed legend entries in occupied visual mass (#424).
+    for (item, what) in placed.scene().items.iter().zip(placed.items().iter()) {
+        if matches!(what, ItemRef::Key(..)) {
+            leaf_rects.push(item.rect);
+        }
+    }
 
     let empty = evaluate_quarters(&leaf_rects);
     let count = empty.iter().filter(|&&e| e).count();
@@ -139,13 +168,20 @@ mod tests {
         if x1 <= x0 || y1 <= y0 {
             return [false; 4];
         }
+        let two_cols = rects.iter().any(|a| rects.iter().any(|b| a.x1 <= b.x0));
+        let two_rows = rects.iter().any(|a| rects.iter().any(|b| a.y1 <= b.y0));
+        if !two_cols || !two_rows {
+            return [false; 4];
+        }
         let mx = (x0 + x1) / 2;
         let my = (y0 + y1) / 2;
+        let tx = (x1 - x0) / 20;
+        let ty = (y1 - y0) / 20;
         let quads = [
-            (x0, y0, mx, my),
-            (mx, y0, x1, my),
-            (x0, my, mx, y1),
-            (mx, my, x1, y1),
+            (x0, y0, mx + tx, my + ty),
+            (mx - tx, y0, x1, my + ty),
+            (x0, my - ty, mx + tx, y1),
+            (mx - tx, my - ty, x1, y1),
         ];
         let mut out = [false; 4];
         for (i, &(qx0, qy0, qx1, qy1)) in quads.iter().enumerate() {
@@ -159,6 +195,37 @@ mod tests {
             out[i] = !hit;
         }
         out
+    }
+
+    #[test]
+    fn single_row_pipeline_with_tall_card_is_not_an_empty_quarter() {
+        let rects = vec![
+            Rect {
+                x0: 0,
+                y0: 0,
+                x1: 100,
+                y1: 36,
+            },
+            Rect {
+                x0: 130,
+                y0: 0,
+                x1: 230,
+                y1: 36,
+            },
+            Rect {
+                x0: 260,
+                y0: 0,
+                x1: 360,
+                y1: 36,
+            },
+            Rect {
+                x0: 390,
+                y0: 0,
+                x1: 520,
+                y1: 120,
+            },
+        ];
+        assert_eq!(evaluate_quarters(&rects), [false, false, false, false]);
     }
 
     #[test]

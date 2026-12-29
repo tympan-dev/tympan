@@ -532,13 +532,18 @@ fn a_colour_warning_is_judged_over_every_theme_of_the_kit() {
         let check = |text: &str| run("f.toml", text.as_bytes(), Some(&kit), &options).report;
         let warned = check(without_allow(&source));
         assert!(warned.ok(), "{theme}: {warned:?}");
-        assert_eq!(codes(&warned), ["W002"], "{theme}");
-        let message = &warned.diagnostics()[0].message;
+        assert_eq!(non_reading_codes(&warned), ["W002"], "{theme}");
+        let message = &warned
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "W002")
+            .unwrap()
+            .message;
         assert!(message.contains("in the dusk theme"), "{message}");
 
         let found = check(&source);
         assert!(
-            found.ok() && found.diagnostics().is_empty(),
+            found.ok() && non_reading_codes(&found).is_empty(),
             "{theme}: {found:?}"
         );
         assert_eq!(excused(&found), ["W002"], "{theme}");

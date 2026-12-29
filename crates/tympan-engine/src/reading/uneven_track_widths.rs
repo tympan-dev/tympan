@@ -87,7 +87,11 @@ fn check_grid(
         let Some(decl) = figure.box_named(&area.name) else {
             continue;
         };
-        if decl.container.is_some() || decl.asks_words() {
+        if decl.container.is_some()
+            || decl.asks_words()
+            || decl.is_key
+            || decl.kind == tympan_model::figure::BoxContentKind::Ellipsis
+        {
             continue;
         }
         let Some(&r) = box_rects.get(&area.name) else {

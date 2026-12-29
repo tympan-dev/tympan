@@ -12,20 +12,24 @@ use tympan_model::breaks;
 use tympan_model::cloud;
 use tympan_model::diag::{Code, Diagnostic, Measurements, Units};
 use tympan_model::figure::{
-    Align, Area, BoxDecl, BoxRole, Figure, Grid, Heading, KeyDecl, TrackSpec,
+    Align, Area, BoxContentKind, BoxDecl, BoxRole, CalloutDecl, Figure, Grid, Heading, KeyDecl,
+    Side, Surface, TrackSpec, ZoneDecl,
 };
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, KeyPart, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, FontId, Kit, Symbol, TextStyle};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
+use tympan_model::shape_pack;
 use tympan_model::span::Located;
 use tympan_model::text::{Measure, TextError};
 
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
+use crate::draw;
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
 use crate::search;
+use crate::slots::SetSlots;
 use crate::table::SetTable;
 use crate::{of_file, overrides};
 
@@ -101,7 +105,12 @@ pub(crate) struct MeasuredBox<'a> {
     pub symbol_gap: i64,
     /// The rows of a table, whose head is the caption.
     pub table: Option<SetTable>,
-    /// Pre-measured content rectangle `(width, height)` for an embedded chart box.
+    /// The rows of a unified `slots` compartment card (`#88`).
+    pub slots: Option<SetSlots>,
+    /// Optional quiet footer caption inside the bottom of a box/container (`#426`).
+    pub footer: Option<Caption>,
+    /// Pre-measured content rectangle `(width, height)` for an embedded chart box or grid-placed
+    /// `[key]` legend card.
     pub chart_content: Option<(i64, i64)>,
 }
 
@@ -118,7 +127,8 @@ impl MeasuredBox<'_> {
         }
     }
 
-    /// The symbol and caption side by side, a whole table, or an embedded chart's content rect.
+    /// The symbol and caption side by side, a whole table/slots card, or an embedded chart's
+    /// content rect.
     pub(crate) fn head(&self) -> (i64, i64) {
         if let Some(content) = self.chart_content {
             return content;
@@ -126,10 +136,27 @@ impl MeasuredBox<'_> {
         if let Some(table) = &self.table {
             return (table.width, table.height);
         }
-        (
-            add(add(self.symbol_width, self.symbol_gap), self.caption.width),
-            self.caption.height.max(self.symbol_height),
-        )
+        if let Some(slots) = &self.slots {
+            return (slots.width, slots.height);
+        }
+        let mut w = add(add(self.symbol_width, self.symbol_gap), self.caption.width);
+        let mut h = self.caption.height.max(self.symbol_height);
+        if self.decl.container.is_none()
+            && let Some(foot) = &self.footer
+            && !foot.is_empty()
+        {
+            w = w.max(foot.width);
+            h = add(add(h, 6 * i64::from(SUBUNITS_PER_UNIT)), foot.height);
+        }
+        (w, h)
+    }
+
+    /// Bottom footer band height reserved inside a container (`0` when no footer).
+    pub(crate) fn footer_band(&self) -> i64 {
+        match &self.footer {
+            Some(f) if !f.is_empty() => add(up_whole(f.height), 8 * i64::from(SUBUNITS_PER_UNIT)),
+            _ => 0,
+        }
     }
 
     /// Whether a container's heading is at its bottom edge.
@@ -161,10 +188,29 @@ pub(crate) struct MeasuredKey {
     pub caption: Caption,
 }
 
+/// One `[zone.<id>]` backdrop with its colours and captions resolved (`#426`).
+pub(crate) struct MeasuredZone<'a> {
+    pub decl: &'a ZoneDecl,
+    pub color: ColorRole,
+    pub filled: bool,
+    pub border: Option<tympan_model::kit::BorderStyle>,
+    pub label: Option<Caption>,
+    pub footer: Option<Caption>,
+}
+
+/// One `[callout.<id>]` anchored caption with its text shaped (`#426`).
+pub(crate) struct MeasuredCallout<'a> {
+    pub decl: &'a CalloutDecl,
+    pub color: ColorRole,
+    pub caption: Caption,
+}
+
 pub(crate) struct Measured<'a> {
     pub figure: &'a Figure,
     pub kit: &'a Kit,
     pub title: Option<Caption>,
+    /// Optional quiet subtitle set beneath `title` (`#425`).
+    pub subtitle: Option<Caption>,
     /// How far the title is raised into the top margin, so that the margin ends at the top of
     /// its capitals rather than of its line.
     pub title_lift: i64,
@@ -175,6 +221,12 @@ pub(crate) struct Measured<'a> {
     pub ends: BTreeMap<(usize, bool), Text>,
     /// The figure key entries, in source order.
     pub key: Vec<MeasuredKey>,
+    /// Optional title for a framed `[key]` card (`#426`).
+    pub key_card_title: Option<Caption>,
+    /// Resolved `[zone.<id>]` non-hierarchical backdrops (`#426`).
+    pub zones: Vec<MeasuredZone<'a>>,
+    /// Resolved `[callout.<id>]` anchored captions (`#426`).
+    pub callouts: Vec<MeasuredCallout<'a>>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
     /// What the path searches of this figure have found, over every arrangement tried.
@@ -288,21 +340,84 @@ impl<'a> Measured<'a> {
             .ok()
         });
 
-        let mut boxes = BTreeMap::new();
-        for decl in &figure.boxes {
-            if let Some(measured) =
-                measured_box(figure, kit, decl, measure, charts, &mut wraps, &mut found)
-            {
-                boxes.insert(&decl.name.value, measured);
-            }
-        }
+        let subtitle = figure.subtitle.as_ref().and_then(|sub_t| {
+            let limit = figure
+                .wraps()
+                .then_some(kit.text.title.wrap_width)
+                .flatten();
+            let text = wrapped(
+                &sub_t.value,
+                figure.math,
+                limit,
+                &kit.text.note,
+                measure,
+                &mut wraps,
+            );
+            Caption::shape(
+                Some((text.as_ref(), &kit.text.note)),
+                None,
+                Flush::Left,
+                measure,
+            )
+            .map_err(|(_, error)| {
+                found.push(text_fault(figure, &ItemRef::Figure, sub_t, error));
+            })
+            .ok()
+        });
 
-        let (labels, ends) = edge_labels(figure, kit, measure, &mut wraps, &mut found);
         let key: Vec<MeasuredKey> = figure
             .key
             .iter()
             .enumerate()
             .filter_map(|(n, decl)| measured_key(figure, kit, n, decl, measure, &mut found))
+            .collect();
+        let key_card_title = figure.key_card.title.as_ref().and_then(|t| {
+            Caption::shape(
+                Some((t.value.as_str(), &kit.text.group)),
+                None,
+                Flush::Left,
+                measure,
+            )
+            .map_err(|(_, error)| {
+                found.push(text_fault(figure, &ItemRef::Figure, t, error));
+            })
+            .ok()
+        });
+        let key_card_dims = figure.key_card.in_grid.then(|| {
+            key_card_content_size(
+                &key,
+                key_card_title.as_ref(),
+                figure.key_card.columns.as_ref().map_or(1, |c| c.value),
+            )
+        });
+
+        let mut boxes = BTreeMap::new();
+        for decl in &figure.boxes {
+            if let Some(measured) = measured_box(
+                figure,
+                kit,
+                decl,
+                measure,
+                charts,
+                key_card_dims,
+                &mut wraps,
+                &mut found,
+            ) {
+                boxes.insert(&decl.name.value, measured);
+            }
+        }
+
+        let (labels, ends) = edge_labels(figure, kit, measure, &mut wraps, &mut found);
+
+        let zones: Vec<MeasuredZone<'a>> = figure
+            .zones
+            .iter()
+            .filter_map(|z| measured_zone(figure, kit, z, measure, &mut found))
+            .collect();
+        let callouts: Vec<MeasuredCallout<'a>> = figure
+            .callouts
+            .iter()
+            .filter_map(|c| measured_callout(figure, kit, c, measure, &mut found))
             .collect();
 
         let title_lift = title.as_ref().map_or(0, above_capitals);
@@ -313,11 +428,15 @@ impl<'a> Measured<'a> {
                 figure,
                 kit,
                 title,
+                subtitle,
                 title_lift: floor_whole(title_lift).clamp(0, top),
                 boxes,
                 labels,
                 ends,
                 key,
+                key_card_title,
+                zones,
+                callouts,
                 grids,
                 paths: search::Memo::default(),
             })
@@ -326,13 +445,16 @@ impl<'a> Measured<'a> {
         }
     }
 
-    /// How far below the top of a box the middle of one of its rows is.
+    /// How far below the top of a box the middle of one of its rows is (tables or `slots` cards).
     pub(crate) fn row_of(&self, name: &Name, row: &str) -> Option<i64> {
-        self.boxes
-            .get(name)?
-            .table
-            .as_ref()?
-            .middle_of(self.kit, row)
+        let b = self.boxes.get(name)?;
+        if let Some(table) = &b.table {
+            return table.middle_of(self.kit, row);
+        }
+        if let Some(slots) = &b.slots {
+            return slots.middle_of(row);
+        }
+        None
     }
 
     /// Places every box. Without `nudged`, offsets are left out: what the gaps and boxes
@@ -380,7 +502,7 @@ impl<'a> Measured<'a> {
                     && b.decl.container.is_none()
                 {
                     let (width, height) = b.head();
-                    if b.table.is_some() {
+                    if b.table.is_some() || b.slots.is_some() {
                         let natural = Size { width, height };
                         sizes.insert(&area.name, self.tabled(b, demand, natural, &mut found));
                         continue;
@@ -388,7 +510,11 @@ impl<'a> Measured<'a> {
                     // The least box whose outline holds the words and what is kept clear.
                     let content = content(b);
                     let least = b.style.shape.size(content);
-                    let width = if b.decl.width.is_none() && !b.decl.is_chart {
+                    let width = if b.decl.width.is_none()
+                        && !b.decl.is_chart
+                        && !b.decl.is_key
+                        && b.decl.kind != BoxContentKind::Ellipsis
+                    {
                         scaled_width(least.0, &b.style.widths)
                     } else {
                         least.0
@@ -414,10 +540,15 @@ impl<'a> Measured<'a> {
                 let inset = done.inset;
                 let (head_width, head_height) = b.head();
                 let band = self.band(b, head_height);
+                let foot_band = b.footer_band();
+                let foot_w = b.footer.as_ref().map_or(0, |f| f.width);
                 let inner = add(done.width, done.lanes.across());
                 let natural = Size {
-                    width: add(inner.max(head_width), inset.across()),
-                    height: add(add(band, done.height), add(done.lanes.down(), inset.down())),
+                    width: add(inner.max(head_width).max(foot_w), inset.across()),
+                    height: add(
+                        add(add(band, foot_band), done.height),
+                        add(done.lanes.down(), inset.down()),
+                    ),
                 };
                 sizes.insert(name, asked(demand, b.decl, natural));
                 self.padded(b, natural, &mut found);
@@ -1032,18 +1163,32 @@ impl<'a> Measured<'a> {
             .as_ref()
             .filter(|t| !t.is_empty())
             .map_or((0, 0), |t| (t.width, up_whole(t.height)));
-        let title_band = if title_height == 0 {
+        let (sub_width, sub_height) = self
+            .subtitle
+            .as_ref()
+            .filter(|t| !t.is_empty())
+            .map_or((0, 0), |t| (t.width, up_whole(t.height)));
+        let header_width = title_width.max(sub_width);
+        let header_height = if title_height > 0 && sub_height > 0 {
+            add(
+                add(title_height, 4 * i64::from(SUBUNITS_PER_UNIT)),
+                sub_height,
+            )
+        } else {
+            add(title_height, sub_height)
+        };
+        let title_band = if header_height == 0 {
             0
         } else {
             add(
-                sub(title_height, self.title_lift),
+                sub(header_height, self.title_lift),
                 up_whole(i64::from(spacing.title_gap).max(0)),
             )
         };
         let (pad, lanes) = (root.inset, root.lanes);
         let across = add(add(root.width, lanes.across()), pad.across());
         let down = add(add(root.height, lanes.down()), pad.down());
-        let width = up_whole(add(across.max(title_width), margin.across()));
+        let width = up_whole(add(across.max(header_width), margin.across()));
         let height = add(add(title_band, down), margin.down());
         if over(width, height) {
             return Err(refuse());
@@ -1059,10 +1204,10 @@ impl<'a> Measured<'a> {
             canvas: rect(0, 0, width, height),
             boxes: BTreeMap::new(),
             grids: BTreeMap::new(),
-            title: if title_height == 0 {
+            title: if header_height == 0 {
                 0
             } else {
-                add(margin.top, sub(title_height, self.title_lift))
+                add(margin.top, sub(header_height, self.title_lift))
             },
         };
         // The top left corner of each grid.
@@ -1389,15 +1534,54 @@ fn constrained(decl: &BoxDecl, natural: Size) -> Size {
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "box measurement inputs")]
 fn measured_box<'a>(
     figure: &Figure,
     kit: &'a Kit,
     decl: &'a BoxDecl,
     measure: &dyn Measure,
     charts: &BTreeMap<Name, (i32, i32)>,
+    key_card_dims: Option<(i64, i64)>,
     wraps: &mut WrapCache,
     found: &mut Vec<Diagnostic>,
 ) -> Option<MeasuredBox<'a>> {
+    if decl.is_key {
+        let caption = Caption::shape(None, None, Flush::Left, measure).ok()?;
+        let mut style = kit.plain.clone();
+        style.widths = Vec::new();
+        style.padding = Insets {
+            top: 10 * SUBUNITS_PER_UNIT,
+            right: 12 * SUBUNITS_PER_UNIT,
+            bottom: 10 * SUBUNITS_PER_UNIT,
+            left: 12 * SUBUNITS_PER_UNIT,
+        };
+        if figure
+            .key_card
+            .surface
+            .as_ref()
+            .is_some_and(|s| s.value == Surface::None)
+        {
+            style.stroke = 0;
+        }
+        return Some(MeasuredBox {
+            decl,
+            style,
+            color: kit.panel_depths[0],
+            coloured: false,
+            caption,
+            symbol: None,
+            symbol_width: 0,
+            symbol_height: 0,
+            symbol_gap: 0,
+            table: None,
+            slots: None,
+            footer: None,
+            chart_content: key_card_dims.or(Some((
+                80 * i64::from(SUBUNITS_PER_UNIT),
+                32 * i64::from(SUBUNITS_PER_UNIT),
+            ))),
+        });
+    }
     if decl.is_chart {
         let border_line = kit
             .colors
@@ -1429,6 +1613,8 @@ fn measured_box<'a>(
             symbol_height: 0,
             symbol_gap: 0,
             table: None,
+            slots: None,
+            footer: None,
             chart_content,
         });
     }
@@ -1546,7 +1732,9 @@ fn measured_box<'a>(
         return None;
     }
     let mut style = border.map_or_else(|| style.clone(), |border| border.on(style));
-    if decl.border.is_none()
+    // Compose `role = "primary"` stroke weight with patterned borders (`dashed`/`dotted`) that do
+    // not explicitly override stroke thickness (#424).
+    if border.is_none_or(|b| b.stroke.is_none())
         && style.shape != BoxShape::Text
         && let Some(role) = decl.role.as_ref().map(|r| r.value)
     {
@@ -1557,6 +1745,53 @@ fn measured_box<'a>(
         if let Some(stroke) = rs.stroke {
             style.stroke = stroke;
         }
+    }
+    // Borderless subgrid (`surface = "none"` without explicit border) and `kind = "ellipsis"` (#426).
+    if decl.is_borderless_group() {
+        style.stroke = 0;
+        if decl.label.value.trim().is_empty() && decl.note.is_none() {
+            style.padding = Insets::default();
+        }
+    } else if decl.kind == BoxContentKind::Ellipsis {
+        style.stroke = 0;
+        style.shape = BoxShape::Text;
+        style.padding = Insets {
+            top: 4 * SUBUNITS_PER_UNIT,
+            right: 6 * SUBUNITS_PER_UNIT,
+            bottom: 4 * SUBUNITS_PER_UNIT,
+            left: 6 * SUBUNITS_PER_UNIT,
+        };
+    }
+    // Custom parametric shape padding from imported pack (#427, #233).
+    if let Some(sh_name) = &decl.custom_shape
+        && let Some(tmpl) = figure.shapes.get(&sh_name.value)
+    {
+        let pad = shape_pack::base_padding(tmpl);
+        style.padding = Insets {
+            top: style.padding.top.max(pad.top),
+            right: style.padding.right.max(pad.right),
+            bottom: style.padding.bottom.max(pad.bottom),
+            left: style.padding.left.max(pad.left),
+        };
+    }
+    // Directional accent stripe reserves 6u on its side so text stays cleanly clear (#426).
+    if let Some(side) = decl.accent.as_ref().map(|a| a.value) {
+        let extra = 6 * SUBUNITS_PER_UNIT;
+        match side {
+            Side::W => style.padding.left = style.padding.left.saturating_add(extra),
+            Side::E => style.padding.right = style.padding.right.saturating_add(extra),
+            Side::N => style.padding.top = style.padding.top.saturating_add(extra),
+            Side::S => style.padding.bottom = style.padding.bottom.saturating_add(extra),
+        }
+    }
+    // Multi-copy stepped stack (`copies = 2..4`) reserves room inside bottom-right so all echo
+    // frames remain strictly inside `frame.rect` (#426).
+    if let Some(c) = decl.copies.as_ref().map(|c| c.value)
+        && c >= 2
+    {
+        let step = i32::from(c.saturating_sub(1)).saturating_mul(4 * SUBUNITS_PER_UNIT);
+        style.padding.right = style.padding.right.saturating_add(step);
+        style.padding.bottom = style.padding.bottom.saturating_add(step);
     }
 
     let flush = match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
@@ -1662,11 +1897,51 @@ fn measured_box<'a>(
         }
     };
 
+    let footer = match &decl.footer {
+        Some(f) if !f.value.trim().is_empty() => {
+            match Caption::shape(
+                Some((f.value.as_str(), &kit.text.note)),
+                None,
+                if container {
+                    Flush::Left
+                } else {
+                    Flush::Center
+                },
+                measure,
+            ) {
+                Ok(cap) => Some(cap),
+                Err((_, error)) => {
+                    found.push(text_fault(
+                        figure,
+                        &ItemRef::BoxNote(decl.name.value.clone()),
+                        f,
+                        error,
+                    ));
+                    return None;
+                }
+            }
+        }
+        _ => None,
+    };
+
     let table = match &decl.table {
         Some(table) => {
             let of = (decl, table);
             Some(SetTable::new(figure, kit, of, &caption, measure, found)?)
         }
+        None => None,
+    };
+    let slots = match &decl.slots {
+        Some(s) => Some(SetSlots::new(
+            figure,
+            kit,
+            decl,
+            s,
+            &caption,
+            footer.as_ref(),
+            measure,
+            found,
+        )?),
         None => None,
     };
 
@@ -1681,6 +1956,8 @@ fn measured_box<'a>(
         symbol_height,
         symbol_gap,
         table,
+        slots,
+        footer,
         chart_content: None,
     })
 }
@@ -1837,9 +2114,44 @@ fn measured_key(
         border.map(|border| {
             let mut style = border.map_or_else(|| base.clone(), |b| b.on(base));
             style.shape = shape;
+            if border.is_none_or(|b| b.stroke.is_none())
+                && let Some(role) = decl.role.as_ref().map(|r| r.value)
+            {
+                let rs = match role {
+                    BoxRole::Primary => kit.role_styles.primary,
+                    BoxRole::Quiet => kit.role_styles.quiet,
+                };
+                if let Some(stroke) = rs.stroke {
+                    style.stroke = stroke;
+                }
+            }
             KeySwatch::Box { style, shape }
         })
     };
+    let mut resolved_color = color?;
+    if let Some(sf) = decl.surface.as_ref().map(|s| s.value) {
+        let (c, _) = draw::apply_surface(kit, resolved_color, sf);
+        resolved_color = c;
+    }
+    if let Some(role) = decl.role.as_ref().map(|r| r.value) {
+        let rs = match role {
+            BoxRole::Primary => kit.role_styles.primary,
+            BoxRole::Quiet => kit.role_styles.quiet,
+        };
+        if rs.solid {
+            resolved_color.fill = resolved_color.solid;
+            resolved_color.border = resolved_color.line;
+        } else if rs.fill_shift > 0 {
+            resolved_color.fill = draw::mix_rgb(
+                resolved_color.fill,
+                resolved_color.line,
+                rs.fill_shift.unsigned_abs(),
+            );
+        } else if rs.fill_shift < 0 {
+            resolved_color.fill =
+                draw::mix_rgb(resolved_color.fill, kit.paper, rs.fill_shift.unsigned_abs());
+        }
+    }
     let label_item = ItemRef::Key(index, KeyPart::Label);
     let caption = match Caption::shape(
         Some((decl.label.value.as_str(), &kit.text.note)),
@@ -1855,8 +2167,168 @@ fn measured_key(
     };
     Some(MeasuredKey {
         swatch: swatch?,
-        color: color?,
+        color: resolved_color,
         caption: caption?,
+    })
+}
+
+/// Computes the inner content `(width, height)` for a grid-placed framed `[key]` card (`#426`).
+fn key_card_content_size(
+    entries: &[MeasuredKey],
+    title: Option<&Caption>,
+    columns: usize,
+) -> (i64, i64) {
+    let u = i64::from(SUBUNITS_PER_UNIT);
+    let cols = columns.max(1);
+    let swatch_w = 24 * u;
+    let swatch_gap = 8 * u;
+    let col_gap = 16 * u;
+    let row_gap = 7 * u;
+    let mut col_widths = vec![0_i64; cols];
+    let rows_count = entries.len().div_ceil(cols);
+    let mut row_heights = vec![0_i64; rows_count];
+    for (idx, entry) in entries.iter().enumerate() {
+        let r = idx / cols;
+        let c = idx % cols;
+        let w = add(add(swatch_w, swatch_gap), entry.caption.width);
+        let h = entry.caption.height.max(14 * u);
+        if let Some(cw) = col_widths.get_mut(c) {
+            *cw = (*cw).max(w);
+        }
+        if let Some(rh) = row_heights.get_mut(r) {
+            *rh = (*rh).max(h);
+        }
+    }
+    let grid_w: i64 =
+        col_widths.iter().copied().fold(0, add).saturating_add(
+            col_gap.saturating_mul(i64::try_from(cols.saturating_sub(1)).unwrap_or(0)),
+        );
+    let grid_h: i64 = row_heights.iter().copied().fold(0, add).saturating_add(
+        row_gap.saturating_mul(i64::try_from(rows_count.saturating_sub(1)).unwrap_or(0)),
+    );
+    let (title_w, title_h) = match title {
+        Some(t) if !t.is_empty() => (t.width, add(up_whole(t.height), 8 * u)),
+        _ => (0, 0),
+    };
+    (
+        up_whole(grid_w.max(title_w)),
+        up_whole(add(title_h, grid_h)),
+    )
+}
+
+fn measured_zone<'a>(
+    figure: &Figure,
+    kit: &'a Kit,
+    decl: &'a ZoneDecl,
+    measure: &dyn Measure,
+    found: &mut Vec<Diagnostic>,
+) -> Option<MeasuredZone<'a>> {
+    let base = decl
+        .color
+        .as_ref()
+        .and_then(|c| kit.colors.get(&c.value).copied())
+        .unwrap_or(kit.panel_depths[0]);
+    let surface = decl.surface.as_ref().map_or(Surface::Wash, |s| s.value);
+    let (color, filled) = draw::apply_surface(kit, base, surface);
+    let border = decl
+        .border
+        .as_ref()
+        .and_then(|b| kit.border(b.value.as_str()));
+    let label = match &decl.label {
+        Some(l) if !l.value.trim().is_empty() => {
+            let note = decl
+                .note
+                .as_ref()
+                .map(|n| (n.value.as_str(), &kit.text.note));
+            match Caption::shape(
+                Some((l.value.as_str(), &kit.text.group)),
+                note,
+                Flush::Left,
+                measure,
+            ) {
+                Ok(cap) => Some(cap),
+                Err((_, error)) => {
+                    found.push(text_fault(
+                        figure,
+                        &ItemRef::BoxLabel(decl.name.value.clone()),
+                        l,
+                        error,
+                    ));
+                    return None;
+                }
+            }
+        }
+        _ => None,
+    };
+    let footer = match &decl.footer {
+        Some(f) if !f.value.trim().is_empty() => {
+            match Caption::shape(
+                Some((f.value.as_str(), &kit.text.note)),
+                None,
+                Flush::Left,
+                measure,
+            ) {
+                Ok(cap) => Some(cap),
+                Err((_, error)) => {
+                    found.push(text_fault(
+                        figure,
+                        &ItemRef::BoxNote(decl.name.value.clone()),
+                        f,
+                        error,
+                    ));
+                    return None;
+                }
+            }
+        }
+        _ => None,
+    };
+    Some(MeasuredZone {
+        decl,
+        color,
+        filled,
+        border,
+        label,
+        footer,
+    })
+}
+
+fn measured_callout<'a>(
+    figure: &Figure,
+    kit: &'a Kit,
+    decl: &'a CalloutDecl,
+    measure: &dyn Measure,
+    found: &mut Vec<Diagnostic>,
+) -> Option<MeasuredCallout<'a>> {
+    let color = decl
+        .color
+        .as_ref()
+        .and_then(|c| kit.colors.get(&c.value).copied())
+        .unwrap_or(kit.neutral);
+    let note = decl
+        .note
+        .as_ref()
+        .map(|n| (n.value.as_str(), &kit.text.note));
+    let caption = match Caption::shape(
+        Some((decl.label.value.as_str(), &kit.text.note)),
+        note,
+        Flush::Left,
+        measure,
+    ) {
+        Ok(cap) => cap,
+        Err((_, error)) => {
+            found.push(text_fault(
+                figure,
+                &ItemRef::BoxNote(decl.name.value.clone()),
+                &decl.label,
+                error,
+            ));
+            return None;
+        }
+    };
+    Some(MeasuredCallout {
+        decl,
+        color,
+        caption,
     })
 }
 

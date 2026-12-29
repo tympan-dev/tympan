@@ -157,7 +157,13 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagn
 
     let mut found = Vec::new();
     for decl in &figure.boxes {
-        if decl.container.is_some() || decl.table.is_some() || decl.is_chart || decl.asks_words() {
+        if decl.container.is_some()
+            || decl.table.is_some()
+            || decl.slots.is_some()
+            || decl.is_chart
+            || decl.is_key
+            || decl.asks_words()
+        {
             continue;
         }
         let shape = keys::box_shape(kit, decl);

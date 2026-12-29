@@ -367,6 +367,7 @@ fn head_at(entry: usize, op: &Op, end: Point) -> Option<Drawn> {
         OpKind::Rect { .. }
         | OpKind::Outline { .. }
         | OpKind::Route { .. }
+        | OpKind::Curve { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Rule { .. }
         | OpKind::Line { .. }
@@ -420,6 +421,7 @@ fn plan(drawing: &Drawing, scale: &Scale) -> Result<Plan, ExportError> {
         | OpKind::Dot { .. }
         | OpKind::Rect { .. }
         | OpKind::Route { .. }
+        | OpKind::Curve { .. }
         | OpKind::Head { .. }
         | OpKind::Polygon { .. }
         | OpKind::Glyphs { .. }
@@ -939,6 +941,41 @@ fn snapped_op(
                 gaps: Vec::new(),
             }
         }
+        OpKind::Curve {
+            pieces,
+            width,
+            color,
+            dash,
+        } => {
+            let scaled_w = scale.stroke(*width);
+            let scaled_half = scaled_w.saturating_add(1) >> 1;
+            let scaled_pieces = pieces
+                .iter()
+                .map(|p| tympan_kernel::CurvePiece {
+                    p0: scale.near_point(p.p0),
+                    p3: scale.near_point(p.p3),
+                    kind: match p.kind {
+                        tympan_kernel::CurveKind::Line => tympan_kernel::CurveKind::Line,
+                        tympan_kernel::CurveKind::Quad { ctrl } => tympan_kernel::CurveKind::Quad {
+                            ctrl: scale.near_point(ctrl),
+                        },
+                        tympan_kernel::CurveKind::Cubic { c1, c2 } => {
+                            tympan_kernel::CurveKind::Cubic {
+                                c1: scale.near_point(c1),
+                                c2: scale.near_point(c2),
+                            }
+                        }
+                    },
+                    half: scaled_half,
+                })
+                .collect();
+            OpKind::Curve {
+                pieces: scaled_pieces,
+                width: scaled_w,
+                color: *color,
+                dash: dash.map(|d| scale.dash(d)),
+            }
+        }
         OpKind::Head {
             kind,
             tip,
@@ -1066,10 +1103,47 @@ fn snapped_op(
             group: *group,
         },
         // A symbol moves as a block: its origin onto the grid, its shapes scaled.
-        OpKind::Symbol { origin, shapes } => OpKind::Symbol {
-            origin: scale.corner(*origin),
-            shapes: shapes.iter().map(|s| scaled_shape(s, scale)).collect(),
-        },
+        // Custom parametric box/zone shapes (`round_joins == true`) snap their outer bounding box
+        // with `scale.rect` and inset their path coordinates by the snapped half-stroke so their
+        // stroke ink stays strictly inside the snapped box at every export width.
+        OpKind::Symbol { origin, shapes } => {
+            if shapes.iter().any(|s| s.round_joins)
+                && let Some(outer) = symbol_ink(op)
+            {
+                let snapped_outer = scale.rect(outer);
+                let new_origin = Point {
+                    x: snapped_outer.x0,
+                    y: snapped_outer.y0,
+                };
+                let target_w =
+                    i64::from(snapped_outer.x1).saturating_sub(i64::from(snapped_outer.x0));
+                let target_h =
+                    i64::from(snapped_outer.y1).saturating_sub(i64::from(snapped_outer.y0));
+                let orig_w = i64::from(outer.x1).saturating_sub(i64::from(outer.x0));
+                let orig_h = i64::from(outer.y1).saturating_sub(i64::from(outer.y0));
+                OpKind::Symbol {
+                    origin: new_origin,
+                    shapes: shapes
+                        .iter()
+                        .map(|s| {
+                            fitted_custom_shape(
+                                s,
+                                *origin,
+                                outer,
+                                (orig_w, orig_h),
+                                (target_w, target_h),
+                                scale,
+                            )
+                        })
+                        .collect(),
+                }
+            } else {
+                OpKind::Symbol {
+                    origin: scale.corner(*origin),
+                    shapes: shapes.iter().map(|s| scaled_shape(s, scale)).collect(),
+                }
+            }
+        }
     }
 }
 
@@ -1164,6 +1238,72 @@ fn scaled_run(run: &Run, scale: &Scale) -> Run {
     scaled
 }
 
+fn fitted_custom_shape(
+    shape: &Shape<Rgb8>,
+    origin: Point,
+    outer: Rect,
+    orig: (i64, i64),
+    target: (i64, i64),
+    scale: &Scale,
+) -> Shape<Rgb8> {
+    let old_half = i64::from(shape.stroke.map_or(0, |s| s.width.saturating_add(1) >> 1));
+    let new_stroke = shape.stroke.map(|s| Stroke {
+        color: s.color,
+        width: scale.stroke(s.width),
+    });
+    let new_half = i64::from(new_stroke.map_or(0, |s| s.width.saturating_add(1) >> 1));
+    let map_axis =
+        |v: i32, orig_base: i32, outer_base: i32, orig_len: i64, target_len: i64| -> i32 {
+            let abs = i64::from(orig_base).saturating_add(i64::from(v));
+            let inner_orig = orig_len.saturating_sub(old_half.saturating_mul(2));
+            let inner_target = target_len.saturating_sub(new_half.saturating_mul(2)).max(0);
+            if inner_orig <= 0 || inner_target <= 0 {
+                return i32::try_from(target_len >> 1).unwrap_or(0);
+            }
+            let rel = abs
+                .saturating_sub(i64::from(outer_base))
+                .saturating_sub(old_half)
+                .clamp(0, inner_orig);
+            let mapped = new_half.saturating_add(
+                rel.saturating_mul(inner_target)
+                    .saturating_add(inner_orig >> 1)
+                    / inner_orig,
+            );
+            let clamped = mapped.clamp(new_half, target_len.saturating_sub(new_half).max(new_half));
+            i32::try_from(clamped).unwrap_or(0)
+        };
+    let at = |p: Point| Point {
+        x: map_axis(p.x, origin.x, outer.x0, orig.0, target.0),
+        y: map_axis(p.y, origin.y, outer.y0, orig.1, target.1),
+    };
+    let path = shape
+        .path
+        .iter()
+        .map(|command| match *command {
+            PathCommand::MoveTo(p) => PathCommand::MoveTo(at(p)),
+            PathCommand::LineTo(p) => PathCommand::LineTo(at(p)),
+            PathCommand::QuadTo(c, p) => PathCommand::QuadTo(at(c), at(p)),
+            PathCommand::CubicTo(a, b, p) => PathCommand::CubicTo(at(a), at(b), at(p)),
+            PathCommand::Close => PathCommand::Close,
+        })
+        .collect();
+    let fill = shape.fill.as_ref().map(|paint| match paint {
+        Paint::Solid(color) => Paint::Solid(*color),
+        Paint::Linear { from, to, stops } => Paint::Linear {
+            from: at(*from),
+            to: at(*to),
+            stops: stops.clone(),
+        },
+    });
+    Shape {
+        path,
+        fill,
+        stroke: new_stroke,
+        round_caps: shape.round_caps,
+        round_joins: shape.round_joins,
+    }
+}
+
 fn scaled_shape(shape: &Shape<Rgb8>, scale: &Scale) -> Shape<Rgb8> {
     let at = |p: Point| scale.near_point(p);
     let path = shape
@@ -1237,8 +1377,9 @@ fn grown(r: Rect, by: i32) -> Rect {
     }
 }
 
-fn painted(drawing_px: &Drawing) -> Painted {
+fn painted(scene: &Scene, drawing_px: &Drawing) -> Painted {
     let mut inside = BTreeMap::new();
+    let mut symbols = BTreeMap::new();
     for op in &drawing_px.ops {
         if let OpKind::Rect { rect, stroke, .. } | OpKind::Outline { rect, stroke, .. } = &op.kind {
             let border = stroke.map_or(0, |s| s.width);
@@ -1246,13 +1387,19 @@ fn painted(drawing_px: &Drawing) -> Painted {
             inside
                 .entry(op.item)
                 .or_insert_with(|| grown(*rect, border.saturating_neg()));
+        } else if let Some(ink) = symbol_ink(op) {
+            // Only interior icons (container icons on a `Role::Label` item, or leaf icons painted
+            // after their box's frame) count as symbols inside a box; custom shape outlines and
+            // z-layer -1 zone backdrops enclose their contents and are audited via `K011`.
+            let is_label_icon = scene
+                .items
+                .get(op.item)
+                .is_some_and(|it| it.role == Role::Label);
+            if is_label_icon || inside.contains_key(&op.item) {
+                symbols.insert(op.item, ink);
+            }
         }
     }
-    let symbols = drawing_px
-        .ops
-        .iter()
-        .filter_map(|op| symbol_ink(op).map(|ink| (op.item, ink)))
-        .collect();
     Painted {
         ink: text_ink(&drawing_px.ops),
         symbols,
@@ -1283,7 +1430,7 @@ pub fn snapped_scene(
 ) -> Result<Scene, ExportError> {
     let scale = Scale::new(drawing.width, drawing.height, pixels)?;
     let plan = plan(drawing, &scale)?;
-    let painted = painted(drawing_px);
+    let painted = painted(scene, drawing_px);
     let mut items: Vec<Item> = scene
         .items
         .iter()

@@ -330,6 +330,105 @@ fn route(element: &str) -> Shape {
     }
 }
 
+fn curve(element: &str) -> Shape {
+    let width = number(element, "stroke-width");
+    let half = width / 2.0;
+    let mut pieces = Vec::new();
+    let mut start = None;
+    let mut here = (0.0, 0.0);
+    let mut bend = 0usize;
+    const STEPS: u32 = 8;
+    for (letter, n) in commands(attribute(element, "d").expect("d")) {
+        match letter {
+            'M' => {
+                let to = (n[0], n[1]);
+                if start.is_none() {
+                    start = Some(to);
+                }
+                here = to;
+            }
+            'L' => {
+                let to = (n[0], n[1]);
+                for i in 0..STEPS {
+                    let t0 = f64::from(i) / f64::from(STEPS);
+                    let t1 = f64::from(i + 1) / f64::from(STEPS);
+                    let mut ink = B::NONE;
+                    ink.add(here.0 + (to.0 - here.0) * t0, here.1 + (to.1 - here.1) * t0);
+                    ink.add(here.0 + (to.0 - here.0) * t1, here.1 + (to.1 - here.1) * t1);
+                    pieces.push(Piece::Arc {
+                        ink: ink.grown(half),
+                        bend,
+                    });
+                }
+                bend += 1;
+                here = to;
+            }
+            'Q' => {
+                let c = (n[0], n[1]);
+                let to = (n[2], n[3]);
+                let eval = |t: f64| {
+                    let u = 1.0 - t;
+                    (
+                        u * u * here.0 + 2.0 * u * t * c.0 + t * t * to.0,
+                        u * u * here.1 + 2.0 * u * t * c.1 + t * t * to.1,
+                    )
+                };
+                for i in 0..STEPS {
+                    let p0 = eval(f64::from(i) / f64::from(STEPS));
+                    let p1 = eval(f64::from(i + 1) / f64::from(STEPS));
+                    let mut ink = B::NONE;
+                    ink.add(p0.0, p0.1);
+                    ink.add(p1.0, p1.1);
+                    pieces.push(Piece::Arc {
+                        ink: ink.grown(half),
+                        bend,
+                    });
+                }
+                bend += 1;
+                here = to;
+            }
+            'C' => {
+                let c1 = (n[0], n[1]);
+                let c2 = (n[2], n[3]);
+                let to = (n[4], n[5]);
+                let eval = |t: f64| {
+                    let u = 1.0 - t;
+                    (
+                        u * u * u * here.0
+                            + 3.0 * u * u * t * c1.0
+                            + 3.0 * u * t * t * c2.0
+                            + t * t * t * to.0,
+                        u * u * u * here.1
+                            + 3.0 * u * u * t * c1.1
+                            + 3.0 * u * t * t * c2.1
+                            + t * t * t * to.1,
+                    )
+                };
+                for i in 0..STEPS {
+                    let p0 = eval(f64::from(i) / f64::from(STEPS));
+                    let p1 = eval(f64::from(i + 1) / f64::from(STEPS));
+                    let mut ink = B::NONE;
+                    ink.add(p0.0, p0.1);
+                    ink.add(p1.0, p1.1);
+                    pieces.push(Piece::Arc {
+                        ink: ink.grown(half),
+                        bend,
+                    });
+                }
+                bend += 1;
+                here = to;
+            }
+            other => panic!("a curve command {other}"),
+        }
+    }
+    Shape::Line {
+        pieces,
+        width,
+        start: start.expect("a start"),
+        end: here,
+    }
+}
+
 fn frame_of(element: &str) -> B {
     let (x, y) = (number(element, "x"), number(element, "y"));
     B {
@@ -713,6 +812,13 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                     number(own, "stroke-width")
                 );
                 route(&whole)
+            }
+            OpKind::Curve { pieces, .. } => {
+                if pieces.is_empty() {
+                    Shape::Blank
+                } else {
+                    curve(body.next().expect("a curve"))
+                }
             }
             OpKind::Polygon { .. } | OpKind::Area { .. } => {
                 let element = body.next().expect("a polygon");

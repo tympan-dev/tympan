@@ -105,7 +105,7 @@ label = "nightly"
 from = "podcast"
 to = "callers"
 label = "listeners ring back"
-lane = "above"
+lane = "column:2"
 "#;
 
 /// The edges an edit sent another way without naming them.

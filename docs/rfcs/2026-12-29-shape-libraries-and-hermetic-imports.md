@@ -2,7 +2,7 @@
 rfc: "2026-12-29-shape-libraries-and-hermetic-imports"
 title: "Hermetic imports, presets/components and declarative parametric shape libraries"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon

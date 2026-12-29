@@ -26,7 +26,12 @@ pub(crate) fn symbols(
     on_grid: &Scene,
 ) -> Vec<usize> {
     let mut found = Vec::new();
+    let mut seen_frame = BTreeSet::new();
     for (was, now) in drawing.ops.iter().zip(&snapped.ops) {
+        if matches!(was.kind, OpKind::Rect { .. } | OpKind::Outline { .. }) {
+            seen_frame.insert(was.item);
+            continue;
+        }
         let item = was.item;
         let (Some(before), Some(after)) = (symbol_ink(was), symbol_ink(now)) else {
             continue;
@@ -34,6 +39,21 @@ pub(crate) fn symbols(
         let Some(symbol) = scene.items.get(item) else {
             continue;
         };
+        // Skip custom parametric box outlines (which enclose their box and are audited at load
+        // time via `K011`, not interior icons). Any subsequent symbol for the same box is an
+        // interior icon and is still checked.
+        let covers_box = i64::from(before.x1)
+            .saturating_sub(i64::from(before.x0))
+            .saturating_mul(2)
+            >= i64::from(symbol.rect.x1).saturating_sub(i64::from(symbol.rect.x0))
+            && i64::from(before.y1)
+                .saturating_sub(i64::from(before.y0))
+                .saturating_mul(2)
+                >= i64::from(symbol.rect.y1).saturating_sub(i64::from(symbol.rect.y0));
+        if symbol.role == Role::Box && !seen_frame.contains(&item) && covers_box {
+            seen_frame.insert(item);
+            continue;
+        }
         // A box paints its own symbol; a container's symbol is an item inside the container.
         let owner = match symbol.role {
             Role::Box => Some(item),
@@ -132,6 +152,7 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
             | OpKind::Rule { .. }
             | OpKind::Line { .. }
             | OpKind::Dot { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => continue,
         };
         let is_box = scene
@@ -182,6 +203,7 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
                 | OpKind::Area { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Line { .. }
+                | OpKind::Curve { .. }
                 | OpKind::Dot { .. } => None,
             };
             let Some((ink, own)) = painted else { continue };
@@ -324,6 +346,7 @@ fn inside(drawing: &Drawing, item: usize) -> Option<Rect> {
                 | OpKind::Rule { .. }
                 | OpKind::Line { .. }
                 | OpKind::Dot { .. }
+                | OpKind::Curve { .. }
                 | OpKind::Symbol { .. } => return None,
             };
             let border = stroke.map_or(0, |s| s.width);

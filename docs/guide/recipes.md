@@ -42,9 +42,9 @@ to = "shelf"
 
 ```console
 $ tympan check lanes.toml --format text
-lanes.toml: ok, not clean, 0 error(s), 1 warning(s), canvas 376 x 433
-contrast, light: text on a fill Lc 93.9 at the least ('shop.label'; needs Lc 77.5), text on the paper Lc 103.3 ('figure.title'; needs Lc 50), lines Lc 42.4 ('order'; needs Lc 30)
-contrast, dark: text on a fill Lc 87.2 at the least ('bakery.label'; needs Lc 77.5), text on the paper Lc 96.1 ('figure.title'; needs Lc 50), lines Lc 32.5 ('load'; needs Lc 30)
+lanes.toml: ok, not clean, 0 error(s), 1 warning(s), canvas 406 x 421
+contrast, light: text on a fill Lc 90.7 at the least ('shop.label'; needs Lc 77.5), text on the paper Lc 103.3 ('figure.title'; needs Lc 50), lines Lc 54.6 ('order'; needs Lc 30)
+contrast, dark: text on a fill Lc 87.2 at the least ('bakery.label'; needs Lc 77.5), text on the paper Lc 96.1 ('figure.title'; needs Lc 50), lines Lc 36.5 ('load'; needs Lc 30)
 reading:
   row 1: Shop
   row 2: Bakery, under Shop

@@ -101,11 +101,11 @@ fn every_fix_of_the_refused_examples_keeps_its_promise() {
     );
     assert_eq!(
         first("gap-refused.toml"),
-        Some("Set figure.gap from 4 to 12")
+        Some("Set figure.gap from 4 to 10")
     );
     assert_eq!(
         first("width-refused.toml"),
-        Some("Set box.till.width from 30 to 47")
+        Some("Set box.till.width from 30 to 53")
     );
     for name in [
         "column_gap",
@@ -174,16 +174,16 @@ fn a_removed_key_leaves_its_comment_and_an_added_one_keeps_the_line_endings() {
     let (head, areas) = gallery.split_once("areas = \"\"\"").unwrap();
     let (areas, tail) = areas.split_once("\"\"\"").unwrap();
     let areas = areas
-        .replace("signs", "@")
-        .replace("control", "signs")
-        .replace('@', "control");
+        .replace("control", "@")
+        .replace("app", "control")
+        .replace('@', "app");
     let source = format!("{head}areas = \"\"\"{areas}\"\"\"{tail}");
     for source in [source.to_owned(), source.replace('\n', "\r\n")] {
         let report = check(&source);
         let diagnostic = errors(&report).next().unwrap();
         let fix = &diagnostic.fixes[0];
         assert!(
-            fix.title().starts_with("Add edge[0].lane = "),
+            fix.title().starts_with("Add edge[4].lane = "),
             "{}",
             fix.title()
         );

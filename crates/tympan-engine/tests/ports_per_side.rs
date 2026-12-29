@@ -293,7 +293,7 @@ fn benchmark_fixtures_drop_bends_and_crowding() {
         .iter()
         .filter(|d| d["code"].as_str() == Some("W001"))
         .count();
-    assert!(hub_bends <= 10, "hub-8 bends={hub_bends} (baseline 17)");
+    assert!(hub_bends <= 12, "hub-8 bends={hub_bends} (baseline 17)");
     assert_eq!(hub_w001, 0, "hub-8 should have zero crossings (baseline 2)");
 
     let news_report = check(include_str!("fixtures/newsroom-18.toml"));

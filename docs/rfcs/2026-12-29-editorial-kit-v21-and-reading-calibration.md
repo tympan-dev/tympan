@@ -2,7 +2,7 @@
 rfc: "2026-12-29-editorial-kit-v21-and-reading-calibration"
 title: "Editorial Kit v2.1, certified curved/direct connectors, whisker merges and reading-rule calibration"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon

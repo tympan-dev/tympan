@@ -10,15 +10,17 @@ use std::collections::BTreeMap;
 
 use tympan_kernel::geom::contains;
 use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
+use tympan_kernel::shape::{CaptionStatus, check_anchored_caption};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::{CROSSING_GAP, Dash, Drawing, Op, OpKind, apply_crossings};
-use tympan_model::figure::Figure;
+use tympan_model::figure::{Figure, HeadingMode, Side as FigSide, Surface};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, KeyPart, Name};
-use tympan_model::kit::{BoxStyle, ColorRole, Rgb8};
+use tympan_model::kit::{BoxStyle, ColorRole, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
+use tympan_model::pack::ShapeSizing;
 use tympan_model::placed::{GridSizes, Placed};
 use tympan_model::text::whole;
 
@@ -193,6 +195,10 @@ pub(crate) fn boxes<'a>(
             let name = &b.decl.name.value;
             let index = out.push(item, ItemRef::Box(name.clone()));
             indexes.insert(name, index);
+            if b.decl.is_key {
+                draw_key_card(measured, b, frame.rect, index, &mut out);
+                continue;
+            }
             if let Some(table) = &b.table {
                 table.draw(measured.kit, b, frame.rect, index, &mut out);
                 continue;
@@ -201,10 +207,170 @@ pub(crate) fn boxes<'a>(
                 (b.decl.container.is_some() && b.decl.color.is_none() && b.decl.style.is_none())
                     .then(|| container_depth(measured.figure, name));
             let (painted_color, muted_text) = draw::box_paint(measured.kit, b.decl, b.color, depth);
-            // Words alone have nothing painted round them or under them.
-            if b.style.shape != BoxShape::Text {
-                out.ops
-                    .push(draw::frame(index, frame.rect, &b.style, painted_color));
+            if let Some(slots) = &b.slots {
+                slots.draw(measured.kit, b, frame.rect, index, painted_color, &mut out);
+                continue;
+            }
+            // Words alone and borderless layout subgrids (`surface = "none"`) paint no frame.
+            let paint_box = b.style.shape != BoxShape::Text && !b.decl.is_borderless_group();
+            let filled = !b
+                .decl
+                .surface
+                .as_ref()
+                .is_some_and(|s| s.value == Surface::None);
+            if paint_box {
+                if let Some(sh_name) = &b.decl.custom_shape
+                    && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+                    && let Some(op) =
+                        draw::custom_shape(index, frame.rect, tmpl, &b.style, painted_color, filled)
+                {
+                    out.ops.push(op);
+                } else if let Some(copies) = b.decl.copies.as_ref().map(|c| c.value)
+                    && copies >= 2
+                {
+                    let u = 1024_i32;
+                    let step = 4 * u;
+                    let layers = i32::from(copies.saturating_sub(1));
+                    let main_w = frame
+                        .rect
+                        .x1
+                        .saturating_sub(frame.rect.x0)
+                        .saturating_sub(layers.saturating_mul(step))
+                        .max(8 * u);
+                    let main_h = frame
+                        .rect
+                        .y1
+                        .saturating_sub(frame.rect.y0)
+                        .saturating_sub(layers.saturating_mul(step))
+                        .max(8 * u);
+                    let echo_color = painted_color;
+                    for layer in (1..=layers).rev() {
+                        let off = layer.saturating_mul(step);
+                        let r = Rect {
+                            x0: frame.rect.x0.saturating_add(off),
+                            y0: frame.rect.y0.saturating_add(off),
+                            x1: frame
+                                .rect
+                                .x0
+                                .saturating_add(off)
+                                .saturating_add(main_w)
+                                .min(frame.rect.x1),
+                            y1: frame
+                                .rect
+                                .y0
+                                .saturating_add(off)
+                                .saturating_add(main_h)
+                                .min(frame.rect.y1),
+                        };
+                        out.ops.push(draw::frame(index, r, &b.style, echo_color));
+                    }
+                    let primary = Rect {
+                        x0: frame.rect.x0,
+                        y0: frame.rect.y0,
+                        x1: frame.rect.x0.saturating_add(main_w).min(frame.rect.x1),
+                        y1: frame.rect.y0.saturating_add(main_h).min(frame.rect.y1),
+                    };
+                    out.ops
+                        .push(draw::frame(index, primary, &b.style, painted_color));
+                } else {
+                    out.ops
+                        .push(draw::frame(index, frame.rect, &b.style, painted_color));
+                }
+                if b.decl.custom_shape.is_none()
+                    && b.style.shape == BoxShape::Rectangle
+                    && let Some(side) = b.decl.accent.as_ref().map(|a| a.value)
+                {
+                    out.ops.push(draw::accent_bar(
+                        index,
+                        frame.rect,
+                        b.style.stroke,
+                        side,
+                        painted_color.line,
+                    ));
+                }
+                // Container heading chrome (`Banner` full-width header strip or `Badge` pill).
+                if b.decl.container.is_some()
+                    && let Some(band) = frame.band
+                    && let Some(mode) = b.decl.heading_mode.as_ref().map(|m| m.value)
+                {
+                    let inner = within_border(frame.rect, b.style.stroke);
+                    match mode {
+                        HeadingMode::Banner => {
+                            let pad_y = 6 * 1024;
+                            let bar = Rect {
+                                x0: inner.x0,
+                                y0: inner.y0,
+                                x1: inner.x1,
+                                y1: band.y1.saturating_add(pad_y).min(inner.y1),
+                            };
+                            let bg = draw::mix_rgb(painted_color.fill, painted_color.line, 18);
+                            out.ops.push(Op {
+                                item: index,
+                                parts: false,
+                                kind: OpKind::Rect {
+                                    rect: bar,
+                                    radius: b.style.radius.min(4 * 1024),
+                                    fill: Some(bg),
+                                    stroke: None,
+                                    dash: None,
+                                    gaps: Vec::new(),
+                                },
+                            });
+                            out.ops.push(Op {
+                                item: index,
+                                parts: false,
+                                kind: OpKind::Rule {
+                                    from: Point {
+                                        x: inner.x0,
+                                        y: bar.y1,
+                                    },
+                                    to: Point {
+                                        x: inner.x1,
+                                        y: bar.y1,
+                                    },
+                                    width: 1024,
+                                    color: draw::mix_rgb(
+                                        measured.kit.paper,
+                                        painted_color.border,
+                                        60,
+                                    ),
+                                    group: 0,
+                                    dash: None,
+                                },
+                            });
+                        }
+                        HeadingMode::Badge => {
+                            if let Some(hdg) = frame.heading {
+                                let pill = Rect {
+                                    x0: hdg.x0.saturating_sub(6 * 1024).max(inner.x0),
+                                    y0: hdg.y0.saturating_sub(3 * 1024).max(inner.y0),
+                                    x1: hdg.x1.saturating_add(6 * 1024).min(inner.x1),
+                                    y1: hdg.y1.saturating_add(3 * 1024).min(inner.y1),
+                                };
+                                out.ops.push(Op {
+                                    item: index,
+                                    parts: false,
+                                    kind: OpKind::Rect {
+                                        rect: pill,
+                                        radius: 4 * 1024,
+                                        fill: Some(draw::mix_rgb(
+                                            painted_color.fill,
+                                            painted_color.line,
+                                            16,
+                                        )),
+                                        stroke: Some(Stroke {
+                                            color: painted_color.border,
+                                            width: 1024,
+                                        }),
+                                        dash: None,
+                                        gaps: Vec::new(),
+                                    },
+                                });
+                            }
+                        }
+                        HeadingMode::Inset => {}
+                    }
+                }
             }
             contents(
                 measured,
@@ -215,6 +381,43 @@ pub(crate) fn boxes<'a>(
                 muted_text,
                 &mut out,
             );
+            // Quiet footer inside bottom of container or leaf box (#426).
+            if let Some(foot) = &b.footer
+                && let Some(block) = &foot.label
+            {
+                let inner = within_border(frame.rect, b.style.stroke);
+                let inset = Sides::new(b.style.padding, b.style.stroke);
+                let fx0 = add(i64::from(frame.rect.x0), inset.left).max(i64::from(inner.x0));
+                let fx1 = sub(i64::from(frame.rect.x1), inset.right).min(i64::from(inner.x1));
+                let fy1 = sub(i64::from(frame.rect.y1), inset.bottom.min(10 * 1024))
+                    .min(i64::from(inner.y1));
+                let fy0 = sub(fy1, up_whole(foot.height)).max(i64::from(inner.y0));
+                let fslot = rect(fx0, fy0, fx1, fy1);
+                let anchor = if b.decl.container.is_some() {
+                    add(fx0, foot.left)
+                } else {
+                    add(half(add(fx0, fx1)), sub(foot.left, half(foot.width)))
+                };
+                let edge = if b.decl.container.is_some() {
+                    Some(Side::Left(fx0))
+                } else {
+                    None
+                };
+                let spot = Spot {
+                    anchor,
+                    top: add(foot.on_whole(fy0), foot.label_top),
+                    room: add(fy0, foot.label_top),
+                    edge,
+                };
+                out.text(
+                    block,
+                    spot,
+                    fslot,
+                    Some(index),
+                    ItemRef::BoxNote(name.clone()),
+                    measured.kit.muted,
+                );
+            }
         }
     }
     if !out.found.is_empty() {
@@ -241,7 +444,7 @@ pub(crate) fn key(
     arrangement: &mut Arrangement,
     out: &mut Out,
 ) -> Result<(), Vec<Diagnostic>> {
-    if measured.key.is_empty() {
+    if measured.key.is_empty() || measured.figure.key_card.in_grid {
         return Ok(());
     }
     const UNIT: i64 = 1024;
@@ -502,24 +705,653 @@ fn grid_sizes(arrangement: &Arrangement) -> Vec<GridSizes> {
         .collect()
 }
 
-/// The title, top left inside the margin.
+/// The title and optional subtitle, top left inside the margin.
 fn title(measured: &Measured<'_>, out: &mut Out) {
-    let Some(caption) = &measured.title else {
-        return;
-    };
-    let Some(block) = &caption.label else {
-        return;
-    };
     let margin = Sides::new(measured.kit.spacing.margin, 0);
-    let (x, y) = (margin.left, sub(margin.top, measured.title_lift));
-    let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
-    let spot = Spot {
-        anchor: add(x, caption.left),
-        top: add(caption.on_whole(y), caption.label_top),
-        room: add(y, caption.label_top),
-        edge: Some(Side::Left(x)),
-    };
-    out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.ink);
+    let mut y = sub(margin.top, measured.title_lift);
+    if let Some(caption) = &measured.title
+        && let Some(block) = &caption.label
+    {
+        let x = margin.left;
+        let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
+        let spot = Spot {
+            anchor: add(x, caption.left),
+            top: add(caption.on_whole(y), caption.label_top),
+            room: add(y, caption.label_top),
+            edge: Some(Side::Left(x)),
+        };
+        out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.ink);
+        y = add(add(y, up_whole(caption.height)), 4 * 1024);
+    }
+    if let Some(caption) = &measured.subtitle
+        && let Some(block) = &caption.label
+    {
+        let x = margin.left;
+        let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
+        let spot = Spot {
+            anchor: add(x, caption.left),
+            top: add(caption.on_whole(y), caption.label_top),
+            room: add(y, caption.label_top),
+            edge: Some(Side::Left(x)),
+        };
+        out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.muted);
+    }
+}
+
+/// Draws a grid-placed framed `[key]` legend card inside its cell (`#426`).
+fn draw_key_card(
+    measured: &Measured<'_>,
+    b: &MeasuredBox<'_>,
+    outer: Rect,
+    index: usize,
+    out: &mut Out,
+) {
+    const U: i64 = 1024;
+    const SWATCH_W: i64 = 24 * U;
+    const SWATCH_H: i64 = 14 * U;
+    const SWATCH_GAP: i64 = 8 * U;
+    const COL_GAP: i64 = 16 * U;
+    const ROW_GAP: i64 = 7 * U;
+
+    let surface = measured
+        .figure
+        .key_card
+        .surface
+        .as_ref()
+        .map_or(Surface::Card, |s| s.value);
+    let (card_color, filled) = draw::apply_surface(measured.kit, measured.kit.neutral, surface);
+    if filled || b.style.stroke > 0 {
+        out.ops.push(Op {
+            item: index,
+            parts: false,
+            kind: OpKind::Rect {
+                rect: outer,
+                radius: b.style.radius.max(0),
+                fill: filled.then_some(card_color.fill),
+                stroke: (b.style.stroke > 0).then_some(Stroke {
+                    color: card_color.border,
+                    width: b.style.stroke,
+                }),
+                dash: None,
+                gaps: Vec::new(),
+            },
+        });
+    }
+
+    let inset = Sides::new(b.style.padding, b.style.stroke);
+    let left = add(i64::from(outer.x0), inset.left);
+    let right = sub(i64::from(outer.x1), inset.right);
+    let mut y = add(i64::from(outer.y0), inset.top);
+
+    if let Some(title) = &measured.key_card_title
+        && let Some(block) = &title.label
+    {
+        let h = up_whole(title.height);
+        let slot = rect(left, y, right, add(y, h));
+        let spot = Spot {
+            anchor: add(left, title.left),
+            top: add(title.on_whole(y), title.label_top),
+            room: add(y, title.label_top),
+            edge: Some(Side::Left(left)),
+        };
+        out.text(
+            block,
+            spot,
+            slot,
+            Some(index),
+            ItemRef::BoxLabel(b.decl.name.value.clone()),
+            measured.kit.muted,
+        );
+        y = add(add(y, h), 8 * U);
+    }
+
+    let cols = measured
+        .figure
+        .key_card
+        .columns
+        .as_ref()
+        .map_or(1, |c| c.value)
+        .max(1);
+    let mut col_widths = vec![0_i64; cols];
+    for (idx, entry) in measured.key.iter().enumerate() {
+        let c = idx % cols;
+        let w = add(add(SWATCH_W, SWATCH_GAP), entry.caption.width);
+        if let Some(cw) = col_widths.get_mut(c) {
+            *cw = (*cw).max(w);
+        }
+    }
+
+    for (row_idx, chunk) in measured.key.chunks(cols).enumerate() {
+        let row_h = up_whole(
+            chunk
+                .iter()
+                .map(|e| e.caption.height.max(SWATCH_H))
+                .max()
+                .unwrap_or(SWATCH_H),
+        );
+        let row_mid = floor_whole(add(y, half(row_h)));
+        let mut x = left;
+        for (c, entry) in chunk.iter().enumerate() {
+            let entry_idx = row_idx.saturating_mul(cols).saturating_add(c);
+            match &entry.swatch {
+                KeySwatch::Line { stroke, dash } => {
+                    out.ops.push(Op {
+                        item: index,
+                        parts: false,
+                        kind: OpKind::Rule {
+                            from: Point {
+                                x: to_i32(x),
+                                y: to_i32(row_mid),
+                            },
+                            to: Point {
+                                x: to_i32(add(x, SWATCH_W)),
+                                y: to_i32(row_mid),
+                            },
+                            width: *stroke,
+                            color: entry.color.line,
+                            group: 0,
+                            dash: dash.map(|(on, off)| Dash { on, off, grid: 1 }),
+                        },
+                    });
+                }
+                KeySwatch::Box { style, shape } => {
+                    let sy0 = floor_whole(sub(row_mid, half(SWATCH_H)));
+                    let r = rect(x, sy0, add(x, SWATCH_W), add(sy0, SWATCH_H));
+                    let swatch_style = BoxStyle {
+                        radius: if matches!(
+                            *shape,
+                            BoxShape::Rectangle | BoxShape::Document | BoxShape::Person
+                        ) {
+                            style.radius.min(3 * 1024)
+                        } else {
+                            0
+                        },
+                        ..style.clone()
+                    };
+                    out.ops
+                        .push(draw::frame(index, r, &swatch_style, entry.color));
+                }
+            }
+            let lx = add(x, add(SWATCH_W, SWATCH_GAP));
+            let caption = &entry.caption;
+            if let Some(block) = &caption.label {
+                let room_top = sub(row_mid, half(caption.height));
+                let slot = rect(
+                    lx,
+                    room_top,
+                    add(lx, caption.width).min(right),
+                    add(room_top, caption.height),
+                );
+                let spot = Spot {
+                    anchor: add(lx, caption.left),
+                    top: add(caption.centred(row_mid), caption.label_top),
+                    room: add(room_top, caption.label_top),
+                    edge: Some(Side::Left(lx)),
+                };
+                out.text(
+                    block,
+                    spot,
+                    slot,
+                    Some(index),
+                    ItemRef::Key(entry_idx, KeyPart::Label),
+                    measured.kit.muted,
+                );
+            }
+            x = add(x, add(col_widths.get(c).copied().unwrap_or(0), COL_GAP));
+        }
+        y = up_whole(add(add(y, row_h), ROW_GAP));
+    }
+}
+
+/// Emits non-hierarchical `[zone.<id>]` z-layer `-1` backdrops and `[callout.<id>]` box-anchored
+/// exterior captions (checked via proved `tympan_kernel::shape::check_anchored_caption`, `#426`).
+pub(crate) fn zones_and_callouts(
+    measured: &Measured<'_>,
+    arrangement: &mut Arrangement,
+    out: &mut Out,
+) -> Result<(), Vec<Diagnostic>> {
+    const U: i64 = 1024;
+    let margin = Sides::new(measured.kit.spacing.margin, 0);
+
+    // 1. Compute and prepend `[zone.<id>]` backdrops at z-layer `-1` behind all boxes & edges.
+    let mut backdrop_ops: Vec<Op> = Vec::new();
+    let mut zone_labels: Vec<(Rect, usize)> = Vec::new();
+    let mut shift_x = 0_i64;
+    let mut shift_y = 0_i64;
+
+    let mut zone_rects: Vec<Option<Rect>> = Vec::with_capacity(measured.zones.len());
+    for (zi, zone) in measured.zones.iter().enumerate() {
+        let mut union: Option<Rect> = None;
+        for m in &zone.decl.over {
+            if let Some(f) = arrangement.boxes.get(&m.value) {
+                union = Some(match union {
+                    None => f.rect,
+                    Some(u) => Rect {
+                        x0: u.x0.min(f.rect.x0),
+                        y0: u.y0.min(f.rect.y0),
+                        x1: u.x1.max(f.rect.x1),
+                        y1: u.y1.max(f.rect.y1),
+                    },
+                });
+            }
+        }
+        let Some(u) = union else {
+            zone_rects.push(None);
+            continue;
+        };
+        let label_h = zone
+            .label
+            .as_ref()
+            .map_or(0, |c| add(up_whole(c.height), 8 * U));
+        let foot_h = zone
+            .footer
+            .as_ref()
+            .map_or(0, |c| add(up_whole(c.height), 8 * U));
+        let pad_x = 18 * U;
+        let pad_top = add(14 * U, label_h);
+        let pad_bot = add(14 * U, foot_h);
+        let mut zr = rect(
+            sub(i64::from(u.x0), pad_x),
+            sub(i64::from(u.y0), pad_top),
+            add(i64::from(u.x1), pad_x),
+            add(i64::from(u.y1), pad_bot),
+        );
+        // For proportional shapes (e.g. `cloud-backdrop`), expand outer bounds so the member
+        // union + labels sit cleanly inside the certified inner `slot_permille`.
+        if let Some(sh_name) = &zone.decl.shape
+            && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+            && let ShapeSizing::Proportional { slot_permille, .. } = tmpl.sizing
+        {
+            let sw = i64::from(slot_permille[2].saturating_sub(slot_permille[0]).max(200));
+            let sh = i64::from(slot_permille[3].saturating_sub(slot_permille[1]).max(200));
+            let inner_w = sub(i64::from(zr.x1), i64::from(zr.x0));
+            let inner_h = sub(i64::from(zr.y1), i64::from(zr.y0));
+            let raw_w = up_whole(inner_w.saturating_mul(1000).div_euclid(sw));
+            let full_h = up_whole(inner_h.saturating_mul(1000).div_euclid(sh));
+            // Keep proportional backdrops comfortably balanced without encroaching on neighbours.
+            let full_w = raw_w.max(up_whole(full_h.saturating_mul(70).div_euclid(100)));
+            let cx = half(add(i64::from(zr.x0), i64::from(zr.x1)));
+            let ox0 = sub(cx, half(full_w));
+            let oy0 = sub(
+                i64::from(zr.y0),
+                full_h
+                    .saturating_mul(i64::from(slot_permille[1]))
+                    .div_euclid(1000),
+            );
+            zr = rect(ox0, oy0, add(ox0, full_w), add(oy0, full_h));
+        }
+        let min_top = arrangement.title.max(margin.top);
+        if i64::from(zr.x0) < margin.left {
+            shift_x = shift_x.max(sub(margin.left, i64::from(zr.x0)));
+        }
+        if i64::from(zr.y0) < min_top {
+            shift_y = shift_y.max(sub(min_top, i64::from(zr.y0)));
+        }
+        zone_rects.push(Some(zr));
+        zone_labels.push((zr, zi));
+    }
+
+    if shift_x > 0 || shift_y > 0 {
+        let dx = to_i32(up_whole(shift_x));
+        let dy = to_i32(up_whole(shift_y));
+        moved(arrangement, out, (dx, dy));
+        for zr in zone_rects.iter_mut().flatten() {
+            zr.x0 = zr.x0.saturating_add(dx);
+            zr.y0 = zr.y0.saturating_add(dy);
+            zr.x1 = zr.x1.saturating_add(dx);
+            zr.y1 = zr.y1.saturating_add(dy);
+        }
+    }
+
+    for (zone, zr) in measured.zones.iter().zip(&zone_rects) {
+        let Some(&zr) = zr.as_ref() else { continue };
+        arrangement.canvas.x1 = arrangement
+            .canvas
+            .x1
+            .max(to_i32(up_whole(add(i64::from(zr.x1), margin.right))));
+        arrangement.canvas.y1 = arrangement
+            .canvas
+            .y1
+            .max(to_i32(up_whole(add(i64::from(zr.y1), margin.bottom))));
+
+        let mut zstyle = measured.kit.container.clone();
+        if let Some(border) = zone.border {
+            zstyle = border.on(&zstyle);
+        } else if zone
+            .decl
+            .border
+            .as_ref()
+            .is_some_and(|b| b.value.as_str() == "none")
+        {
+            zstyle.stroke = 0;
+        }
+        if let Some(sh_name) = &zone.decl.shape
+            && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+            && let Some(op) = draw::custom_shape(0, zr, tmpl, &zstyle, zone.color, zone.filled)
+        {
+            backdrop_ops.push(op);
+        } else if zone.filled || zstyle.stroke > 0 {
+            backdrop_ops.push(Op {
+                item: 0,
+                parts: false,
+                kind: OpKind::Rect {
+                    rect: zr,
+                    radius: zstyle.radius.max(8 * 1024),
+                    fill: zone.filled.then_some(zone.color.fill),
+                    stroke: (zstyle.stroke > 0).then_some(Stroke {
+                        color: zone.color.border,
+                        width: zstyle.stroke,
+                    }),
+                    dash: tympan_model::border::Broken::of(zstyle.dash),
+                    gaps: Vec::new(),
+                },
+            });
+        }
+        // Emit zone header & footer captions as normal top-layer text ops.
+        let mut inner_x0 = add(i64::from(zr.x0), 14 * U);
+        let mut inner_x1 = sub(i64::from(zr.x1), 14 * U);
+        let mut inner_y0 = add(i64::from(zr.y0), 10 * U);
+        let mut inner_y1 = sub(i64::from(zr.y1), 10 * U);
+        if let Some(sh_name) = &zone.decl.shape
+            && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+            && let Some(compiled) = tympan_model::shape_pack::compile(tmpl, zr)
+        {
+            inner_x0 = i64::from(compiled.slot.x0);
+            inner_x1 = i64::from(compiled.slot.x1);
+            inner_y0 = i64::from(compiled.slot.y0);
+            inner_y1 = i64::from(compiled.slot.y1);
+        }
+        if let Some(lbl) = &zone.label
+            && let Some(block) = &lbl.label
+        {
+            let h = up_whole(lbl.height);
+            let slot = rect(
+                inner_x0,
+                inner_y0,
+                add(inner_x0, lbl.width).min(inner_x1),
+                add(inner_y0, h),
+            );
+            let spot = Spot {
+                anchor: add(inner_x0, lbl.left),
+                top: add(lbl.on_whole(inner_y0), lbl.label_top),
+                room: add(inner_y0, lbl.label_top),
+                edge: Some(Side::Left(inner_x0)),
+            };
+            out.text(
+                block,
+                spot,
+                slot,
+                None,
+                ItemRef::BoxLabel(zone.decl.name.value.clone()),
+                measured.kit.muted,
+            );
+        }
+        if let Some(foot) = &zone.footer
+            && let Some(block) = &foot.label
+        {
+            let h = up_whole(foot.height);
+            let fy0 = sub(inner_y1, h);
+            let slot = rect(
+                inner_x0,
+                fy0,
+                add(inner_x0, foot.width).min(inner_x1),
+                inner_y1,
+            );
+            let spot = Spot {
+                anchor: add(inner_x0, foot.left),
+                top: add(foot.on_whole(fy0), foot.label_top),
+                room: add(fy0, foot.label_top),
+                edge: Some(Side::Left(inner_x0)),
+            };
+            out.text(
+                block,
+                spot,
+                slot,
+                None,
+                ItemRef::BoxNote(zone.decl.name.value.clone()),
+                measured.kit.muted,
+            );
+        }
+    }
+    if !backdrop_ops.is_empty() {
+        backdrop_ops.append(&mut out.ops);
+        out.ops = backdrop_ops;
+    }
+
+    // 2. Place `[callout.<id>]` box-anchored exterior captions and verify with proved kernel.
+    let mut callout_diags = Vec::new();
+    for callout in &measured.callouts {
+        let Some(anchor_frame) = arrangement.boxes.get(&callout.decl.to.value).cloned() else {
+            continue;
+        };
+        let anchor = anchor_frame.rect;
+        let gap = callout
+            .decl
+            .gap
+            .as_ref()
+            .map_or(14 * U, |g| i64::from(g.value).max(4 * U));
+        let cw = up_whole(callout.caption.width);
+        let ch = up_whole(callout.caption.height);
+        let mid_x = half(add(i64::from(anchor.x0), i64::from(anchor.x1)));
+        let mid_y = half(add(i64::from(anchor.y0), i64::from(anchor.y1)));
+        let mut cr = match callout.decl.side.value {
+            FigSide::N => rect(
+                sub(mid_x, half(cw)),
+                sub(sub(i64::from(anchor.y0), gap), ch),
+                add(sub(mid_x, half(cw)), cw),
+                sub(i64::from(anchor.y0), gap),
+            ),
+            FigSide::S => rect(
+                sub(mid_x, half(cw)),
+                add(i64::from(anchor.y1), gap),
+                add(sub(mid_x, half(cw)), cw),
+                add(add(i64::from(anchor.y1), gap), ch),
+            ),
+            FigSide::W => rect(
+                sub(sub(i64::from(anchor.x0), gap), cw),
+                sub(mid_y, half(ch)),
+                sub(i64::from(anchor.x0), gap),
+                add(sub(mid_y, half(ch)), ch),
+            ),
+            FigSide::E => rect(
+                add(i64::from(anchor.x1), gap),
+                sub(mid_y, half(ch)),
+                add(add(i64::from(anchor.x1), gap), cw),
+                add(sub(mid_y, half(ch)), ch),
+            ),
+        };
+
+        // Keep callout clear of any previously placed label (e.g. a `[zone.*]` header or footer)
+        // by stepping further along `callout.side` if needed.
+        for _ in 0..8 {
+            let hits_label = out.items.iter().any(|it| {
+                it.role == Role::Label
+                    && tympan_kernel::geom::gap_x(cr, it.slot) < 4 * 1024
+                    && tympan_kernel::geom::gap_y(cr, it.slot) < 4 * 1024
+            });
+            if !hits_label {
+                break;
+            }
+            let step = 10 * 1024;
+            match callout.decl.side.value {
+                FigSide::N => {
+                    cr.y0 = cr.y0.saturating_sub(step);
+                    cr.y1 = cr.y1.saturating_sub(step);
+                }
+                FigSide::S => {
+                    cr.y0 = cr.y0.saturating_add(step);
+                    cr.y1 = cr.y1.saturating_add(step);
+                }
+                FigSide::W => {
+                    cr.x0 = cr.x0.saturating_sub(step);
+                    cr.x1 = cr.x1.saturating_sub(step);
+                }
+                FigSide::E => {
+                    cr.x0 = cr.x0.saturating_add(step);
+                    cr.x1 = cr.x1.saturating_add(step);
+                }
+            }
+        }
+
+        let min_top = arrangement.title.max(margin.top);
+        let dx = if i64::from(cr.x0) < margin.left {
+            to_i32(up_whole(sub(margin.left, i64::from(cr.x0))))
+        } else {
+            0
+        };
+        let dy = if i64::from(cr.y0) < min_top {
+            to_i32(up_whole(sub(min_top, i64::from(cr.y0))))
+        } else {
+            0
+        };
+        if dx > 0 || dy > 0 {
+            moved(arrangement, out, (dx, dy));
+            cr.x0 = cr.x0.saturating_add(dx);
+            cr.y0 = cr.y0.saturating_add(dy);
+            cr.x1 = cr.x1.saturating_add(dx);
+            cr.y1 = cr.y1.saturating_add(dy);
+        }
+        arrangement.canvas.x1 = arrangement
+            .canvas
+            .x1
+            .max(to_i32(up_whole(add(i64::from(cr.x1), margin.right))));
+        arrangement.canvas.y1 = arrangement
+            .canvas
+            .y1
+            .max(to_i32(up_whole(add(i64::from(cr.y1), margin.bottom))));
+
+        let anchor_now = arrangement
+            .boxes
+            .get(&callout.decl.to.value)
+            .map_or(anchor, |f| f.rect);
+        let foreign: Vec<Rect> = arrangement
+            .boxes
+            .iter()
+            .filter(|(k, _)| **k != callout.decl.to.value)
+            .map(|(_, f)| f.rect)
+            .collect();
+        let max_gap = to_i32(gap.max(48 * U));
+        if matches!(
+            check_anchored_caption(cr, anchor_now, max_gap, &foreign),
+            CaptionStatus::Detached
+        ) {
+            let mut d = Diagnostic::new(
+                Code::G019,
+                format!(
+                    "Callout '{}' is farther than its allowed gap from '{}'.",
+                    callout.decl.name.value, callout.decl.to.value
+                ),
+            );
+            d.subjects.push(measured.figure.subject(
+                Some(&ItemRef::BoxNote(callout.decl.name.value.clone())),
+                &callout.decl.name.path,
+                callout.decl.name.span,
+            ));
+            callout_diags.push(d);
+        }
+
+        // Draw optional subtle leader rule between anchor edge and callout.
+        if callout.decl.leader {
+            let (p0, p1) = match callout.decl.side.value {
+                FigSide::N => (
+                    Point {
+                        x: to_i32(half(add(
+                            i64::from(anchor_now.x0),
+                            i64::from(anchor_now.x1),
+                        ))),
+                        y: anchor_now.y0,
+                    },
+                    Point {
+                        x: to_i32(half(add(i64::from(cr.x0), i64::from(cr.x1)))),
+                        y: cr.y1.saturating_add(2 * 1024),
+                    },
+                ),
+                FigSide::S => (
+                    Point {
+                        x: to_i32(half(add(
+                            i64::from(anchor_now.x0),
+                            i64::from(anchor_now.x1),
+                        ))),
+                        y: anchor_now.y1,
+                    },
+                    Point {
+                        x: to_i32(half(add(i64::from(cr.x0), i64::from(cr.x1)))),
+                        y: cr.y0.saturating_sub(2 * 1024),
+                    },
+                ),
+                FigSide::W => (
+                    Point {
+                        x: anchor_now.x0,
+                        y: to_i32(half(add(
+                            i64::from(anchor_now.y0),
+                            i64::from(anchor_now.y1),
+                        ))),
+                    },
+                    Point {
+                        x: cr.x1.saturating_add(2 * 1024),
+                        y: to_i32(half(add(i64::from(cr.y0), i64::from(cr.y1)))),
+                    },
+                ),
+                FigSide::E => (
+                    Point {
+                        x: anchor_now.x1,
+                        y: to_i32(half(add(
+                            i64::from(anchor_now.y0),
+                            i64::from(anchor_now.y1),
+                        ))),
+                    },
+                    Point {
+                        x: cr.x0.saturating_sub(2 * 1024),
+                        y: to_i32(half(add(i64::from(cr.y0), i64::from(cr.y1)))),
+                    },
+                ),
+            };
+            out.ops.push(Op {
+                item: 0,
+                parts: false,
+                kind: OpKind::Rule {
+                    from: p0,
+                    to: p1,
+                    width: 1024,
+                    color: draw::mix_rgb(measured.kit.paper, callout.color.line, 60),
+                    group: 0,
+                    dash: Some(Dash {
+                        on: 3 * 1024,
+                        off: 3 * 1024,
+                        grid: 1,
+                    }),
+                },
+            });
+        }
+
+        let text_color = if callout.decl.color.is_some() {
+            callout.color.text
+        } else {
+            measured.kit.muted
+        };
+        if let Some(block) = &callout.caption.label {
+            let lx = i64::from(cr.x0);
+            let ly = i64::from(cr.y0);
+            let spot = Spot {
+                anchor: add(lx, callout.caption.left),
+                top: add(callout.caption.on_whole(ly), callout.caption.label_top),
+                room: add(ly, callout.caption.label_top),
+                edge: Some(Side::Left(lx)),
+            };
+            out.text(
+                block,
+                spot,
+                cr,
+                None,
+                ItemRef::BoxNote(callout.decl.name.value.clone()),
+                text_color,
+            );
+        }
+    }
+    if !callout_diags.is_empty() {
+        return Err(callout_diags);
+    }
+    Ok(())
 }
 
 /// The symbol and captions of one box.
@@ -783,6 +1615,15 @@ pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32
             rect(&mut item.slot);
         }
     }
+    for frame in arrangement.boxes.values_mut() {
+        rect(&mut frame.rect);
+        if let Some(h) = &mut frame.heading {
+            rect(h);
+        }
+        if let Some(b) = &mut frame.band {
+            rect(b);
+        }
+    }
     for op in &mut out.ops {
         if stays(op.item) {
             continue;
@@ -812,6 +1653,20 @@ pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32
             OpKind::Route { points, gaps, .. } => {
                 points.iter_mut().for_each(point);
                 gaps.iter_mut().for_each(rect);
+            }
+            OpKind::Curve { pieces, .. } => {
+                for p in pieces {
+                    point(&mut p.p0);
+                    point(&mut p.p3);
+                    match &mut p.kind {
+                        tympan_kernel::CurveKind::Line => {}
+                        tympan_kernel::CurveKind::Quad { ctrl } => point(ctrl),
+                        tympan_kernel::CurveKind::Cubic { c1, c2 } => {
+                            point(c1);
+                            point(c2);
+                        }
+                    }
+                }
             }
             OpKind::Polygon { points, .. } | OpKind::Line { points, .. } => {
                 points.iter_mut().for_each(point);

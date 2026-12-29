@@ -19,5 +19,5 @@ label = "Every night is written here"
 [[edge]]
 from = "sky"
 to = "log"
-from_port = "s:-22"
-to_port = "n:-22"
+from_port = "s:-34"
+to_port = "n:-34"

@@ -108,7 +108,7 @@ fn matches_edge(figure: &Figure, kit: &Kit, key: &KeyDecl, edge: &EdgeDecl) -> b
 }
 
 fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
-    if decl.is_chart {
+    if decl.is_chart || decl.is_key || decl.kind == tympan_model::figure::BoxContentKind::Ellipsis {
         return false;
     }
     let shape = box_shape(kit, decl);
@@ -125,11 +125,55 @@ fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
     {
         return false;
     }
+    if let Some(wanted) = &key.role
+        && decl.role.as_ref().map(|r| r.value) != Some(wanted.value)
+    {
+        return false;
+    }
+    if let Some(wanted) = &key.surface
+        && decl.surface.as_ref().map(|s| s.value) != Some(wanted.value)
+    {
+        return false;
+    }
     if let Some(color) = &key.color {
         let Some(&wanted) = kit.colors.get(&color.value) else {
             return false;
         };
         if box_color(kit, decl).0 != wanted {
+            return false;
+        }
+    }
+    true
+}
+
+fn matches_zone(kit: &Kit, key: &KeyDecl, zone: &tympan_model::figure::ZoneDecl) -> bool {
+    if key.shape.is_some() || key.role.is_some() {
+        return false;
+    }
+    if let Some(wanted) = &key.border
+        && zone.border.as_ref().map(|b| b.value.as_str()) != Some(wanted.value.as_str())
+    {
+        return false;
+    }
+    if let Some(wanted) = &key.surface
+        && zone
+            .surface
+            .as_ref()
+            .map_or(tympan_model::figure::Surface::Wash, |s| s.value)
+            != wanted.value
+    {
+        return false;
+    }
+    if let Some(color) = &key.color {
+        let Some(&wanted) = kit.colors.get(&color.value) else {
+            return false;
+        };
+        let zc = zone
+            .color
+            .as_ref()
+            .and_then(|c| kit.colors.get(&c.value).copied())
+            .unwrap_or(kit.neutral);
+        if zc != wanted {
             return false;
         }
     }
@@ -164,6 +208,7 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
                 .any(|edge| matches_edge(figure, kit, decl, edge))
         } else {
             figure.boxes.iter().any(|b| matches_box(kit, decl, b))
+                || figure.zones.iter().any(|z| matches_zone(kit, decl, z))
         };
         if used {
             continue;

@@ -94,9 +94,9 @@ fn the_rules_of_the_pipeline_are_whole_pixels_of_one_colour() {
         let canvas = geometry["canvas"]["width"].as_f64().unwrap();
         let p = f64::from(width);
         let number = |v: &serde_json::Value| v.as_f64().unwrap();
-        // A border is 1 unit and a route 2.
-        let border = pixel(1.0, p, canvas).max(1);
-        let line = pixel(2.0, p, canvas).max(1);
+        // Kit v2.1: a box border is 1.5 units and a default route is 1.5 units.
+        let border = pixel(1.5, p, canvas).max(1);
+        let line = pixel(1.5, p, canvas).max(1);
         let (mut borders, mut legs) = (0, 0);
         for item in geometry["geometry"]["items"].as_array().unwrap() {
             if item["role"] != "box" {
@@ -192,7 +192,7 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
     );
     assert_eq!(twice.artifact, at(PIPELINE, 830).artifact);
     let size = twice.size.unwrap();
-    assert_eq!((size.width.0 / 1024, size.height.0 / 1024), (830, 280));
+    assert_eq!((size.width.0 / 1024, size.height.0 / 1024), (830, 263));
     // With no width, one pixel to a scene unit.
     let natural = made(
         PIPELINE,
@@ -203,7 +203,7 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
             upscale: false,
         },
     );
-    assert_eq!(natural.size.unwrap().width.0 / 1024, 608);
+    assert_eq!(natural.size.unwrap().width.0 / 1024, 672);
 }
 
 /// The pixels to a metre a PNG states, both ways the same.
@@ -236,12 +236,12 @@ fn a_png_states_the_density_that_shows_it_at_the_size_of_the_figure() {
         [1, 2, 3].map(|scale| density(&scaled(PIPELINE, scale))),
         [3780, 7559, 11339]
     );
-    // A narrower image of the same figure is as much less dense: 529 of 608 pixels.
-    assert_eq!(density(&at(PIPELINE, 529)), 3288);
-    // A figure that says how wide it is placed is shown that wide: 608 pixels over 160 mm.
+    // A narrower image of the same figure is as much less dense: 529 of 672 pixels.
+    assert_eq!(density(&at(PIPELINE, 529)), 2975);
+    // A figure that says how wide it is placed is shown that wide: 672 pixels over 160 mm.
     let placed = format!("{PIPELINE}\n[figure.target]\nwidth_mm = 160\nmin_pt = 1\n");
-    assert_eq!(density(&scaled(&placed, 1)), 3800);
-    assert_eq!(density(&scaled(&placed, 2)), 7600);
+    assert_eq!(density(&scaled(&placed, 1)), 4200);
+    assert_eq!(density(&scaled(&placed, 2)), 8400);
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn a_snapped_svg_is_in_pixels_and_has_its_own_ids() {
         },
     );
     let svg = String::from_utf8(outcome.artifact.unwrap()).unwrap();
-    assert!(svg.contains("width=\"830\" height=\"280\""));
+    assert!(svg.contains("width=\"830\" height=\"263\""));
     let plain = String::from_utf8(made(PIPELINE, "", Want::Svg).artifact.unwrap()).unwrap();
     let prefix = |s: &str| s.split("id=\"").nth(1).unwrap()[..17].to_owned();
     assert_ne!(prefix(&svg), prefix(&plain));
@@ -441,7 +441,7 @@ to_port = "w:+6"
 "#;
     assert!(made(BUSY, "", Want::Svg).report.ok());
     assert!(made(parallel, "", Want::Svg).report.ok());
-    let outcome = at(parallel, 45);
+    let outcome = at(parallel, 80);
     assert!(!outcome.report.sound());
     assert!(
         outcome
@@ -483,15 +483,15 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
     for want in [Want::ReportOnly, Want::Plan] {
         let outcome = made(TICKET, "", want);
         assert!(outcome.report.ok());
-        assert_eq!(outcome.report.judged()[0].width_px, 473);
+        assert_eq!(outcome.report.judged()[0].width_px, 485);
     }
     for (asked, scale, upscale, shown, clamped_from) in [
-        (830, 1, false, 473, Some(830)),
-        (830, 2, false, 473, Some(830)),
+        (830, 1, false, 485, Some(830)),
+        (830, 2, false, 485, Some(830)),
         (830, 2, true, 830, None),
-        (473, 2, false, 473, None),
+        (485, 2, false, 485, None),
         (450, 2, false, 450, None),
-        (u32::MAX, 2, false, 473, Some(u32::MAX)),
+        (u32::MAX, 2, false, 485, Some(u32::MAX)),
     ] {
         let width = Some(asked);
         let check = made(
@@ -513,8 +513,23 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
                 upscale,
             },
         );
-        assert_eq!(check.report.diagnostics(), []);
-        assert_eq!(png.report.diagnostics(), []);
+        assert!(
+            check
+                .report
+                .diagnostics()
+                .iter()
+                .all(|d| d.code().is_reading_rule()),
+            "{:?}",
+            check.report.diagnostics()
+        );
+        assert!(
+            png.report
+                .diagnostics()
+                .iter()
+                .all(|d| d.code().is_reading_rule()),
+            "{:?}",
+            png.report.diagnostics()
+        );
         assert_eq!(check.report.judged(), png.report.judged());
         let grid = &png.report.judged()[0];
         assert_eq!((grid.width_px, grid.scale, grid.ok), (shown, scale, true));
@@ -527,7 +542,7 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
 #[test]
 fn gif_and_snapped_svg_and_files_without_paper_use_the_same_width() {
     let width = 830;
-    for (upscale, shown, clamped_from) in [(false, 473, Some(830)), (true, 830, None)] {
+    for (upscale, shown, clamped_from) in [(false, 485, Some(830)), (true, 830, None)] {
         for want in [
             Want::Gif {
                 width: Some(width),

@@ -169,6 +169,7 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
             | OpKind::Line { .. }
             | OpKind::Area { .. }
             | OpKind::Dot { .. }
+            | OpKind::Curve { .. }
             | OpKind::Symbol { .. } => {}
         }
     }

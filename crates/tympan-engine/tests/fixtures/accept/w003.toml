@@ -18,7 +18,7 @@ label = "Shelf"
 [[edge]]
 from = "d"
 to = "e"
-label = "it"
+label = "in"
 
 [[allow]]
 code = "W003"

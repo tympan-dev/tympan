@@ -8,18 +8,21 @@ use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{Chart, DataFiles, Kind, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{
-    AllowDecl, EdgeDecl, Figure, FigureError, FigureParts, Grid, KeyDecl, Lane, StatedColor,
-    Target, WarningAllow,
+    AllowDecl, BoxRole, EdgeDecl, Figure, FigureError, FigureParts, Grid, KeyDecl, Lane,
+    StatedColor, Target, WarningAllow,
 };
 use tympan_model::id::{Name, edge_ids};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
+use tympan_model::pack::{NoPacks, PackFiles};
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
 use crate::boxes::{self, Grids};
+use crate::edges_block;
 use crate::foreign::Place;
 use crate::inside::Repair;
+use crate::pack;
 use crate::read::{Node, Table, bad_name, entries, kind, span_of};
 use crate::refs::{self, Tables};
 use crate::sequence;
@@ -154,6 +157,7 @@ pub(crate) fn figure(
     root: &Spanned<DeTable<'_>>,
     file: &str,
     data: &dyn DataFiles,
+    packs: &dyn PackFiles,
     revealed: &mut Vec<Repair>,
 ) -> Result<Figure, Vec<Diagnostic>> {
     let Some(mut parts) = blank(source, file) else {
@@ -194,10 +198,45 @@ pub(crate) fn figure(
     let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
     whole.known_keys(
         &mut sink,
-        &["figure", "box", "chart", "edge", "key", "allow", "colors"],
+        &[
+            "figure",
+            "box",
+            "chart",
+            "edge",
+            "edges",
+            "zone",
+            "callout",
+            "key",
+            "allow",
+            "colors",
+            "preset",
+            "component",
+            "shape",
+        ],
         |_, _| None,
     );
     parts.colors = colors(&mut sink, section("colors"));
+
+    // Resolve local + imported packs (`[preset.*]`, `[component.*]`, `[shape.*]`, `[figure].imports`).
+    let mut active_pack = pack::parse_pack_table(&mut sink, root.get_ref(), file, Span::default());
+    if let Some(fig_tbl) = section("figure").and_then(|n| n.value.as_table()) {
+        let fig_table = Table::new(fig_tbl, "figure".to_owned(), None, Span::default());
+        parts.imports = boxes::imports(&mut sink, &fig_table);
+    }
+    if !parts.imports.is_empty() {
+        let imported = pack::load_imports(&mut sink, &parts.imports, packs);
+        parts.imports_digest = imported.digest;
+        for (k, v) in imported.shapes {
+            active_pack.shapes.entry(k).or_insert(v);
+        }
+        for (k, v) in imported.presets {
+            active_pack.presets.entry(k).or_insert(v);
+        }
+        for (k, v) in imported.components {
+            active_pack.components.entry(k).or_insert(v);
+        }
+    }
+    parts.shapes = active_pack.shapes.clone();
 
     let mut grids = Grids {
         source,
@@ -323,6 +362,7 @@ pub(crate) fn figure(
                 Place::Figure.hint(key, value)
             });
             parts.title = table.string(&mut sink, "title");
+            parts.subtitle = table.string(&mut sink, "subtitle");
             parts.alt = table.string(&mut sink, "alt");
             parts.kit = table.string(&mut sink, "kit");
             parts.theme = table.string(&mut sink, "theme");
@@ -364,12 +404,21 @@ pub(crate) fn figure(
                 parts.grid = boxes::grid(&mut sink, &table, &picture);
             }
             if let Some(field) = table.get("target") {
-                match field.node.value.as_table() {
-                    Some(inner) => {
-                        let inner = Table::new(inner, field.path.clone(), None, field.node.span);
-                        parts.target = boxes::target(&mut sink, &inner);
+                if field.node.value.as_str().is_some() {
+                    parts.target = boxes::target_preset(&mut sink, &table, &field);
+                } else {
+                    match field.node.value.as_table() {
+                        Some(inner) => {
+                            let inner =
+                                Table::new(inner, field.path.clone(), None, field.node.span);
+                            parts.target = boxes::target(&mut sink, &inner);
+                        }
+                        None => table.wrong_type(
+                            &mut sink,
+                            &field,
+                            "\"column\", \"wide\", \"slide\", or a table [figure.target]",
+                        ),
                     }
-                    None => table.wrong_type(&mut sink, &field, "a table [figure.target]"),
                 }
             }
         }
@@ -390,15 +439,143 @@ pub(crate) fn figure(
     for (name, inner, span) in boxes {
         let path = format!("box.{name}");
         let table = Table::new(inner, path, Some(name.as_str().to_owned()), span);
-        let (decl, picture) = boxes::declared(&mut sink, &mut grids, &table, name);
+        let (decl, picture) = boxes::declared(
+            &mut sink,
+            &mut grids,
+            &table,
+            name,
+            &active_pack.presets,
+            &active_pack.shapes,
+        );
         if let Some(picture) = picture {
             hidden |= picture.unreadable();
             places.add(Some(&decl.name.value), &picture);
         }
         parts.boxes.push(decl);
     }
+
+    // If `key` appears in `figure.areas` and no user `[box.key]` was declared, synthesize a
+    // placeable legend card box (`is_key = true`) so `key` lays out inside that grid cell (#426).
+    if let Some(key_name) = Name::new("key")
+        && places.of.contains_key(&key_name)
+        && !box_names.contains(&key_name)
+        && section("key").is_some()
+    {
+        let key_span = places
+            .of
+            .get(&key_name)
+            .and_then(|v| v.first())
+            .map_or(Span::default(), |(_, s)| *s);
+        let mut decl = tympan_model::figure::BoxDecl::new(
+            Located::new(key_name, key_span, "key".to_owned()),
+            Located::new(String::new(), key_span, "key".to_owned()),
+        );
+        decl.is_key = true;
+        parts.key_card.in_grid = true;
+        parts.boxes.push(decl);
+    }
+
     parts.boxes.sort_by_key(|decl| decl.name.span);
     let declared: BTreeSet<Name> = parts.boxes.iter().map(|d| d.name.value.clone()).collect();
+
+    // Parse `[zone.<id>]` non-hierarchical backdrops and `[callout.<id>]` anchored captions (#426).
+    if let Some(node) = section("zone") {
+        if let Some(tbl) = node.value.as_table() {
+            for (zname, zspan, znode) in entries(tbl) {
+                let path = format!("zone.{zname}");
+                let Some(name) = Name::new(zname) else {
+                    sink.error(Code::S005, Some(zname), Some(&path), zspan, || {
+                        bad_name(&path, zname)
+                    });
+                    continue;
+                };
+                let Some(inner) = znode.value.as_table() else {
+                    sink.error(Code::S004, Some(zname), Some(&path), znode.span, || {
+                        format!("{path} must be a table, not {}.", kind(znode.value))
+                    });
+                    continue;
+                };
+                let ztbl = Table::new(inner, path, Some(zname.to_owned()), znode.span);
+                if let Some(zdecl) = boxes::zone_decl(&mut sink, &ztbl, name, &active_pack.presets)
+                {
+                    for member in &zdecl.over {
+                        if !no_boxes && !declared.contains(&member.value) {
+                            let m = &member.value;
+                            sink.error(
+                                Code::S012,
+                                Some(zdecl.name.value.as_str()),
+                                Some(&member.path),
+                                member.span,
+                                || {
+                                    format!(
+                                        "{} names {}, which is not a box{}",
+                                        member.path,
+                                        quote(m.as_str()),
+                                        or_boxes(m, &declared)
+                                    )
+                                },
+                            );
+                        }
+                    }
+                    parts.zones.push(zdecl);
+                }
+            }
+        } else {
+            sink.error(Code::S004, None, Some("zone"), node.span, || {
+                format!(
+                    "zone must be a table of [zone.<id>] tables, not {}.",
+                    kind(node.value)
+                )
+            });
+        }
+    }
+    if let Some(node) = section("callout") {
+        if let Some(tbl) = node.value.as_table() {
+            for (cname, cspan, cnode) in entries(tbl) {
+                let path = format!("callout.{cname}");
+                let Some(name) = Name::new(cname) else {
+                    sink.error(Code::S005, Some(cname), Some(&path), cspan, || {
+                        bad_name(&path, cname)
+                    });
+                    continue;
+                };
+                let Some(inner) = cnode.value.as_table() else {
+                    sink.error(Code::S004, Some(cname), Some(&path), cnode.span, || {
+                        format!("{path} must be a table, not {}.", kind(cnode.value))
+                    });
+                    continue;
+                };
+                let ctbl = Table::new(inner, path, Some(cname.to_owned()), cnode.span);
+                if let Some(cdecl) = boxes::callout_decl(&mut sink, &ctbl, name) {
+                    if !no_boxes && !declared.contains(&cdecl.to.value) {
+                        let target = &cdecl.to.value;
+                        sink.error(
+                            Code::S012,
+                            Some(cdecl.name.value.as_str()),
+                            Some(&cdecl.to.path),
+                            cdecl.to.span,
+                            || {
+                                format!(
+                                    "{} anchors to {}, which is not a box{}",
+                                    cdecl.to.path,
+                                    quote(target.as_str()),
+                                    or_boxes(target, &declared)
+                                )
+                            },
+                        );
+                    }
+                    parts.callouts.push(cdecl);
+                }
+            }
+        } else {
+            sink.error(Code::S004, None, Some("callout"), node.span, || {
+                format!(
+                    "callout must be a table of [callout.<id>] tables, not {}.",
+                    kind(node.value)
+                )
+            });
+        }
+    }
 
     // Every grid is checked here, also one that the figure's never leads to.
     for (name, at) in &places.of {
@@ -473,10 +650,58 @@ pub(crate) fn figure(
             parts.edges.push(edge);
         }
     }
+    // Also parse concise span-tracked `edges = '''...'''` at root or inside `[figure]` (#425).
+    let block_start = numbers.last().map_or(0, |n: &usize| n.saturating_add(1));
+    let mut next_block_idx = block_start;
+    if let Some(node) = section("edges") {
+        if node.value.as_str().is_some() {
+            for (idx, edge) in edges_block::parse_edges_block(
+                &mut sink,
+                source,
+                node.span,
+                "edges",
+                next_block_idx,
+            ) {
+                numbers.push(idx);
+                parts.edges.push(edge);
+                next_block_idx = idx.saturating_add(1);
+            }
+        } else {
+            sink.error(Code::S004, None, Some("edges"), node.span, || {
+                format!(
+                    "edges must be a string of edge lines, not {}.",
+                    kind(node.value)
+                )
+            });
+        }
+    }
+    if let Some(fig_tbl) = section("figure").and_then(|n| n.value.as_table())
+        && let Some((_, _, enode)) = entries(fig_tbl).into_iter().find(|(k, _, _)| *k == "edges")
+    {
+        if enode.value.as_str().is_some() {
+            for (idx, edge) in edges_block::parse_edges_block(
+                &mut sink,
+                source,
+                enode.span,
+                "figure.edges",
+                next_block_idx,
+            ) {
+                numbers.push(idx);
+                parts.edges.push(edge);
+            }
+        } else {
+            sink.error(Code::S004, None, Some("figure.edges"), enode.span, || {
+                format!(
+                    "figure.edges must be a string of edge lines, not {}.",
+                    kind(enode.value)
+                )
+            });
+        }
+    }
     let rows: Tables<'_> = parts
         .boxes
         .iter()
-        .map(|b| (&b.name.value, b.table.as_ref()))
+        .map(|b| (&b.name.value, (b.table.as_ref(), b.slots.as_ref())))
         .collect();
     let mut stated: Vec<EdgeDecl> = parts
         .boxes
@@ -514,14 +739,60 @@ pub(crate) fn figure(
         .enumerate()
         .map(|(n, id)| (id.text.clone(), n))
         .collect();
-    for (n, table, span) in section("key")
-        .map(|node| tables(&mut sink, "key", node))
-        .unwrap_or_default()
-    {
-        let path = format!("key[{n}]");
-        let table = Table::new(table, path.clone(), Some(path), span);
-        if let Some(entry) = key_entry(&mut sink, &table, span) {
-            parts.key.push(entry);
+    // Support both legacy `[[key]]` array-of-tables and Surface v2 `[key]` card table (#426).
+    if let Some(node) = section("key") {
+        if let Some(card_tbl) = node.value.as_table() {
+            let kt = Table::new(
+                card_tbl,
+                "key".to_owned(),
+                Some("key".to_owned()),
+                node.span,
+            );
+            kt.known_keys(
+                &mut sink,
+                &["title", "surface", "columns", "entries", "entry"],
+                |_, _| None,
+            );
+            parts.key_card.title = kt.string(&mut sink, "title");
+            parts.key_card.surface = boxes::surface_word(&mut sink, &kt, "surface");
+            if let Some(cf) = kt.get("columns") {
+                match cf.node.value {
+                    DeValue::Integer(n) => match n.as_str().parse::<usize>() {
+                        Ok(c) if (1..=4).contains(&c) => {
+                            parts.key_card.columns = Some(Located::new(c, cf.node.span, cf.path));
+                        }
+                        _ => kt.error(&mut sink, Code::S013, &cf, || {
+                            "key.columns must be an integer from 1 to 4.".to_owned()
+                        }),
+                    },
+                    _ => kt.wrong_type(&mut sink, &cf, "an integer from 1 to 4"),
+                }
+            }
+            for key_list in ["entries", "entry"] {
+                if let Some(ef) = kt.get(key_list)
+                    && let Some(arr) = kt.array(&mut sink, &ef, "an array of key entry tables")
+                {
+                    for (n, el) in arr.iter().enumerate() {
+                        if let Some(etbl) = el.node.value.as_table() {
+                            let path = format!("key.{key_list}[{n}]");
+                            let tbl = Table::new(etbl, path.clone(), Some(path), el.node.span);
+                            if let Some(entry) = key_entry(&mut sink, &tbl, el.node.span) {
+                                parts.key.push(entry);
+                            }
+                        } else {
+                            kt.wrong_type(&mut sink, el, "a key entry table");
+                        }
+                    }
+                }
+            }
+        } else {
+            for (n, table, span) in tables(&mut sink, "key", node) {
+                let path = format!("key[{n}]");
+                let table = Table::new(table, path.clone(), Some(path), span);
+                if let Some(entry) = key_entry(&mut sink, &table, span) {
+                    parts.key.push(entry);
+                }
+            }
         }
     }
     let has_scatter = embedded_charts.iter().any(|c| c.kind == Kind::Scatter);
@@ -544,11 +815,13 @@ pub(crate) fn figure(
     })
 }
 
-/// One `[[key]]` table: a label and at least one of `color`, `style`, `border` or `shape`.
+/// One `[[key]]` or `[key].entries[n]` table.
 fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDecl> {
     table.known_keys(
         sink,
-        &["label", "color", "style", "border", "shape"],
+        &[
+            "label", "color", "style", "border", "shape", "role", "surface",
+        ],
         |_, _| None,
     );
     let label = table
@@ -597,7 +870,13 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
             Some(shape) => Some(Located::new(shape, name.span, name.path)),
         }
     });
-    let stated = ["color", "style", "border", "shape"]
+    let role = table.get("role").and_then(|field| {
+        let words = [("primary", BoxRole::Primary), ("quiet", BoxRole::Quiet)];
+        let v = table.word(sink, &field, &words)?;
+        Some(Located::new(v, field.node.span, field.path))
+    });
+    let surface = boxes::surface_word(sink, table, "surface");
+    let stated = ["color", "style", "border", "shape", "role", "surface"]
         .into_iter()
         .any(|k| table.get(k).is_some());
     if !stated {
@@ -652,6 +931,8 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
         style,
         border,
         shape,
+        role,
+        surface,
     })
 }
 
@@ -746,6 +1027,7 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
         file: file.to_owned(),
         lines: LineIndex::new(source),
         title: None,
+        subtitle: None,
         alt: None,
         kit: None,
         theme: None,
@@ -753,13 +1035,19 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
         grid: Grid::new(blank.areas),
         boxes: Vec::new(),
         edges: Vec::new(),
+        zones: Vec::new(),
+        callouts: Vec::new(),
         key: Vec::new(),
+        key_card: Default::default(),
         allows: Vec::new(),
         warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),
         wrap: None,
+        imports: Vec::new(),
+        shapes: Default::default(),
+        imports_digest: String::new(),
     })
 }
 
@@ -797,7 +1085,10 @@ pub(crate) fn repairs(
             .map(|table| crate::rows::read(&mut sink, &mut repairs, source, span_of(table), id));
         read.extend(Name::new(id).map(|name| (name, table)));
     }
-    let tables: Tables<'_> = read.iter().map(|(n, table)| (n, table.as_ref())).collect();
+    let tables: Tables<'_> = read
+        .iter()
+        .map(|(n, table)| (n, (table.as_ref(), None)))
+        .collect();
     let mut edges = Vec::new();
     let mut via_budget = MAX_ITEMS;
     let mut edge_budget = MAX_ITEMS;
@@ -828,7 +1119,7 @@ pub(crate) fn repairs(
     let written = edges.len();
     let stated = tables
         .iter()
-        .filter_map(|(name, table)| Some(refs::stated(name, (*table)?)));
+        .filter_map(|(name, (table, _))| Some(refs::stated(name, (*table)?)));
     edges.extend(stated.flatten().map(|edge| (0, edge)));
     let edges: Vec<(usize, &EdgeDecl)> = edges.iter().map(|(n, edge)| (*n, edge)).collect();
     refs::check(&mut sink, &mut repairs, source, &tables, &edges);
@@ -842,7 +1133,15 @@ pub(crate) fn repairs(
     // What `reveal` asks of one another is known of the whole figure only.
     if source.contains("reveal") {
         let sink = Sink::new(file, source);
-        drop(figure(sink, source, root, file, &NoData, &mut repairs));
+        drop(figure(
+            sink,
+            source,
+            root,
+            file,
+            &NoData,
+            &NoPacks,
+            &mut repairs,
+        ));
     }
     repairs
 }

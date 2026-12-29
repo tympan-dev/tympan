@@ -33,7 +33,7 @@ to = "b1"
 [[edge]]
 from = "b2"
 to = "b0"
-lane = "column:1"
+lane = "above"
 trunk = "t"
 
 [[edge]]

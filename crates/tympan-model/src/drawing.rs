@@ -80,6 +80,18 @@ pub enum OpKind {
         /// Cutout rectangles along straight legs where later routes cross this one.
         gaps: Vec<Rect>,
     },
+    /// A certified curved or straight-angled route made of exact [`tympan_kernel::CurvePiece`]s
+    /// (`#428`). Each piece corresponds to one segment item starting at `Op.item`.
+    Curve {
+        /// Ordered curve pieces (lines, quadratics, cubics).
+        pieces: Vec<tympan_kernel::CurvePiece>,
+        /// Stroke width, centred on the curve.
+        width: i32,
+        /// Its colour.
+        color: Rgb8,
+        /// Optional dash pattern (`~>`).
+        dash: Option<Dash>,
+    },
     /// An arrowhead that is not the filled triangle.
     Head {
         /// Which head.
@@ -205,7 +217,8 @@ impl Op {
                 .len()
                 .saturating_sub(1)
                 .saturating_add(bends(points, *radius, *width).iter().flatten().count()),
-            OpKind::Rect { .. }
+            OpKind::Curve { .. }
+            | OpKind::Rect { .. }
             | OpKind::Outline { .. }
             | OpKind::Polygon { .. }
             | OpKind::Area { .. }
@@ -701,6 +714,7 @@ pub fn clear_crossings(ops: &mut [Op]) {
         match &mut op.kind {
             OpKind::Rect { gaps, .. } | OpKind::Route { gaps, .. } => gaps.clear(),
             OpKind::Outline { .. }
+            | OpKind::Curve { .. }
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
             | OpKind::Area { .. }
@@ -719,6 +733,7 @@ pub fn has_crossings(ops: &[Op]) -> bool {
     ops.iter().any(|op| match &op.kind {
         OpKind::Rect { gaps, .. } | OpKind::Route { gaps, .. } => !gaps.is_empty(),
         OpKind::Outline { .. }
+        | OpKind::Curve { .. }
         | OpKind::Head { .. }
         | OpKind::Polygon { .. }
         | OpKind::Area { .. }
@@ -743,6 +758,7 @@ pub fn apply_crossings(ops: &mut [Op], gap: i32) {
                 Some((idx, op.item, points.clone(), *width))
             }
             OpKind::Route { .. }
+            | OpKind::Curve { .. }
             | OpKind::Rect { .. }
             | OpKind::Outline { .. }
             | OpKind::Head { .. }

@@ -59,6 +59,23 @@ pub(crate) fn build(
     if figure.sequence().is_some() {
         return Err(Box::new(refusal("a sequence is")));
     }
+    if !figure.zones.is_empty()
+        || !figure.callouts.is_empty()
+        || figure
+            .edges
+            .iter()
+            .any(|e| e.route.is_some() || e.join.is_some())
+        || figure.boxes.iter().any(|b| {
+            b.slots.is_some()
+                || b.custom_shape.is_some()
+                || b.is_key
+                || b.kind == tympan_model::figure::BoxContentKind::Ellipsis
+        })
+    {
+        return Err(Box::new(refusal(
+            "an editorial figure with zones, callouts, curves, or slots is",
+        )));
+    }
     let chart = figure.chart().map(|c| (&c.name, c.span, "a chart"));
     let timeline = figure.timeline();
     let timeline = timeline.map(|t| (&t.name, t.span, "a timeline"));
@@ -305,6 +322,7 @@ impl Builder<'_> {
                 | OpKind::Outline { .. }
                 | OpKind::Symbol { .. }
                 | OpKind::Route { .. }
+                | OpKind::Curve { .. }
                 | OpKind::Head { .. }
                 | OpKind::Polygon { .. }
                 | OpKind::Rule { .. }

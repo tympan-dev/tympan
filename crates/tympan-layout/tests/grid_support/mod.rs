@@ -280,6 +280,7 @@ pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
         file: "test.toml".to_owned(),
         lines: LineIndex::new(""),
         title: None,
+        subtitle: None,
         alt: None,
         kit: None,
         theme: None,
@@ -287,13 +288,19 @@ pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
         grid: grid(rows),
         boxes,
         edges: Vec::new(),
+        zones: Vec::new(),
+        callouts: Vec::new(),
         key: Vec::new(),
+        key_card: Default::default(),
         allows: Vec::new(),
         warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),
         wrap: None,
+        imports: Vec::new(),
+        shapes: Default::default(),
+        imports_digest: String::new(),
     }
 }
 

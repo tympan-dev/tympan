@@ -196,13 +196,39 @@ pub(super) fn around(
         };
         if way.shape == Shape::Loop {
             let reach = pen.lead();
-            let corners = lanes::looped(
+            let mut corners = lanes::looped(
                 on(from, way.leave, a),
                 on(to, way.enter, b),
                 way.leave,
                 way.enter,
                 reach,
             );
+            // If a corner loop's middle label is wider than the top/bottom crown `along_box +
+            // reach`, extend the sideways leg so the label sits cleanly above the outer arc.
+            if way.leave != way.enter
+                && let Some(t) = measured.labels.get(&plan.number)
+            {
+                let r = frame(arrangement, from);
+                let along_box = if way.enter == Side::E {
+                    sub(i64::from(r.x1), a)
+                } else {
+                    sub(a, i64::from(r.x0))
+                };
+                let need_crown = add(
+                    t.width,
+                    add(pen.label_gap, add(pen.label_gap, add(UNIT, UNIT))),
+                );
+                let reach_x = reach.max(up_whole(sub(need_crown, along_box)));
+                if reach_x > reach && corners.len() == 5 {
+                    let outer_x = if way.enter == Side::E {
+                        add(i64::from(r.x1), reach_x)
+                    } else {
+                        sub(i64::from(r.x0), reach_x)
+                    };
+                    corners[2].0 = outer_x;
+                    corners[3].0 = outer_x;
+                }
+            }
             loop_room(measured, plan, way, need);
             loops_apart(measured, plans, p, need);
             if let Some(slot) = points.get_mut(p) {

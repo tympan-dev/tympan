@@ -163,8 +163,8 @@ fn empty_widths_disables_quantization() {
     let unscaled = report(source, Some(&NoScale));
     assert_eq!(scaled["ok"], true);
     assert_eq!(unscaled["ok"], true);
-    assert_eq!(rect(&scaled, "ok").2, 68.0);
-    assert!(rect(&unscaled, "ok").2 < 68.0);
+    assert_eq!(rect(&scaled, "ok").2, 84.0);
+    assert!(rect(&unscaled, "ok").2 < 84.0);
 }
 
 #[test]

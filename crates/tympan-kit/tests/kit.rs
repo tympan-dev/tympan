@@ -114,14 +114,14 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     for name in ["cylinder", "document", "hexagon", "queue"] {
         assert_eq!(kit.box_style(name).expect(name).shape.name(), name);
     }
-    // Thick is an emphasis, not a bar: half as heavy again, its head in proportion.
+    // Thick is an emphasis, not a bar: stronger than 1.5 default edges, head in proportion.
     let thick = kit.edge_style("thick").expect("thick");
-    assert_eq!(thick.stroke, 3 * U);
+    assert_eq!(thick.stroke, 5 * U / 2);
     assert_eq!(
         thick.head,
         Some(ArrowHead {
-            length: 12 * U,
-            width: 21 * U / 2
+            length: 10 * U,
+            width: 35 * U / 4
         })
     );
     let symbols: Vec<&str> = kit.symbols.keys().map(Name::as_str).collect();
@@ -131,24 +131,24 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
 #[test]
 fn the_builtin_kit_has_the_geometry_it_states() {
     let kit = light();
-    assert_eq!(kit.plain.stroke, U);
+    assert_eq!(kit.plain.stroke, 3 * U / 2);
     assert_eq!(kit.plain.radius, 8 * U);
     assert_eq!(
         (kit.plain.padding.top, kit.plain.padding.right),
-        (10 * U, 12 * U)
+        (10 * U, 14 * U)
     );
     assert_eq!(
         (kit.plain.padding.bottom, kit.plain.padding.left),
-        (10 * U, 12 * U)
+        (10 * U, 14 * U)
     );
     assert_eq!(kit.container.heading_gap, 10 * U);
-    assert_eq!(kit.edge.stroke, 2 * U);
+    assert_eq!(kit.edge.stroke, 3 * U / 2);
     // The head is 5 strokes long and 4 wide.
     assert_eq!(
         kit.edge.head,
         Some(ArrowHead {
-            length: 10 * U,
-            width: 8 * U
+            length: 15 * U / 2,
+            width: 6 * U
         })
     );
     assert_eq!(kit.text.note.tracking, U / 8);
@@ -160,12 +160,17 @@ fn the_builtin_kit_has_the_geometry_it_states() {
 }
 
 #[test]
-fn structural_rules_are_whole_units_so_they_are_whole_pixels_at_1x_and_2x() {
+fn structural_rules_are_half_or_whole_units_so_they_are_whole_pixels_at_2x() {
     let kit = light();
+    // Strokes land on exact whole pixels at 2x (1.0 -> 2px, 1.5 -> 3px, 2.5 -> 5px).
     for (name, value) in [
         ("box.plain.stroke", kit.plain.stroke),
         ("box.container.stroke", kit.container.stroke),
         ("edge.default.stroke", kit.edge.stroke),
+    ] {
+        assert_eq!(value % (U / 2), 0, "{name}");
+    }
+    for (name, value) in [
         ("edge.default.corner", kit.edge.corner),
         ("box.plain.radius", kit.plain.radius),
         ("spacing.lane_pitch", kit.spacing.lane_pitch),
@@ -173,8 +178,6 @@ fn structural_rules_are_whole_units_so_they_are_whole_pixels_at_1x_and_2x() {
     ] {
         assert_eq!(value % U, 0, "{name}");
     }
-    // An even stroke is centred on a pixel boundary: both sides land on whole pixels.
-    assert_eq!(kit.edge.stroke % (2 * U), 0);
 }
 
 /// The compiled colours of the light theme, pinned: a change here is a change of the look.
@@ -192,16 +195,16 @@ fn the_light_theme_compiles_to_these_bytes() {
     assert_eq!(
         got,
         [
-            "blue #EFF5FF #1E79FF #232E3F",
-            "cyan #EEF5F7 #008A99 #253032",
-            "green #EEF5EC #247E00 #273124",
-            "iris #F1F0FE #6D37DF #2D2B3F",
-            "jade #EFF8F5 #00A887 #24312D",
-            "orange #FFF4EF #ED6F14 #3A2A21",
+            "blue #E6F0FF #1E79FF #232E3F",
+            "cyan #E6F1F2 #008A99 #253032",
+            "green #E5EFE3 #247E00 #273124",
+            "iris #EBE9FE #6D37DF #2D2B3F",
+            "jade #E8F5F0 #00A887 #24312D",
+            "orange #FFEFE7 #ED6F14 #3A2A21",
             "panel #F6F8FB #D5D9E1 #2B3343",
-            "pink #FEF1F7 #D446A1 #3A2731",
-            "red #FEEFEF #D02940 #3D2727",
-            "slate #F1F2F5 #5F6B85 #2C2E31",
+            "pink #FDEAF4 #D446A1 #3A2731",
+            "red #FEE8E7 #D02940 #3D2727",
+            "slate #EAECF0 #5F6B85 #2C2E31",
         ]
     );
 }
@@ -350,15 +353,15 @@ fn the_dark_theme_compiles_to_these_bytes() {
     assert_eq!(
         got,
         [
-            "blue #142444 #7CAEFF #D9E6F9",
-            "cyan #132635 #00D4EA #DBE7E9",
+            "blue #152648 #7CAEFF #D9E6F9",
+            "cyan #142837 #00D4EA #DBE7E9",
             "green #172915 #7CD668 #DDE9DA",
-            "iris #1D1B40 #A772FD #E4E1FA",
-            "jade #142B33 #3FBD9C #DAE9E3",
+            "iris #1F1C43 #A772FD #E4E1FA",
+            "jade #152D35 #3FBD9C #DAE9E3",
             "orange #3A1B12 #F5853E #F3E0D6",
             "panel #131929 #343C55 #D9DFF1",
-            "pink #2F1E36 #FF93D2 #F3DEE9",
-            "red #2F1C29 #E25A61 #F7DEDD",
+            "pink #321F39 #FF93D2 #F3DEE9",
+            "red #321D2A #E25A61 #F7DEDD",
             "slate #1F2533 #8692AF #E2E4E9",
         ]
     );
@@ -981,9 +984,9 @@ fn k010_a_text_style_without_a_shape_over_the_builtin_one() {
 fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
     let base = light();
     assert_eq!(base.text.title.wrap_width, Some(720 * U));
-    assert_eq!(base.text.label.wrap_width, Some(92 * U));
-    assert_eq!(base.text.note.wrap_width, Some(100 * U));
-    assert_eq!(base.text.edge.wrap_width, Some(66 * U));
+    assert_eq!(base.text.label.wrap_width, Some(136 * U));
+    assert_eq!(base.text.note.wrap_width, Some(136 * U));
+    assert_eq!(base.text.edge.wrap_width, Some(108 * U));
     assert_eq!(base.text.group.wrap_width, None);
 
     let kit = written(
@@ -1012,7 +1015,7 @@ fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
 #[test]
 fn box_widths_are_read_validated_and_optional() {
     let base = light();
-    let scale = vec![68 * U, 92 * U, 120 * U, 152 * U, 200 * U];
+    let scale = vec![84 * U, 112 * U, 144 * U, 180 * U, 224 * U, 272 * U];
     assert_eq!(base.plain.widths, scale);
     assert_eq!(base.box_style("cylinder").expect("cylinder").widths, scale);
     assert_eq!(base.box_style("document").expect("document").widths, scale);
@@ -1062,7 +1065,7 @@ fn fallbacks_mono_and_italic_on_text_roles_are_parsed_and_validated() {
     }
     assert_eq!(base.text.group.fallbacks, vec![sans]);
     assert_eq!(base.text.group.mono, Some(builtin_mono));
-    assert_eq!(base.text.group.italic, None);
+    assert_eq!(base.text.group.italic, Some(builtin_italic));
     assert_eq!(base.table.type_text.font, builtin_mono);
 
     let kit = written(

@@ -1,8 +1,6 @@
 [figure]
-areas = """
-b0
-b1
-"""
+areas = "b0 b1"
+padding = [20, 20, 140, 20]
 
 [box.b0]
 label = "Rise Ship"
@@ -12,15 +10,8 @@ label = "Sort a Pack"
 
 [[edge]]
 from = "b1"
-to = "b1"
-lane = "below"
-trunk = "u"
-
-[[edge]]
-from = "b1"
 to = "b0"
-lane = "right"
-trunk = "u"
+via = [[210, 170], [70, 170]]
 
 [[allow]]
 code = "W004"

@@ -2,7 +2,7 @@
 rfc: "2026-12-29-surface-v2-and-composable-primitives"
 title: "Tympan Source v2: orthogonal surface/border/shape axes, span-tracked edges and composable building blocks"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon

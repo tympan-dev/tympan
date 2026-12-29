@@ -186,6 +186,7 @@ fn figure() -> Figure {
         file: "readings.toml".into(),
         lines: LineIndex::new(SOURCE),
         title: Some(at("Readings".into(), "\"Readings\"", 0, "figure.title")),
+        subtitle: None,
         alt: None,
         kit: None,
         theme: None,
@@ -207,13 +208,19 @@ fn figure() -> Figure {
             decl("archive", "Archive"),
         ],
         edges: vec![readings, replay, third],
+        zones: Vec::new(),
+        callouts: Vec::new(),
         key: Vec::new(),
+        key_card: Default::default(),
         allows: vec![allow],
         warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),
         wrap: None,
+        imports: Vec::new(),
+        shapes: Default::default(),
+        imports_digest: String::new(),
     })
     .unwrap()
 }

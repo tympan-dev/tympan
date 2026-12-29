@@ -58,11 +58,11 @@ lane = "below"
 
 | Table | Keys |
 |---|---|
-| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `edge_color` (`"neutral"`, `"target"`, `"source"`), `math` (math between `$`: `tympan guide math`), `wrap` (`true` or `false`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `role` (`"primary"` for focus, `"quiet"` for background), `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `align_with` (`{ x = "id", y = "id" }`: pin centres equal symmetrically across containers), `offset`, `reveal` (the first step it is seen in, for slides), `wrap`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, or `text`: only the words, as a footnote or a remark, flush with the side `align` says), `border` (`"dashed"`: planned; `"dotted"`: a loose group; `"thick"`: the box that matters), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
-| a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
-| `[[edge]]` | `from`, `to` (equal: a loop; `loan.due`: a row of a table; either may be a list of box ids), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text`, `reveal`, `wrap` |
-| `[[key]]` | `label` and at least one of `color`, `style` (`"solid"`, `"dashed"`, `"dotted"`, `"thick"`), `border`, `shape` (not `"text"`); unused entries fail with A002 |
+| `[figure]` | `title`, `subtitle`, `alt`, `areas`, `edges` (compact edge block), `imports` (packs, e.g. `["editorial"]`), `theme`, `kit`, `edge_color` (`"neutral"`, `"target"`, `"source"`), `math` (`tympan guide math`), `wrap` (`true`/`false`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding`, `target` (preset `"wide"`/`"compact"`, `width_px` with `min_px`, or paper `width_mm` + `min_pt`) |
+| `[box.<id>]` | `label`, `note`, `footer`, `color`, `role` (`"primary"`, `"quiet"`), `surface` (`"card"`, `"tint"`, `"solid"`, `"wash"`, `"none"`), `accent` (`n`/`e`/`s`/`w`), `copies` (`1`–`3`), `kind` (`"ellipsis"`), `use` (preset), `component`, `params`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `align_with`, `offset`, `reveal`, `wrap`, `shape` (built-in or pack shape, or `text`), `border` (`dashed`/`dotted`/`thick`/`none`), `style`, `text`, `slots` (compartment rows), `table` (ER table rows) |
+| a container, also | `areas`, `heading` (`nw`/`n`/`ne`/`sw`/`s`/`se`/`inset`/`banner`/`badge`), `heading_mode`, `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
+| `[[edge]]` | `from`, `to` (equal: loop; `loan.due`: row/slot; list of ids), `id`, `label`, `from_label`, `to_label`, `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `route` (`ortho`/`curve`/`direct`), `join` (`trunk`/`whisker`), `trunk`, `via`, `label_at`, `label_offset`, `style`, `text`, `reveal`, `wrap` |
+| `[[key]]` / `[key]` | `label` and `color`/`style`/`border`/`shape`/`role`/`surface`; or `[key]` card (`title`, `surface`, `columns`, `[[key.entry]]`); unused entries fail with A002 |
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
@@ -72,9 +72,9 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 
 ```console
 $ tympan check figure.toml --format text
-figure.toml: ok, not clean, 0 error(s), 7 warning(s), canvas 550 x 260
-contrast, light: text on a fill Lc 92.4 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 47.3 ('paper'; needs Lc 30)
-contrast, dark: text on a fill Lc 84.3 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 34.1 ('press'; needs Lc 30)
+figure.toml: ok, not clean, 0 error(s), 6 warning(s), canvas 674 x 235
+contrast, light: text on a fill Lc 89.2 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 62 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 83.9 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 37.8 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -92,19 +92,16 @@ warning W041 against-flow at figure.toml:1:1
   2 edges run against the dominant right flow (3 with flow, limit 0 against). No cure was found.
 
 warning W037 full-gap at figure.toml:4:9
-  Gap 'column_gap[0]' is 86% filled by labels or routes (limit 85%). No cure was found.
+  Gap 'column_gap[0]' is 90% filled by labels or routes (limit 85%). No cure was found.
 
-warning W037 full-gap at figure.toml:4:9
-  Gap 'column_gap[1]' is 86% filled by labels or routes (limit 85%). No cure was found.
+warning W034 hollow-box at figure.toml:8:1
+  Box 'intake' (180 by 62 units) is 82% empty (18% filled, limit 80% empty). No cure was found.
 
-warning W034 hollow-box at figure.toml:13:1
-  Box 'paper' (120 by 44 units) is 81% empty (19% filled, limit 80% empty). No cure was found.
+warning W034 hollow-box at figure.toml:18:1
+  Box 'dispatch' (112 by 42 units) is 83% empty (17% filled, limit 80% empty). No cure was found.
 
 warning W032 parted-pair at figure.toml:19:1
   Reciprocal edges 'intake>proof' (e/w) and 'proof>intake' (s/s) meet their boxes on different sides (2 parted ends, limit 0). No cure was found.
-
-warning W029 long-way-round at figure.toml:33:1
-  'proof>intake' runs 251 units for 147 direct (104 units extra, over 1.5x and limit 100). No cure was found.
 $ tympan render figure.toml -o figure.png --width 830
 ```
 
@@ -153,9 +150,9 @@ label = "signed off by the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, not clean, 0 error(s), 7 warning(s), canvas 546 x 260
-contrast, light: text on a fill Lc 92.4 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 47.3 ('paper'; needs Lc 30)
-contrast, dark: text on a fill Lc 84.3 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 34.1 ('press'; needs Lc 30)
+figure.toml: ok, not clean, 0 error(s), 7 warning(s), canvas 688 x 235
+contrast, light: text on a fill Lc 89.2 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 62 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 83.9 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 37.8 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -173,28 +170,28 @@ warning W041 against-flow at figure.toml:1:1
   2 edges run against the dominant right flow (3 with flow, limit 0 against). No cure was found.
 
 warning W037 full-gap at figure.toml:7:9
-  Gap 'column_gap[0]' is 86% filled by labels or routes (limit 85%). No cure was found.
+  Gap 'column_gap[0]' is 90% filled by labels or routes (limit 85%). No cure was found.
 
-warning W034 hollow-box at figure.toml:20:1
-  Box 'paper' (120 by 44 units) is 81% empty (19% filled, limit 80% empty). No cure was found.
+warning W037 full-gap at figure.toml:7:9
+  Gap 'column_gap[1]' is 86% filled by labels or routes (limit 85%). No cure was found.
+
+warning W034 hollow-box at figure.toml:12:1
+  Box 'intake' (180 by 62 units) is 82% empty (18% filled, limit 80% empty). No cure was found.
+
+warning W034 hollow-box at figure.toml:27:1
+  Box 'dispatch' (112 by 42 units) is 83% empty (17% filled, limit 80% empty). No cure was found.
 
 warning W032 parted-pair at figure.toml:30:1
   Reciprocal edges 'intake>proof' (e/w) and 'proof>intake' (s/s) meet their boxes on different sides (2 parted ends, limit 0). No cure was found.
 
-warning W036 label-sides at figure.toml:30:1
-  Level lines in one row place labels on different sides ('intake>proof' above, 'proof>press' below; 1 flipped, limit 0). No cure was found.
-
-warning W029 long-way-round at figure.toml:48:1
-  'proof>intake' runs 251 units for 147 direct (104 units extra, over 1.5x and limit 100). No cure was found.
-
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
-  canvas: 550 x 260 -> 546 x 260
+  canvas: 674 x 235 -> 688 x 235
   what the edit names:
-    resized proof>press.label: 58.14 x 12.18 -> 54.13 x 41.67, its corner 0.25 left, 25.06 down
+    resized proof>press.label: 58.14 x 12.18 -> 71.06 x 28.09, its corner 0.66 right, 16 up
     same path, new lengths: proof>press
   what followed:
-    moved 4 left: paper>press, press>dispatch, press, dispatch, paper
+    moved 14 right: paper>press, press>dispatch, press, dispatch, paper
   unmoved: 7 other(s)
 ```
 
@@ -248,26 +245,26 @@ to = "loan"
 
 ```console
 $ tympan check broken.toml --format text
-broken.toml: failed, 2 error(s), 0 warning(s), canvas 256 x 100
+broken.toml: failed, 2 error(s), 0 warning(s), canvas 272 x 99
 reading:
   row 1, left to right: Front desk of the library, Loan
   Front desk of the library -> Loan, round above
   1 of 1 lines run right or down; 0 cross
 
 error G004 label-overflow at broken.toml:6:9
-  The label "Front desk of the library" of box 'desk' is 66.62 units wider than the room reserved for it (160.62 x 13.95 against 94 x 18) and sticks out by 32.93 units on the left and 33.7 units on the right (set here: width = 120 on 'desk').
-  fix: Set box.desk.width from 120 to 188 (line 6): tried, ok
+  The label "Front desk of the library" of box 'desk' is 72.62 units wider than the room reserved for it (160.62 x 13.95 against 88 x 18) and sticks out by 35.93 units on the left and 36.7 units on the right (set here: width = 120 on 'desk').
+  fix: Set box.desk.width from 120 to 194 (line 6): tried, ok
   fix: Set box.desk.label to "Front desk\nof the library" (line 5): tried, ok
 
 error G002 outside-parent at broken.toml:6:9
-  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 20.93 units on the left and 21.7 units on the right (set here: width = 120 on 'desk').
+  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 21.43 units on the left and 22.2 units on the right (set here: width = 120 on 'desk').
   follows from the G004 at line 6: fix that one
 ```
 
 ```json broken.toml
 { "ok": false, "diagnostics": [ { "code": "G004", "severity": "error", "cause": null,
-  "fixes": [ { "title": "Set box.desk.width from 120 to 188", "tried": true,
-    "edits": [ { "path": "box.desk.width", "op": "set", "line": 6, "text": "188" } ] } ] } ] }
+  "fixes": [ { "title": "Set box.desk.width from 120 to 194", "tried": true,
+    "edits": [ { "path": "box.desk.width", "op": "set", "line": 6, "text": "194" } ] } ] } ] }
 ```
 
 ```console

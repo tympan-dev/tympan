@@ -280,6 +280,7 @@ pub(crate) fn heads_of(placed: &Placed, edge: usize, points: &[[Units; 2]]) -> [
             OpKind::Rect { .. }
             | OpKind::Outline { .. }
             | OpKind::Route { .. }
+            | OpKind::Curve { .. }
             | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }

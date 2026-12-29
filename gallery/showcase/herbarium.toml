@@ -1,0 +1,89 @@
+# Herbarium Processing Pipeline — Tympan 0.8.0 flagship showcase.
+# Demonstrates Surface v2 (`edges`, `subtitle`, `target = "wide"`), hermetic `imports = ["editorial"]`,
+# declarative parametric shapes (`parallelogram`, `cloud-backdrop`), unified `slots` compartment
+# cards with row-level ports, stepped `copies = 2`, `kind = "ellipsis"`, framed grid-placed `[key]`
+# legend card, `[zone.*]` z-layer -1 backdrop, `[callout.*]` anchored caption with leader, and
+# certified curved (`~>`) / direct / quiet-tie edges.
+
+[figure]
+title = "Herbarium Processing Pipeline"
+subtitle = "Intake, verification, and multi-region archival fabric"
+alt = "Specimen intake parallelogram feeding a 4-stage Curator Engine slots card, fanning out via dashed curve and direct connectors into Primary Vault (replicated) and Cold Archive enclosed in an Archive Fabric cloud backdrop, with an anchored caption and a framed Legend card."
+target = "wide"
+imports = ["editorial"]
+areas = """
+  intake  pipeline  vault_a  key
+  intake  pipeline  dots     key
+  intake  pipeline  vault_b  .
+"""
+edges = '''
+  intake -> pipeline.validate: "specimens" [color = "blue"]
+  pipeline.verify ~> vault_a: "curate" [color = "cyan"]
+  pipeline.index -> vault_b: "archive" [route = "direct", color = "cyan"]
+  vault_a -- vault_b [quiet = true]
+'''
+
+[box.intake]
+label = "Field Intake"
+note = "Batch scanner"
+use = "service_card"
+shape = "parallelogram"
+color = "blue"
+
+[box.pipeline]
+label = "Curator Engine"
+heading = "banner"
+footer = "p99 < 80 ms"
+border = "dashed"
+surface = "card"
+color = "blue"
+slots = '''
+  validate: "Schema check" [meta = "sync", color = "blue", surface = "tint"]
+  ---
+  verify: "Taxonomy verify" [meta = "async"]
+  index: "Catalog index" [meta = "batch"]
+  ... 3 more stages
+'''
+
+[box.vault_a]
+label = "Primary Vault"
+note = "Hot index"
+use = "vault"
+color = "cyan"
+copies = 2
+
+[box.dots]
+kind = "ellipsis"
+
+[box.vault_b]
+label = "Cold Archive"
+note = "Object store"
+use = "vault"
+color = "cyan"
+
+[zone.archive_fabric]
+over = ["vault_a", "vault_b"]
+shape = "cloud-backdrop"
+use = "soft_zone"
+color = "cyan"
+label = "Archive Fabric"
+footer = "3-region replication"
+
+[callout.pipeline_note]
+to = "pipeline"
+side = "s"
+label = "Deterministic batching"
+leader = true
+
+[key]
+title = "Legend"
+surface = "card"
+columns = 1
+
+[[key.entry]]
+color = "blue"
+label = "Intake & curation"
+
+[[key.entry]]
+color = "cyan"
+label = "Archival storage"

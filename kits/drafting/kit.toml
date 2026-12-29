@@ -55,6 +55,9 @@ paper = "#FBF6EA"
 ink = "#2B2118"
 muted = "#4B3F32"
 
+[theme.light.derive]
+fill = { mix = 0.08 }
+
 [theme.light.color.slate]
 base = "#6E5F4E"
 

@@ -376,6 +376,23 @@ pub(super) fn plans<'a>(
                     });
                 }
             }
+            // A pinned row port (`box.slot` / `box.row`) facing a neighbour across a column gap
+            // may sit above or below the target's band; add the column channel right after
+            // `Straight` so Z-routes and curved S-arcs can bridge the vertical step cleanly.
+            if at_rows && let (Some(side), None) = facing(a, b) {
+                let gap = match side {
+                    Side::E => a.column.saturating_add(a.columns).saturating_sub(1),
+                    _ => b.column.saturating_add(b.columns).saturating_sub(1),
+                };
+                ways.insert(
+                    1.min(ways.len()),
+                    Way {
+                        shape: Shape::Channel(gap),
+                        leave: side,
+                        enter: opposite(side),
+                    },
+                );
+            }
             ways.extend(detour_ways(a, b));
             // A trunk leaves one side as one line, so it turns in the gap, not at a corner.
             if decl.trunk.is_some() {

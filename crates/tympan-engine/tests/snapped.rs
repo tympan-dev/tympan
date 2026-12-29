@@ -73,8 +73,9 @@ align = "stretch"
 from = "b2"
 to = "b4"
 lane = "above"
+style = "thick"
 "#;
-    let (message, _) = refusal(source, 186);
+    let (message, _) = refusal(source, 175);
     assert!(message.contains("onto a bend of its own line"), "{message}");
 }
 

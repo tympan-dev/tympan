@@ -274,6 +274,7 @@ fn what_fixes_nothing_passes_the_check() {
                     assert!(inside(holder, painted), "seed {seed}");
                 }
                 OpKind::Route { .. }
+                | OpKind::Curve { .. }
                 | OpKind::Polygon { .. }
                 | OpKind::Area { .. }
                 | OpKind::Head { .. }

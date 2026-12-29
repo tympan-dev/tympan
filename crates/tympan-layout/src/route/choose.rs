@@ -571,7 +571,7 @@ fn place_as(
             .collect();
         let (mut out, indexes) = scene::boxes(measured, &arrangement)?;
         let neutral = measured.kit.neutral.line;
-        let edges = draw(&mut out, &indexes, &plans, &found, neutral);
+        let (edges, edge_plans) = draw(&mut out, &indexes, &plans, &found, neutral);
         if out.items.len() > tympan_kernel::scene::ITEM_LIMIT {
             return Err(vec![of_file(
                 measured.figure,
@@ -583,7 +583,14 @@ fn place_as(
                 ),
             )]);
         }
-        let clash = conflict(measured, &arrangement, &out, edges.clone(), &routed, &plans)?;
+        let clash = conflict(
+            measured,
+            &arrangement,
+            &out,
+            edges.clone(),
+            &edge_plans,
+            &plans,
+        )?;
         if clash.is_none() && !short.is_empty() {
             return Err(short);
         }
@@ -642,7 +649,7 @@ fn place_as(
                     edges,
                     &plans,
                     &best_found,
-                    &routed,
+                    (&routed, &edge_plans),
                 )?;
                 if !nudged(measured) && held.is_none() && passes(&best) {
                     rebalance(
@@ -698,13 +705,22 @@ fn finish_placed(
     edges: Vec<Edge>,
     plans: &[Plan<'_>],
     found: &Geometry,
-    routed: &[usize],
+    (routed, edge_plans): (&[usize], &[usize]),
 ) -> Result<Placed, Vec<Diagnostic>> {
-    label(measured, arrangement, &mut out, plans, found, routed)?;
+    label(
+        measured,
+        arrangement,
+        &mut out,
+        plans,
+        found,
+        routed,
+        edge_plans,
+    )?;
     let by = short_of_room(&out, arrangement.border, plans, found);
     if by != (0, 0) {
         scene::moved(arrangement, &mut out, by);
     }
+    scene::zones_and_callouts(measured, arrangement, &mut out)?;
     scene::key(measured, arrangement, &mut out)?;
     scene::finish(measured, arrangement, out, edges)
 }
@@ -847,11 +863,19 @@ fn try_plans(
         .map(|(p, _)| p)
         .collect();
     let (mut out, indexes) = scene::boxes(measured, &arrangement).ok()?;
-    let edges = draw(&mut out, &indexes, plans, &found, measured.kit.neutral.line);
+    let (edges, edge_plans) = draw(&mut out, &indexes, plans, &found, measured.kit.neutral.line);
     if out.items.len() > tympan_kernel::scene::ITEM_LIMIT {
         return None;
     }
-    let clash = conflict(measured, &arrangement, &out, edges.clone(), &routed, plans).ok()?;
+    let clash = conflict(
+        measured,
+        &arrangement,
+        &out,
+        edges.clone(),
+        &edge_plans,
+        plans,
+    )
+    .ok()?;
     if clash.is_some() {
         return None;
     }
@@ -862,7 +886,7 @@ fn try_plans(
         edges,
         plans,
         &found,
-        &routed,
+        (&routed, &edge_plans),
     )
     .ok()?;
     Some((arrangement, found, placed))
