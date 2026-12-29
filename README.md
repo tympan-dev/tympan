@@ -34,36 +34,49 @@ its SHA-256:
 curl -fsSL https://tympan-dev.github.io/install.sh | sh
 ```
 
-For a stated version add `-s -- --version 0.9.0` after `sh`; to remove Tympan, delete the file.
+For a stated version add `-s -- --version 0.10.0` after `sh`; to remove Tympan, delete the file.
 While the releases page is empty, or to build it yourself (Rust 1.98.0):
 `cargo build --release -p tympan`, which leaves `target/release/tympan`.
 
+## Companion: Frisket
+
+Need checked prose documents, 2-column academic papers, or Swiss 16:9 slide decks with native
+in-process vector Tympan figures, pure-Rust `.pptx`, HTML Diff-Hunk Workbench, and comment-safe
+Google Docs / Slides sync? See **[Frisket](https://github.com/tympan-dev/frisket)** (`v0.6.0`),
+Tympan's companion document and slide-deck typesetter sharing the same exact integer unit law and
+APCA-checked typography kits.
+
 ## Status
 
-**Diagrams draw end to end.** What version 0.9.0 does and does not do is in its
-[notes](docs/releases/0.9.0.md). `tympan render figure.toml -o
+**Diagrams, sequences, timelines, charts, `tympan arrange`, and `tympan mcp` ship end to end.**
+What version 0.10.0 does and does not do is in its [notes](docs/releases/0.10.0.md). `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
-edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
-`tympan check figure.toml` checks the pixel grid too, at `target.width_px` or 830 by default,
-and prints only the JSON report. Give `check` and `render` the same `--width` and `--scale` to
-check a particular PNG size. A narrower figure stays at its own width unless you add
-`--upscale` to both commands. Both check the geometry and contrast in every theme of the kit;
-`--theme` chooses which is drawn and reported first. `-o figure.gif` traces the edges in turn. Where the
-layout is not what you want, you can place it by hand: track sizes and gaps, box sizes, alignment
-and offsets, ports, lanes, waypoints and label nudges, each still checked. With
-`[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has
-tried, as bytes of the source to replace, and says which errors follow from which.
-The checker is proved sound for boxes, labels, routes and the lines of charts: when it reports
-nothing, the geometry it was given breaks none of their rules, apart from what an `[[allow]]`
-names. Line, bar, area and scatter charts, with bands over a span of x, are drawn from data written
-in the figure or in a file (`tympan guide charts`). A plan with dates is a timeline: bars and
-milestones in lanes, with arrows for what waits for what (`tympan guide timelines`). Colours of your own go in `[colors]`, and several figures can share a
-look of their own, a kit (`tympan guide kit`). With `math = true` a label may hold formulas
-(`tympan guide math`). Sequence diagrams are written one message to a line, with replies, loops,
-alternatives and notes; activation bars follow from the replies (`tympan guide sequence`).
-There is no PDF yet, and Tympan does not arrange boxes for you.
-Core diagrams come first: fewer awkward routes, better use of space and more faults caught
-before publication. Charts inside diagrams, heat maps and a key for diagrams are also active.
+edges through the gaps (or via certified Bézier curves and direct rays), places their labels,
+checks the finished geometry and writes an SVG; `tympan arrange figure.toml` automatically finds
+and verifies clean `areas` from pure boxes, `holds`, and edges; `tympan mcp` exposes the full
+pipeline as a stateless JSON-RPC 2.0 stdio MCP server; and `tympan check figure.toml` checks the
+pixel grid too, at `target.width_px` or 830 by default, and prints only the JSON report. Give
+`check` and `render` the same `--width` and `--scale` to check a particular PNG size. A narrower
+figure stays at its own width unless you add `--upscale` to both commands. Both check the
+geometry and contrast in every theme of the kit; `--theme` chooses which is drawn and reported
+first. `-o figure.gif` traces the edges in turn. Where the layout is not what you want, you can
+place it by hand: track sizes and gaps, box sizes, alignment and offsets, ports, lanes, waypoints
+and label nudges, each still checked. With `[figure.target]` the type size at a placed width is
+checked. A failing report offers fixes it has tried, as bytes of the source to replace, and says
+which errors follow from which.
+The checker is proved sound in Lean 4 (**53 claims proved, 141 mutants killed, 0 panics, 0 unsafe**,
+backed by **5 Alloy 6** and **4 TLA+** bounded specs) across boxes, labels, orthogonal routes,
+certified Bézier curves, nine-slice adaptive scallop envelopes, and the lines of charts: when it
+reports nothing, the geometry it was given breaks none of their rules, apart from what an
+`[[allow]]` names. Line, bar, area, scatter, heatmap, calendar, and waffle charts are drawn from
+data written in the figure or in a file (`tympan guide charts`). A plan with dates is a timeline:
+bars and milestones in lanes, with arrows for what waits for what (`tympan guide timelines`).
+Colours of your own go in `[colors]`, reusable shape libraries load via hermetic `imports`, and
+several figures can share a look of their own, a kit (`tympan guide kit`). With `math = true` a
+label may hold formulas (`tympan guide math`). Sequence diagrams are written one message to a
+line, with replies, loops, alternatives and notes; activation bars follow from the replies
+(`tympan guide sequence`). For full PDF documents and 16:9 slide decks with native embedded
+Tympan figures, use companion **[Frisket](https://github.com/tympan-dev/frisket)**.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.
