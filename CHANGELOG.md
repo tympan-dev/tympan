@@ -5,6 +5,8 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.8.0]
+
 ### Added
 
 - **Bounded formal specification layer (`Alloy 6` + `TLA+` / `TLC`):** Calibrated structural models (`spec/SceneAlgebra.als`, `spec/AlignmentAlgebra.als`, `spec/ArrangeGrid.als`) and protocol models (`spec/FixLoop.tla`, `spec/ArrangeSearch.tla`, `spec/McpServer.tla`) with 16 planted mutants, 6 reachability probes, byte-deterministic `bounded.json`, and offline `scripts/bounded check` wired into `scripts/gate` ([#422](https://github.com/tympan-dev/tympan/issues/422), [kernel v2 and bounded specs](docs/rfcs/2026-12-29-kernel-v2-curves-shapes-and-bounded-specs.md)).
