@@ -15,7 +15,7 @@ use tympan_model::kit::{ColorRole, Kit, TextStyle};
 use tympan_model::span::Located;
 use tympan_model::timeline::Timeline;
 
-use super::{block, role_of, units};
+use super::words::{block, role_of, units};
 use crate::place::frame::line_box;
 use crate::place::geometry::{U, mix, up};
 use crate::place::look::{LEVEL, LEVEL_DASH, QUIET};

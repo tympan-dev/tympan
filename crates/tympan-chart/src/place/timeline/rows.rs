@@ -5,7 +5,7 @@
 //! therefore leaves the rows of every other lane alone, and lanes with no arrows keep the
 //! first-fit order of a plain timeline.
 
-use super::{Side, Taken};
+use super::model::{Side, Taken};
 
 /// An item in one lane, as row selection sees it.
 pub(super) struct LaneItem {

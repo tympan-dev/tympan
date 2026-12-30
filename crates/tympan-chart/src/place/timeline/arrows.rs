@@ -3,7 +3,8 @@
 //! that none of them leaves clear is searched for ([`super::search`]) once every other has its
 //! form, so that a plain plan looks plain and the same plan gives the same arrows.
 
-use super::{Looks, search};
+use super::model::Looks;
+use super::search;
 use crate::place::geometry::{U, mix, up};
 use crate::place::sheet::Sheet;
 use tympan_kernel::{Edge, Item, Role};
