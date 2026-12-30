@@ -107,6 +107,16 @@ pub(crate) struct Measured<'a> {
     pub kinds: Vec<Option<Words>>,
 }
 
+impl Measured<'_> {
+    pub(crate) fn words_of(&self, step: usize) -> Option<&Words> {
+        self.words.get(step).and_then(Option::as_ref)
+    }
+
+    pub(crate) fn kind_of(&self, step: usize) -> Option<&Words> {
+        self.kinds.get(step).and_then(Option::as_ref)
+    }
+}
+
 fn unknown(
     figure: &Figure,
     kit: &Kit,
