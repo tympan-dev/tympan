@@ -209,6 +209,16 @@ impl Sheet<'_> {
         });
     }
 
+    /// Puts `lines` over the tints of the bands and spans and under all else. The tints are the first
+    /// `tints` filled shapes; a title may be drawn before them.
+    pub(super) fn over_tints(&mut self, tints: usize, lines: Vec<Op>) {
+        let filled = (self.ops.iter().enumerate())
+            .filter(|(_, op)| matches!(op.kind, OpKind::Polygon { .. }))
+            .map(|(n, _)| n.saturating_add(1));
+        let at = filled.take(tints).last().unwrap_or(0);
+        self.ops.splice(at..at, lines);
+    }
+
     /// Light lines at `heights`, under everything else and broken where a label stands. They
     /// only show how a log scale is spaced, so they are drawn last and give the labels way.
     pub(super) fn between(&mut self, x: (i32, i32), heights: &[i32], color: Rgb8, air: i32) {

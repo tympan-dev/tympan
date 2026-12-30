@@ -327,3 +327,41 @@ fn values_with_no_room_are_named_and_a_tried_fix_is_offered() {
     );
     assert!(json.contains("Set chart.c.horizontal to true"), "{json}");
 }
+
+/// The gridlines lie over a band whether or not a title is drawn before it (#449).
+#[test]
+fn a_title_does_not_put_the_gridlines_under_a_band() {
+    let days: Vec<String> = (1..=30).map(|n| n.to_string()).collect();
+    let days = days.join(", ");
+    let series =
+        "series = [{ column = \"n\", label = \"Rye\" }, { column = \"m\", label = \"Oat\" }]";
+    let bars = "kind = \"bar\"".to_owned();
+    for kind in [bars, "kind = \"line\"\npanels = true".to_owned()] {
+        for title in ["", "title = \"Loaves\"\n"] {
+            let source = format!(
+                "[figure]\nalt = \"Loaves.\"\n{title}[chart.c]\n{kind}\nx = \"day\"\n{series}\n\
+                 bands = [{{ y = [10, 20], label = \"Fair\" }}]\n[chart.c.data]\n\
+                 day = [{days}]\nn = [{days}]\nm = [{days}]\n"
+            );
+            let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+            let kit = tympan_kit::builtin("light").expect("a kit");
+            let fonts = tympan_text::Fonts::new(&kit.fonts);
+            let chart = figure.chart().expect("a chart");
+            let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+            let ops = &placed.drawing().ops;
+            let tints = if kind.contains("panels") { 2 } else { 1 };
+            let tint = ops
+                .iter()
+                .enumerate()
+                .filter(|(_, op)| matches!(op.kind, OpKind::Polygon { .. }))
+                .nth(tints - 1)
+                .expect("a band")
+                .0;
+            let line = ops
+                .iter()
+                .position(|op| matches!(op.kind, OpKind::Rule { .. }))
+                .expect("a gridline");
+            assert!(line > tint, "{kind} {title}: {line} under {tint}");
+        }
+    }
+}

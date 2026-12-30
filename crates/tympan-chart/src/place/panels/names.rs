@@ -327,8 +327,7 @@ pub(super) fn gridlines_again(plots: &Plots<'_>, sheet: &mut Sheet<'_>, gridline
         under.extend(sheet.broken(ends, &[at], grid, 3 * U));
     }
     let tinted = chart.bands.len().saturating_add(chart.spans.len());
-    let tinted = tinted.saturating_mul(count);
-    sheet.ops.splice(tinted..tinted, under);
+    sheet.over_tints(tinted.saturating_mul(count), under);
 
     if y.log {
         let minor = scale::log_minor(y.low, y.high, &y.ticks);
