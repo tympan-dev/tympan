@@ -1,4 +1,4 @@
-# tauten 2.1.0 configuration for the Tympan workspace.
+# tauten 2.2.0 configuration for the Tympan workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
@@ -84,12 +84,20 @@ allowed_deps = [
 deny_join_handle_drop = true
 deny_extern_c_unwind = true
 
+# No new ambient I/O: what is left outside `#[tauten::startup]` is counted per function in the
+# ratchet, which may only shrink.
 [startup]
 enabled = true
+strict_ambient = true
+ratchet_file = "tauten-startup-ratchet.toml"
 deny_test_mocks_in_prod = true
 
 [persisted]
 lock_file = "tauten-persisted.lock"
+require_boundary_annotations = true
+# `Members` is the author's own JSON data while it is read into columns: any object is admitted,
+# so there is no shape of ours to lock.
+exempt_types = ["tympan_source::json::Members"]
 
 [modules]
 cycle_warn_lines = 10000

@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Tauten `v2.2.0` (`#445`):** The shape of the `md check` / `md render` report is now locked like
+  that of `tympan.report/v1`, and file access outside startup is counted and may only shrink. What
+  Tympan draws and reports is unchanged.
+
 ## [0.11.1]
 
 ### Fixed

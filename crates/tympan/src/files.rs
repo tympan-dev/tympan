@@ -3,14 +3,19 @@
 //! Directory reads are confined with [`tauten::cap::ReadDir`] and atomic writes publish through
 //! [`tauten::durable::publish_atomic`] backed by [`tauten::cap::WriteDir`] (write temp -> fsync
 //! temp -> rename -> fsync dir) so partial writes never leave stale or truncated figures.
+//!
+//! What a capability cannot do yet (a bounded read, a file's identity, resolving links, the
+//! steps of a publish) goes through the small functions at the top, one call to the system each.
+//! `tauten-startup-ratchet.toml` counts them, and the count may only shrink: call these, do not
+//! reach for `std::fs` again.
 
 use std::collections::BTreeSet;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
-use tauten::cap::{ReadDir, WriteDir};
+use tauten::cap::{CapError, ReadDir, WriteDir};
 use tauten::durable::{PublishStorage, StorageError, publish_atomic};
 use tympan_engine::{DataFiles, KitFiles};
 
@@ -22,6 +27,63 @@ fn read(path: &Path) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)?.take(MOST).read_to_end(&mut bytes)?;
     Ok(bytes)
+}
+
+/// The path with every link followed.
+pub fn real(path: &Path) -> io::Result<PathBuf> {
+    fs::canonicalize(path)
+}
+
+/// The device and inode of what is at `path`, links followed.
+fn identity_of(path: &Path) -> Option<(u64, u64)> {
+    let found = fs::metadata(path).ok()?;
+    Some((found.dev(), found.ino()))
+}
+
+fn is_directory(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|found| found.is_dir())
+}
+
+/// Flushes a file or a directory to the disk.
+fn sync(path: &Path) -> io::Result<()> {
+    File::open(path)?.sync_all()
+}
+
+/// Moves a finished file into place, never onto a directory.
+fn move_into_place(from: &Path, to: &Path) -> io::Result<()> {
+    if is_directory(to) {
+        return Err(io::Error::from(io::ErrorKind::IsADirectory));
+    }
+    fs::rename(from, to)
+}
+
+/// Writes a file that did not exist: never one that is there, nor the target of a link.
+fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    File::create_new(path)?.write_all(bytes)
+}
+
+/// Removes a temporary file after a failed write. That failure is the one to report; a leftover
+/// file is harmless.
+fn discard(path: &Path) {
+    drop(fs::remove_file(path));
+}
+
+/// The error of a capability as one of the system, its message without a prefix.
+fn io_error(error: CapError) -> io::Error {
+    match error {
+        CapError::Io(message) => io::Error::other(message),
+        CapError::PathEscape(_) | CapError::PolicyDenied(_) | CapError::ProgramNotAllowed(_) => {
+            io::Error::other(error.to_string())
+        }
+    }
+}
+
+/// All the bytes of a plain file, however many, read through its directory's [`ReadDir`].
+pub fn read_whole(path: &Path) -> io::Result<Vec<u8>> {
+    let directory = path.parent().unwrap_or(Path::new("/"));
+    crate::open_read_dir(directory)
+        .and_then(|dir| dir.read(path.file_name().unwrap_or_default()))
+        .map_err(io_error)
 }
 
 /// The bytes of the figure. A pipe is read like a file.
@@ -104,7 +166,7 @@ impl DirData {
     /// The directory no kit of this figure may lie outside, links followed: the nearest at or
     /// above the figure's that holds `.git`, else the figure's own.
     fn kits_within(&self) -> Option<PathBuf> {
-        let directory = fs::canonicalize(&self.directory).ok()?;
+        let directory = real(&self.directory).ok()?;
         let repository = directory.ancestors().find(|d| d.join(".git").exists());
         Some(repository.unwrap_or(&directory).to_owned())
     }
@@ -114,7 +176,7 @@ impl DataFiles for DirData {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         let mut resolved = self.directory.join(path);
         if let Some(root) = &self.root {
-            resolved = fs::canonicalize(&resolved).ok()?;
+            resolved = real(&resolved).ok()?;
             if !resolved.starts_with(root) {
                 return None;
             }
@@ -130,12 +192,12 @@ impl DataFiles for DirData {
     }
 
     fn identity(&self, path: &str) -> Option<String> {
-        let found = fs::metadata(self.directory.join(path)).ok()?;
-        Some(format!("{}:{}", found.dev(), found.ino()))
+        let (device, inode) = identity_of(&self.directory.join(path))?;
+        Some(format!("{device}:{inode}"))
     }
 
     fn kit(&self, kit: &str) -> Result<(), String> {
-        let real = fs::canonicalize(self.directory.join(kit))
+        let real = real(&self.directory.join(kit))
             .ok()
             .filter(|p| p.is_dir())
             .ok_or("there is no such directory beside the figure.")?;
@@ -156,7 +218,7 @@ impl DataFiles for DirData {
     }
 
     fn kit_file(&self, kit: &str, path: &str) -> Option<Vec<u8>> {
-        let path = fs::canonicalize(self.directory.join(kit).join(path)).ok()?;
+        let path = real(&self.directory.join(kit).join(path)).ok()?;
         let inside = self
             .kits_within()
             .is_some_and(|root| path.starts_with(root));
@@ -173,10 +235,7 @@ impl DataFiles for DirData {
 
 /// Whether two paths lead to one file, through links or another spelling.
 pub fn same_file(a: &Path, b: &Path) -> bool {
-    match (fs::metadata(a), fs::metadata(b)) {
-        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
-        (Ok(_) | Err(_), Err(_)) | (Err(_), Ok(_)) => false,
-    }
+    identity_of(a).is_some_and(|a| identity_of(b) == Some(a))
 }
 
 /// Rejects any path component other than a single plain filename inside a [`WriteDir`] root.
@@ -213,35 +272,22 @@ impl DirPublishStorage {
 impl PublishStorage for DirPublishStorage {
     fn write_temp(&self, temp_name: &str, bytes: &[u8]) -> Result<(), StorageError> {
         let path = self.path_of(temp_name)?;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .map_err(|e| StorageError::Io(e.to_string()))?;
-        file.write_all(bytes)
-            .map_err(|e| StorageError::Io(e.to_string()))
+        write_new(&path, bytes).map_err(|e| StorageError::Io(e.to_string()))
     }
 
     fn sync_temp(&self, temp_name: &str) -> Result<(), StorageError> {
         let path = self.path_of(temp_name)?;
-        let file = File::open(&path).map_err(|e| StorageError::Io(e.to_string()))?;
-        file.sync_all().map_err(|e| StorageError::Io(e.to_string()))
+        sync(&path).map_err(|e| StorageError::Io(e.to_string()))
     }
 
     fn rename(&self, temp_name: &str, target_name: &str) -> Result<(), StorageError> {
         let from = self.path_of(temp_name)?;
         let to = self.path_of(target_name)?;
-        if fs::metadata(&to).is_ok_and(|m| m.is_dir()) {
-            return Err(StorageError::Io(
-                io::Error::from(io::ErrorKind::IsADirectory).to_string(),
-            ));
-        }
-        fs::rename(&from, &to).map_err(|e| StorageError::Io(e.to_string()))
+        move_into_place(&from, &to).map_err(|e| StorageError::Io(e.to_string()))
     }
 
     fn sync_dir(&self) -> Result<(), StorageError> {
-        let dir = File::open(self.dir.root()).map_err(|e| StorageError::Io(e.to_string()))?;
-        dir.sync_all().map_err(|e| StorageError::Io(e.to_string()))
+        sync(self.dir.root()).map_err(|e| StorageError::Io(e.to_string()))
     }
 
     fn read(&self, name: &str) -> Result<Vec<u8>, StorageError> {
@@ -290,8 +336,7 @@ pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
     let storage = DirPublishStorage::new(write_dir);
     let published = publish_atomic(&storage, &temp_name, target_name, bytes);
     if let Err(err) = published {
-        // The write's error is the one to report; a leftover temp file is cleaned best-effort.
-        drop(fs::remove_file(root.join(&temp_name)));
+        discard(&root.join(&temp_name));
         return Err(io::Error::other(err.to_string()));
     }
     Ok(())
@@ -301,7 +346,7 @@ pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
 /// [`WriteDir`] capability first, none is moved into place until all are ready, and each
 /// touched directory is fsynced after rename. On failure, the path that failed and why.
 pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Error)> {
-    let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::with_capacity(files.len());
+    let mut staged: Vec<(PathBuf, PathBuf)> = Vec::with_capacity(files.len());
     let mut dirs_to_sync: BTreeSet<PathBuf> = BTreeSet::new();
     let mut failed = None;
     for (dest, bytes) in files {
@@ -311,15 +356,15 @@ pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Er
             .unwrap_or(Path::new("."));
         let done = open_existing_write_dir(directory).and_then(|write_dir| {
             let root = write_dir.root().to_path_buf();
-            let (temporary, mut file) = create_beside(&root)?;
-            staged.push((root.clone(), temporary, dest.clone()));
+            let temporary = write_beside(&root, bytes)?;
+            staged.push((temporary.clone(), dest.clone()));
             dirs_to_sync.insert(root);
-            file.write_all(bytes).and_then(|()| file.sync_all())
-        });
-        // A directory in the way would stop the moving half way.
-        let done = done.and_then(|()| match fs::metadata(dest) {
-            Ok(there) if there.is_dir() => Err(io::Error::from(io::ErrorKind::IsADirectory)),
-            Ok(_) | Err(_) => Ok(()),
+            sync(&temporary)?;
+            // A directory in the way would stop the moving half way.
+            if is_directory(dest) {
+                return Err(io::Error::from(io::ErrorKind::IsADirectory));
+            }
+            Ok(())
         });
         if let Err(error) = done {
             failed = Some((dest.clone(), error));
@@ -327,8 +372,8 @@ pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Er
         }
     }
     if failed.is_none() {
-        for (_, temporary, dest) in &staged {
-            if let Err(error) = fs::rename(temporary, dest) {
+        for (temporary, dest) in &staged {
+            if let Err(error) = move_into_place(temporary, dest) {
                 failed = Some((dest.clone(), error));
                 break;
             }
@@ -336,7 +381,7 @@ pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Er
     }
     if failed.is_none() {
         for dir in &dirs_to_sync {
-            if let Err(error) = File::open(dir).and_then(|f| f.sync_all()) {
+            if let Err(error) = sync(dir) {
                 failed = Some((dir.clone(), error));
                 break;
             }
@@ -345,9 +390,8 @@ pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Er
     let Some(failed) = failed else {
         return Ok(());
     };
-    for (_, temporary, _) in staged {
-        // The write's error is the one to report; a leftover file is harmless.
-        drop(fs::remove_file(temporary));
+    for (temporary, _) in &staged {
+        discard(temporary);
     }
     Err(failed)
 }
@@ -358,17 +402,24 @@ pub fn framed(out: &Path, frame: usize) -> PathBuf {
     out.with_extension(format!("{frame}.{extension}"))
 }
 
-/// A file in `directory` that did not exist: never one that is there, nor the target of a link.
-fn create_beside(directory: &Path) -> io::Result<(PathBuf, File)> {
+/// Writes `bytes` to a new temporary file in `directory` and gives its path. Of a file that could
+/// not be written whole, nothing is left.
+fn write_beside(directory: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     let mut attempt = 0_u32;
     loop {
         let path = directory.join(format!(".tympan-{}-{attempt}.tmp", std::process::id()));
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => return Ok((path, file)),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists && attempt < 100 => {
+        match write_new(&path, bytes) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                if attempt >= 100 {
+                    return Err(error);
+                }
                 attempt = attempt.saturating_add(1);
             }
-            Err(error) => return Err(error),
+            Err(error) => {
+                discard(&path);
+                return Err(error);
+            }
         }
     }
 }
@@ -412,6 +463,37 @@ mod tests {
             Some(b"kit = 1\n".as_slice())
         );
         assert_eq!(kit.read("../etc/passwd"), None);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn files_written_together_are_all_there_or_none_is() {
+        let base = std::env::temp_dir().join(format!("tympan-together-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("taken")).unwrap();
+        let (a, b, taken) = (base.join("a.svg"), base.join("b.svg"), base.join("taken"));
+        let there = || {
+            let mut names: Vec<_> = fs::read_dir(&base)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+
+        // A directory in the way of the second: the first is not written either.
+        let failed = write_together(&[(a.clone(), b"a"), (taken.clone(), b"b")]).unwrap_err();
+        assert_eq!(failed.0, taken);
+        assert_eq!(failed.1.kind(), io::ErrorKind::IsADirectory);
+        assert_eq!(there(), ["taken"]);
+
+        write_together(&[(a.clone(), b"a"), (b.clone(), b"b")]).unwrap();
+        assert_eq!(there(), ["a.svg", "b.svg", "taken"]);
+        assert_eq!(fs::read(&b).unwrap(), b"b");
+        // One file by another spelling is the same, and a missing one is never the same.
+        assert!(same_file(&a, &base.join("taken/../a.svg")));
+        assert!(!same_file(&a, &b));
+        assert!(!same_file(&base.join("no"), &base.join("no")));
         let _ = fs::remove_dir_all(&base);
     }
 }

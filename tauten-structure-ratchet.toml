@@ -211,7 +211,6 @@
 "crates/tympan-text/src/math/layout.rs" = 715
 "crates/tympan-text/src/math/parse.rs" = 606
 "crates/tympan/src/args.rs" = 486
-"crates/tympan/src/command.rs" = 484
 "crates/tympan/src/human.rs" = 1034
 "crates/tympan/src/mcp.rs" = 544
 "crates/tympan/src/options.rs" = 504

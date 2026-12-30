@@ -6,7 +6,7 @@ use tympan_engine::kitcheck::{SPECIMEN, check as check_kit};
 use tympan_engine::{Artifact, Code, Format as ArtifactFormat, Want, failure};
 
 use crate::args::KitJob;
-use crate::command::{Printed, printed, status};
+use crate::command::{Printed, printed, status, unwritten};
 use crate::files::{self, DirKit};
 
 /// The report of the kit, and with `-o` its specimen: the figure, and if it passes a picture in
@@ -52,13 +52,8 @@ pub fn check(job: &KitJob) -> Printed {
     }
     let write = |path: &PathBuf, bytes: &[u8]| {
         files::write_atomic(path, bytes).map_err(|error| {
-            fail(
-                Code::S018,
-                format!(
-                    "The output '{}' could not be written: {error}.",
-                    path.display()
-                ),
-            )
+            let (code, message) = unwritten(path, &error);
+            fail(code, message)
         })
     };
     if let Err(refusal) = write(source, checked.source.as_bytes()) {
