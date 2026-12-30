@@ -71,10 +71,11 @@ fn discard(path: &Path) {
 /// The error of a capability as one of the system, its message without a prefix.
 fn io_error(error: CapError) -> io::Error {
     match error {
-        CapError::Io(message) => io::Error::other(message),
-        CapError::PathEscape(_) | CapError::PolicyDenied(_) | CapError::ProgramNotAllowed(_) => {
-            io::Error::other(error.to_string())
-        }
+        CapError::Io { kind, message } => io::Error::new(kind, message),
+        CapError::PathEscape(_)
+        | CapError::PolicyDenied(_)
+        | CapError::ProgramNotAllowed(_)
+        | CapError::TooLarge { .. } => io::Error::other(error.to_string()),
     }
 }
 
