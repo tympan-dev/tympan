@@ -5,6 +5,16 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### Added
+
+- **`report.texts` drawn-text inventory (`#439`):** Added `"texts"` to `tympan.report/v1` whenever `tympan-source` parses a `Figure` (including when geometry or layout fails), listing every drawn string plus `figure.alt` and synthesized fallback labels (`[box.d1]` -> `"D1"`) with `{ text, role, subject, path, line, column, span, fallback }`, exact inner value spans in `slots` and `sequence`, a wildcard-free AST collector in `tympan-engine`, and a bidirectional `OpKind::Glyphs <-> report.texts` corpus audit in `tests/audit/tests/texts.rs` ([#439](https://github.com/tympan-dev/tympan/issues/439), [texts-in-the-report RFC](docs/rfcs/2026-12-30-texts-in-the-report.md)).
+
+### Fixed
+
+- **`zone.note` / `callout.note` painting & `0.8` text-site checks (`#440`):** Painted `zone.note` and `callout.note` below titles with `title_gap` clearance in `tympan-layout`, and extended `math.rs` and `markup.rs` in `tympan-engine` to cover `figure.subtitle`, `box.footer`, `slots`, `zones`, `callouts`, `key_card.title`, timelines, and sequences ([#440](https://github.com/tympan-dev/tympan/issues/440)).
+
 ## [0.10.0]
 
 ### Added
