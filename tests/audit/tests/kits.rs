@@ -145,7 +145,7 @@ fn kit(seed: u64) -> String {
 fn charts() -> Vec<(String, Vec<u8>)> {
     let mut all = passing();
     all.retain(|(_, source)| {
-        tympan_source::parse("figure.toml", source).is_ok_and(|f| f.chart().is_some())
+        tympan_source::parse("figure.toml", source).is_ok_and(|f| f.charts().standalone().is_some())
     });
     assert!(all.len() >= 2, "only {} charts", all.len());
     all

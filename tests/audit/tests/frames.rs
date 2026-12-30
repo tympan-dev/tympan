@@ -2,8 +2,8 @@
 //! out, so that two frames differ only where something of a later frame is painted, and the last
 //! is the plain picture, byte for byte.
 
-use tympan_model::figure::Frames;
 use std::io::Cursor;
+use tympan_model::figure::Frames;
 
 use crate::support::overlap::{Alone, before_snap};
 use crate::support::{generate, passing, setting};
@@ -36,13 +36,24 @@ fn stepped(source: &str) -> Option<String> {
         }
     }
     let found = drawn(out.as_bytes(), Want::ReportOnly, false).report;
-    let fix = found.diagnostics().iter().flat_map(|d| &d.fixes).next();
+    let fix = found
+        .findings()
+        .diagnostics
+        .iter()
+        .flat_map(|d| &d.fixes)
+        .next();
     let fixed = match fix {
         Some(fix) => apply(&out, fix.edits())?,
         None => out,
     };
     let passes = before_snap(fixed.as_bytes());
-    (passes.ok() && passes.frames().is_some_and(|f| f.len() > 1)).then_some(fixed)
+    (passes.ok()
+        && passes
+            .content
+            .frames
+            .as_deref()
+            .is_some_and(|f| f.len() > 1))
+    .then_some(fixed)
 }
 
 fn figures() -> Vec<(String, String)> {

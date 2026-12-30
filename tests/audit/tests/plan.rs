@@ -950,13 +950,17 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
     // refusal without --plan, then still rebuild this picture at its own width.
     if run
         .report
-        .findings().diagnostics
+        .findings()
+        .diagnostics
         .iter()
         .any(|d| d.code() == Code::X002)
     {
         assert_eq!(run.report.plan(), Some(None));
         let plain = outcome(source, theme, Want::ReportOnly);
-        assert_eq!(run.report.findings().diagnostics.as_slice(), plain.report.findings().diagnostics.as_slice());
+        assert_eq!(
+            run.report.findings().diagnostics.as_slice(),
+            plain.report.findings().diagnostics.as_slice()
+        );
         let width = run.report.run().canvas.expect("a canvas").width.0;
         let width = u32::try_from((width + 512) / 1024).expect("a width");
         run = outcome(

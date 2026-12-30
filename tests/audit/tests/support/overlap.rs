@@ -120,7 +120,7 @@ pub fn before_snap(source: &[u8]) -> Report {
     }
     let svg = render(source, Want::Svg).report;
     if svg.ok() {
-        let grid = check.judged().first().expect("the page was checked");
+        let grid = check.content.judged.first().expect("the page was checked");
         assert!(!grid.ok);
         let snapped = render(
             source,
@@ -133,7 +133,8 @@ pub fn before_snap(source: &[u8]) -> Report {
         assert!(!snapped.ok());
         let errors = |report: &Report| {
             report
-                .findings().diagnostics
+                .findings()
+                .diagnostics
                 .iter()
                 .filter(|d| d.severity() == Severity::Error)
                 .cloned()

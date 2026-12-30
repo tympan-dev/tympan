@@ -1389,7 +1389,11 @@ fn cell_grid_showcase_passes_pixel_audit() {
                     geometry: false,
                 },
             );
-            assert!(svg.report.ok(), "{label}: {:?}", svg.report.findings().diagnostics.as_slice());
+            assert!(
+                svg.report.ok(),
+                "{label}: {:?}",
+                svg.report.findings().diagnostics.as_slice()
+            );
             let file = svg.artifact.expect("svg");
             in_the_svg(
                 &label,
@@ -1474,7 +1478,11 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                     geometry: false,
                 },
             );
-            assert!(svg.report.ok(), "{label}: {:?}", svg.report.findings().diagnostics.as_slice());
+            assert!(
+                svg.report.ok(),
+                "{label}: {:?}",
+                svg.report.findings().diagnostics.as_slice()
+            );
             let file = svg.artifact.expect("svg");
             in_the_svg(
                 &label,
@@ -1631,7 +1639,11 @@ to_label = "0..*"
                 geometry: false,
             },
         );
-        assert!(svg.report.ok(), "{label}: {:?}", svg.report.findings().diagnostics.as_slice());
+        assert!(
+            svg.report.ok(),
+            "{label}: {:?}",
+            svg.report.findings().diagnostics.as_slice()
+        );
         let file = svg.artifact.expect("svg");
         in_the_svg(
             &label,

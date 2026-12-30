@@ -280,7 +280,8 @@ fn check_figure_bidirectional(name: &str, bytes: &[u8], data: &dyn DataFiles) ->
     let checked = checked?;
     let texts = outcome
         .report
-        .texts.as_deref()
+        .texts
+        .as_deref()
         .unwrap_or_else(|| panic!("{name}: parsed report must carry `texts`"));
 
     let source_str = std::str::from_utf8(bytes).unwrap_or_default();
@@ -448,7 +449,11 @@ entries = [
         &NoData,
         &options,
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.findings().diagnostics.as_slice());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let texts = outcome.report.texts.as_deref().expect("texts present");
     let painted = painted_lines(&checked.expect("drawing").drawing).join(" ");
     // Verify #440: zone.note and callout.note are actually painted on the canvas!
@@ -669,7 +674,11 @@ d1 = [12, 18]
         &NoData,
         &options,
     );
-    assert!(out_b.report.ok(), "{:?}", out_b.report.findings().diagnostics.as_slice());
+    assert!(
+        out_b.report.ok(),
+        "{:?}",
+        out_b.report.findings().diagnostics.as_slice()
+    );
     let b_texts = out_b.report.texts.as_deref().unwrap();
     assert!(
         !b_texts
@@ -705,7 +714,11 @@ f3 = [9, 14]
         &NoData,
         &options,
     );
-    assert!(out_mb.report.ok(), "{:?}", out_mb.report.findings().diagnostics.as_slice());
+    assert!(
+        out_mb.report.ok(),
+        "{:?}",
+        out_mb.report.findings().diagnostics.as_slice()
+    );
     let mb_texts = out_mb.report.texts.as_deref().unwrap();
     let d1_series = mb_texts
         .iter()
@@ -759,7 +772,11 @@ label = "Audit window"
         &NoData,
         &options,
     );
-    assert!(out_tl.report.ok(), "{:?}", out_tl.report.findings().diagnostics.as_slice());
+    assert!(
+        out_tl.report.ok(),
+        "{:?}",
+        out_tl.report.findings().diagnostics.as_slice()
+    );
     let tl_texts = out_tl.report.texts.as_deref().unwrap();
     assert!(
         tl_texts
@@ -816,7 +833,8 @@ note = "Callout `note"
     );
     let t007_paths: Vec<&str> = out_m
         .report
-        .findings().diagnostics
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code() == Code::T007)
         .filter_map(|d| d.subjects.first()?.path.as_deref())
