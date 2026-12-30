@@ -193,7 +193,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
             let Some((edge, along)) = at.and_then(|p| side(rect, p)) else {
                 continue;
             };
-            if shape.attaches(rect, edge, along) {
+            if shape.span(rect, edge).admits(along) {
                 continue;
             }
             let mut diagnostic = Diagnostic::new(

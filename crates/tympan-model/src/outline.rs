@@ -115,6 +115,23 @@ pub enum Span {
     Nothing,
 }
 
+impl Span {
+    /// Whether a line may end at `at`, a place along the side.
+    #[must_use]
+    pub fn admits(self, at: i32) -> bool {
+        match self {
+            Span::All(from, to) => at >= from && at <= to,
+            Span::Point(point) => {
+                i64::from(at)
+                    .saturating_sub(i64::from(point))
+                    .saturating_abs()
+                    <= NEAR
+            }
+            Span::Nothing => false,
+        }
+    }
+}
+
 fn narrow(value: i64) -> i32 {
     i32::try_from(value).unwrap_or(if value < 0 { i32::MIN } else { i32::MAX })
 }
@@ -275,14 +292,6 @@ impl BoxShape {
         )
     }
 
-    /// How much of a box of this shape stands above its body. Every shape now seats its whole
-    /// frame on the row, so this is zero.
-    #[must_use]
-    pub fn headroom(self) -> i64 {
-        let _ = self;
-        0
-    }
-
     /// The least padding with which no text of the box can touch the outline: a kit's style of
     /// this shape has at least this.
     #[must_use]
@@ -339,21 +348,6 @@ impl BoxShape {
             (BoxShape::Document, Edge::Bottom) => Span::Point(narrow(mid(x0, mid(x0, x1)))),
             (BoxShape::Hexagon, Edge::Top | Edge::Bottom) => all(plus(x0, POINT), less(x1, POINT)),
             (BoxShape::Queue, Edge::Top | Edge::Bottom) => all(plus(x0, CAP), less(x1, CAP)),
-        }
-    }
-
-    /// Whether a line may end at `at` on that side: within [`BoxShape::span`].
-    #[must_use]
-    pub fn attaches(self, rect: Rect, side: Edge, at: i32) -> bool {
-        match self.span(rect, side) {
-            Span::All(from, to) => at >= from && at <= to,
-            Span::Point(point) => {
-                i64::from(at)
-                    .saturating_sub(i64::from(point))
-                    .saturating_abs()
-                    <= NEAR
-            }
-            Span::Nothing => false,
         }
     }
 }
@@ -414,7 +408,6 @@ mod tests {
                 BoxShape::Rectangle | BoxShape::Cylinder | BoxShape::Document | BoxShape::Queue
             );
             assert_eq!(shape.stretches(), expected, "{name}");
-            assert_eq!(shape.headroom(), 0, "{name}");
         }
     }
 

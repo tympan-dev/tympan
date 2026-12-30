@@ -52,7 +52,7 @@ pub struct CompiledShape {
 }
 
 impl CompiledShape {
-    /// Side port span for `edge`, matching [`crate::outline::BoxShape::port_span`].
+    /// Side port span for `edge`, matching [`crate::outline::BoxShape::span`].
     #[must_use]
     pub fn port_span(&self, edge: Edge) -> Span {
         match edge {

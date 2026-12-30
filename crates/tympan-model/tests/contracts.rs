@@ -481,7 +481,7 @@ fn an_outline_stays_in_its_box() {
         let shapes = shape.paint(rect, U, 8 * U, fill, None);
         // Words alone have none.
         if shape == BoxShape::Text {
-            assert!(shapes.is_empty() && shape.attaches(rect, Edge::Left, 30 * U));
+            assert!(shapes.is_empty() && shape.span(rect, Edge::Left).admits(30 * U));
             continue;
         }
         let points: Vec<Point> = shapes
@@ -502,7 +502,7 @@ fn an_outline_stays_in_its_box() {
             assert_eq!(points.iter().map(|p| p.x).max(), Some(rect.x1), "{name}");
             assert_eq!(points.iter().map(|p| p.y).min(), Some(rect.y0), "{name}");
         }
-        assert!(shape.attaches(rect, Edge::Top, 60 * U), "{name}");
+        assert!(shape.span(rect, Edge::Top).admits(60 * U), "{name}");
     }
 }
 

@@ -9,7 +9,7 @@ use tympan_model::id::{ItemRef, Name};
 use tympan_model::span::Located;
 
 use super::{Measured, Sides, Size, SizedGrid, needed, too_large, written};
-use crate::block::{add, floor_whole, sub, to_i32};
+use crate::block::{floor_whole, sub, to_i32};
 use crate::grid::{AxisError, Extent, GridDemand, axis, gaps, open_gaps};
 use crate::overrides;
 
@@ -44,7 +44,7 @@ impl Measured<'_> {
             (container, "Column"),
             areas.columns(),
             grid.columns.as_deref(),
-            &extents(self, grid, demand, sizes, true),
+            &extents(grid, demand, sizes, true),
             &mut column_gaps,
             // Boxes fill their columns, so a span widens the columns themselves.
             &[],
@@ -57,7 +57,7 @@ impl Measured<'_> {
             (container, "Row"),
             areas.rows(),
             grid.rows.as_deref(),
-            &extents(self, grid, demand, sizes, false),
+            &extents(grid, demand, sizes, false),
             &mut row_gaps,
             &open,
             found,
@@ -94,7 +94,6 @@ impl Measured<'_> {
 
 /// What each box of a grid asks of its columns (`across`) or of its rows.
 fn extents(
-    measured: &Measured<'_>,
     grid: &Grid,
     demand: &GridDemand,
     sizes: &BTreeMap<&Name, Size>,
@@ -113,7 +112,7 @@ fn extents(
             Extent {
                 first: area.row,
                 span: area.rows,
-                size: add(size.height, measured.headroom(&area.name)),
+                size: size.height,
             }
         })
     };

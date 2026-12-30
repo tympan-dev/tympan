@@ -16,7 +16,7 @@ use tympan_model::kit::Kit;
 use crate::block::{Caption, add, to_i32, up_whole};
 use crate::grid::{Demand, Tracks};
 use crate::labels::Text;
-use crate::{of_file, overrides, search};
+use crate::{of_file, search};
 
 mod baseline;
 mod boxed;
@@ -191,15 +191,6 @@ impl Measured<'_> {
     ) -> Result<(Arrangement, Vec<Diagnostic>), Vec<Diagnostic>> {
         let (_, arrangement, found) = self.arrange_pair(demand, nudged)?;
         Ok((arrangement, found))
-    }
-
-    /// What a row keeps above and below a box for the head over its body: none where the
-    /// author placed the box in its cell.
-    fn headroom(&self, name: &Name) -> i64 {
-        self.boxes
-            .get(name)
-            .filter(|b| !overrides::placed(overrides::alignment(b.decl).1))
-            .map_or(0, |b| b.style.shape.headroom())
     }
 
     /// The height a heading takes from its container, the gap under it included.
