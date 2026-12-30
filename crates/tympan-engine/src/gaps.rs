@@ -121,84 +121,113 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
     let mut found = Vec::new();
     for (container, grid) in grids {
         for down in [false, true] {
-            let (key, stated) = if down {
-                ("row_gap", &grid.row_gaps)
-            } else {
-                ("column_gap", &grid.column_gaps)
+            let gaps = Gaps {
+                container,
+                grid,
+                down,
             };
-            if stated.is_some() {
-                continue;
-            }
-            let runs = uneven(figure, grid, placed, down);
-            if runs.is_empty() {
-                continue;
-            }
-            let sizes = placed
-                .grids()
-                .iter()
-                .find(|g| g.container.as_ref() == container);
-            let tracks = sizes.map(|g| if down { &g.row_gaps } else { &g.column_gaps });
-            let Some(widest) = tracks.and_then(|t| t.iter().copied().max()) else {
-                continue;
-            };
-            let value = number(widest);
-            let table = container.map_or("figure".to_owned(), |c| format!("box.{}", c.as_str()));
-            let path = format!("{table}.{key}");
-            let after_line = grid.areas.span.end();
-            let Some(edit) = assign(tries.source, &path, None, after_line, value.clone()) else {
-                continue;
-            };
-            let edits = vec![edit];
-            let Some(after) = tries.run(&edits) else {
-                continue;
-            };
-            // The first run is the one said; after a run that an exception excuses, the next.
-            for run in runs {
-                let rects = run.names.clone().map(|n| rect_of(&after, &n));
-                let [Some(a), Some(b), Some(c)] = rects else {
-                    break;
-                };
-                let [first, second] = spaces([a, b, c], down);
-                let (old, new): (Size, Size) = (canvas_of(placed), canvas_of(&after));
-                // At most a tenth larger.
-                let larger = |was: i32, is: i32| is > was.saturating_add(was.saturating_div(10));
-                if first.saturating_sub(second).saturating_abs() >= SEEN
-                    || larger(old.width.0, new.width.0)
-                    || larger(old.height.0, new.height.0)
-                {
-                    break;
-                }
-                let [x, y, z] = run.names.each_ref().map(Name::as_str);
-                let [one, two] = run.spaces.map(number);
-                let mut diagnostic = Diagnostic::new(
-                    Code::W003,
-                    format!(
-                        "The spaces from '{x}' to '{y}' to '{z}' are {one} and {two} units: set \
-                         {path} = {value} to make them equal."
-                    ),
-                );
-                for name in &run.names {
-                    if let Some(decl) = figure.box_named(name) {
-                        let item = ItemRef::Box(name.clone());
-                        let id = figure.report_id(&item);
-                        diagnostic
-                            .subjects
-                            .push(figure.subject(Some(&item), &id, decl.label.span));
-                    }
-                }
-                diagnostic.fixes.push(Fix::tried(
-                    format!("Set {path} = {value}"),
-                    edits.clone(),
-                    0,
-                    Some(new),
-                ));
-                let excused = figure.accepting(&diagnostic).is_some();
-                found.push(diagnostic);
-                if !excused {
-                    break;
-                }
-            }
+            gaps.findings(figure, placed, tries, &mut found);
         }
     }
     found
+}
+
+/// The gaps of one grid along one way.
+struct Gaps<'a> {
+    container: Option<&'a Name>,
+    grid: &'a Grid,
+    down: bool,
+}
+
+impl Gaps<'_> {
+    fn findings(
+        &self,
+        figure: &Figure,
+        placed: &Placed,
+        tries: &mut Tries<'_>,
+        found: &mut Vec<Diagnostic>,
+    ) {
+        let &Gaps {
+            container,
+            grid,
+            down,
+        } = self;
+        let (key, stated) = if down {
+            ("row_gap", &grid.row_gaps)
+        } else {
+            ("column_gap", &grid.column_gaps)
+        };
+        if stated.is_some() {
+            return;
+        }
+        let runs = uneven(figure, grid, placed, down);
+        if runs.is_empty() {
+            return;
+        }
+        let sizes = placed
+            .grids()
+            .iter()
+            .find(|g| g.container.as_ref() == container);
+        let tracks = sizes.map(|g| if down { &g.row_gaps } else { &g.column_gaps });
+        let Some(widest) = tracks.and_then(|t| t.iter().copied().max()) else {
+            return;
+        };
+        let value = number(widest);
+        let table = container.map_or("figure".to_owned(), |c| format!("box.{}", c.as_str()));
+        let path = format!("{table}.{key}");
+        let after_line = grid.areas.span.end();
+        let Some(edit) = assign(tries.source, &path, None, after_line, value.clone()) else {
+            return;
+        };
+        let edits = vec![edit];
+        let Some(after) = tries.run(&edits) else {
+            return;
+        };
+        // The first run is the one said; after a run that an exception excuses, the next.
+        for run in runs {
+            let rects = run.names.clone().map(|n| rect_of(&after, &n));
+            let [Some(a), Some(b), Some(c)] = rects else {
+                break;
+            };
+            let [first, second] = spaces([a, b, c], down);
+            let (old, new): (Size, Size) = (canvas_of(placed), canvas_of(&after));
+            // At most a tenth larger.
+            let larger = |was: i32, is: i32| is > was.saturating_add(was.saturating_div(10));
+            if first.saturating_sub(second).saturating_abs() >= SEEN
+                || larger(old.width.0, new.width.0)
+                || larger(old.height.0, new.height.0)
+            {
+                break;
+            }
+            let [x, y, z] = run.names.each_ref().map(Name::as_str);
+            let [one, two] = run.spaces.map(number);
+            let mut diagnostic = Diagnostic::new(
+                Code::W003,
+                format!(
+                    "The spaces from '{x}' to '{y}' to '{z}' are {one} and {two} units: set \
+                     {path} = {value} to make them equal."
+                ),
+            );
+            for name in &run.names {
+                if let Some(decl) = figure.box_named(name) {
+                    let item = ItemRef::Box(name.clone());
+                    let id = figure.report_id(&item);
+                    diagnostic
+                        .subjects
+                        .push(figure.subject(Some(&item), &id, decl.label.span));
+                }
+            }
+            diagnostic.fixes.push(Fix::tried(
+                format!("Set {path} = {value}"),
+                edits.clone(),
+                0,
+                Some(new),
+            ));
+            let excused = figure.accepting(&diagnostic).is_some();
+            found.push(diagnostic);
+            if !excused {
+                break;
+            }
+        }
+    }
 }
