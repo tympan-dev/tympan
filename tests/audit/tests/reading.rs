@@ -103,10 +103,10 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
             geometry: false,
         };
         let report = run(&name, &source, None, &options).report;
-        let Some(Reading::Diagram(reading)) = report.reading() else {
+        let Some(Reading::Diagram(reading)) = report.content.reading.as_ref() else {
             panic!(
                 "{name}: expected diagram reading, got {:?}",
-                report.reading()
+                report.content.reading.as_ref()
             );
         };
 

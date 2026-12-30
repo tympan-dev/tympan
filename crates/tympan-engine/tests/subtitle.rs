@@ -57,7 +57,11 @@ fn a_subtitle_moves_the_boxes_and_the_canvas_alike() {
     for body in [PLAIN, ALIGNED] {
         let without = check("title = \"Orders\"", body);
         let with = check("title = \"Orders\"\nsubtitle = \"Short\"", body);
-        assert!(without.ok() && with.ok(), "{:#?}", with.diagnostics());
+        assert!(
+            without.ok() && with.ok(),
+            "{:#?}",
+            with.findings().diagnostics.as_slice()
+        );
         let [_, height, _, top, bottom] = measured(&without);
         let [_, taller, header, lower, end] = measured(&with);
         assert!(lower > top && lower > header, "{lower} under {header}");
@@ -71,7 +75,11 @@ fn a_subtitle_wider_than_the_grid_widens_the_canvas() {
     let long = "What happens between the till and the kitchen";
     for title in ["title = \"Orders\"\n", ""] {
         let report = check(&format!("{title}subtitle = \"{long}\""), PLAIN);
-        assert!(report.ok(), "{:#?}", report.diagnostics());
+        assert!(
+            report.ok(),
+            "{:#?}",
+            report.findings().diagnostics.as_slice()
+        );
         assert!(measured(&report)[0] > 300.0);
     }
 }

@@ -125,8 +125,8 @@ fn text(report: &MdReport) -> String {
                 states.join(", ")
             ));
             if let Some(report) = &figure.report {
-                out.extend(report.diagnostics().iter().map(human::described));
-                out.extend(report.excused().iter().map(human::excused_entry));
+                out.extend(report.findings().diagnostics.iter().map(human::described));
+                out.extend(report.findings().excused.iter().map(human::excused_entry));
                 out.extend(human::clamping(report, "set upscale=true in the marker"));
             }
         }
@@ -332,7 +332,8 @@ impl<'a> Page<'a> {
             want,
             false,
         );
-        let passed = report.ok() && !(self.job.deny_warnings && report.counts().warning > 0);
+        let passed =
+            report.ok() && !(self.job.deny_warnings && report.findings().counts.warning > 0);
         if passed && alt.is_none() {
             let message = format!(
                 "'{}' has neither alt nor title, so its image would have no text for a reader \
@@ -342,7 +343,7 @@ impl<'a> Page<'a> {
             self.fault(Code::M002, message, lines, marker.span);
         }
 
-        let width_px = report.judged().first().map(|size| size.width_px);
+        let width_px = report.content.judged.first().map(|size| size.width_px);
         let wanted = alt
             .as_deref()
             .map(|alt| markdown::block(marker, alt, width_px));

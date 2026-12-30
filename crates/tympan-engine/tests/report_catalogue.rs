@@ -172,7 +172,7 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
         width: Units(1),
         height: Units(1),
     };
-    full.set_geometry(Geometry {
+    full.content.geometry = Some(Geometry {
         items: vec![PlacedItem {
             id: "badge".into(),
             role: "label",
@@ -196,7 +196,7 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
             row_gaps: Vec::new(),
         }],
     });
-    full.set_contrast(vec![Contrast {
+    full.looks.contrast = vec![Contrast {
         theme: "light".into(),
         text_on_fill: Some(Nearest {
             ratio: Ratio(855),
@@ -214,7 +214,7 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
             needs: Ratio(300),
             id: "badge".into(),
         }),
-    }]);
+    }];
     let text = String::from_utf8(encode(&full)).unwrap();
     validate(&text).unwrap();
     let mut report: serde_json::Value = serde_json::from_str(&text).unwrap();

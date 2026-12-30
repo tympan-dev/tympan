@@ -72,10 +72,15 @@ fn observatory_has_no_offsets_or_min_heights_and_zero_stepped_edges() {
     );
 
     let (report, json) = check(&source);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    assert_eq!(report.counts().error, 0);
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    assert_eq!(report.findings().counts.error, 0);
     let non_reading: Vec<_> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule() || d.code() == Code::W028)
         .collect();
@@ -102,10 +107,15 @@ fn observatory_has_no_offsets_or_min_heights_and_zero_stepped_edges() {
     );
     assert_ne!(renamed, source);
     let (renamed_report, renamed_json) = check(&renamed);
-    assert!(renamed_report.ok(), "{:?}", renamed_report.diagnostics());
-    assert_eq!(renamed_report.counts().error, 0);
+    assert!(
+        renamed_report.ok(),
+        "{:?}",
+        renamed_report.findings().diagnostics.as_slice()
+    );
+    assert_eq!(renamed_report.findings().counts.error, 0);
     let non_reading: Vec<_> = renamed_report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule() || d.code() == Code::W028)
         .collect();
@@ -118,7 +128,11 @@ fn bakery_delivery_bicycle_to_quay_cafe_is_dead_straight() {
     let path = root().join("gallery/showcase/bakery.toml");
     let source = fs::read_to_string(&path).unwrap();
     let (report, json) = check(&source);
-    assert!(report.ok(), "{:?}", report.diagnostics());
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
     let legs = edge_legs(&json);
     let bicycle_to_cafe = legs
         .iter()
@@ -135,14 +149,19 @@ fn hive_auto_aligns_and_explicit_align_with_holds_symmetrically() {
     let path = root().join("crates/tympan-engine/tests/fixtures/hive.toml");
     let source = fs::read_to_string(&path).unwrap();
     let (report, json) = check(&source);
-    assert!(report.ok(), "{:?}", report.diagnostics());
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
     assert!(
         report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().is_reading_rule()),
         "{:?}",
-        report.diagnostics()
+        report.findings().diagnostics.as_slice()
     );
 
     let (fx, _, fw, _) = box_rect(&json, "frames");
@@ -171,14 +190,19 @@ jars = { label = \"Jars on the shelf\" }
 spinner = { label = \"Spinner\", align_with = { x = \"frames\" } }
 ";
     let (report2, json2) = check(no_edge_explicit);
-    assert!(report2.ok(), "{:?}", report2.diagnostics());
+    assert!(
+        report2.ok(),
+        "{:?}",
+        report2.findings().diagnostics.as_slice()
+    );
     assert!(
         report2
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().is_reading_rule()),
         "{:?}",
-        report2.diagnostics()
+        report2.findings().diagnostics.as_slice()
     );
     let (fx2, _, fw2, _) = box_rect(&json2, "frames");
     let (sx2, _, sw2, _) = box_rect(&json2, "spinner");
@@ -205,29 +229,29 @@ label = \"Beta\"
     let unknown = format!("{base}align_with = {{ x = \"ghost\" }}\n");
     let (r, _) = check(&unknown);
     assert!(!r.ok());
-    assert_eq!(r.diagnostics()[0].code(), Code::S012);
+    assert_eq!(r.findings().diagnostics[0].code(), Code::S012);
 
     // Self-alignment -> S013
     let self_ref = format!("{base}align_with = {{ x = \"b\" }}\n");
     let (r, _) = check(&self_ref);
     assert!(!r.ok());
-    assert_eq!(r.diagnostics()[0].code(), Code::S013);
+    assert_eq!(r.findings().diagnostics[0].code(), Code::S013);
 
     // Empty table -> S013
     let empty = format!("{base}align_with = {{}}\n");
     let (r, _) = check(&empty);
     assert!(!r.ok());
-    assert_eq!(r.diagnostics()[0].code(), Code::S013);
+    assert_eq!(r.findings().diagnostics[0].code(), Code::S013);
 
     // Conflict with offset -> S013 naming conflicting line
     let with_offset = format!("{base}offset = [10, 0]\nalign_with = {{ x = \"a\" }}\n");
     let (r, _) = check(&with_offset);
     assert!(!r.ok());
-    assert_eq!(r.diagnostics()[0].code(), Code::S013);
+    assert_eq!(r.findings().diagnostics[0].code(), Code::S013);
     assert!(
-        r.diagnostics()[0].message.contains("line 7"),
+        r.findings().diagnostics[0].message.contains("line 7"),
         "{}",
-        r.diagnostics()[0].message
+        r.findings().diagnostics[0].message
     );
 
     // Conflict with align on same axis -> S013 naming conflicting line
@@ -235,18 +259,18 @@ label = \"Beta\"
         format!("{base}align = [\"start\", \"center\"]\nalign_with = {{ x = \"a\" }}\n");
     let (r, _) = check(&with_align);
     assert!(!r.ok());
-    assert_eq!(r.diagnostics()[0].code(), Code::S013);
+    assert_eq!(r.findings().diagnostics[0].code(), Code::S013);
     assert!(
-        r.diagnostics()[0].message.contains("line 7"),
+        r.findings().diagnostics[0].message.contains("line 7"),
         "{}",
-        r.diagnostics()[0].message
+        r.findings().diagnostics[0].message
     );
 
     // Non-conflicting align on the OTHER axis succeeds
     let other_axis =
         format!("{base}align = [\"start\", \"center\"]\nalign_with = {{ y = \"a\" }}\n");
     let (r, _) = check(&other_axis);
-    assert!(r.ok(), "{:?}", r.diagnostics());
+    assert!(r.ok(), "{:?}", r.findings().diagnostics.as_slice());
 }
 
 #[test]
@@ -263,8 +287,8 @@ align_with = { x = \"a\" }
 ";
     let (r, _) = check(impossible);
     assert!(!r.ok());
-    assert_eq!(r.diagnostics()[0].code(), Code::G010);
-    let msg = &r.diagnostics()[0].message;
+    assert_eq!(r.findings().diagnostics[0].code(), Code::G010);
+    let msg = &r.findings().diagnostics[0].message;
     assert!(
         msg.contains("'a'") && msg.contains("'b'"),
         "expected conflicting boxes in G010 message: {msg}"
@@ -293,7 +317,8 @@ to = \"b\"
 ";
     let (r, _) = check(w006_src);
     let w028 = r
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::W028)
         .expect("expected W028");
@@ -317,9 +342,13 @@ to = \"b\"
     }
     let fixed = apply(w006_src, w028.fixes[0].edits()).unwrap();
     let (after, _) = check(&fixed);
-    assert!(after.ok(), "{:?}", after.diagnostics());
+    assert!(after.ok(), "{:?}", after.findings().diagnostics.as_slice());
     assert!(
-        !after.diagnostics().iter().any(|d| d.code() == Code::W028),
+        !after
+            .findings()
+            .diagnostics
+            .iter()
+            .any(|d| d.code() == Code::W028),
         "W028 should be gone after applying align_with fix"
     );
 
@@ -344,7 +373,8 @@ to = \"frames\"
 ";
     let (r2, _) = check(w017_src);
     let w017 = r2
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::W017)
         .expect("expected W017");
@@ -356,9 +386,17 @@ to = \"frames\"
     );
     let fixed2 = apply(w017_src, w017.fixes[0].edits()).unwrap();
     let (after2, _) = check(&fixed2);
-    assert!(after2.ok(), "{:?}", after2.diagnostics());
     assert!(
-        !after2.diagnostics().iter().any(|d| d.code() == Code::W017),
+        after2.ok(),
+        "{:?}",
+        after2.findings().diagnostics.as_slice()
+    );
+    assert!(
+        !after2
+            .findings()
+            .diagnostics
+            .iter()
+            .any(|d| d.code() == Code::W017),
         "W017 should be gone after applying align_with fix"
     );
 }
@@ -371,7 +409,8 @@ fn w027_reports_redundant_and_replaceable_offsets_with_tried_fixes() {
     let (r, _) = check(&source);
     assert!(r.ok());
     let w027 = r
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::W027)
         .expect("expected W027 on redundant offset");
@@ -381,9 +420,13 @@ fn w027_reports_redundant_and_replaceable_offsets_with_tried_fixes() {
     let (after, _) = check(&fixed);
     assert!(after.ok());
     assert!(
-        !after.diagnostics().iter().any(|d| d.code() == Code::W027),
+        !after
+            .findings()
+            .diagnostics
+            .iter()
+            .any(|d| d.code() == Code::W027),
         "{:?}",
-        after.diagnostics()
+        after.findings().diagnostics.as_slice()
     );
 
     // 2. Non-zero offset that duplicates automatic global alignment -> W027 offers removal.
@@ -405,9 +448,10 @@ from = \"a\"
 to = \"b\"
 ";
     let (r2, _) = check(dup_auto);
-    assert!(r2.ok(), "{:?}", r2.diagnostics());
+    assert!(r2.ok(), "{:?}", r2.findings().diagnostics.as_slice());
     let w027_2 = r2
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::W027)
         .expect("expected W027 when offset duplicates automatic alignment");
@@ -416,9 +460,13 @@ to = \"b\"
     let (after2, _) = check(&fixed2);
     assert!(after2.ok());
     assert!(
-        !after2.diagnostics().iter().any(|d| d.code() == Code::W027),
+        !after2
+            .findings()
+            .diagnostics
+            .iter()
+            .any(|d| d.code() == Code::W027),
         "{:?}",
-        after2.diagnostics()
+        after2.findings().diagnostics.as_slice()
     );
 
     // 3. Hand offset aligning two un-edged boxes -> W027 offers align_with replacement.
@@ -437,9 +485,10 @@ label = \"Right\"
 offset = [0, -35]
 ";
     let (r3, _) = check(hand_align);
-    assert!(r3.ok(), "{:?}", r3.diagnostics());
+    assert!(r3.ok(), "{:?}", r3.findings().diagnostics.as_slice());
     let w027_3 = r3
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::W027)
         .expect("expected W027 when hand offset aligns two boxes");
@@ -455,9 +504,13 @@ offset = [0, -35]
     let (after3, _) = check(&fixed3);
     assert!(after3.ok());
     assert!(
-        !after3.diagnostics().iter().any(|d| d.code() == Code::W027),
+        !after3
+            .findings()
+            .diagnostics
+            .iter()
+            .any(|d| d.code() == Code::W027),
         "{:?}",
-        after3.diagnostics()
+        after3.findings().diagnostics.as_slice()
     );
 
     // 4. Genuine visual offset that does not align with anything -> NO W027.
@@ -474,9 +527,12 @@ offset = [0, 60]
     let (r4, _) = check(genuine);
     assert!(r4.ok());
     assert!(
-        !r4.diagnostics().iter().any(|d| d.code() == Code::W027),
+        !r4.findings()
+            .diagnostics
+            .iter()
+            .any(|d| d.code() == Code::W027),
         "non-alignment offset must not trigger W027: {:?}",
-        r4.diagnostics()
+        r4.findings().diagnostics.as_slice()
     );
 }
 
@@ -519,7 +575,11 @@ fn fifty_box_multi_container_figure_places_cleanly_and_deterministically() {
         geometry: false,
     };
     let one = run_with("fifty.toml", src.as_bytes(), None, &NoData, &options);
-    assert!(one.report.ok(), "{:?}", one.report.diagnostics());
+    assert!(
+        one.report.ok(),
+        "{:?}",
+        one.report.findings().diagnostics.as_slice()
+    );
     let two = run_with("fifty.toml", src.as_bytes(), None, &NoData, &options);
     assert_eq!(
         one.artifact, two.artifact,

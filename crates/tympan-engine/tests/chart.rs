@@ -720,7 +720,11 @@ fn an_x_axis_takes_a_title_and_numbers_a_unit() {
             geometry: true,
         },
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
     assert!(json.contains("c.x.title"), "{json}");
     let dated = timed(
@@ -743,7 +747,11 @@ fn y_label_widths(y: &str) -> Vec<f64> {
             geometry: true,
         },
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
     (0..)
         .map_while(|n| {
@@ -898,7 +906,7 @@ fn shown_at(target: &str, more: &str) -> Outcome {
 
 /// Each diagnostic as its code and the fixes it was offered.
 fn judged(outcome: &Outcome) -> Vec<(String, Vec<String>)> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found
         .iter()
         .map(|d| {

@@ -950,14 +950,14 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
     // refusal without --plan, then still rebuild this picture at its own width.
     if run
         .report
-        .diagnostics()
+        .findings().diagnostics
         .iter()
         .any(|d| d.code() == Code::X002)
     {
         assert_eq!(run.report.plan(), Some(None));
         let plain = outcome(source, theme, Want::ReportOnly);
-        assert_eq!(run.report.diagnostics(), plain.report.diagnostics());
-        let width = run.report.canvas().expect("a canvas").width.0;
+        assert_eq!(run.report.findings().diagnostics.as_slice(), plain.report.findings().diagnostics.as_slice());
+        let width = run.report.run().canvas.expect("a canvas").width.0;
         let width = u32::try_from((width + 512) / 1024).expect("a width");
         run = outcome(
             source,
@@ -971,7 +971,7 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
         );
     }
     if !run.report.ok() {
-        let all = run.report.diagnostics();
+        let all = run.report.findings().diagnostics.as_slice();
         let said: Vec<String> = all
             .iter()
             .map(|d| format!("{}: {}", d.code(), d.message))

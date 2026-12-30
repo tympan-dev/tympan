@@ -4,15 +4,19 @@ use serde::Serialize;
 
 use crate::diag::{Code, Edit};
 
-/// Private container flattened into `Report` so fix-command fields keep the report struct compact.
+/// What `tympan fix` did, and what a `--dry-run` would have written; flattened into the report.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
-pub(crate) struct FixOutcome {
+pub struct FixOutcome {
+    /// Fixes applied and kept by `tympan fix`; `None` outside a `fix` run.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) applied: Option<Vec<AppliedFix>>,
+    pub applied: Option<Vec<AppliedFix>>,
+    /// Fixes tried by `tympan fix` and not kept; `None` outside a `fix` run.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) not_kept: Option<Vec<NotKeptFix>>,
+    pub not_kept: Option<Vec<NotKeptFix>>,
+    /// The rewritten figure source under `tympan fix --dry-run` or `tympan arrange --dry-run`:
+    /// `None` outside `--dry-run`, `Some(None)` when unchanged, `Some(Some(text))` when changed.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) fixed_source: Option<Option<String>>,
+    pub fixed_source: Option<Option<String>>,
 }
 
 /// One finalist grid evaluated during Stage 2 of `tympan arrange` ([arrange RFC]).

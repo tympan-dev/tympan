@@ -206,7 +206,8 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
             let plain = run_with("f.toml", &source, None, &data, &options).report;
             let refused: Vec<_> = outcome
                 .report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .filter(|d| d.code().to_string() == "X004")
                 .collect();
@@ -288,7 +289,12 @@ fn a_plan_is_there_only_when_asked_for_and_only_when_ok() {
         let (outcome, plan) = of(&broken);
         assert!(!outcome.report.ok() && plan.is_null());
         assert_eq!(outcome.report.plan(), Some(None));
-        let codes = outcome.report.diagnostics().iter().map(|d| d.code());
+        let codes = outcome
+            .report
+            .findings()
+            .diagnostics
+            .iter()
+            .map(|d| d.code());
         assert!(!codes.map(|c| c.to_string()).any(|c| c == "X004"));
     }
 
@@ -332,12 +338,13 @@ fn refused_by_name(source: &str, id: &str, said: &str) {
         geometry: false,
     };
     let plain = run("figure.toml", source.as_bytes(), None, &options).report;
-    assert!(plain.ok(), "{:?}", plain.diagnostics());
+    assert!(plain.ok(), "{:?}", plain.findings().diagnostics.as_slice());
     let (outcome, plan) = of(source);
     assert!(plan.is_null() && !outcome.report.ok());
     let errors: Vec<_> = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code().to_string() == "X004")
         .collect();
@@ -376,7 +383,11 @@ to = "member"
 #[test]
 fn a_table_is_one_step_with_its_head_and_its_rows() {
     let (outcome, plan) = of(MEMBERS);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     validate_with(SCHEMA, &plan.to_string()).unwrap();
     let drawn: Vec<&str> = plan["must_know"]["draw"]
         .as_array()
@@ -581,7 +592,7 @@ code = "G003"
 items = ["c", "d"]
 reason = "they stand together"
 "#);
-    let codes: Vec<_> = outcome.report.diagnostics().iter().collect();
+    let codes: Vec<_> = outcome.report.findings().diagnostics.iter().collect();
     assert!(outcome.report.ok(), "{codes:?}");
     assert_eq!(
         plan["checked"]["allowed"],
@@ -589,7 +600,7 @@ reason = "they stand together"
     );
     let crossing = std::fs::read_to_string(root().join("gallery/tympan/10-ferry-terminal.toml"));
     let (outcome, plan) = of(&crossing.unwrap());
-    let warned = outcome.report.diagnostics().iter();
+    let warned = outcome.report.findings().diagnostics.iter();
     let warned = warned.filter(|d| d.code().to_string() == "W001").count();
     let crossings = plan["checked"]["crossings"].as_array().unwrap();
     assert_eq!(crossings.is_empty(), warned == 0);

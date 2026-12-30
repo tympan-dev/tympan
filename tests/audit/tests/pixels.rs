@@ -1298,7 +1298,7 @@ fn every_committed_showcase_and_markdown_figure_passes_pixel_audit() {
         if !svg_out.report.ok() {
             faults.push(format!(
                 "{name}: SVG check failed: {:?}",
-                svg_out.report.diagnostics()
+                svg_out.report.findings().diagnostics.as_slice()
             ));
             return (faults, is_seq, is_tl, 0usize);
         }
@@ -1389,7 +1389,7 @@ fn cell_grid_showcase_passes_pixel_audit() {
                     geometry: false,
                 },
             );
-            assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+            assert!(svg.report.ok(), "{label}: {:?}", svg.report.findings().diagnostics.as_slice());
             let file = svg.artifact.expect("svg");
             in_the_svg(
                 &label,
@@ -1417,7 +1417,7 @@ fn cell_grid_showcase_passes_pixel_audit() {
                 assert!(
                     png.report.ok(),
                     "{label} at {width:?}: {:?}",
-                    png.report.diagnostics()
+                    png.report.findings().diagnostics.as_slice()
                 );
                 let written = png.artifact.expect("png");
                 let drawing = subject.placed.drawing();
@@ -1474,7 +1474,7 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                     geometry: false,
                 },
             );
-            assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+            assert!(svg.report.ok(), "{label}: {:?}", svg.report.findings().diagnostics.as_slice());
             let file = svg.artifact.expect("svg");
             in_the_svg(
                 &label,
@@ -1502,7 +1502,7 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                 assert!(
                     png.report.ok(),
                     "{label} at {width:?}: {:?}",
-                    png.report.diagnostics()
+                    png.report.findings().diagnostics.as_slice()
                 );
                 let written = png.artifact.expect("png");
                 let drawing = subject.placed.drawing();
@@ -1631,7 +1631,7 @@ to_label = "0..*"
                 geometry: false,
             },
         );
-        assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+        assert!(svg.report.ok(), "{label}: {:?}", svg.report.findings().diagnostics.as_slice());
         let file = svg.artifact.expect("svg");
         in_the_svg(
             &label,
@@ -1659,7 +1659,7 @@ to_label = "0..*"
             assert!(
                 png.report.ok(),
                 "{label} at {width:?}: {:?}",
-                png.report.diagnostics()
+                png.report.findings().diagnostics.as_slice()
             );
             let written = png.artifact.expect("png");
             let drawing = subject.placed.drawing();

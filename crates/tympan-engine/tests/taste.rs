@@ -14,7 +14,7 @@ fn checked(source: &str) -> Outcome {
 }
 
 fn codes(outcome: &Outcome) -> Vec<String> {
-    let found = outcome.report.diagnostics().iter();
+    let found = outcome.report.findings().diagnostics.iter();
     found.map(|d| d.code().to_string()).collect()
 }
 
@@ -23,7 +23,8 @@ fn codes(outcome: &Outcome) -> Vec<String> {
 fn non_reading_codes(outcome: &Outcome) -> Vec<String> {
     outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .map(|d| d.code().to_string())
@@ -83,7 +84,8 @@ label = "feeds"
     assert_eq!(non_reading_codes(&outcome), [""; 0]);
     let w028 = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W028")
         .unwrap();
@@ -109,7 +111,8 @@ fn a_crossing_that_a_swap_removes_carries_it() {
         assert_eq!(non_reading_codes(&outcome), ["W001"], "{source}");
         let w001 = outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find(|d| d.code().to_string() == "W001")
             .unwrap();
@@ -140,7 +143,8 @@ fn headings_count_even_when_no_page_is_stated() {
     assert_eq!(non_reading_codes(&outcome), ["W014"]);
     let message = &outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W014")
         .unwrap()
@@ -155,7 +159,7 @@ fn headings_count_even_when_no_page_is_stated() {
             &format!("[figure]\ntarget = {{ width_px = {width} }}"),
         ))
     };
-    let canvas_w = outcome.report.canvas().unwrap().width.0 / 1024;
+    let canvas_w = outcome.report.run().canvas.unwrap().width.0 / 1024;
     let min_px = (i64::from(canvas_w) * 8 + 10) / 11;
     assert_eq!(non_reading_codes(&at(min_px - 1)), ["W014"]);
     assert!(non_reading_codes(&at(min_px)).is_empty());
@@ -221,7 +225,8 @@ fn pale_text_is_w002_in_either_theme_of_the_run() {
         );
         let w002 = outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find(|d| d.code().to_string() == "W002")
             .unwrap();
@@ -243,7 +248,8 @@ fn a_long_way_round_that_need_not_be_is_w004() {
     assert_eq!(non_reading_codes(&outcome), [""; 0], "{outcome:?}");
     let w029 = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W029")
         .unwrap_or_else(|| panic!("expected W029: {outcome:?}"));
@@ -274,7 +280,8 @@ fn spaces_that_differ_a_little_are_w003() {
     assert_eq!(non_reading_codes(&outcome), ["W003"], "{outcome:?}");
     let w003 = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W003")
         .unwrap();
@@ -296,7 +303,7 @@ fn a_duplicate_edge_is_w022_with_removal_fix_and_near_misses_pass() {
     assert!(!outcome.report.ok() && outcome.artifact.is_none());
     assert!(outcome.report.sound() && !outcome.report.clean());
     assert_eq!(codes(&outcome), ["W022"]);
-    let diag = &outcome.report.diagnostics()[0];
+    let diag = &outcome.report.findings().diagnostics[0];
     assert!(diag.blocks);
     assert_eq!(
         diag.message,
@@ -324,7 +331,7 @@ fn a_duplicate_edge_is_w022_with_removal_fix_and_near_misses_pass() {
     assert!(
         !codes(&near_out).contains(&"W022".to_owned()),
         "{:?}",
-        near_out.report.diagnostics()
+        near_out.report.findings().diagnostics.as_slice()
     );
 
     // Explicit `to_head = "triangle"` matches omitted `to_head` (both draw triangle).
@@ -338,7 +345,7 @@ fn a_duplicate_edge_is_w022_with_removal_fix_and_near_misses_pass() {
     let list_dup = "[figure]\nareas = \"till safe\"\n[box.till]\nlabel = \"Till\"\n[box.safe]\nlabel = \"Safe\"\n[[edge]]\nfrom = \"till\"\nto = [\"safe\", \"safe\"]\n";
     let list_out = checked(list_dup);
     assert_eq!(codes(&list_out), ["W022"]);
-    let list_fix = &list_out.report.diagnostics()[0].fixes[0];
+    let list_fix = &list_out.report.findings().diagnostics[0].fixes[0];
     let list_fixed = apply(list_dup, list_fix.edits()).expect("list edits fit");
     assert!(codes(&checked(&list_fixed)).is_empty(), "{list_fixed}");
 }

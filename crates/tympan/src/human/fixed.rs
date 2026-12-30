@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) fn arranged_section(report: &Report) -> Option<String> {
-    let summary = report.arranged()?;
+    let summary = report.edits.arranged.as_ref()?;
     let wrote = if summary.written.is_empty() {
         "wrote nothing".to_owned()
     } else {
@@ -24,8 +24,8 @@ pub(super) fn edit_lines(edits: &[Edit]) -> String {
 }
 
 pub(super) fn applied_section(report: &Report) -> Option<String> {
-    let applied = report.applied()?;
-    let lead = if report.diagnostics().is_empty() && report.excused().is_empty() {
+    let applied = report.edits.fix.applied.as_deref()?;
+    let lead = if report.findings().diagnostics.is_empty() && report.findings().excused.is_empty() {
         ""
     } else {
         "\n"
@@ -51,7 +51,7 @@ pub(super) fn applied_entry(entry: &AppliedFix) -> String {
 }
 
 pub(super) fn not_kept_section(report: &Report) -> Option<String> {
-    let not_kept = report.not_kept()?;
+    let not_kept = report.edits.fix.not_kept.as_deref()?;
     if not_kept.is_empty() {
         return None;
     }

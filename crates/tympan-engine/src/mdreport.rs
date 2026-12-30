@@ -108,7 +108,7 @@ impl MdReport {
             };
             // A figure's report names and orders diagnostics; borrow that for the file's.
             let named = build(run, std::mem::take(&mut file.diagnostics));
-            file.diagnostics = named.diagnostics().to_vec();
+            file.diagnostics = named.findings().diagnostics.to_vec();
             for figure in &file.figures {
                 if figure.report.as_ref().is_some_and(|r| !r.ok()) {
                     has_blocking = true;
@@ -118,12 +118,12 @@ impl MdReport {
                 .figures
                 .iter()
                 .filter_map(|figure| figure.report.as_ref())
-                .flat_map(Report::diagnostics);
+                .flat_map(|report| &report.findings().diagnostics);
             let excused = file
                 .figures
                 .iter()
                 .filter_map(|figure| figure.report.as_ref())
-                .map(|report| report.excused().len());
+                .map(|report| report.findings().excused.len());
             counts.excused = excused.fold(counts.excused, usize::saturating_add);
             for diagnostic in file.diagnostics.iter().chain(figures) {
                 if diagnostic.blocks {
@@ -152,7 +152,7 @@ impl MdReport {
                 file.figures
                     .iter()
                     .filter_map(|figure| figure.report.as_ref())
-                    .flat_map(Report::diagnostics),
+                    .flat_map(|report| &report.findings().diagnostics),
             )
         })
     }

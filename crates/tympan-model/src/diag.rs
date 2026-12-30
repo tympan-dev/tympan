@@ -10,8 +10,7 @@ use std::collections::BTreeMap;
 
 use serde::{Serialize, Serializer};
 
-use crate::diag_fix::FixOutcome;
-pub use crate::diag_fix::{AppliedFix, ArrangedFinalist, ArrangedSummary, NotKeptFix};
+pub use crate::diag_fix::{AppliedFix, ArrangedFinalist, ArrangedSummary, FixOutcome, NotKeptFix};
 use crate::plan::Plan;
 use crate::span::Span;
 use crate::texts::TextEntry;
@@ -20,6 +19,11 @@ mod codes;
 mod finding;
 mod report;
 mod serial;
+mod standing;
+
+pub use report::{Content, Edits, Looks};
+use standing::Verdict;
+pub use standing::{Amendment, Findings, Run};
 
 /// The schema name of the report ([diagnostics RFC, "The report"]).
 ///
@@ -1042,39 +1046,25 @@ pub struct RunInfo {
 pub struct Report {
     schema: &'static str,
     tympan: String,
-    ok: bool,
-    sound: bool,
-    clean: bool,
-    figure: String,
-    kit: Option<KitInfo>,
-    canvas: Option<Size>,
-    counts: Counts,
-    diagnostics: Vec<Diagnostic>,
-    excused: Vec<Excused>,
-    artifacts: Vec<Artifact>,
-    reading: Option<Reading>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    judged: Vec<JudgedSize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    geometry: Option<Geometry>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    charts: Option<Vec<ChartSummary>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    sequence: Option<SequenceSummary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    frames: Option<Vec<FrameSummary>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    colors: Vec<ColorMove>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    contrast: Vec<Contrast>,
-    #[serde(skip_serializing_if = "Comparison::not_asked")]
-    changes: Comparison,
     #[serde(flatten)]
-    fix: FixOutcome,
+    verdict: Verdict,
+    #[serde(flatten)]
+    run: Run,
+    #[serde(flatten)]
+    findings: Findings,
+    artifacts: Vec<Artifact>,
+    /// What the placed figure holds.
+    #[serde(flatten)]
+    pub content: Content,
+    /// What its colours came to.
+    #[serde(flatten)]
+    pub looks: Looks,
+    /// What changed, or was tried, in the source.
+    #[serde(flatten)]
+    pub edits: Edits,
+    /// Every text drawn by the figure (plus `figure.alt`), when the figure parsed.
     #[serde(skip_serializing_if = "Option::is_none")]
-    arranged: Option<ArrangedSummary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    texts: Option<Vec<TextEntry>>,
+    pub texts: Option<Vec<TextEntry>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Option<Box<Plan>>>,
 }

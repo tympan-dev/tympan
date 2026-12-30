@@ -36,7 +36,11 @@ fn check_snapped_png(toml: &str, theme: &str, width_px: u32) -> Report {
 }
 
 fn has_code(report: &Report, code: Code) -> bool {
-    report.diagnostics().iter().any(|d| d.code() == code)
+    report
+        .findings()
+        .diagnostics
+        .iter()
+        .any(|d| d.code() == code)
 }
 
 #[test]
@@ -109,7 +113,7 @@ label = "Worker B"
         assert!(
             rep.ok(),
             "theme={theme} expected ok, got: {:#?}",
-            rep.diagnostics()
+            rep.findings().diagnostics.as_slice()
         );
         assert!(!has_code(&rep, Code::K009), "K009 in {theme}");
         for w in [360_u32, 520, 760, 1024] {
@@ -117,7 +121,7 @@ label = "Worker B"
             assert!(
                 png_rep.ok(),
                 "snapped png theme={theme} width={w} failed: {:#?}",
-                png_rep.diagnostics()
+                png_rep.findings().diagnostics.as_slice()
             );
             assert!(!has_code(&png_rep, Code::K009));
         }
@@ -158,12 +162,12 @@ surface = "{surface}"
                     assert!(
                         !has_code(&rep, Code::W002),
                         "W002 on theme={theme} color={color} surface={surface} role={role:?}: {:#?}",
-                        rep.diagnostics()
+                        rep.findings().diagnostics.as_slice()
                     );
                     assert!(
                         !has_code(&rep, Code::W026),
                         "W026 on theme={theme} color={color} surface={surface} role={role:?}: {:#?}",
-                        rep.diagnostics()
+                        rep.findings().diagnostics.as_slice()
                     );
                 }
             }
@@ -231,12 +235,12 @@ surface = "solid"
             assert!(
                 !has_code(&rep, Code::W002),
                 "W002 on custom {name}={hex} theme={theme}: {:#?}",
-                rep.diagnostics()
+                rep.findings().diagnostics.as_slice()
             );
             assert!(
                 !has_code(&rep, Code::W026),
                 "W026 on custom {name}={hex} theme={theme}: {:#?}",
-                rep.diagnostics()
+                rep.findings().diagnostics.as_slice()
             );
         }
     }
@@ -272,11 +276,11 @@ color = "iris"
 surface = "tint"
 "#;
     let rep = check_figure(fig, "light");
-    assert!(rep.ok(), "{:#?}", rep.diagnostics());
+    assert!(rep.ok(), "{:#?}", rep.findings().diagnostics.as_slice());
     assert!(
         !has_code(&rep, Code::W034),
         "spanned align=stretch box must reflow and avoid W034 hollow-box: {:#?}",
-        rep.diagnostics()
+        rep.findings().diagnostics.as_slice()
     );
 
     // Single-column align=stretch inside a wider column also reflows cleanly.
@@ -305,10 +309,10 @@ note = "This descriptive note should spread comfortably across the wide column i
 align = "stretch"
 "#;
     let rep2 = check_figure(wide_col, "light");
-    assert!(rep2.ok(), "{:#?}", rep2.diagnostics());
+    assert!(rep2.ok(), "{:#?}", rep2.findings().diagnostics.as_slice());
     assert!(
         !has_code(&rep2, Code::W034),
         "wide-column align=stretch must reflow without W034: {:#?}",
-        rep2.diagnostics()
+        rep2.findings().diagnostics.as_slice()
     );
 }

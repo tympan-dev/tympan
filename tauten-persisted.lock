@@ -2,7 +2,7 @@
   "format_version": 1,
   "shapes": {
     "tympan_engine::mdreport::MdReport": {
-      "sha256": "e3e2b9eeff92224ab57a0e63933ac1d2765e82e4fcf00db0dcd7aee678406357",
+      "sha256": "54a32792561c151e9c2605feecfa9a54cd6db87cb2e24c964a5ea40be085b522",
       "covered_adts": {
         "tympan_engine::mdreport::MdCounts": {
           "kind": "struct",
@@ -2088,63 +2088,24 @@
                   ]
                 },
                 {
-                  "name": "ok",
-                  "ty": "bool"
-                },
-                {
-                  "name": "sound",
-                  "ty": "bool"
-                },
-                {
-                  "name": "clean",
-                  "ty": "bool"
-                },
-                {
-                  "name": "figure",
-                  "ty": "std::string::String",
+                  "name": "verdict",
+                  "ty": "diag::standing::Verdict",
                   "adt_paths": [
-                    "std::string::String"
+                    "tympan_model::diag::standing::Verdict"
                   ]
                 },
                 {
-                  "name": "kit",
-                  "ty": "std::option::Option<diag::KitInfo>",
+                  "name": "run",
+                  "ty": "diag::standing::Run",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::KitInfo"
+                    "tympan_model::diag::standing::Run"
                   ]
                 },
                 {
-                  "name": "canvas",
-                  "ty": "std::option::Option<diag::Size>",
+                  "name": "findings",
+                  "ty": "diag::standing::Findings",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::Size"
-                  ]
-                },
-                {
-                  "name": "counts",
-                  "ty": "diag::Counts",
-                  "adt_paths": [
-                    "tympan_model::diag::Counts"
-                  ]
-                },
-                {
-                  "name": "diagnostics",
-                  "ty": "std::vec::Vec<diag::Diagnostic>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Diagnostic"
-                  ]
-                },
-                {
-                  "name": "excused",
-                  "ty": "std::vec::Vec<diag::Excused>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Excused"
+                    "tympan_model::diag::standing::Findings"
                   ]
                 },
                 {
@@ -2157,96 +2118,24 @@
                   ]
                 },
                 {
-                  "name": "reading",
-                  "ty": "std::option::Option<diag::Reading>",
+                  "name": "content",
+                  "ty": "diag::report::Content",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::Reading"
+                    "tympan_model::diag::report::Content"
                   ]
                 },
                 {
-                  "name": "judged",
-                  "ty": "std::vec::Vec<diag::JudgedSize>",
+                  "name": "looks",
+                  "ty": "diag::report::Looks",
                   "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::JudgedSize"
+                    "tympan_model::diag::report::Looks"
                   ]
                 },
                 {
-                  "name": "geometry",
-                  "ty": "std::option::Option<diag::Geometry>",
+                  "name": "edits",
+                  "ty": "diag::report::Edits",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::Geometry"
-                  ]
-                },
-                {
-                  "name": "charts",
-                  "ty": "std::option::Option<std::vec::Vec<diag::ChartSummary>>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::option::Option",
-                    "std::vec::Vec",
-                    "tympan_model::diag::ChartSummary"
-                  ]
-                },
-                {
-                  "name": "sequence",
-                  "ty": "std::option::Option<diag::SequenceSummary>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::SequenceSummary"
-                  ]
-                },
-                {
-                  "name": "frames",
-                  "ty": "std::option::Option<std::vec::Vec<diag::FrameSummary>>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::option::Option",
-                    "std::vec::Vec",
-                    "tympan_model::diag::FrameSummary"
-                  ]
-                },
-                {
-                  "name": "colors",
-                  "ty": "std::vec::Vec<diag::ColorMove>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::ColorMove"
-                  ]
-                },
-                {
-                  "name": "contrast",
-                  "ty": "std::vec::Vec<diag::Contrast>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Contrast"
-                  ]
-                },
-                {
-                  "name": "changes",
-                  "ty": "diag::Comparison",
-                  "adt_paths": [
-                    "tympan_model::diag::Comparison"
-                  ]
-                },
-                {
-                  "name": "fix",
-                  "ty": "diag_fix::FixOutcome",
-                  "adt_paths": [
-                    "tympan_model::diag_fix::FixOutcome"
-                  ]
-                },
-                {
-                  "name": "arranged",
-                  "ty": "std::option::Option<diag_fix::ArrangedSummary>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag_fix::ArrangedSummary"
+                    "tympan_model::diag::report::Edits"
                   ]
                 },
                 {
@@ -2926,6 +2815,219 @@
                   "adt_paths": [
                     "std::string::String"
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::report::Content": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Content",
+              "fields": [
+                {
+                  "name": "reading",
+                  "ty": "std::option::Option<diag::Reading>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Reading"
+                  ]
+                },
+                {
+                  "name": "judged",
+                  "ty": "std::vec::Vec<diag::JudgedSize>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::JudgedSize"
+                  ]
+                },
+                {
+                  "name": "geometry",
+                  "ty": "std::option::Option<diag::Geometry>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Geometry"
+                  ]
+                },
+                {
+                  "name": "charts",
+                  "ty": "std::option::Option<std::vec::Vec<diag::ChartSummary>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ChartSummary"
+                  ]
+                },
+                {
+                  "name": "sequence",
+                  "ty": "std::option::Option<diag::SequenceSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::SequenceSummary"
+                  ]
+                },
+                {
+                  "name": "frames",
+                  "ty": "std::option::Option<std::vec::Vec<diag::FrameSummary>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag::FrameSummary"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::report::Edits": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Edits",
+              "fields": [
+                {
+                  "name": "changes",
+                  "ty": "diag::Comparison",
+                  "adt_paths": [
+                    "tympan_model::diag::Comparison"
+                  ]
+                },
+                {
+                  "name": "fix",
+                  "ty": "diag_fix::FixOutcome",
+                  "adt_paths": [
+                    "tympan_model::diag_fix::FixOutcome"
+                  ]
+                },
+                {
+                  "name": "arranged",
+                  "ty": "std::option::Option<diag_fix::ArrangedSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag_fix::ArrangedSummary"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::report::Looks": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Looks",
+              "fields": [
+                {
+                  "name": "colors",
+                  "ty": "std::vec::Vec<diag::ColorMove>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ColorMove"
+                  ]
+                },
+                {
+                  "name": "contrast",
+                  "ty": "std::vec::Vec<diag::Contrast>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Contrast"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::standing::Findings": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Findings",
+              "fields": [
+                {
+                  "name": "counts",
+                  "ty": "diag::Counts",
+                  "adt_paths": [
+                    "tympan_model::diag::Counts"
+                  ]
+                },
+                {
+                  "name": "diagnostics",
+                  "ty": "std::vec::Vec<diag::Diagnostic>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Diagnostic"
+                  ]
+                },
+                {
+                  "name": "excused",
+                  "ty": "std::vec::Vec<diag::Excused>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Excused"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::standing::Run": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Run",
+              "fields": [
+                {
+                  "name": "figure",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kit",
+                  "ty": "std::option::Option<diag::KitInfo>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::KitInfo"
+                  ]
+                },
+                {
+                  "name": "canvas",
+                  "ty": "std::option::Option<diag::Size>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Size"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::standing::Verdict": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Verdict",
+              "fields": [
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                },
+                {
+                  "name": "sound",
+                  "ty": "bool"
+                },
+                {
+                  "name": "clean",
+                  "ty": "bool"
                 }
               ]
             }
@@ -4977,7 +5079,7 @@
       ]
     },
     "tympan_model::diag::Report": {
-      "sha256": "0f518b992b285a1f8c874e4a72c802258069c0c85daa4406226d7a7ce66b8f24",
+      "sha256": "a3594486d62482fce0cd62a983a60d90d8151babfdca5fe2fd49feccafd28aa8",
       "covered_adts": {
         "tympan_model::diag::Artifact": {
           "kind": "struct",
@@ -6863,63 +6965,24 @@
                   ]
                 },
                 {
-                  "name": "ok",
-                  "ty": "bool"
-                },
-                {
-                  "name": "sound",
-                  "ty": "bool"
-                },
-                {
-                  "name": "clean",
-                  "ty": "bool"
-                },
-                {
-                  "name": "figure",
-                  "ty": "std::string::String",
+                  "name": "verdict",
+                  "ty": "diag::standing::Verdict",
                   "adt_paths": [
-                    "std::string::String"
+                    "tympan_model::diag::standing::Verdict"
                   ]
                 },
                 {
-                  "name": "kit",
-                  "ty": "std::option::Option<diag::KitInfo>",
+                  "name": "run",
+                  "ty": "diag::standing::Run",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::KitInfo"
+                    "tympan_model::diag::standing::Run"
                   ]
                 },
                 {
-                  "name": "canvas",
-                  "ty": "std::option::Option<diag::Size>",
+                  "name": "findings",
+                  "ty": "diag::standing::Findings",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::Size"
-                  ]
-                },
-                {
-                  "name": "counts",
-                  "ty": "diag::Counts",
-                  "adt_paths": [
-                    "tympan_model::diag::Counts"
-                  ]
-                },
-                {
-                  "name": "diagnostics",
-                  "ty": "std::vec::Vec<diag::Diagnostic>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Diagnostic"
-                  ]
-                },
-                {
-                  "name": "excused",
-                  "ty": "std::vec::Vec<diag::Excused>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Excused"
+                    "tympan_model::diag::standing::Findings"
                   ]
                 },
                 {
@@ -6932,96 +6995,24 @@
                   ]
                 },
                 {
-                  "name": "reading",
-                  "ty": "std::option::Option<diag::Reading>",
+                  "name": "content",
+                  "ty": "diag::report::Content",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::Reading"
+                    "tympan_model::diag::report::Content"
                   ]
                 },
                 {
-                  "name": "judged",
-                  "ty": "std::vec::Vec<diag::JudgedSize>",
+                  "name": "looks",
+                  "ty": "diag::report::Looks",
                   "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::JudgedSize"
+                    "tympan_model::diag::report::Looks"
                   ]
                 },
                 {
-                  "name": "geometry",
-                  "ty": "std::option::Option<diag::Geometry>",
+                  "name": "edits",
+                  "ty": "diag::report::Edits",
                   "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::Geometry"
-                  ]
-                },
-                {
-                  "name": "charts",
-                  "ty": "std::option::Option<std::vec::Vec<diag::ChartSummary>>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::option::Option",
-                    "std::vec::Vec",
-                    "tympan_model::diag::ChartSummary"
-                  ]
-                },
-                {
-                  "name": "sequence",
-                  "ty": "std::option::Option<diag::SequenceSummary>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag::SequenceSummary"
-                  ]
-                },
-                {
-                  "name": "frames",
-                  "ty": "std::option::Option<std::vec::Vec<diag::FrameSummary>>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::option::Option",
-                    "std::vec::Vec",
-                    "tympan_model::diag::FrameSummary"
-                  ]
-                },
-                {
-                  "name": "colors",
-                  "ty": "std::vec::Vec<diag::ColorMove>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::ColorMove"
-                  ]
-                },
-                {
-                  "name": "contrast",
-                  "ty": "std::vec::Vec<diag::Contrast>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Contrast"
-                  ]
-                },
-                {
-                  "name": "changes",
-                  "ty": "diag::Comparison",
-                  "adt_paths": [
-                    "tympan_model::diag::Comparison"
-                  ]
-                },
-                {
-                  "name": "fix",
-                  "ty": "diag_fix::FixOutcome",
-                  "adt_paths": [
-                    "tympan_model::diag_fix::FixOutcome"
-                  ]
-                },
-                {
-                  "name": "arranged",
-                  "ty": "std::option::Option<diag_fix::ArrangedSummary>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "tympan_model::diag_fix::ArrangedSummary"
+                    "tympan_model::diag::report::Edits"
                   ]
                 },
                 {
@@ -7701,6 +7692,219 @@
                   "adt_paths": [
                     "std::string::String"
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::report::Content": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Content",
+              "fields": [
+                {
+                  "name": "reading",
+                  "ty": "std::option::Option<diag::Reading>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Reading"
+                  ]
+                },
+                {
+                  "name": "judged",
+                  "ty": "std::vec::Vec<diag::JudgedSize>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::JudgedSize"
+                  ]
+                },
+                {
+                  "name": "geometry",
+                  "ty": "std::option::Option<diag::Geometry>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Geometry"
+                  ]
+                },
+                {
+                  "name": "charts",
+                  "ty": "std::option::Option<std::vec::Vec<diag::ChartSummary>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ChartSummary"
+                  ]
+                },
+                {
+                  "name": "sequence",
+                  "ty": "std::option::Option<diag::SequenceSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::SequenceSummary"
+                  ]
+                },
+                {
+                  "name": "frames",
+                  "ty": "std::option::Option<std::vec::Vec<diag::FrameSummary>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag::FrameSummary"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::report::Edits": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Edits",
+              "fields": [
+                {
+                  "name": "changes",
+                  "ty": "diag::Comparison",
+                  "adt_paths": [
+                    "tympan_model::diag::Comparison"
+                  ]
+                },
+                {
+                  "name": "fix",
+                  "ty": "diag_fix::FixOutcome",
+                  "adt_paths": [
+                    "tympan_model::diag_fix::FixOutcome"
+                  ]
+                },
+                {
+                  "name": "arranged",
+                  "ty": "std::option::Option<diag_fix::ArrangedSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag_fix::ArrangedSummary"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::report::Looks": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Looks",
+              "fields": [
+                {
+                  "name": "colors",
+                  "ty": "std::vec::Vec<diag::ColorMove>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ColorMove"
+                  ]
+                },
+                {
+                  "name": "contrast",
+                  "ty": "std::vec::Vec<diag::Contrast>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Contrast"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::standing::Findings": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Findings",
+              "fields": [
+                {
+                  "name": "counts",
+                  "ty": "diag::Counts",
+                  "adt_paths": [
+                    "tympan_model::diag::Counts"
+                  ]
+                },
+                {
+                  "name": "diagnostics",
+                  "ty": "std::vec::Vec<diag::Diagnostic>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Diagnostic"
+                  ]
+                },
+                {
+                  "name": "excused",
+                  "ty": "std::vec::Vec<diag::Excused>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Excused"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::standing::Run": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Run",
+              "fields": [
+                {
+                  "name": "figure",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kit",
+                  "ty": "std::option::Option<diag::KitInfo>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::KitInfo"
+                  ]
+                },
+                {
+                  "name": "canvas",
+                  "ty": "std::option::Option<diag::Size>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Size"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::standing::Verdict": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Verdict",
+              "fields": [
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                },
+                {
+                  "name": "sound",
+                  "ty": "bool"
+                },
+                {
+                  "name": "clean",
+                  "ty": "bool"
                 }
               ]
             }

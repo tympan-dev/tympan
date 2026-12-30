@@ -154,7 +154,10 @@ fn a_gif_is_refused_as_a_png_is() {
         };
         let outcome = made(PIPELINE, want);
         assert!(outcome.artifact.is_none());
-        assert_eq!(outcome.report.diagnostics()[0].code().to_string(), code);
+        assert_eq!(
+            outcome.report.findings().diagnostics[0].code().to_string(),
+            code
+        );
     }
 }
 
@@ -259,7 +262,7 @@ fn a_stepped_gif_past_the_limit_of_all_its_frames_is_refused() {
     };
     let outcome = made(STEPPED, want);
     assert!(outcome.artifact.is_none());
-    let found = &outcome.report.diagnostics()[0];
+    let found = &outcome.report.findings().diagnostics[0];
     assert_eq!(found.code().to_string(), "X001");
     assert!(found.message.contains("21 frames"), "{}", found.message);
 }

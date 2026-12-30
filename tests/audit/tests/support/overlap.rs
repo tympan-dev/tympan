@@ -133,7 +133,7 @@ pub fn before_snap(source: &[u8]) -> Report {
         assert!(!snapped.ok());
         let errors = |report: &Report| {
             report
-                .diagnostics()
+                .findings().diagnostics
                 .iter()
                 .filter(|d| d.severity() == Severity::Error)
                 .cloned()

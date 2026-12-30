@@ -210,7 +210,7 @@ fn text_on_a_fill_reads_in_every_hue_and_theme() {
             };
             let source = figure(&keys, "9, 9, 9, 9, 9");
             let outcome = run("a.toml", source.as_bytes(), None, &options);
-            let found = outcome.report.diagnostics();
+            let found = outcome.report.findings().diagnostics.as_slice();
             assert!(
                 !found.iter().any(|d| d.code() == tympan_engine::Code::W002),
                 "{theme} {name:?}: {found:?}"

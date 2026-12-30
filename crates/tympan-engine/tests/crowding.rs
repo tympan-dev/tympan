@@ -16,7 +16,8 @@ fn check(source: &str) -> Vec<Diagnostic> {
     assert!(outcome.report.ok(), "{:?}", outcome.report);
     outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .cloned()

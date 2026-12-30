@@ -99,7 +99,7 @@ label = "Archival storage"
     assert!(
         out_svg.report.ok(),
         "expected ok SVG report, diagnostics: {:?}",
-        out_svg.report.diagnostics()
+        out_svg.report.findings().diagnostics.as_slice()
     );
     let svg = out_svg.artifact.expect("must emit SVG");
     let svg_str = std::str::from_utf8(&svg).expect("valid utf8 svg");
@@ -122,7 +122,7 @@ label = "Archival storage"
     assert!(
         out_png.report.ok(),
         "expected ok PNG report, diagnostics: {:?}",
-        out_png.report.diagnostics()
+        out_png.report.findings().diagnostics.as_slice()
     );
     let png = out_png.artifact.expect("must emit PNG");
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "valid png signature");
@@ -156,10 +156,11 @@ label = "Unsafe"
     assert!(!out.report.ok());
     assert!(
         out.report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::K011),
         "expected K011, got {:?}",
-        out.report.diagnostics()
+        out.report.findings().diagnostics.as_slice()
     );
 }

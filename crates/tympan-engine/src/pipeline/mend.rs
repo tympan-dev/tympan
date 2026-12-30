@@ -46,8 +46,12 @@ pub fn fix(
 
     let Ok(initial_text) = std::str::from_utf8(source) else {
         let mut report = initial.outcome.report;
-        report.set_changes(Comparison::Impossible);
-        report.set_fix_outcomes(Vec::new(), Vec::new(), options.dry_run.then_some(None));
+        report.edits.changes = Comparison::Impossible;
+        report.edits.fix = FixOutcome {
+            applied: Some(Vec::new()),
+            not_kept: Some(Vec::new()),
+            fixed_source: options.dry_run.then_some(None),
+        };
         return Fixed {
             report,
             source: None,
@@ -134,9 +138,13 @@ pub fn fix(
         _ => Comparison::Impossible,
     };
 
-    report.set_changes(changes);
+    report.edits.changes = changes;
     let dry = options.dry_run.then(|| fixed_text.clone());
-    report.set_fix_outcomes(applied, not_kept, dry);
+    report.edits.fix = FixOutcome {
+        applied: Some(applied),
+        not_kept: Some(not_kept),
+        fixed_source: dry,
+    };
     Fixed {
         report,
         source: fixed_text,

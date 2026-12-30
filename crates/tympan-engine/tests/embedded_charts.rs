@@ -50,7 +50,7 @@ fn diagram_with_embedded_chart_passes_reports_chart_and_reading_and_matches_gold
         assert!(
             outcome.report.ok(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         let value = assert_valid_report(&outcome);
         let charts = value["charts"].as_array().expect("charts array");
@@ -59,10 +59,10 @@ fn diagram_with_embedded_chart_passes_reports_chart_and_reading_and_matches_gold
         assert_eq!(charts[0]["kind"], "line");
         assert_eq!(charts[0]["rows"], 7);
 
-        let Some(Reading::Diagram(reading)) = outcome.report.reading() else {
+        let Some(Reading::Diagram(reading)) = outcome.report.content.reading.as_ref() else {
             panic!(
                 "expected diagram reading, got {:?}",
-                outcome.report.reading()
+                outcome.report.content.reading.as_ref()
             );
         };
         assert!(reading.charts.contains_key("level"));
@@ -106,7 +106,7 @@ fn two_charts_side_by_side_pass_and_report_both_charts() {
         assert!(
             outcome.report.ok(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         let value = assert_valid_report(&outcome);
         let charts = value["charts"].as_array().expect("charts array");
@@ -116,7 +116,7 @@ fn two_charts_side_by_side_pass_and_report_both_charts() {
         assert_eq!(charts[1]["id"], "wind");
         assert_eq!(charts[1]["kind"], "bar");
 
-        let Some(Reading::Diagram(reading)) = outcome.report.reading() else {
+        let Some(Reading::Diagram(reading)) = outcome.report.content.reading.as_ref() else {
             panic!("expected diagram reading");
         };
         assert_eq!(reading.rows, vec![vec!["tide", "wind"]]);
@@ -128,10 +128,14 @@ fn two_charts_side_by_side_pass_and_report_both_charts() {
 fn embedded_chart_inside_container_passes_and_records_group_membership() {
     let source = include_str!("fixtures/embedded-chart-in-container.toml");
     let outcome = check(source, Want::Svg);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     assert_valid_report(&outcome);
 
-    let Some(Reading::Diagram(reading)) = outcome.report.reading() else {
+    let Some(Reading::Diagram(reading)) = outcome.report.content.reading.as_ref() else {
         panic!("expected diagram reading");
     };
     assert_eq!(reading.groups.len(), 1);
@@ -141,7 +145,11 @@ fn embedded_chart_inside_container_passes_and_records_group_membership() {
 
     // Plan carries parent = "station" and non-null in_parent on the chart step.
     let planned = check(source, Want::Plan);
-    assert!(planned.report.ok(), "{:?}", planned.report.diagnostics());
+    assert!(
+        planned.report.ok(),
+        "{:?}",
+        planned.report.findings().diagnostics.as_slice()
+    );
     let value = assert_valid_report(&planned);
     let steps = value["plan"]["steps"].as_array().expect("steps");
     let chart_step = steps
@@ -161,7 +169,8 @@ fn edge_label_colliding_with_embedded_chart_is_caught_and_refused() {
     assert!(outcome.artifact.is_none(), "no artifact on failure");
     let codes: Vec<Code> = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(tympan_engine::Diagnostic::code)
         .collect();
@@ -178,7 +187,8 @@ fn timeline_inside_diagram_is_refused_with_s003_explaining_clearance() {
     assert!(!outcome.report.ok());
     let s003 = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S003)
         .expect("expected S003");
@@ -196,7 +206,8 @@ fn multiple_charts_without_areas_are_refused_naming_areas() {
     assert!(!outcome.report.ok());
     let s004 = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S004)
         .expect("expected S004");
@@ -221,11 +232,12 @@ data = { x = [1, 2], y = [1, 2] }
     let out = check(dup, Want::ReportOnly);
     assert!(
         out.report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::S006),
         "{:?}",
-        out.report.diagnostics()
+        out.report.findings().diagnostics.as_slice()
     );
 
     let unplaced = r#"[figure]
@@ -240,7 +252,8 @@ data = { x = [1, 2], y = [1, 2] }
     let out = check(unplaced, Want::ReportOnly);
     let s010 = out
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S010)
         .expect("expected S010");
@@ -261,7 +274,11 @@ fn plan_emits_chart_picture_step_for_embedded_charts_and_still_refuses_standalon
             geometry: false,
         },
     );
-    assert!(planned.report.ok(), "{:?}", planned.report.diagnostics());
+    assert!(
+        planned.report.ok(),
+        "{:?}",
+        planned.report.findings().diagnostics.as_slice()
+    );
     let value = assert_valid_report(&planned);
     let plan = &value["plan"];
     let must_draw: Vec<&str> = plan["must_know"]["draw"]
@@ -300,7 +317,8 @@ data = { x = [1, 2, 3], y = [2, 5, 4] }
     assert!(
         refused
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::X004)
     );
@@ -350,7 +368,7 @@ label = "feed"
     );
     assert!(same.report.ok());
     assert_valid_report(&same);
-    match same.report.changes() {
+    match &same.report.edits.changes {
         Comparison::Made(changes) => {
             assert!(changes.same);
             assert!(changes.charts.is_empty());
@@ -376,9 +394,13 @@ label = "feed"
             geometry: false,
         },
     );
-    assert!(diff.report.ok(), "{:?}", diff.report.diagnostics());
+    assert!(
+        diff.report.ok(),
+        "{:?}",
+        diff.report.findings().diagnostics.as_slice()
+    );
     assert_valid_report(&diff);
-    let Comparison::Made(changes) = diff.report.changes() else {
+    let Comparison::Made(changes) = &diff.report.edits.changes else {
         panic!("expected Made changes");
     };
     assert!(!changes.same);
@@ -468,7 +490,11 @@ label = "Proofing transfer"
             geometry: true,
         },
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let value = assert_valid_report(&outcome);
     let charts = value["charts"].as_array().expect("charts");
     assert_eq!(charts.len(), 2);
@@ -508,6 +534,10 @@ items = ["level.line[0].label", "level.line[0]"]
 reason = "Label sits on its own reference line for testing."
 "#;
     let outcome = check(source, Want::Svg);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
-    assert_eq!(outcome.report.excused().len(), 1);
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
+    assert_eq!(outcome.report.findings().excused.len(), 1);
 }

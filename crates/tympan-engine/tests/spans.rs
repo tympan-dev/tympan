@@ -139,7 +139,11 @@ fn across(keys: &str, id: &str) -> (f64, f64) {
         geometry: true,
     };
     let outcome = tympan_engine::run("c.toml", source.as_bytes(), None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
     let item = json.split_once(&format!("\"{id}\"")).expect("the item").1;
     let number = |key: &str| {

@@ -66,9 +66,10 @@ pub(crate) struct LoopOutcome<P> {
 
 /// Lexicographical score: `(errors, unexcused_blocking_warnings, unexcused_warnings)`.
 fn score(report: &Report) -> (usize, usize, usize) {
-    let counts = report.counts();
+    let counts = report.findings().counts;
     let blocking_warnings = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.severity() == Severity::Warning && d.blocks)
         .count();
@@ -91,14 +92,16 @@ fn is_kept(before: &Report, after: &Report, target: &Key) -> bool {
     // Removing `key[n]` shifts later `key[k]` indices down, so count A002 as a whole.
     let removed = if target.0 == Code::A002 {
         let count_a002 = |r: &Report| {
-            r.diagnostics()
+            r.findings()
+                .diagnostics
                 .iter()
                 .filter(|d| d.code() == Code::A002)
                 .count()
         };
         count_a002(after) < count_a002(before)
     } else {
-        count_key(after.diagnostics(), target) < count_key(before.diagnostics(), target)
+        count_key(&after.findings().diagnostics, target)
+            < count_key(&before.findings().diagnostics, target)
     };
     if !removed {
         return false;
@@ -189,7 +192,8 @@ pub(crate) fn loop_fixes<P>(
     while applied.len() < MAX_KEPT && total_work < WORK_LIMIT {
         let candidates: Vec<Candidate> = current
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.cause.is_none())
             .filter(|d| options.codes.is_empty() || options.codes.contains(&d.code()))
@@ -235,7 +239,7 @@ pub(crate) fn loop_fixes<P>(
                 kept_one = true;
                 break;
             }
-            let counts = next_step.report.counts();
+            let counts = next_step.report.findings().counts;
             not_kept.push(NotKeptFix {
                 code: candidate.code,
                 title: candidate.title,
@@ -276,7 +280,8 @@ fn run_single_pick<P>(
     };
     let matching: Vec<&Diagnostic> = initial_step
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.cause.is_none() && d.code() == wanted)
         .collect();
@@ -337,7 +342,7 @@ fn run_single_pick<P>(
                 final_payload = Some(next_payload);
                 fixed_text = Some(next_text);
             } else {
-                let counts = next_step.report.counts();
+                let counts = next_step.report.findings().counts;
                 not_kept.push(NotKeptFix {
                     code: candidate.code,
                     title: candidate.title,

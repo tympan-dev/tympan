@@ -43,7 +43,11 @@ fn a_line_over_the_top_leaves_the_title_its_gap() {
         geometry: true,
     };
     let outcome = run("f.toml", MARKET.as_bytes(), None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let report: serde_json::Value = serde_json::from_slice(&encode(&outcome.report)).unwrap();
     let items = report["geometry"]["items"].as_array().unwrap();
     let title = &items.iter().find(|i| i["id"] == "figure.title").unwrap()["rect"];

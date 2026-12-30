@@ -20,29 +20,31 @@ use tympan_engine::{
 };
 
 pub fn render(report: &Report) -> String {
-    let counts = report.counts();
+    let counts = report.findings().counts;
     let verdict = if report.ok() { "ok" } else { "failed" };
     let cleanliness = if report.sound() && !report.clean() {
         ", not clean"
     } else {
         ""
     };
-    let canvas = report.canvas().map_or_else(String::new, |canvas| {
+    let canvas = report.run().canvas.map_or_else(String::new, |canvas| {
         let units = |v: i32| f64::from(v) / 1024.0;
         let (width, height) = (units(canvas.width.0), units(canvas.height.0));
         format!(", canvas {width} x {height}")
     });
     let excused = excused_count(counts.excused);
     let frames = report
-        .frames()
+        .content
+        .frames
+        .as_deref()
         .map_or_else(String::new, |frames| format!(", {} frame(s)", frames.len()));
     let head = format!(
         "{}: {verdict}{cleanliness}, {} error(s), {} warning(s){excused}{frames}{canvas}\n",
-        report.figure(),
+        report.run().figure,
         counts.error,
         counts.warning
     );
-    let diagnostics = report.diagnostics();
+    let diagnostics = report.findings().diagnostics.as_slice();
     let found = diagnostics.iter().map(|diagnostic| {
         let cause = diagnostic.cause.and_then(|i| diagnostics.get(i));
         let follows = cause.map_or_else(String::new, |cause| {
@@ -59,22 +61,22 @@ pub fn render(report: &Report) -> String {
         .artifacts()
         .iter()
         .map(|artifact| format!("wrote {}\n", artifact.path));
-    let changed = match report.changes() {
+    let changed = match &report.edits.changes {
         Comparison::Made(changes) => compared(changes),
         Comparison::Impossible => "\nchanges: nothing was compared\n".to_owned(),
         Comparison::NotAsked => String::new(),
     };
-    let moved = report.colors().iter().map(|c| {
+    let moved = report.looks.colors.iter().map(|c| {
         format!(
             "colour {}: {} is drawn {} in the {} theme\n",
             c.name, c.written, c.drawn, c.theme
         )
     });
     std::iter::once(head)
-        .chain(report.contrast().iter().filter_map(contrast))
-        .chain(report.reading().and_then(reading))
+        .chain(report.looks.contrast.iter().filter_map(contrast))
+        .chain(report.content.reading.as_ref().and_then(reading))
         .chain(found)
-        .chain(report.excused().iter().map(excused_entry))
+        .chain(report.findings().excused.iter().map(excused_entry))
         .chain(moved)
         .chain(applied_section(report))
         .chain(not_kept_section(report))
@@ -88,7 +90,7 @@ pub fn render(report: &Report) -> String {
 /// One note per figure, even when writing several frames or themes.
 pub fn clamping(report: &Report, advice: &str) -> Option<String> {
     let asked = report.artifacts().iter().find_map(|a| a.clamped_from)?;
-    let width = report.judged().first()?.width_px;
+    let width = report.content.judged.first()?.width_px;
     Some(format!(
         "the figure is {width} wide; it was not enlarged to {asked}: {advice}\n"
     ))

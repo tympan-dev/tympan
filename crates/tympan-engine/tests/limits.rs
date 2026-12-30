@@ -44,7 +44,7 @@ fn a_figure_too_slow_to_route_is_refused_by_the_routing_limit() {
     };
     let outcome = run("f.toml", tangle(64, 100).as_bytes(), None, &options);
     assert!(!outcome.report.ok() && outcome.artifact.is_none());
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     let limit: Vec<_> = found
         .iter()
         .filter(|d| d.code().to_string() == "S016")

@@ -118,10 +118,11 @@ fn explain(code: &str) -> Printed {
 /// 0 passed, 1 findings, 2 unusable input.
 pub fn status(report: &Report, deny_warnings: bool) -> u8 {
     if report.ok() {
-        return u8::from(deny_warnings && report.counts().warning > 0);
+        return u8::from(deny_warnings && report.findings().counts.warning > 0);
     }
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.severity() == Severity::Error || d.blocks)
         .map(|d| {

@@ -15,7 +15,7 @@ fn check(source: &str) -> Value {
     assert!(
         outcome.report.ok() && outcome.report.sound(),
         "expected ok+sound, got {:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
     serde_json::to_value(&outcome.report).expect("serialize report")
 }
@@ -71,16 +71,17 @@ fn school_timetable_passes_clean_without_manual_to_port() {
     assert!(
         outcome.report.ok() && outcome.report.sound(),
         "{:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
     assert!(
         outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().is_reading_rule() && d.code() != tympan_engine::Code::W025),
         "{:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
 }
 
@@ -128,11 +129,12 @@ to = "rooms"
         assert!(
             outcome.report.ok() && outcome.report.sound(),
             "heading={heading}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         let w018: Vec<_> = outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.code() == Code::W018)
             .collect();

@@ -448,16 +448,17 @@ fn finish_line_388_figures_pass_at_830px_with_no_hand_newlines_or_w014() {
         assert!(
             outcome.report.ok(),
             "{name}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert!(
             outcome
                 .report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .all(|d| d.code() != tympan_model::diag::Code::W014),
             "{name} emitted W014: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
     }
 }

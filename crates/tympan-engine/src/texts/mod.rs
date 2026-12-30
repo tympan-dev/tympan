@@ -28,7 +28,7 @@ use tympan_model::texts::{
 /// Attaches collected texts to `report` when present.
 pub(crate) fn attach(report: &mut Report, texts: Option<Vec<TextEntry>>) {
     if let Some(texts) = texts {
-        report.set_texts(texts);
+        report.texts = Some(texts);
     }
 }
 

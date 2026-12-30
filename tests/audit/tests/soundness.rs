@@ -442,12 +442,12 @@ fn look(source: &[u8], width: Option<u32>) -> Looked {
             assert!(!plain.report.ok(), "ok without a file");
             looked.codes = plain
                 .report
-                .diagnostics()
+                .findings().diagnostics
                 .iter()
                 .map(|d| d.code().to_string())
                 .collect();
             if std::env::var_os("AUDIT_WHY").is_some() {
-                for d in plain.report.diagnostics() {
+                for d in plain.report.findings().diagnostics.as_slice() {
                     eprintln!("why {} {}", d.code(), d.message);
                 }
             }
@@ -455,7 +455,7 @@ fn look(source: &[u8], width: Option<u32>) -> Looked {
             looked.codes.dedup();
             let internal = plain
                 .report
-                .diagnostics()
+                .findings().diagnostics
                 .iter()
                 .find(|d| d.code().to_string() == "I001" && !d.message.contains("does not"));
             if let Some(internal) = internal {
@@ -747,11 +747,11 @@ fn a_report_gives_each_line_up_once() {
         let report = run("figure", source.as_bytes(), None, &options).report;
         let mut given_up = BTreeSet::new();
         let twice = report
-            .diagnostics()
+            .findings().diagnostics
             .iter()
             .filter(|d| d.code().to_string() == "G012")
             .any(|d| !given_up.insert(d.subjects.first().and_then(|s| s.path.clone())));
-        (twice || report.diagnostics().len() > MOST_FINDINGS).then_some(source)
+        (twice || report.findings().diagnostics.len() > MOST_FINDINGS).then_some(source)
     });
     let found: Vec<String> = found.into_iter().flatten().collect();
     assert!(found.is_empty(), "{}", found.join("\n\n"));

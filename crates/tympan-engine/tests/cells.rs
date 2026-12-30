@@ -197,16 +197,17 @@ data = [
         assert!(
             outcome.report.ok(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert!(
             outcome
                 .report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .all(|d| d.code() != Code::W002),
             "{theme} emitted W002: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert_report_schema(&outcome);
         let json = serde_json::to_value(&outcome.report).expect("json");
@@ -257,12 +258,12 @@ delta = [-3.2, 1.5, -0.4, 3.8]
         assert!(
             outcome.report.ok(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert!(
-            outcome.report.diagnostics().is_empty(),
+            outcome.report.findings().diagnostics.is_empty(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert_report_schema(&outcome);
     }
@@ -308,7 +309,7 @@ data = "sky.csv"
         assert!(
             outcome.report.ok(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert_report_schema(&outcome);
         let json = serde_json::to_value(&outcome.report).expect("json");
@@ -337,15 +338,20 @@ data = [
 ]
 "#;
     let outcome = check(source);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     assert!(
         outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::W015),
         "expected W015, got: {:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
 }
 
@@ -370,7 +376,7 @@ parts = [
         assert!(
             outcome.report.ok(),
             "{theme}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         assert_report_schema(&outcome);
         let json = serde_json::to_value(&outcome.report).expect("json");
@@ -391,10 +397,16 @@ fn refusal_duplicate_matrix_cell_is_s012_naming_both_rows() {
     assert!(!outcome.report.ok());
     let err = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S012)
-        .unwrap_or_else(|| panic!("expected S012, got {:?}", outcome.report.diagnostics()));
+        .unwrap_or_else(|| {
+            panic!(
+                "expected S012, got {:?}",
+                outcome.report.findings().diagnostics.as_slice()
+            )
+        });
     assert!(
         err.message.contains("1") && err.message.contains("3"),
         "{}",
@@ -422,10 +434,16 @@ data = [
     assert!(!outcome.report.ok());
     let err = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S012)
-        .unwrap_or_else(|| panic!("expected S012, got {:?}", outcome.report.diagnostics()));
+        .unwrap_or_else(|| {
+            panic!(
+                "expected S012, got {:?}",
+                outcome.report.findings().diagnostics.as_slice()
+            )
+        });
     assert!(
         err.message.contains("1") && err.message.contains("3"),
         "{}",
@@ -440,10 +458,16 @@ fn refusal_value_outside_stated_range_is_s012() {
     assert!(!outcome.report.ok());
     let err = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S012)
-        .unwrap_or_else(|| panic!("expected S012, got {:?}", outcome.report.diagnostics()));
+        .unwrap_or_else(|| {
+            panic!(
+                "expected S012, got {:?}",
+                outcome.report.findings().diagnostics.as_slice()
+            )
+        });
     assert!(
         err.message.contains("62") && err.message.contains("0") && err.message.contains("50"),
         "{}",
@@ -458,10 +482,16 @@ fn refusal_waffle_sum_exceeding_grid_is_s012() {
     assert!(!outcome.report.ok());
     let err = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S012)
-        .unwrap_or_else(|| panic!("expected S012, got {:?}", outcome.report.diagnostics()));
+        .unwrap_or_else(|| {
+            panic!(
+                "expected S012, got {:?}",
+                outcome.report.findings().diagnostics.as_slice()
+            )
+        });
     assert!(
         err.message.contains("105") && err.message.contains("100"),
         "{}",
@@ -487,11 +517,12 @@ fn refusal_grids_over_400_cells_are_s016() {
     assert!(
         outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::S016),
         "{:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
 
     // 2. Calendar spanning > 53 weeks (2025-01-01 to 2026-06-01)
@@ -513,11 +544,12 @@ data = [
     assert!(
         outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::S016),
         "{:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
 
     // 3. Waffle 21 x 20 = 420 cells
@@ -527,11 +559,12 @@ data = [
     assert!(
         outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .any(|d| d.code() == Code::S016),
         "{:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
 }
 
@@ -551,10 +584,16 @@ fn refusal_too_many_ramp_steps_for_narrow_role_is_s012_naming_max() {
     assert!(!outcome.report.ok());
     let err = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S012 && d.severity() == Severity::Error)
-        .unwrap_or_else(|| panic!("expected S012, got {:?}", outcome.report.diagnostics()));
+        .unwrap_or_else(|| {
+            panic!(
+                "expected S012, got {:?}",
+                outcome.report.findings().diagnostics.as_slice()
+            )
+        });
     assert!(
         err.message.contains("maximum separable step count") && err.message.contains("1"),
         "{}",

@@ -34,7 +34,7 @@ fn a_label_nudged_into_a_foreign_container_is_refused() {
     };
     let outcome = run("f.toml", FIGURE.as_bytes(), None, &options);
     assert!(!outcome.report.ok() && outcome.artifact.is_none());
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     assert!(
         found
             .iter()

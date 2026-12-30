@@ -14,7 +14,7 @@ fn check(source: &str, theme: &str) -> Outcome {
 }
 
 fn codes(outcome: &Outcome) -> Vec<Code> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found.iter().map(Diagnostic::code).collect()
 }
 
@@ -25,7 +25,7 @@ fn svg(outcome: &Outcome) -> String {
 
 /// The source with the first fix of its `n`th diagnostic made.
 fn fixed(source: &str, outcome: &Outcome, n: usize) -> String {
-    let diagnostic = &outcome.report.diagnostics()[n];
+    let diagnostic = &outcome.report.findings().diagnostics[n];
     let fix = diagnostic.fixes.first().expect("a fix");
     tympan_engine::fixes::apply(source, fix.edits()).expect("the edits apply")
 }
@@ -59,12 +59,12 @@ fn a_stated_colour_is_drawn_in_both_themes() {
     let light = check(OWN, "light");
     assert_eq!(codes(&light), []);
     assert!(svg(&light).contains("#B4530F"));
-    assert_eq!(light.report.colors(), []);
+    assert_eq!(light.report.looks.colors, []);
     let dark = check(OWN, "dark");
     assert!(!svg(&dark).contains("#B4530F"));
     // A shade brighter is still the colour: stated, and nothing to warn about.
     assert_eq!(codes(&dark), []);
-    let [moved] = dark.report.colors() else {
+    let [ref moved] = dark.report.looks.colors[..] else {
         panic!("one colour moved: {:?}", dark.report);
     };
     assert_eq!(
@@ -122,7 +122,7 @@ fn a_line_that_would_not_be_seen_is_moved_and_said() {
         assert_eq!(codes(&check(&source, other)), [], "{value} {other}");
         let outcome = check(&source, theme);
         assert_eq!(codes(&outcome), [Code::W011], "{value} {theme}");
-        let found = &outcome.report.diagnostics()[0];
+        let found = &outcome.report.findings().diagnostics[0];
         assert!(found.message.contains(end), "{}", found.message);
         let kept =
             format!("may be left as it is: the value is kept where it reads, as in the {other}");
@@ -146,10 +146,10 @@ fn a_figure_drawn_in_both_themes_warns_of_what_either_hides() {
             Want::Svg,
             false,
         );
-        let found = drawn.report.diagnostics();
+        let found = drawn.report.findings().diagnostics.as_slice();
         let codes: Vec<Code> = found.iter().map(Diagnostic::code).collect();
         assert_eq!(codes, [Code::W011], "{themes:?}");
-        assert_eq!(drawn.report.counts().warning, 1);
+        assert_eq!(drawn.report.findings().counts.warning, 1);
         assert!(found[0].message.contains("dark theme"));
     }
 }
@@ -173,7 +173,8 @@ fn a_figure_drawn_in_both_themes_states_the_moves_of_both() {
     );
     let moves: Vec<(&str, &str)> = drawn
         .report
-        .colors()
+        .looks
+        .colors
         .iter()
         .map(|c| (c.name.as_str(), c.theme.as_str()))
         .collect();
@@ -250,14 +251,14 @@ a = { label = "A" }
     let outcome = check(source, "light");
     assert_eq!(codes(&outcome), [Code::S024, Code::K004, Code::K004]);
     assert!(outcome.artifact.is_none());
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     assert!(found[2].message.contains("opaque"), "{}", found[2].message);
     assert!(fixed(source, &outcome, 1).contains("short = \"#FF6600\""));
 
     let themed = source.replace("\"#123456\"", "{ light = \"#123456\" }");
     let outcome = check(&themed, "light");
     assert_eq!(codes(&outcome), [Code::S004]);
-    let message = &outcome.report.diagnostics()[0].message;
+    let message = &outcome.report.findings().diagnostics[0].message;
     assert!(message.contains("[theme.<name>.color.blue]"), "{message}");
 }
 

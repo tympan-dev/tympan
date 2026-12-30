@@ -31,7 +31,7 @@ fn workshop(label: &str) -> String {
 /// that fix made.
 fn breaking(source: &str, code: &str) -> Option<(Vec<String>, String)> {
     let report = checked(source);
-    let found = report.diagnostics().iter();
+    let found = report.findings().diagnostics.iter();
     let mut fixes = found
         .filter(|d| d.code().to_string() == code)
         .flat_map(|d| &d.fixes);
@@ -48,7 +48,7 @@ fn breaking(source: &str, code: &str) -> Option<(Vec<String>, String)> {
 
 fn has(source: &str, code: &str) -> bool {
     let report = checked(source);
-    let mut found = report.diagnostics().iter();
+    let mut found = report.findings().diagnostics.iter();
     found.any(|d| d.code().to_string() == code)
 }
 
@@ -70,7 +70,7 @@ fn a_label_wider_than_its_box_is_broken_after_the_wider_box_is_offered() {
         "{fixed}"
     );
     let report = checked(&source);
-    let found = report.diagnostics().iter();
+    let found = report.findings().diagnostics.iter();
     let fixes: Vec<&str> = found
         .flat_map(|d| &d.fixes)
         .flat_map(|f| f.edits())
@@ -157,7 +157,7 @@ fn a_width_asked_on_the_command_line_is_offered_breaks_as_the_figures_own_is() {
         geometry: false,
     };
     let report = run("figure.toml", source.as_bytes(), None, &options).report;
-    let found = report.diagnostics().iter();
+    let found = report.findings().diagnostics.iter();
     let fix = found
         .filter(|d| d.code().to_string() == "W014")
         .flat_map(|d| &d.fixes)

@@ -37,7 +37,11 @@ fn boxes(source: &str) -> Vec<String> {
         geometry: true,
     };
     let outcome = run("f.toml", source.as_bytes(), None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let report: serde_json::Value = serde_json::from_slice(&encode(&outcome.report)).unwrap();
     report["geometry"]["items"]
         .as_array()

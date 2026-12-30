@@ -130,12 +130,13 @@ to = "note"
         assert!(
             svg_out.report.ok(),
             "{theme}: {:?}",
-            svg_out.report.diagnostics()
+            svg_out.report.findings().diagnostics.as_slice()
         );
         // Zero W002 or W026 contrast warnings on primary and quiet roles.
         let contrast_warns: Vec<_> = svg_out
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| matches!(d.code().to_string().as_str(), "W002" | "W026"))
             .collect();
@@ -156,7 +157,7 @@ to = "note"
         assert!(
             png_out.report.ok(),
             "{theme} PNG: {:?}",
-            png_out.report.diagnostics()
+            png_out.report.findings().diagnostics.as_slice()
         );
 
         let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("parse");
@@ -250,7 +251,11 @@ color = "blue"
 
     for theme in ["light", "dark"] {
         let out = render(nested, theme, Want::Svg);
-        assert!(out.report.ok(), "{theme}: {:?}", out.report.diagnostics());
+        assert!(
+            out.report.ok(),
+            "{theme}: {:?}",
+            out.report.findings().diagnostics.as_slice()
+        );
 
         let figure = tympan_source::parse("figure.toml", nested.as_bytes()).expect("parse");
         let kit = tympan_kit::builtin(theme).expect("kit");
@@ -281,7 +286,7 @@ color = "blue"
         assert!(
             out.report.ok(),
             "06-greenhouse {theme}: {:?}",
-            out.report.diagnostics()
+            out.report.findings().diagnostics.as_slice()
         );
     }
 }
@@ -336,7 +341,11 @@ from = "a"
 to = "b"
 "#;
     let out = render_with_kit(source, kit_toml, "light", Want::Svg);
-    assert!(out.report.ok(), "{:?}", out.report.diagnostics());
+    assert!(
+        out.report.ok(),
+        "{:?}",
+        out.report.findings().diagnostics.as_slice()
+    );
     let svg = String::from_utf8(out.artifact.expect("svg")).expect("utf8");
     // Depth-0 container uses explicit `#f4f6fa` fill from `[theme.light.panel_depth]`.
     assert!(svg.contains("#f4f6fa"), "panel_depth fill missing in SVG");
@@ -445,7 +454,11 @@ color = "orange"
 
     // Transparent SVG and transparent PNG both succeed and have no `<mask>` element.
     let bare_svg = render(source, "light", Want::Bare(Bare::Svg));
-    assert!(bare_svg.report.ok(), "{:?}", bare_svg.report.diagnostics());
+    assert!(
+        bare_svg.report.ok(),
+        "{:?}",
+        bare_svg.report.findings().diagnostics.as_slice()
+    );
     let svg_text = String::from_utf8(bare_svg.artifact.expect("bare svg")).expect("utf8");
     assert!(
         !svg_text.contains("<mask"),
@@ -461,7 +474,11 @@ color = "orange"
             upscale: false,
         }),
     );
-    assert!(bare_png.report.ok(), "{:?}", bare_png.report.diagnostics());
+    assert!(
+        bare_png.report.ok(),
+        "{:?}",
+        bare_png.report.findings().diagnostics.as_slice()
+    );
     let png_bytes = bare_png.artifact.expect("bare png");
     let mut reader = png::Decoder::new(Cursor::new(&png_bytes))
         .read_info()
@@ -525,13 +542,17 @@ label = "signal"
     assert!(
         light_out.report.ok(),
         "{:?}",
-        light_out.report.diagnostics()
+        light_out.report.findings().diagnostics.as_slice()
     );
-    assert!(dark_out.report.ok(), "{:?}", dark_out.report.diagnostics());
+    assert!(
+        dark_out.report.ok(),
+        "{:?}",
+        dark_out.report.findings().diagnostics.as_slice()
+    );
     assert!(
         snapped_out.report.ok(),
         "{:?}",
-        snapped_out.report.diagnostics()
+        snapped_out.report.findings().diagnostics.as_slice()
     );
 
     let light_svg = String::from_utf8(light_out.artifact.expect("light svg")).expect("utf8");
@@ -582,7 +603,7 @@ fn sequences_use_neutral_lifelines_and_framed_corner_badges() {
         assert!(
             out.report.ok(),
             "lending {theme}: {:?}",
-            out.report.diagnostics()
+            out.report.findings().diagnostics.as_slice()
         );
         let figure = tympan_source::parse_with(
             "lending.toml",
