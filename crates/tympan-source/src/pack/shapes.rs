@@ -109,17 +109,7 @@ fn parse_shape_sizing(tbl: &DeTable<'_>) -> ShapeSizing {
                     };
                 }
             }
-            "insets" => {
-                if let Some(arr) = v.value.as_array() {
-                    let nums: Vec<i32> = arr
-                        .iter()
-                        .filter_map(|e| read_subunits(e.get_ref()))
-                        .collect();
-                    if let [t, r, b, l] = *nums.as_slice() {
-                        insets = [t, r, b, l];
-                    }
-                }
-            }
+            "insets" => insets = numbers(v.value, read_subunits).unwrap_or(insets),
             "slant" | "fold" => {
                 if let Some(n) = read_subunits(v.value) {
                     slant = n;
@@ -130,27 +120,9 @@ fn parse_shape_sizing(tbl: &DeTable<'_>) -> ShapeSizing {
                     cap = n;
                 }
             }
-            "slot" => {
-                if let Some(arr) = v.value.as_array() {
-                    let nums: Vec<i32> = arr
-                        .iter()
-                        .filter_map(|e| read_permille(e.get_ref()))
-                        .collect();
-                    if let [x0, y0, x1, y1] = *nums.as_slice() {
-                        slot_permille = [x0, y0, x1, y1];
-                    }
-                }
-            }
+            "slot" => slot_permille = numbers(v.value, read_permille).unwrap_or(slot_permille),
             "aspect" => {
-                if let Some(arr) = v.value.as_array() {
-                    let nums: Vec<i32> = arr
-                        .iter()
-                        .filter_map(|e| read_permille(e.get_ref()))
-                        .collect();
-                    if let [lo, hi] = *nums.as_slice() {
-                        aspect_permille = Some([lo, hi]);
-                    }
-                }
+                aspect_permille = numbers(v.value, read_permille).or(aspect_permille);
             }
             _ => {}
         }
@@ -170,6 +142,15 @@ fn parse_shape_sizing(tbl: &DeTable<'_>) -> ShapeSizing {
         "extruded" => ShapeSizing::Extruded { insets, cap },
         _ => ShapeSizing::NineSlice { insets, slant },
     }
+}
+
+/// The `N` numbers of an array that holds exactly as many that can be read.
+fn numbers<const N: usize>(
+    value: &DeValue<'_>,
+    read: impl Fn(&DeValue<'_>) -> Option<i32>,
+) -> Option<[i32; N]> {
+    let held = value.as_array()?.iter().filter_map(|e| read(e.get_ref()));
+    held.collect::<Vec<i32>>().try_into().ok()
 }
 
 fn parse_shape_ports(tbl: &DeTable<'_>) -> ShapePorts {
