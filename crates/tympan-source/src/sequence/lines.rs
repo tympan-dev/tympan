@@ -1,13 +1,16 @@
 //! One line of `steps` to one step, and Mermaid's spellings answered with what to write.
 
 use tympan_model::diag::Code;
-use tympan_model::near::closest;
 use tympan_model::sequence::Group;
 use tympan_model::span::Span;
 
+mod meant;
+mod message;
+
+use self::meant::Meant;
 use super::{Found, MAX_STEPS};
-use crate::inside::{Repair, Spelling, Spellings, Text};
-use crate::sink::{list, quote};
+use crate::inside::{Spellings, Text};
+use crate::sink::quote;
 
 /// A line that is a step, before groups and bars are resolved.
 pub(super) struct Line {
@@ -46,27 +49,10 @@ pub(super) struct Arrow {
     pub(super) mark: Span,
 }
 
-/// The arrows, ours and Mermaid's, longest first where one begins another.
-const ARROWS: [(&str, bool, Option<&str>); 10] = [
-    ("<<-->>", true, Some("lost")),
-    ("<<->>", false, Some("lost")),
-    ("-->>", true, Some("-->>")),
-    ("->>", false, Some("->>")),
-    ("-->", true, None),
-    ("->", false, None),
-    (" --x ", true, Some("lost")),
-    (" --) ", true, Some("lost")),
-    (" -x ", false, Some("lost")),
-    (" -) ", false, Some("lost")),
-];
-
 /// What one reading of the lines gathers.
 struct Reader<'a> {
-    text: &'a Text,
-    source: &'a str,
+    meant: Meant<'a>,
     names: &'a [&'a str],
-    math: bool,
-    spellings: Spellings,
     lines: Vec<Line>,
     /// `participant` and `actor` lines: the name, its label, whether an actor, and the line.
     declared: Vec<(String, Option<String>, bool, Span)>,
@@ -98,15 +84,17 @@ pub(super) fn read(
     math: bool,
 ) -> Vec<Line> {
     let mut reader = Reader {
-        text,
-        source,
+        meant: Meant {
+            text,
+            source,
+            math,
+            spellings: Spellings::default(),
+        },
         names,
-        math,
-        spellings: Spellings::default(),
         lines: Vec::new(),
         declared: Vec::new(),
     };
-    reader.escaped();
+    reader.meant.escaped();
     let mut start = 0_usize;
     for (n, piece) in text.meant.split_inclusive('\n').enumerate() {
         let next = start.saturating_add(piece.len());
@@ -132,7 +120,7 @@ pub(super) fn read(
         }
     }
     reader.participants();
-    reader.spellings.report(
+    reader.meant.spellings.report(
         &mut found.sink,
         &mut found.repairs,
         Code::S025,
@@ -143,72 +131,14 @@ pub(super) fn read(
 }
 
 impl Reader<'_> {
-    fn span(&self, from: usize, to: usize) -> Span {
-        self.text.span(from, to)
-    }
-
-    /// Notes one line of a refused spelling. `edit` is what rewrites it, if anything does.
-    fn refuse(
-        &mut self,
-        kind: &'static str,
-        at: At<'_>,
-        advice: impl FnOnce() -> (String, &'static str),
-        edits: Vec<(Span, String)>,
-    ) {
-        let place = self.span(at.from, at.to());
-        self.spellings.add(kind, place, advice, edits);
-    }
-
-    /// `\n` between `"""` is a new line to TOML, so it is refused: `'''` keeps it.
-    fn escaped(&mut self) {
-        let Some(&first) = self.text.escapes.first() else {
-            return;
-        };
-        let raw = self
-            .source
-            .get(self.text.whole.start()..self.text.whole.end())
-            .unwrap_or_default();
-        let mut inner = raw;
-        for quotes in ["\"\"\"", "\""] {
-            if let Some(rest) = raw.strip_prefix(quotes) {
-                inner = rest.strip_suffix(quotes).unwrap_or(rest);
-                break;
-            }
-        }
-        // Between `'''` no escape is read, so only `\"` can be carried over.
-        let kept = inner.replace("\\\"", "\"");
-        let plain = !kept.contains("'''") && kept.replace("\\n", "").find('\\').is_none();
-        let lead = if inner.starts_with('\n') { "" } else { "\n" };
-        let edits = if plain {
-            vec![(self.text.whole, format!("'''{lead}{kept}'''"))]
-        } else {
-            Vec::new()
-        };
-        let count = self.text.escapes.len();
-        self.spellings.set(
-            "escape",
-            Spelling {
-                count,
-                first,
-                advice: "Between double quotes TOML reads `\\n` as a new line of the file, which \
-                         would split the step. Write steps between ''' and `\\n` breaks a line \
-                         of words."
-                    .to_owned(),
-                title: "Write steps between '''",
-                edits,
-                whole: plain,
-            },
-        );
-    }
-
     fn line(&mut self, found: &mut Found, at: At<'_>) {
         if at.line.starts_with("%%") {
             let edit = (
-                self.span(at.from, at.from.saturating_add(2)),
+                self.meant.span(at.from, at.from.saturating_add(2)),
                 "#".to_owned(),
             );
             let advice = || ("A comment starts with `#`.".to_owned(), "Write # for %%");
-            self.refuse("%%", at, advice, vec![edit]);
+            self.meant.refuse("%%", at, advice, vec![edit]);
             return;
         }
         let mut words = at.line.split_whitespace();
@@ -235,21 +165,21 @@ impl Reader<'_> {
             "opt" => self.open(at, Group::Opt, rest),
             "alt" => self.open(at, Group::Alt, rest),
             "else" => {
-                let words = self.words(at, rest);
-                self.push(at, What::Else(words), words_span(self.text, at, rest));
+                let words = self.meant.words(at, rest);
+                self.push(at, What::Else(words), words_span(self.meant.text, at, rest));
             }
             "gap:" => {
-                let words = self.words(at, rest);
-                self.push(at, What::Gap(words), words_span(self.text, at, rest));
+                let words = self.meant.words(at, rest);
+                self.push(at, What::Gap(words), words_span(self.meant.text, at, rest));
             }
             "note" => self.note(found, at),
             "par" | "critical" | "break" | "rect" | "box" => {
-                self.left_out(at);
+                self.meant.left_out(at);
                 self.push(at, What::Unknown, None);
             }
-            "and" | "option" | "create" | "destroy" | "links" | "link" => self.left_out(at),
+            "and" | "option" | "create" | "destroy" | "links" | "link" => self.meant.left_out(at),
             "sequencediagram" | "autonumber" => {
-                let edit = (self.span(at.whole.0, at.whole.1), String::new());
+                let edit = (self.meant.span(at.whole.0, at.whole.1), String::new());
                 let advice = || {
                     (
                         format!(
@@ -260,7 +190,7 @@ impl Reader<'_> {
                         "Delete the line",
                     )
                 };
-                self.refuse("sequenceDiagram", at, advice, vec![edit]);
+                self.meant.refuse("sequenceDiagram", at, advice, vec![edit]);
             }
             "title" => {
                 let advice = || {
@@ -269,7 +199,7 @@ impl Reader<'_> {
                         "Move the title to [figure]",
                     )
                 };
-                self.refuse("title", at, advice, Vec::new());
+                self.meant.refuse("title", at, advice, Vec::new());
             }
             "participant" | "actor" => {
                 let (name, label) = match rest.split_once(" as ") {
@@ -277,7 +207,7 @@ impl Reader<'_> {
                     None => (rest, None),
                 };
                 // From the line's first word to its end with the newline.
-                let span = self.span(at.from, at.whole.1);
+                let span = self.meant.span(at.from, at.whole.1);
                 self.declared
                     .push((name.to_owned(), label, lower == "actor", span));
             }
@@ -288,7 +218,7 @@ impl Reader<'_> {
     }
 
     fn push(&mut self, at: At<'_>, what: What, words_span: Option<Span>) {
-        let span = self.span(at.from, at.to());
+        let span = self.meant.span(at.from, at.to());
         self.lines.push(Line {
             what,
             span,
@@ -301,21 +231,8 @@ impl Reader<'_> {
         self.push(
             at,
             What::Open(group, rest.replace("\\n", "\n")),
-            words_span(self.text, at, rest),
+            words_span(self.meant.text, at, rest),
         );
-    }
-
-    fn left_out(&mut self, at: At<'_>) {
-        let advice = || {
-            (
-                format!(
-                    "{} is left out of sequences for now; write the steps without it.",
-                    quote(at.line.split_whitespace().next().unwrap_or_default())
-                ),
-                "",
-            )
-        };
-        self.refuse("left out", at, advice, Vec::new());
     }
 
     /// Mermaid's `activate x`: the arrow to `x` above it takes a `+`, and `deactivate x` the
@@ -347,7 +264,7 @@ impl Reader<'_> {
                 }
                 vec![
                     (a.after, mark.to_owned()),
-                    (self.text.span(at.whole.0, at.whole.1), String::new()),
+                    (self.meant.text.span(at.whole.0, at.whole.1), String::new()),
                 ]
             }
             Some(_) | None => Vec::new(),
@@ -360,7 +277,7 @@ impl Reader<'_> {
                 "Mark the arrows in place of activate and deactivate",
             )
         };
-        self.refuse("activate", at, advice, edits);
+        self.meant.refuse("activate", at, advice, edits);
     }
 
     fn note(&mut self, found: &mut Found, at: At<'_>) {
@@ -388,15 +305,16 @@ impl Reader<'_> {
         if !head.starts_with("note over ") {
             let written = format!("note over {}", named.join(", "));
             let edit = (
-                self.span(at.from, at.from.saturating_add(head.trim_end().len())),
+                self.meant
+                    .span(at.from, at.from.saturating_add(head.trim_end().len())),
                 written.clone(),
             );
             let advice = || (format!("Write `{written}:{said}`."), "Write note over");
-            self.refuse("note", at, advice, vec![edit]);
+            self.meant.refuse("note", at, advice, vec![edit]);
         }
         let said_at = head.len().saturating_add(1);
         let said_raw = at.line.get(said_at..).unwrap_or_default().trim();
-        let words = self.words(at, said_raw);
+        let words = self.meant.words(at, said_raw);
         let places: Vec<usize> = named
             .iter()
             .filter_map(|name| self.who(found, at, name))
@@ -413,41 +331,12 @@ impl Reader<'_> {
         self.push(
             at,
             What::Note(first, last, words),
-            words_span(self.text, at, said_raw),
+            words_span(self.meant.text, at, said_raw),
         );
-    }
-
-    /// The place of a participant. An unknown name close to one is read as that one, so that
-    /// nothing follows from the slip.
-    fn who(&mut self, found: &mut Found, at: At<'_>, name: &str) -> Option<usize> {
-        if let Some(place) = self.names.iter().position(|n| *n == name) {
-            return Some(place);
-        }
-        let near = closest(name, self.names.iter().copied());
-        let id = format!("steps:{}:{name}", at.number);
-        let offset = at.line.find(name).unwrap_or(0);
-        let start = at.from.saturating_add(offset);
-        let span = self.span(start, start.saturating_add(name.len()));
-        let hint = near.map_or_else(
-            || format!("; lifelines names {}.", list(self.names.iter().copied())),
-            |near| format!("; did you mean `{near}`?"),
-        );
-        let message = format!("{} is not in lifelines{hint}", quote(name));
-        found.error(Code::S012, &id, span, message);
-        let near = near?;
-        found.repairs.push(Repair {
-            keys: Vec::new(),
-            path: "sequence.steps".to_owned(),
-            code: Code::S012,
-            id,
-            title: format!("Write {near} for {name}"),
-            edits: vec![(span, near.to_owned())],
-        });
-        self.names.iter().position(|n| *n == near)
     }
 
     fn unreadable(&mut self, found: &mut Found, at: At<'_>) {
-        let span = self.span(at.from, at.to());
+        let span = self.meant.span(at.from, at.to());
         let message = format!(
             "{} is not a step. A step is `a -> b: words`, `b --> a: words`, `loop`, `opt`, \
              `alt`, `else`, `end`, `note over a, b: words` or `gap: words`.",
@@ -456,164 +345,13 @@ impl Reader<'_> {
         found.error(Code::S025, &format!("steps:{}", at.number), span, message);
     }
 
-    /// The words of a step: `\n` breaks a line, outside math; `<br>` is told to.
-    fn words(&mut self, at: At<'_>, written: &str) -> String {
-        let offset = at
-            .line
-            .len()
-            .saturating_sub(written.len())
-            .saturating_add(at.from);
-        let mut out = String::with_capacity(written.len());
-        let mut in_math = false;
-        let mut breaks = Vec::new();
-        let mut chars = written.char_indices().peekable();
-        while let Some((i, c)) = chars.next() {
-            let rest = written.get(i..).unwrap_or_default();
-            if let Some(tag) = ["<br/>", "<br />", "<br>"]
-                .into_iter()
-                .find(|tag| rest.starts_with(tag))
-            {
-                let from = offset.saturating_add(i);
-                let escape = if self
-                    .source
-                    .get(self.text.whole.start()..)
-                    .is_some_and(|s| s.starts_with('"'))
-                {
-                    "\\\\n"
-                } else {
-                    "\\n"
-                };
-                breaks.push((
-                    self.text.span(from, from.saturating_add(tag.len())),
-                    escape.to_owned(),
-                ));
-                out.push('\n');
-                for _ in 1..tag.len() {
-                    chars.next();
-                }
-            } else if c == '\\' && chars.peek().is_some_and(|&(_, n)| n == '$') {
-                out.push(c);
-                out.extend(chars.next().map(|(_, n)| n));
-            } else if c == '\\' && !in_math && chars.peek().is_some_and(|&(_, n)| n == 'n') {
-                chars.next();
-                out.push('\n');
-            } else {
-                in_math ^= self.math && c == '$';
-                out.push(c);
-            }
-        }
-        if !breaks.is_empty() {
-            let advice = || {
-                (
-                    "A line of words is broken with `\\n`.".to_owned(),
-                    "Write \\n for <br>",
-                )
-            };
-            self.refuse("<br>", at, advice, breaks);
-        }
-        out.trim().to_owned()
-    }
-
-    fn message(&mut self, found: &mut Found, at: At<'_>) {
-        let colon = at.line.find(':');
-        let head = colon.and_then(|c| at.line.get(..c)).unwrap_or(at.line);
-        let arrow = ARROWS
-            .iter()
-            .filter_map(|arrow| head.find(arrow.0).map(|i| (i, arrow)))
-            .min_by_key(|(i, _)| *i);
-        let Some((i, &(token, reply, refused))) = arrow else {
-            self.unreadable(found, at);
-            return;
-        };
-        let Some(colon) = colon else {
-            let span = self.span(at.from, at.to());
-            let id = format!("steps:{}", at.number);
-            let message = format!(
-                "{} has no colon: write `{}:`, with words after it or none.",
-                quote(at.line),
-                at.line
-            );
-            found.error(Code::S025, &id, span, message);
-            found.repairs.push(Repair {
-                keys: Vec::new(),
-                path: "sequence.steps".to_owned(),
-                code: Code::S025,
-                id,
-                title: "Add the colon".to_owned(),
-                edits: vec![(self.span(at.to(), at.to()), ":".to_owned())],
-            });
-            return;
-        };
-        // The spaced tokens of `-x` carry their spaces.
-        let start = i.saturating_add(token.len().saturating_sub(token.trim_start().len()));
-        let end = start.saturating_add(token.trim().len());
-        let tail = head.get(end..).unwrap_or_default();
-        let mark = tail.chars().next().filter(|c| matches!(c, '+' | '-'));
-        let mark_len = mark.map_or(0, char::len_utf8);
-        let from = head.get(..i).unwrap_or_default().trim();
-        let to = tail.get(mark_len..).unwrap_or_default().trim();
-        let single = |name: &str| !name.is_empty() && !name.contains(char::is_whitespace);
-        if !single(from) || !single(to) {
-            self.unreadable(found, at);
-            return;
-        }
-        let at_byte = |n: usize| at.from.saturating_add(n);
-        if let Some(kind) = refused {
-            let ours = if reply { "-->" } else { "->" };
-            let line = format!(
-                "{}{ours}{}",
-                at.line.get(..start).unwrap_or_default(),
-                at.line.get(end..).unwrap_or_default()
-            );
-            let edit = (self.span(at_byte(start), at_byte(end)), ours.to_owned());
-            let advice = || {
-                let why = match kind {
-                    "->>" => "`->>` is Mermaid's spelling of a message",
-                    "-->>" => "`-->>` is Mermaid's spelling of a reply",
-                    _ => "A sequence has no lost, asynchronous or two-headed messages",
-                };
-                let title = match kind {
-                    "->>" => "Write -> for ->>",
-                    "-->>" => "Write --> for -->>",
-                    _ => "Write a plain message or reply",
-                };
-                (format!("{why}: write `{line}`."), title)
-            };
-            self.refuse(kind, at, advice, vec![edit]);
-        }
-        let said = at
-            .line
-            .get(colon.saturating_add(1)..)
-            .unwrap_or_default()
-            .trim();
-        let words = self.words(at, said);
-        let from = self.who(found, at, from);
-        let to = self.who(found, at, to);
-        let (Some(from), Some(to)) = (from, to) else {
-            return;
-        };
-        let mark_at = at_byte(end);
-        self.push(
-            at,
-            What::Message(Arrow {
-                from,
-                to,
-                reply,
-                opens: mark == Some('+'),
-                closes: mark == Some('-'),
-                words,
-                after: self.span(mark_at, mark_at),
-                mark: self.span(mark_at, mark_at.saturating_add(mark_len)),
-            }),
-            words_span(self.text, at, said),
-        );
-    }
-
     /// `participant` lines: they go, and what they said goes to `[box.<id>]` tables.
     fn participants(&mut self) {
         let declared = std::mem::take(&mut self.declared);
-        if let Some(spelling) = super::participant_spelling(self.source, self.names, &declared) {
-            self.spellings.set("participant", spelling);
+        if let Some(spelling) =
+            super::participant_spelling(self.meant.source, self.names, &declared)
+        {
+            self.meant.spellings.set("participant", spelling);
         }
     }
 }

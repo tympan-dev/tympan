@@ -1,6 +1,9 @@
 //! CSV with a header row and RFC 4180 quoting, as columns of cells. The fields are separated
 //! by commas unless the chart declares another separator.
 
+use std::iter::Peekable;
+use std::str::Chars;
+
 /// A header and its cells, `None` for an empty one.
 pub(crate) type Column = (String, Vec<Option<String>>);
 
@@ -16,65 +19,26 @@ pub(crate) const MOST_COLUMNS: usize = 1000;
 pub(crate) fn columns(bytes: &[u8], most: usize, separator: char) -> Result<Vec<Column>, String> {
     let text = std::str::from_utf8(bytes).map_err(|_bytes| "the file is not UTF-8.".to_owned())?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut columns: Vec<Column> = Vec::new();
-    let mut cells = 0_usize;
+    let mut read = Read {
+        columns: Vec::new(),
+        cells: 0,
+        most,
+    };
     let mut row: Vec<String> = Vec::new();
     let mut field = String::new();
-    let mut quoted = false;
     let mut line = 1_usize;
     let mut chars = text.chars().peekable();
     loop {
         let c = chars.next();
-        if quoted {
-            match c {
-                Some('"') if chars.peek() == Some(&'"') => {
-                    chars.next();
-                    field.push('"');
-                }
-                Some('"') => quoted = false,
-                Some(c) => {
-                    line = line.saturating_add(usize::from(c == '\n'));
-                    field.push(c);
-                }
-                None => return Err(format!("line {line} opens a quote that is never closed.")),
-            }
-            continue;
-        }
         match c {
-            Some('"') if field.is_empty() => quoted = true,
+            Some('"') if field.is_empty() => quoted(&mut chars, &mut field, &mut line)?,
             Some(c) if c == separator => row.push(std::mem::take(&mut field)),
             Some('\r') if chars.peek() == Some(&'\n') => {}
             Some('\n') | None => {
                 let blank = row.is_empty() && field.is_empty();
                 if !(blank && (c.is_none() || chars.peek().is_none())) {
                     row.push(std::mem::take(&mut field));
-                    if columns.is_empty() {
-                        if row.len() > MOST_COLUMNS {
-                            return Err(format!("it has more than {MOST_COLUMNS} columns."));
-                        }
-                        for name in row.drain(..) {
-                            if columns.iter().any(|(n, _)| *n == name) {
-                                return Err(format!("the header names `{name}` twice."));
-                            }
-                            columns.push((name, Vec::new()));
-                        }
-                    } else {
-                        if row.len() != columns.len() {
-                            return Err(format!(
-                                "line {line} has {} fields and the header has {}.",
-                                row.len(),
-                                columns.len()
-                            ));
-                        }
-                        cells = cells.saturating_add(row.len());
-                        // One column of them is the x axis.
-                        if cells > most.saturating_mul(2) {
-                            return Err(format!("the file has more than {most} values."));
-                        }
-                        for ((_, column), cell) in columns.iter_mut().zip(row.drain(..)) {
-                            column.push((!cell.trim().is_empty()).then_some(cell));
-                        }
-                    }
+                    read.row(&mut row, line)?;
                 }
                 line = line.saturating_add(1);
                 if c.is_none() {
@@ -84,10 +48,77 @@ pub(crate) fn columns(bytes: &[u8], most: usize, separator: char) -> Result<Vec<
             Some(c) => field.push(c),
         }
     }
-    if columns.is_empty() {
+    if read.columns.is_empty() {
         return Err("the file is empty; it needs a header row.".to_owned());
     }
-    Ok(columns)
+    Ok(read.columns)
+}
+
+/// What follows an opening quote, up to the quote that closes it.
+fn quoted(
+    chars: &mut Peekable<Chars<'_>>,
+    field: &mut String,
+    line: &mut usize,
+) -> Result<(), String> {
+    loop {
+        match chars.next() {
+            Some('"') if chars.peek() == Some(&'"') => {
+                chars.next();
+                field.push('"');
+            }
+            Some('"') => return Ok(()),
+            Some(c) => {
+                *line = line.saturating_add(usize::from(c == '\n'));
+                field.push(c);
+            }
+            None => return Err(format!("line {line} opens a quote that is never closed.")),
+        }
+    }
+}
+
+/// The columns read so far and the cells they hold.
+struct Read {
+    columns: Vec<Column>,
+    cells: usize,
+    most: usize,
+}
+
+impl Read {
+    /// The fields of one row: the header when there is none yet. Leaves `row` empty.
+    fn row(&mut self, row: &mut Vec<String>, line: usize) -> Result<(), String> {
+        if self.columns.is_empty() {
+            return self.header(row);
+        }
+        if row.len() != self.columns.len() {
+            return Err(format!(
+                "line {line} has {} fields and the header has {}.",
+                row.len(),
+                self.columns.len()
+            ));
+        }
+        self.cells = self.cells.saturating_add(row.len());
+        // One column of them is the x axis.
+        if self.cells > self.most.saturating_mul(2) {
+            return Err(format!("the file has more than {} values.", self.most));
+        }
+        for ((_, column), cell) in self.columns.iter_mut().zip(row.drain(..)) {
+            column.push((!cell.trim().is_empty()).then_some(cell));
+        }
+        Ok(())
+    }
+
+    fn header(&mut self, row: &mut Vec<String>) -> Result<(), String> {
+        if row.len() > MOST_COLUMNS {
+            return Err(format!("it has more than {MOST_COLUMNS} columns."));
+        }
+        for name in row.drain(..) {
+            if self.columns.iter().any(|(n, _)| *n == name) {
+                return Err(format!("the header names `{name}` twice."));
+            }
+            self.columns.push((name, Vec::new()));
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
