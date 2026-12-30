@@ -279,6 +279,7 @@ fn centroid(points: &[Point]) -> (i32, i32) {
 /// an embedded chart card, or a box styled/coloured as `panel`), which is deliberately faint.
 fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
     let panel = kit
+        .palette
         .colors
         .iter()
         .find(|(n, _)| n.as_str() == GRIDLINES)
@@ -295,9 +296,9 @@ fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
     let style_color = if let Some(style) = &b.style {
         kit.box_style(style.value.as_str()).and_then(|s| s.color)
     } else if b.container.is_some() {
-        kit.container.color
+        kit.boxes.container.color
     } else {
-        kit.plain.color
+        kit.boxes.plain.color
     };
     panel.is_some() && style_color == panel
 }

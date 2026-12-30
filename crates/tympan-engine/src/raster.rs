@@ -513,7 +513,7 @@ most = [10, 20, 20, 20, 20]
 
     fn exports(charts: &[(&str, &'static str)], from: u32, past: u32) {
         let kit = tympan_kit::builtin("light").expect("a kit");
-        let fonts = Fonts::new(&kit.fonts);
+        let fonts = Fonts::new(&kit.typography.fonts);
         for &(source, data) in charts {
             let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &Beside(data))
                 .expect("parses");

@@ -250,7 +250,7 @@ fn label(
             slot,
             None,
             ItemRef::Key(n, KeyPart::Label),
-            measured.kit.muted,
+            measured.kit.palette.muted,
         );
     }
 }

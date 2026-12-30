@@ -35,7 +35,7 @@ impl Shapes<'_, '_> {
         };
         let command = format!(
             "tympan render {} --theme {} -o {name}.svg",
-            self.plan.figure.file, self.plan.kit.theme
+            self.plan.figure.file, self.plan.kit.identity.theme
         );
         self.plan
             .boxes

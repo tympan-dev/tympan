@@ -298,16 +298,20 @@ fn placed(
         ops: Vec::new(),
     };
     let look = kit.timeline;
-    let text = &kit.text;
+    let text = &kit.typography.text;
     let margin = kit.spacing.margin;
     let note = tabular(&text.note);
     let words = text.edge.clone();
     let mut strong = text.edge.clone();
     strong.weight = 700;
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-    let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-    let grid = mix(kit.paper, panel, 55);
-    let base = mix(kit.paper, kit.muted, 60);
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
+    let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+    let grid = mix(kit.palette.paper, panel, 55);
+    let base = mix(kit.palette.paper, kit.palette.muted, 60);
 
     let name = timeline.name.value.clone();
     sheet.table.push(ItemRef::Box(name.clone()));
@@ -412,7 +416,7 @@ fn placed(
         sides: Vec<(Side, Taken)>,
     }
     let arrows_of = timeline.arrows();
-    let near = kit.edge.label_gap.min(look.gap);
+    let near = kit.edges.default.label_gap.min(look.gap);
     let off = |arrow: bool| {
         if arrow && apart {
             look.gap.max(ARROW_ROOM)
@@ -422,7 +426,7 @@ fn placed(
     };
     let away = |gap: i32| {
         look.gap
-            .max(kit.edge.label_gap.saturating_mul(2))
+            .max(kit.edges.default.label_gap.saturating_mul(2))
             .max(gap.saturating_mul(2))
     };
     let mut measured = Vec::new();
@@ -431,7 +435,10 @@ fn placed(
         let point = matches!(item.extent, Extent::Point { .. });
         let color = match &item.color {
             Some(c) => role_of(figure, kit, &c.value, &c.path, c.span).map_err(one)?,
-            None => colors.get(item.lane).copied().unwrap_or(kit.neutral),
+            None => colors
+                .get(item.lane)
+                .copied()
+                .unwrap_or(kit.palette.neutral),
         };
         let (x0, x1) = if point {
             let middle = whole(place_x(item.begins()));
@@ -562,7 +569,7 @@ fn placed(
             }
         }
     }
-    let head_len = kit.edge.head.map_or(6 * U, |h| h.length);
+    let head_len = kit.edges.default.head.map_or(6 * U, |h| h.length);
     let straight_need = up(head_len.saturating_mul(4).div_euclid(5));
     let metrics = rows::Metrics {
         straight_need,
@@ -811,7 +818,7 @@ fn placed(
             x1: one.x1,
             y1: y0.saturating_add(one.tall),
         };
-        let border = kit.plain.stroke;
+        let border = kit.boxes.plain.stroke;
         let inner = Rect {
             x0: rect.x0.saturating_add(border),
             y0: rect.y0.saturating_add(border),
@@ -917,7 +924,7 @@ fn placed(
             sets,
             &strong,
             (At::Ink, left, line),
-            kit.ink,
+            kit.palette.ink,
             0,
             what,
         );
@@ -944,7 +951,7 @@ fn placed(
                 .saturating_add(baseline(&set, &note));
             let middle = from.saturating_add(set.width() >> 1);
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
-            sheet.label(set, At::Centre, middle, y, kit.ink, Some(0), what);
+            sheet.label(set, At::Centre, middle, y, kit.palette.ink, Some(0), what);
         }
         let set = sheet
             .set(&tick.label, &note, &timeline.name.path, timeline.span)
@@ -971,7 +978,7 @@ fn placed(
             .saturating_add(8 * U)
             .saturating_add(baseline(&set, &note));
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
-        sheet.label(set, anchor, x, y, kit.muted, Some(0), what);
+        sheet.label(set, anchor, x, y, kit.palette.muted, Some(0), what);
     }
     if let Some(set) = title {
         let y = foot
@@ -979,7 +986,7 @@ fn placed(
             .saturating_add(baseline(&set, &note));
         let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
         let middle = start.midpoint(end);
-        sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Centre, middle, y, kit.palette.muted, Some(0), what);
     }
 
     marks.name(&mut sheet, &name, &strong, top);
@@ -1090,7 +1097,7 @@ fn placed(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {
@@ -1138,7 +1145,7 @@ fn role_of(
     path: &str,
     span: Span,
 ) -> Result<ColorRole, Diagnostic> {
-    let found = kit.colors.iter().find(|(n, _)| *n == name);
+    let found = kit.palette.colors.iter().find(|(n, _)| *n == name);
     found.map(|(_, role)| *role).ok_or_else(|| {
         let message = no_colour(kit, path, name.as_str());
         let mut diagnostic = Diagnostic::new(Code::K003, message);
@@ -1167,7 +1174,7 @@ fn lane_colors(
         .copied()
         // A kit that lacks a hue passes it by, so that two lanes still differ.
         .filter(|h| {
-            !stated.contains(h) && Name::new(h).is_some_and(|h| kit.colors.contains_key(&h))
+            !stated.contains(h) && Name::new(h).is_some_and(|h| kit.palette.colors.contains_key(&h))
         })
         .collect();
     let mut next = free.iter().copied().cycle();
@@ -1179,8 +1186,8 @@ fn lane_colors(
             None => {
                 let hue = next.next().and_then(Name::new);
                 Ok(hue
-                    .and_then(|hue| kit.colors.get(&hue).copied())
-                    .unwrap_or(kit.neutral))
+                    .and_then(|hue| kit.palette.colors.get(&hue).copied())
+                    .unwrap_or(kit.palette.neutral))
             }
         })
         .collect()

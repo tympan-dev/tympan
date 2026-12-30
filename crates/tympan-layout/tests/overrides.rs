@@ -19,7 +19,7 @@ use tympan_model::span::Span;
 
 fn kit() -> Kit {
     let mut kit: KitParts = kit_parts();
-    kit.edge.head = Some(ArrowHead {
+    kit.edges.default.head = Some(ArrowHead {
         length: 6 * U,
         width: 6 * U,
     });

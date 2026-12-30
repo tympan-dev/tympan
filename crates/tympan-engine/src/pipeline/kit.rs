@@ -4,7 +4,7 @@ use super::*;
 
 /// The kit's fonts as this figure reads its text: with math where it says so.
 pub(super) fn fonts_of(figure: &Figure, kit: &Kit) -> Fonts {
-    Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math))
+    Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.math))
 }
 
 /// The kit of a run: its files (`kits::files`) with the figure's `[colors]` added.

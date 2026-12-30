@@ -29,7 +29,10 @@ fn row_paint(
     surface: Option<Surface>,
 ) -> RowPaint {
     let row_role = color.unwrap_or(painted_color);
-    let note_lc = tympan_model::contrast::apca_threshold(kit.text.note.size, kit.text.note.weight);
+    let note_lc = tympan_model::contrast::apca_threshold(
+        kit.typography.text.note.size,
+        kit.typography.text.note.weight,
+    );
     if let Some(sf) = surface {
         let (fill, stroke, text, meta) = draw::slot_row_surface(kit, row_role, sf, note_lc);
         let pill = (fill.is_some() || stroke.is_some()).then_some((fill, stroke));
@@ -39,9 +42,9 @@ fn row_paint(
         pill: color.map(|_| (Some(row_role.fill), None)),
         text: row_role.text,
         meta: tympan_model::color_clamp::ensure_pair_lc(
-            kit.muted,
+            kit.palette.muted,
             painted_color.fill,
-            kit.ink,
+            kit.palette.ink,
             note_lc,
         ),
     }
@@ -90,7 +93,7 @@ impl SetSlots {
             let head_bg = if is_banner {
                 mix_rgb(painted_color.fill, painted_color.line, 18)
             } else {
-                mix_rgb(kit.paper, painted_color.fill, 65)
+                mix_rgb(kit.palette.paper, painted_color.fill, 65)
             };
             crate::chrome::header_band_ops(
                 index,
@@ -261,7 +264,7 @@ impl SetSlots {
                             slot,
                             Some(index),
                             ItemRef::BoxNote(name.clone()),
-                            kit.muted,
+                            kit.palette.muted,
                         );
                     }
                 }
@@ -272,7 +275,7 @@ impl SetSlots {
         if self.foot_height > 0
             && let Some(foot) = &b.footer
         {
-            let rule_color = mix_rgb(painted_color.border, kit.paper, 45);
+            let rule_color = mix_rgb(painted_color.border, kit.palette.paper, 45);
             crate::harmonize::draw_slots_footer(
                 out,
                 index,
@@ -285,7 +288,7 @@ impl SetSlots {
                 left,
                 right,
                 rule_color,
-                kit.muted,
+                kit.palette.muted,
             );
         }
     }

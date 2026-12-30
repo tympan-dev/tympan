@@ -1215,7 +1215,8 @@ fn range(
 /// that no series names.
 fn colors(figure: &Figure, chart: &Chart, kit: &Kit) -> Result<Vec<ColorRole>, Diagnostic> {
     let role = |name: &str| {
-        kit.colors
+        kit.palette
+            .colors
             .iter()
             .find(|(n, _)| n.as_str() == name)
             .map(|(_, role)| *role)
@@ -1268,7 +1269,7 @@ fn role(
     color: Option<&Located<Name>>,
 ) -> Result<ColorRole, Diagnostic> {
     let name = color.map_or(QUIET, |c| c.value.as_str());
-    let found = kit.colors.iter().find(|(n, _)| n.as_str() == name);
+    let found = kit.palette.colors.iter().find(|(n, _)| n.as_str() == name);
     found.map(|(_, role)| *role).ok_or_else(|| {
         let (path, span) = color.map_or((chart.name.path.as_str(), chart.span), |c| {
             (c.path.as_str(), c.span)
@@ -1464,7 +1465,7 @@ fn titles(
     note: &TextStyle,
 ) -> Result<(i32, i32), Vec<Diagnostic>> {
     let one = |d: Diagnostic| vec![d];
-    let text = &kit.text;
+    let text = &kit.typography.text;
     let margin = kit.spacing.margin;
     let left = margin.left;
     let name = name.clone();
@@ -1480,7 +1481,7 @@ fn titles(
             title_width = set.width();
             let what = ItemRef::Chart(name, ChartPart::Subtitle);
             let deep = line_box(&set, note);
-            sheet.label(set, At::Ink, left, y, kit.muted, Some(0), what);
+            sheet.label(set, At::Ink, left, y, kit.palette.muted, Some(0), what);
             top = up(top.saturating_add(deep)).saturating_add(10 * U);
         }
         return Ok((top, title_width));
@@ -1499,7 +1500,15 @@ fn titles(
         let y = line.saturating_add(baseline(&set, &text.title));
         let deep = line_box(&set, &text.title);
         title_width = set.width();
-        sheet.label(set, At::Ink, left, y, kit.ink, None, ItemRef::Figure);
+        sheet.label(
+            set,
+            At::Ink,
+            left,
+            y,
+            kit.palette.ink,
+            None,
+            ItemRef::Figure,
+        );
         top = up(line.saturating_add(deep));
     }
     if let Some(subtitle) = subtitle.filter(|t| !t.value.is_empty()) {
@@ -1511,7 +1520,7 @@ fn titles(
         title_width = title_width.max(set.width());
         let what = ItemRef::Chart(name.clone(), ChartPart::Subtitle);
         let deep = line_box(&set, note);
-        sheet.label(set, At::Ink, left, y, kit.muted, None, what);
+        sheet.label(set, At::Ink, left, y, kit.palette.muted, None, what);
         top = up(line.saturating_add(deep));
     }
     if top > margin.top {
@@ -1603,8 +1612,8 @@ fn name_mark(
     } = point;
     let figure = sheet.figure;
     let one = |d: Diagnostic| vec![d];
-    let note = tabular(&kit.text.note);
-    let mut strong = tabular(&kit.text.edge);
+    let note = tabular(&kit.typography.text.note);
+    let mut strong = tabular(&kit.typography.text.edge);
     strong.weight = 700;
     let name = chart.name.value.clone();
     let clearance = kit.spacing.clearance;
@@ -1810,11 +1819,11 @@ fn name_mark(
         });
     }
     let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
-    sheet.label(label, side, x, y, kit.ink, Some(0), what);
+    sheet.label(label, side, x, y, kit.palette.ink, Some(0), what);
     if let Some(set) = second {
         let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
         let y = y.saturating_add(under);
-        sheet.label(set, side, x, y, kit.muted, Some(0), what);
+        sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
     }
     Ok(crowded)
 }
@@ -1890,7 +1899,7 @@ fn finished(sheet: Sheet<'_>, canvas: Rect, kit: &Kit) -> Result<Placed, Vec<Dia
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {
@@ -1927,15 +1936,19 @@ fn drawn(
         table: ItemTable::default(),
         ops: Vec::new(),
     };
-    let text = &kit.text;
+    let text = &kit.typography.text;
     let margin = kit.spacing.margin;
     let note = tabular(&text.note);
     let edge = tabular(&text.edge);
     // The approved look: gridlines faint, the line under them all darker, end names bold.
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-    let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-    let grid = mix(kit.paper, panel, 55);
-    let base = mix(kit.paper, kit.muted, 60);
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
+    let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+    let grid = mix(kit.palette.paper, panel, 55);
+    let base = mix(kit.palette.paper, kit.palette.muted, 60);
     let mut strong = edge.clone();
     strong.weight = 700;
 
@@ -2149,7 +2162,7 @@ fn drawn(
             At::Left,
             frame.x0,
             head.saturating_add(line),
-            kit.muted,
+            kit.palette.muted,
             parent,
             what,
         );
@@ -2283,7 +2296,7 @@ fn drawn(
                 corner(x1, foot),
                 corner(x0, foot),
             ],
-            fill: mix(kit.paper, color.line, 14),
+            fill: mix(kit.palette.paper, color.line, 14),
         });
         bands.push((top, foot, color));
     }
@@ -2296,8 +2309,8 @@ fn drawn(
         let at = first_range.saturating_add(chart.spans.len());
         let group = band_group(chart, at.saturating_add(n));
         let (step, steps) = range::step(&chart.ranges, n);
-        let fills = range::tints(kit.paper, color, steps);
-        let fill = fills.get(step).copied().unwrap_or(kit.paper);
+        let fills = range::tints(kit.palette.paper, color, steps);
+        let fill = fills.get(step).copied().unwrap_or(kit.palette.paper);
         let ops: Vec<Op> = runs
             .iter()
             .map(|run| run.op(fill, color.line, group, step))
@@ -2367,14 +2380,14 @@ fn drawn(
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
         let y = at.saturating_add(set.line.unfitted.y0.saturating_abs() >> 1);
         let right = x0.saturating_sub(10 * U);
-        sheet.label(set, At::Right, right, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Right, right, y, kit.palette.muted, Some(0), what);
     }
     if let Some(set) = titled {
         let middle = x0.saturating_add(x1) >> 1;
         let top = frame.y1.saturating_sub(under).saturating_add(2 * U);
         let y = top.saturating_add(baseline(&set, &note));
         let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
-        sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Centre, middle, y, kit.palette.muted, Some(0), what);
     }
     for (n, tick) in ticks.iter().enumerate() {
         let at = place_x(tick.at);
@@ -2393,7 +2406,7 @@ fn drawn(
         let y = bottom.saturating_add(22 * U);
         // A label that would leave the box ends at its edge.
         let (side, x) = within_box(&set, at, frame);
-        sheet.label(set, side, x, y, kit.muted, Some(0), what);
+        sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
         if let Some(period) = &tick.period {
             let set = sheet
                 .set(period, &strong, &chart.name.path, chart.span)
@@ -2401,7 +2414,7 @@ fn drawn(
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
             let y = bottom.saturating_add(40 * U);
             let (side, x) = within_box(&set, at, frame);
-            sheet.label(set, side, x, y, kit.ink, Some(0), what);
+            sheet.label(set, side, x, y, kit.palette.ink, Some(0), what);
         }
     }
 
@@ -2435,7 +2448,7 @@ fn drawn(
                 from: Point { x: x0, y },
                 to: Point { x: x1, y },
                 width: 2 * LEVEL,
-                color: kit.paper,
+                color: kit.palette.paper,
                 group: level_group(chart, n),
                 dash: None,
             });
@@ -2469,7 +2482,7 @@ fn drawn(
         }
     }
     let look = scatter::is(chart).then(|| {
-        let colors = (layer_hues.as_slice(), kit.ink, kit.paper);
+        let colors = (layer_hues.as_slice(), kit.palette.ink, kit.palette.paper);
         let places = (&place_x, &place_y, bottom);
         scatter::cloud(&mut sheet, chart, &points, places, colors)
     });
@@ -2575,7 +2588,7 @@ fn drawn(
                 let part = what(ChartPart::SeriesName(n));
                 sheet.label(shown, At::Left, x, y, trace.color.text, Some(0), part);
                 let part = what(ChartPart::SeriesValue(n));
-                sheet.label(value, At::Left, second, y, kit.muted, Some(0), part);
+                sheet.label(value, At::Left, second, y, kit.palette.muted, Some(0), part);
                 continue;
             }
         }
@@ -2584,7 +2597,7 @@ fn drawn(
             line: trace.color.line,
             group: series_group(n),
             name: (shown, trace.color.text, what(ChartPart::SeriesName(n))),
-            value: Some((value, kit.muted, what(ChartPart::SeriesValue(n)))),
+            value: Some((value, kit.palette.muted, what(ChartPart::SeriesValue(n)))),
         });
     }
     for (n, set) in beside_layers {
@@ -2696,16 +2709,16 @@ fn drawn(
     for (n, mark) in chart.marks.iter().enumerate() {
         if let Some((_, _, centre)) = marked(mark) {
             if let Some(look) = look {
-                let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
+                let color = hues.get(mark.series).map_or(kit.palette.ink, |c| c.line);
                 let group = mark_group(chart, n);
-                let colors = (color, kit.paper);
+                let colors = (color, kit.palette.paper);
                 look.marked().point(&mut sheet, centre, group, colors);
                 continue;
             }
             sheet.draw(OpKind::Dot {
                 centre,
                 radius: END_DOT,
-                color: hues.get(mark.series).map_or(kit.ink, |c| c.line),
+                color: hues.get(mark.series).map_or(kit.palette.ink, |c| c.line),
                 group: mark_group(chart, n),
             });
         }
@@ -2724,7 +2737,7 @@ fn drawn(
         let Some((series, value, at)) = marked(mark) else {
             continue;
         };
-        let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
+        let color = hues.get(mark.series).map_or(kit.palette.ink, |c| c.line);
         let point = Marked {
             n,
             mark,
@@ -2758,8 +2771,9 @@ fn drawn(
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
         let fill = layer_hues
             .get(n)
-            .map_or(kit.neutral.solid, |color| color.solid);
-        let text_color = tympan_model::contrast::solid_ink(kit.paper, kit.ink, fill);
+            .map_or(kit.palette.neutral.solid, |color| color.solid);
+        let text_color =
+            tympan_model::contrast::solid_ink(kit.palette.paper, kit.palette.ink, fill);
         sheet.label(set, At::Left, x, y, text_color, Some(0), what);
     }
 
@@ -2852,7 +2866,7 @@ fn drawn(
             .into_iter()
             .map(|v| down(place_y(v)).saturating_add(U >> 1))
             .collect();
-        let light = mix(kit.paper, panel, 30);
+        let light = mix(kit.palette.paper, panel, 30);
         sheet.between((x0, x1), &heights, light, mark_air(canvas.x1));
     }
 

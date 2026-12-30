@@ -264,7 +264,7 @@ fn a_snapped_svg_is_in_pixels_and_has_its_own_ids() {
 fn placed(source: &str) -> (Placed, Fonts) {
     let figure = tympan_source::parse("f.toml", source.as_bytes()).unwrap();
     let kit = tympan_kit::builtin("light").unwrap();
-    let fonts = Fonts::new(&kit.fonts);
+    let fonts = Fonts::new(&kit.typography.fonts);
     let placed = tympan_layout::layout(&figure, &kit, &fonts).unwrap();
     (placed, fonts)
 }

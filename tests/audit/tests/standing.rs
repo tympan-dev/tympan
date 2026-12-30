@@ -135,8 +135,8 @@ fn plain(subject: &Subject) -> Vec<&Name> {
 #[test]
 fn a_plain_box_is_centred_by_the_capitals_of_its_text() {
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
-    let capital = capitals(&fonts, &kit.text.label);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+    let capital = capitals(&fonts, &kit.typography.text.label);
     assert!(capital > 0);
     let mut seen = 0;
     for (name, source) in committed() {

@@ -1164,8 +1164,8 @@ fn ink_stays_inside_what_was_checked() {
             .as_ref()
             .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the kit");
-        let math = kit.math.filter(|_| subject.figure.math);
-        let fonts = Fonts::new(&kit.fonts).with_math(math);
+        let math = kit.typography.math.filter(|_| subject.figure.math);
+        let fonts = Fonts::new(&kit.typography.fonts).with_math(math);
         let mut faults = Vec::new();
         alone(name, &subject, &fonts, &mut faults);
         of_a_chart(name, &subject, &fonts, &mut faults);
@@ -1279,8 +1279,8 @@ fn every_committed_showcase_and_markdown_figure_passes_pixel_audit() {
             .unwrap_or_else(|| panic!("{name}: failed to place"));
         let is_seq = subject.figure.sequence().is_some();
         let is_tl = subject.figure.timeline().is_some();
-        let fonts = Fonts::new(&subject.kit.fonts)
-            .with_math(subject.kit.math.filter(|_| subject.figure.math));
+        let fonts = Fonts::new(&subject.kit.typography.fonts)
+            .with_math(subject.kit.typography.math.filter(|_| subject.figure.math));
         let mut faults = Vec::new();
         alone(name, &subject, &fonts, &mut faults);
         of_a_chart(name, &subject, &fonts, &mut faults);
@@ -1375,7 +1375,7 @@ fn cell_grid_showcase_passes_pixel_audit() {
             let source = themed.as_bytes();
             let label = format!("{name} ({theme})");
             let subject = Subject::reading(source, &tympan_kit::Builtin, &data).expect("placed");
-            let fonts = Fonts::new(&subject.kit.fonts);
+            let fonts = Fonts::new(&subject.kit.typography.fonts);
             alone(&label, &subject, &fonts, &mut faults);
             of_a_chart(&label, &subject, &fonts, &mut faults);
             let svg = tympan_engine::run_with(
@@ -1460,7 +1460,7 @@ fn embedded_charts_showcase_passes_pixel_audit() {
             let source = themed.as_bytes();
             let label = format!("{name} ({theme})");
             let subject = Subject::reading(source, &tympan_kit::Builtin, &data).expect("placed");
-            let fonts = Fonts::new(&subject.kit.fonts);
+            let fonts = Fonts::new(&subject.kit.typography.fonts);
             alone(&label, &subject, &fonts, &mut faults);
             of_a_chart(&label, &subject, &fonts, &mut faults);
             let svg = tympan_engine::run_with(
@@ -1618,7 +1618,7 @@ to_label = "0..*"
         let source = themed.as_bytes();
         let label = format!("inline-markup ({theme})");
         let subject = Subject::reading(source, &kit, &Alone).expect("placed");
-        let fonts = Fonts::new(&subject.kit.fonts);
+        let fonts = Fonts::new(&subject.kit.typography.fonts);
         alone(&label, &subject, &fonts, &mut faults);
         let svg = tympan_engine::run_with(
             "figure.toml",

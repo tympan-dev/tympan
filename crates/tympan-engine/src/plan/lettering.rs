@@ -211,7 +211,7 @@ impl Lettering<'_, '_> {
 
     /// The kit style of one plan text role.
     fn style_of(&self, kind: &str) -> Option<&tympan_model::kit::TextStyle> {
-        let table = &self.plan.kit.table;
+        let table = &self.plan.kit.boxes.table;
         match kind {
             TABLE_HEAD => Some(&table.head_text),
             TABLE_NAME => Some(&table.name_text),
@@ -224,7 +224,7 @@ impl Lettering<'_, '_> {
     /// Whether a line was set with something other than its role's own plain cut (a formula,
     /// inline markup, or a fallback face).
     fn has_formula(&self, line: &Shaped, style: &tympan_model::kit::TextStyle) -> bool {
-        let math = self.plan.kit.math.map(|face| face.font);
+        let math = self.plan.kit.typography.math.map(|face| face.font);
         line.parts.len() != 1
             || line.parts.iter().any(|part| match part {
                 Part::Run { run, .. } => {
@@ -243,7 +243,7 @@ impl Lettering<'_, '_> {
             return Some(());
         }
         let style = self.style_of(kind)?;
-        let font = self.plan.kit.fonts.get(style.font.0)?;
+        let font = self.plan.kit.typography.fonts.get(style.font.0)?;
         let features = style.features.iter().map(|f| {
             let tag: String = f.tag().iter().map(|&b| char::from(b)).collect();
             (tag, f.value())

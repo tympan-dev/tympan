@@ -70,7 +70,7 @@ impl Subject {
         let figure = tympan_source::parse_with("figure.toml", source, data).ok()?;
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
-        let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.math));
         let placed = match (figure.chart(), figure.sequence()) {
             (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             (None, Some(sequence)) => {

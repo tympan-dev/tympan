@@ -47,14 +47,14 @@ fn themes(files: &dyn KitFiles, colors: &[(&Name, &str)]) -> Vec<Kit> {
             let (kit, refused) =
                 tympan_kit::resolve_with(files, name, colors).expect("a valid kit");
             assert!(refused.is_empty(), "{name}: {refused:?}");
-            assert_eq!(&kit.theme, name);
+            assert_eq!(&kit.identity.theme, name);
             kit
         })
         .collect()
 }
 
 fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
-    let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
+    let fonts = Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.math));
     let placed = if let Some(chart) = figure.chart() {
         tympan_chart::place(figure, chart, kit, &fonts)
     } else if let Some(sequence) = figure.sequence() {
@@ -66,9 +66,9 @@ fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
     }?;
     assert_eq!(
         placed.drawing().background,
-        kit.paper,
+        kit.palette.paper,
         "{} theme",
-        kit.theme
+        kit.identity.theme
     );
     Ok(tympan_engine::outlines::dressed(figure, kit, placed))
 }
@@ -94,7 +94,7 @@ fn compare(name: &str, figure: &Figure, kits: &[Kit]) -> bool {
     let first = place(figure, &kits[0]);
     let mut complete = first.is_ok();
     for kit in &kits[1..] {
-        let pair = format!("{name}: {} and {}", kits[0].theme, kit.theme);
+        let pair = format!("{name}: {} and {}", kits[0].identity.theme, kit.identity.theme);
         let next = place(figure, kit);
         assert_eq!(first.is_ok(), next.is_ok(), "{pair}: placement");
         let (Ok(a), Ok(b)) = (&first, &next) else {
@@ -159,7 +159,7 @@ fn a_third_theme_keeps_the_scene_even_at_a_failing_width() {
         let source = std::fs::read(root().join(fixtures).join(name)).expect("a fixture");
         let figure = tympan_source::parse(name, &source).expect("a figure");
         let kits = themes(&dusk, &colors(&figure));
-        assert!(kits.iter().any(|kit| kit.theme == "dusk"));
+        assert!(kits.iter().any(|kit| kit.identity.theme == "dusk"));
         assert!(compare(name, &figure, &kits), "{name}: missing scene");
     }
 }

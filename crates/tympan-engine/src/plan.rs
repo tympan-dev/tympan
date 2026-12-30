@@ -133,9 +133,9 @@ impl Builder<'_> {
             tympan: version.to_owned(),
             figure: self.figure.file.clone(),
             kit: KitInfo {
-                name: self.kit.name.clone(),
-                theme: self.kit.theme.clone(),
-                digest: self.kit.digest.clone(),
+                name: self.kit.identity.name.clone(),
+                theme: self.kit.identity.theme.clone(),
+                digest: self.kit.identity.digest.clone(),
             },
             title: written(self.figure.title.as_ref()),
             alt: written(self.figure.alt.as_ref()),
@@ -344,13 +344,13 @@ impl Builder<'_> {
         written: Option<&Located<Name>>,
         is: impl Fn(&ColorRole) -> bool,
     ) -> Option<String> {
-        let colors = &self.kit.colors;
+        let colors = &self.kit.palette.colors;
         let own = written.filter(|name| colors.get(&name.value).is_some_and(&is));
         if let Some(name) = own {
             return Some(name.value.to_string());
         }
         // The colour nobody asked for has no name, whatever else looks like it.
-        if is(&self.kit.neutral) {
+        if is(&self.kit.palette.neutral) {
             return None;
         }
         let same = colors.iter().find(|(_, role)| is(role));

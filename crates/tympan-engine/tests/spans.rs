@@ -38,7 +38,7 @@ fn named(source: &str) -> Vec<String> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     placed
         .scene()

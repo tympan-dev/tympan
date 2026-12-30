@@ -84,7 +84,7 @@ fn said(
                 .and_then(|c| c.grid.padding.as_ref());
             let style = decl.and_then(|b| match &b.style {
                 Some(name) => kit.box_style(name.value.as_str()),
-                None => Some(&kit.container),
+                None => Some(&kit.boxes.container),
             });
             let border = decl.and_then(|b| kit.border(b.border.as_ref()?.value.as_str()));
             let least = own.zip(style).and_then(|(padding, style)| {

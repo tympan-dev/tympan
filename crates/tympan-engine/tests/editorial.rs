@@ -161,7 +161,7 @@ to = "note"
 
         let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("parse");
         let kit = tympan_kit::builtin(theme).expect("kit");
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
         let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("layout");
         let drawing = placed.drawing();
 
@@ -210,7 +210,11 @@ to = "note"
             "{theme}: focus fill should shift deeper"
         );
         // Quiet has paper fill, calmer border, and muted label text.
-        assert_eq!(back_fill, Some(kit.paper), "{theme}: quiet fill is paper");
+        assert_eq!(
+            back_fill,
+            Some(kit.palette.paper),
+            "{theme}: quiet fill is paper"
+        );
         assert_ne!(
             back_stroke.unwrap().0,
             normal_stroke.unwrap().0,
@@ -218,7 +222,7 @@ to = "note"
         );
         assert_eq!(
             label_color("back"),
-            kit.muted,
+            kit.palette.muted,
             "{theme}: quiet text is muted"
         );
     }
@@ -254,7 +258,7 @@ color = "blue"
 
         let figure = tympan_source::parse("figure.toml", nested.as_bytes()).expect("parse");
         let kit = tympan_kit::builtin(theme).expect("kit");
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
         let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("layout");
         let fills: BTreeMap<String, Rgb8> = placed
             .drawing()
@@ -267,9 +271,18 @@ color = "blue"
                 _ => None,
             })
             .collect();
-        assert_eq!(fills["outer"], kit.panel_depths[0].fill, "{theme} depth 0");
-        assert_eq!(fills["middle"], kit.panel_depths[1].fill, "{theme} depth 1");
-        assert_eq!(fills["inner"], kit.panel_depths[2].fill, "{theme} depth 2");
+        assert_eq!(
+            fills["outer"], kit.palette.panel_depths[0].fill,
+            "{theme} depth 0"
+        );
+        assert_eq!(
+            fills["middle"], kit.palette.panel_depths[1].fill,
+            "{theme} depth 1"
+        );
+        assert_eq!(
+            fills["inner"], kit.palette.panel_depths[2].fill,
+            "{theme} depth 2"
+        );
         assert_ne!(fills["outer"], fills["middle"], "{theme}: depth 0 vs 1");
         assert_ne!(fills["middle"], fills["inner"], "{theme}: depth 1 vs 2");
     }
@@ -391,7 +404,7 @@ color = "orange"
 
     let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("parse");
     let kit = tympan_kit::builtin("light").expect("kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("layout");
     let drawing = placed.drawing();
 
@@ -592,7 +605,7 @@ fn sequences_use_neutral_lifelines_and_framed_corner_badges() {
         .expect("parse");
         let seq = figure.sequence().expect("sequence");
         let kit = tympan_kit::builtin(theme).expect("kit");
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
         let placed = tympan_sequence::place(&figure, seq, &kit, &fonts).expect("place");
         let drawing = placed.drawing();
 
@@ -634,7 +647,7 @@ fn sequences_use_neutral_lifelines_and_framed_corner_badges() {
         assert!(!routes.is_empty(), "expected message routes");
         for color in routes {
             assert_eq!(
-                color, kit.neutral.line,
+                color, kit.palette.neutral.line,
                 "{theme}: uncoloured message arrow should be neutral slate"
             );
         }
@@ -654,7 +667,7 @@ fn sequences_use_neutral_lifelines_and_framed_corner_badges() {
                         ..
                     },
                     Some(ItemRef::Step(_)),
-                ) if *radius == 3 * 1024 && *fill == Some(kit.panel_depths[0].fill) => {
+                ) if *radius == 3 * 1024 && *fill == Some(kit.palette.panel_depths[0].fill) => {
                     Some((*rect, *stroke))
                 }
                 _ => None,

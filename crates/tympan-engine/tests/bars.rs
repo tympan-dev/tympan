@@ -32,7 +32,7 @@ fn fills(source: &str) -> Vec<(Rect, Rgb8)> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     placed
         .drawing()
@@ -82,6 +82,7 @@ fn a_pile_reaches_the_height_of_its_total_however_it_is_cut() {
 fn bars_are_vivid_until_a_value_is_written_inside_one() {
     let kit = tympan_kit::builtin("light").expect("a kit");
     let jade = *kit
+        .palette
         .colors
         .get(&tympan_model::id::Name::new("jade").expect("a name"))
         .expect("jade");
@@ -185,7 +186,7 @@ fn baselines(source: &str, wanted: impl Fn(&str) -> bool) -> Vec<i32> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let items = placed.items();
     placed
@@ -237,7 +238,7 @@ fn zero_is_written_without_the_decimals_of_the_others() {
     );
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let chart = figure.chart().expect("a chart");
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let glyphs: Vec<usize> = placed
@@ -266,7 +267,7 @@ fn names(hill: &str) -> Vec<Rect> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     (0..placed.scene().items.len())
         .filter(|&n| {

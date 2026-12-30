@@ -55,7 +55,8 @@ fn a_route_goes_round_the_symbol_of_a_container() {
     assert!(drawn(FIGURE).report.ok());
     let figure = tympan_source::parse("f.toml", FIGURE.as_bytes()).expect("parsed");
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
-    let placed = tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).expect("placed");
+    let placed =
+        tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.typography.fonts)).expect("placed");
     let items = &placed.scene().items;
     // A label that goes by its box's name is that box's symbol.
     let symbol = items

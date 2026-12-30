@@ -123,7 +123,7 @@ fn every_word_stands_in_its_cell_on_whole_units() {
         for decl in &boxes {
             let id = decl.name.value.as_str();
             let border = outer(&placed, id);
-            let style = kit().table.clone();
+            let style = kit().boxes.table.clone();
             let mut top = border.y0 + style.head + style.inset;
             let lines = &decl.table.as_ref().expect("a table").lines;
             let mut columns: [Vec<(i32, i32)>; 3] = Default::default();
@@ -281,11 +281,11 @@ fn a_stated_size_that_is_too_small_is_refused() {
 #[test]
 fn a_table_is_drawn_in_the_sizes_of_its_kit() {
     let mut parts_of = kit_parts();
-    parts_of.table = TableStyle {
+    parts_of.boxes.table = TableStyle {
         head: 40 * U,
         row: 30 * U,
         inset: 4 * U,
-        ..parts_of.table
+        ..parts_of.boxes.table
     };
     let kit = Kit::new(parts_of).expect("a kit");
     let figure = figure(parts(
@@ -302,7 +302,7 @@ fn a_table_is_drawn_in_the_sizes_of_its_kit() {
 fn a_table_is_a_rectangle_whatever_a_plain_box_is() {
     let size = |shape: BoxShape| {
         let mut parts_of = kit_parts();
-        parts_of.plain.shape = shape;
+        parts_of.boxes.plain.shape = shape;
         let kit = Kit::new(parts_of).expect("a kit");
         let boxes = ["t", "u"].map(|id| tabled(id, vec![row("a", "a", true, false)]));
         let figure = figure(parts(&["t", "u"], boxes.to_vec()));
@@ -318,7 +318,7 @@ fn a_table_is_a_rectangle_whatever_a_plain_box_is() {
 #[test]
 fn a_table_is_no_rounder_than_its_head_holds() {
     let mut parts_of = kit_parts();
-    parts_of.plain.radius = 40 * U;
+    parts_of.boxes.plain.radius = 40 * U;
     let kit = Kit::new(parts_of).expect("a kit");
     let figure = figure(parts(
         &["t"],

@@ -34,7 +34,7 @@ pub(super) fn sketch(
         .map(|(p, _)| p)
         .collect();
     let (mut out, indexes) = scene::boxes(measured, arrangement)?;
-    let neutral = measured.kit.neutral.line;
+    let neutral = measured.kit.palette.neutral.line;
     let (edges, edge_plans) = draw(&mut out, &indexes, plans, found, neutral);
     if out.items.len() > tympan_kernel::scene::ITEM_LIMIT {
         return Err(vec![of_file(

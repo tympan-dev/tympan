@@ -313,14 +313,14 @@ fn colors(measured: &Measured<'_>, b: &MeasuredBox<'_>, ink: Ink) -> (Rgb8, Rgb8
         note_color,
     } = ink;
     let color = if muted_text || (b.decl.container.is_some() && !b.coloured) {
-        measured.kit.muted
+        measured.kit.palette.muted
     } else if words && !b.coloured {
         // The quieter role is as quiet as a note.
         let role = b.decl.text.as_ref().map(|text| text.value.as_str());
         if role == Some("note") {
-            measured.kit.muted
+            measured.kit.palette.muted
         } else {
-            measured.kit.ink
+            measured.kit.palette.ink
         }
     } else {
         painted_color.text

@@ -74,7 +74,7 @@ mod tests {
         let checked = checked.expect("passing figure returns CheckedDrawing");
         assert!(checked.drawing.width > 0 && checked.drawing.height > 0);
         assert!(!checked.drawing.ops.is_empty());
-        assert!(!checked.kit.fonts.is_empty());
+        assert!(!checked.kit.typography.fonts.is_empty());
 
         let invalid = b"not valid toml [[[";
         let (bad_outcome, bad_checked) = run_drawing("bad.toml", invalid, None, &NoData, &options);

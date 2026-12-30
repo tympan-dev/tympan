@@ -22,7 +22,12 @@ pub(super) fn trial(
 ) -> Judged {
     let mut result = trial_in(figure, kit, want);
     if result.found.iter().all(|d| d.severity() != Severity::Error) {
-        for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
+        for theme in kit
+            .identity
+            .themes
+            .iter()
+            .filter(|t| **t != kit.identity.theme)
+        {
             let mut errors = match kit_of(figure, kit_files, data, theme) {
                 Ok(other) => trial_in(figure, &other, want).found,
                 Err(errors) => errors,

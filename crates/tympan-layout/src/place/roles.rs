@@ -30,7 +30,7 @@ impl<'a> Lookup<'_, 'a> {
             Code::K003,
             format!(
                 "The kit '{}' has no {kind} '{}'{ending}",
-                self.kit.name, name.value
+                self.kit.identity.name, name.value
             ),
         );
         diagnostic
@@ -45,7 +45,7 @@ impl<'a> Lookup<'_, 'a> {
             return Some(None);
         };
         let kit = self.kit;
-        match kit.colors.get(&name.value) {
+        match kit.palette.colors.get(&name.value) {
             Some(color) => Some(Some(*color)),
             None => {
                 self.unknown("colour", name, kit.color_ending(name.value.as_str()));
@@ -69,11 +69,11 @@ impl<'a> Lookup<'_, 'a> {
     fn style(&mut self, decl: &BoxDecl) -> Option<&'a BoxStyle> {
         let kit = self.kit;
         let default_style = if decl.container.is_some() {
-            &kit.container
+            &kit.boxes.container
         } else if decl.table.is_some() {
             kit.table_box()
         } else {
-            &kit.plain
+            &kit.boxes.plain
         };
         let Some(name) = &decl.style else {
             return Some(default_style);
@@ -88,11 +88,11 @@ impl<'a> Lookup<'_, 'a> {
     fn text(&mut self, decl: &BoxDecl) -> Option<&'a TextStyle> {
         let kit = self.kit;
         let default_text: &TextStyle = if decl.container.is_some() {
-            &kit.text.group
+            &kit.typography.text.group
         } else if decl.table.is_some() {
-            &kit.table.head_text
+            &kit.boxes.table.head_text
         } else {
-            &kit.text.label
+            &kit.typography.text.label
         };
         let Some(name) = &decl.text else {
             return Some(default_text);

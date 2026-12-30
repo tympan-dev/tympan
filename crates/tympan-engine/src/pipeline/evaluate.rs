@@ -206,9 +206,9 @@ pub(super) fn evaluated(asked: &Asked, every_frame: bool, also: Vec<Diagnostic>)
         }
     };
     let kit_info = KitInfo {
-        name: kit.name.clone(),
-        theme: kit.theme.clone(),
-        digest: kit.digest.clone(),
+        name: kit.identity.name.clone(),
+        theme: kit.identity.theme.clone(),
+        digest: kit.identity.digest.clone(),
     };
     let fonts = fonts_of(&figure, &kit);
     let (want, paper) = asked.options.want.on_paper();
@@ -304,6 +304,7 @@ pub(super) fn drawn_in(
     Some(colors::Drawn {
         passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
         lines: kit
+            .palette
             .colors
             .iter()
             .map(|(name, role)| (name.clone(), role.line))

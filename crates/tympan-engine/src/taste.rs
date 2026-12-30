@@ -150,13 +150,13 @@ pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diag
         Some(s) => match &s.min_px {
             Some(min) => (min.value, Code::G011, min.path.as_str(), min.span),
             None => (
-                kit.min_px,
+                kit.typography.min_px,
                 Code::W014,
                 s.width_px.path.as_str(),
                 s.width_px.span,
             ),
         },
-        None => (kit.min_px, Code::W014, "figure", Span::default()),
+        None => (kit.typography.min_px, Code::W014, "figure", Span::default()),
     };
     let width = width.min(placed.drawing().width);
     let mut diagnostic = legible::small(figure, placed, width, floor)?.said(code, false);

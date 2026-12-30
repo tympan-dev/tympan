@@ -19,10 +19,10 @@ pub(super) fn narrow(
         figure,
         placed,
         width.min(placed.drawing().width),
-        kit.min_px,
+        kit.typography.min_px,
     )?;
     // Routes are meant to read as the stronger line.
-    let thin = kit.edge.stroke > kit.plain.stroke
+    let thin = kit.edges.default.stroke > kit.boxes.plain.stroke
         && shown.is_some_and(|s| s.route_px.is_some() && s.route_px <= s.border_px);
     Some(small.said(Code::W014, thin))
 }
@@ -54,20 +54,20 @@ pub(super) fn output(
     let ids = match want {
         Want::SnappedSvg { .. } => {
             let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
-            format!("{}@{width}", kit.theme)
+            format!("{}@{width}", kit.identity.theme)
         }
         Want::SelectableSnappedSvg { .. } => {
             let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
-            format!("{}@{width}+selectable", kit.theme)
+            format!("{}@{width}+selectable", kit.identity.theme)
         }
-        Want::SelectableSvg => format!("{}+selectable", kit.theme),
+        Want::SelectableSvg => format!("{}+selectable", kit.identity.theme),
         Want::Svg
         | Want::Bare(_)
         | Want::Png { .. }
         | Want::Gif { .. }
         | Want::ReportOnly
         | Want::Check { .. }
-        | Want::Plan => kit.theme.clone(),
+        | Want::Plan => kit.identity.theme.clone(),
     };
     let svg = |drawing: &Drawing, ids: &str| {
         draw(
@@ -169,7 +169,7 @@ pub(super) fn draw(
     for chart in figure.charts() {
         of.extend(format!("{:?}{:?}", chart.x, chart.series).into_bytes());
     }
-    let prefix = id_prefix(&of, &kit.digest, variant);
+    let prefix = id_prefix(&of, &kit.identity.digest, variant);
     let options = SvgOptions {
         title: written(figure.title.as_ref()),
         desc: written(figure.alt.as_ref()),

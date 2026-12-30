@@ -40,7 +40,10 @@ impl Messages<'_, '_> {
     /// One message in its row; its arrow ends on the faces of the bars there.
     pub(super) fn message(&mut self, said: Said<'_>) {
         // Sequence messages without explicit colour default to calm neutral `slate`.
-        let look = (self.sheet.kit.neutral.line, self.sheet.kit.neutral.text);
+        let look = (
+            self.sheet.kit.palette.neutral.line,
+            self.sheet.kit.palette.neutral.text,
+        );
         if said.message.from == said.message.to {
             self.own_loop(said, look);
         } else {
@@ -79,7 +82,13 @@ impl Messages<'_, '_> {
         let middle = near(half(add(top, bottom)));
         let tip = Point { x: back, y: bottom };
         let stop = self.stop(back, -1, message.reply);
-        let radius = self.sheet.kit.edge.corner.min(half(style.loop_height));
+        let radius = self
+            .sheet
+            .kit
+            .edges
+            .default
+            .corner
+            .min(half(style.loop_height));
         let point = |x, y| Point { x, y };
         // Two routes, so that each has one bend and one head follows its own line.
         self.sheet.route(
@@ -156,13 +165,14 @@ impl Messages<'_, '_> {
         let (length, width) = self
             .sheet
             .kit
-            .edge
+            .edges
+            .default
             .head
             .map_or(PLAIN_HEAD, |h| (h.length, h.width));
         HeadSize {
             length,
             width,
-            stroke: self.sheet.kit.edge.stroke,
+            stroke: self.sheet.kit.edges.default.stroke,
         }
     }
 
@@ -210,11 +220,12 @@ impl Messages<'_, '_> {
         let stated = self
             .sheet
             .kit
-            .edge_styles
+            .edges
+            .named
             .iter()
             .find(|(name, _)| name.as_str() == "dashed")
             .and_then(|(_, style)| style.dash)
-            .or(self.sheet.kit.edge.dash);
+            .or(self.sheet.kit.edges.default.dash);
         let (on, off) = stated.unwrap_or(PLAIN_DASH);
         reply.then_some(Dash { on, off, grid: 1 })
     }

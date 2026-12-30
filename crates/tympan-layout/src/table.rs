@@ -81,7 +81,7 @@ struct Lengths {
 
 impl Lengths {
     fn of(kit: &Kit) -> Lengths {
-        let t = &kit.table;
+        let t = &kit.boxes.table;
         let length = |v: i32| i64::from(v).max(0);
         Lengths {
             head: length(t.head),
@@ -104,7 +104,7 @@ fn set_line(
     found: &mut Vec<Diagnostic>,
 ) -> Option<SetLine> {
     let name = line.name();
-    let style = &kit.table;
+    let style = &kit.boxes.table;
     let (rest, words): (bool, Vec<Said<'_>>) = match line {
         TableLine::Row(row) => {
             let keys = Located::new(row.keys().to_owned(), name.span, name.path.clone());
@@ -246,7 +246,7 @@ impl SetTable {
                 cell(start, across(block), i64::from(inner.y0), below),
                 Some(index),
                 ItemRef::BoxLabel(name.clone()),
-                solid_ink(kit.paper, kit.ink, b.color.solid),
+                solid_ink(kit.palette.paper, kit.palette.ink, b.color.solid),
             );
         }
 
@@ -260,9 +260,9 @@ impl SetTable {
             let baseline = on_middle(add(y, half(at.row)), capitals);
             for Word { part, block } in &line.words {
                 let (x, column, color): (i64, Column, Rgb8) = match part {
-                    RowPart::Name if line.rest => (start, across(block), kit.muted),
-                    RowPart::Name => (start, self.names, kit.ink),
-                    RowPart::Kind => (kinds, self.kinds, kit.muted),
+                    RowPart::Name if line.rest => (start, across(block), kit.palette.muted),
+                    RowPart::Name => (start, self.names, kit.palette.ink),
+                    RowPart::Kind => (kinds, self.kinds, kit.palette.muted),
                     RowPart::Keys => (keys, self.keys, b.color.text),
                 };
                 out.text(
@@ -305,7 +305,7 @@ fn frame(kit: &Kit, b: &MeasuredBox<'_>, outer: Rect, item: usize, out: &mut Out
         width: b.style.stroke,
     });
     let head = Rect {
-        y1: outer.y0.saturating_add(kit.table.head).min(outer.y1),
+        y1: outer.y0.saturating_add(kit.boxes.table.head).min(outer.y1),
         ..outer
     };
     // A dashed one is solid round the head: its gaps would be nicks in the solid colour.
@@ -330,8 +330,8 @@ fn frame(kit: &Kit, b: &MeasuredBox<'_>, outer: Rect, item: usize, out: &mut Out
             },
         });
     };
-    paint(outer, radius, Some(kit.paper), under);
-    let round = radius.min(kit.table.head >> 1);
+    paint(outer, radius, Some(kit.palette.paper), under);
+    let round = radius.min(kit.boxes.table.head >> 1);
     paint(head, round, Some(b.color.solid), None);
     // The head is round above and square below.
     if round > 0 {

@@ -82,7 +82,7 @@ pub(super) fn common<'a>(
 pub(super) fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<ColorRole> {
     let kit = measured.kit;
     match &decl.color {
-        Some(name) => kit.colors.get(&name.value).copied(),
+        Some(name) => kit.palette.colors.get(&name.value).copied(),
         None => {
             let mode = measured
                 .figure
@@ -90,15 +90,15 @@ pub(super) fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<Col
                 .as_ref()
                 .map_or(EdgeColor::Neutral, |c| c.value);
             let end = match mode {
-                EdgeColor::Neutral => return Some(kit.neutral),
+                EdgeColor::Neutral => return Some(kit.palette.neutral),
                 EdgeColor::Target => &decl.to.value,
                 EdgeColor::Source => &decl.from.value,
             };
             // A container's quiet style colour is for its border, so only one the figure names
             // counts.
-            Some(measured.boxes.get(end).map_or(kit.neutral, |b| {
+            Some(measured.boxes.get(end).map_or(kit.palette.neutral, |b| {
                 let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
-                if own { b.color } else { kit.neutral }
+                if own { b.color } else { kit.palette.neutral }
             }))
         }
     }
@@ -166,7 +166,10 @@ fn roles<'a>(
     let mut unknown = |kind: &str, name: &Name, ending: String, path: &str, span| {
         let mut d = Diagnostic::new(
             Code::K003,
-            format!("The kit '{}' has no {kind} '{name}'{ending}", kit.name),
+            format!(
+                "The kit '{}' has no {kind} '{name}'{ending}",
+                kit.identity.name
+            ),
         );
         let item = ItemRef::Edge(number);
         d.subjects
@@ -179,7 +182,7 @@ fn roles<'a>(
             unknown("edge style", &name.value, ending, &name.path, name.span);
             None
         }),
-        None => Some(&kit.edge),
+        None => Some(&kit.edges.default),
     };
     let color = edge_color(measured, decl);
     if color.is_none()
@@ -293,7 +296,7 @@ pub(super) fn plans<'a>(
                 .filter(|_| !apart.contains(&number)),
             grid,
             outer: (a, b),
-            pen: Pen::new(style, kit.spacing.lane_pitch, decl, &kit.edge),
+            pen: Pen::new(style, kit.spacing.lane_pitch, decl, &kit.edges.default),
             color,
             rows,
             ways,

@@ -364,12 +364,12 @@ pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>
     let mut found = Vec::new();
     let mut repairs = Vec::new();
     let labels = labels(figure);
-    if figure.math && kit.math.is_none() {
+    if figure.math && kit.typography.math.is_none() {
         let mut diagnostic = Diagnostic::new(
             Code::K008,
             format!(
                 "The figure says `math = true` and the kit `{}` has no math font.",
-                kit.name
+                kit.identity.name
             ),
         );
         diagnostic

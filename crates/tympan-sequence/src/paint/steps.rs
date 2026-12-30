@@ -87,7 +87,7 @@ impl Steps<'_, '_> {
                 StepKind::Note { first, last, .. } => {
                     if let (Some(Some(rect)), Some(words)) = (self.laid.notes.get(at), words) {
                         // Over one lifeline it is that one's colour; over several, neutral.
-                        let neutral = self.sheet.kit.neutral;
+                        let neutral = self.sheet.kit.palette.neutral;
                         let color = if first == last {
                             colors.get(*first).copied().unwrap_or(neutral)
                         } else {
@@ -151,7 +151,7 @@ impl Steps<'_, '_> {
                     let tall = sub(row.bottom, row.top);
                     let up = add(row.top, half(sub(tall, words.height)));
                     let what = ItemRef::Step(at);
-                    let muted = self.sheet.kit.muted;
+                    let muted = self.sheet.kit.palette.muted;
                     self.sheet
                         .text(words, centre, up, muted, Some(item), None, what);
                 }
@@ -171,7 +171,7 @@ impl Steps<'_, '_> {
         if let Some(words) = words {
             let up = sub(middle, half(words.height));
             let what = ItemRef::Step(at);
-            let ink = self.sheet.kit.ink;
+            let ink = self.sheet.kit.palette.ink;
             self.sheet
                 .text(words, At::Left(x), up, ink, Some(item), None, what);
         }
@@ -215,7 +215,7 @@ impl Steps<'_, '_> {
                 color,
                 holder,
             } = note;
-            let line = mix(self.sheet.kit.paper, color.line, NOTE_TINT);
+            let line = mix(self.sheet.kit.palette.paper, color.line, NOTE_TINT);
             let what = ItemRef::Step(step);
             let item = self
                 .sheet
@@ -248,7 +248,7 @@ impl Steps<'_, '_> {
         let badge_item = self
             .sheet
             .item(Role::Box, rect, inner, Some(holder), what.clone());
-        let fill = self.sheet.kit.panel_depths[0].fill;
+        let fill = self.sheet.kit.palette.panel_depths[0].fill;
         let stroke = Stroke {
             color: self.quiet,
             width: 1024,
@@ -261,7 +261,7 @@ impl Steps<'_, '_> {
             kind,
             centre,
             up,
-            self.sheet.kit.muted,
+            self.sheet.kit.palette.muted,
             Some(badge_item),
             Some(inner),
             what,

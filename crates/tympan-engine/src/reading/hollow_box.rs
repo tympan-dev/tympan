@@ -180,7 +180,7 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagn
             .as_ref()
             .and_then(|s| kit.box_style(s.value.as_str()))
             .and_then(|st| st.widths.first().copied())
-            .or_else(|| kit.plain.widths.first().copied())
+            .or_else(|| kit.boxes.plain.widths.first().copied())
             .unwrap_or(FALLBACK_FIRST_WIDTH)
             .max(FALLBACK_FIRST_WIDTH);
         let filled = content_area.get(&decl.name.value).copied().unwrap_or(0);

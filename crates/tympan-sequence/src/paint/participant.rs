@@ -82,7 +82,7 @@ impl Sheet<'_> {
             };
             let what = ItemRef::Box(name.clone());
             let mark = self.item(Role::Label, drawn, drawn, Some(item), what);
-            let shapes = symbol.painted(head.color, self.kit.paper, self.kit.ink);
+            let shapes = symbol.painted(head.color, self.kit.palette.paper, self.kit.palette.ink);
             self.ops.push(Op {
                 item: mark,
                 parts: false,

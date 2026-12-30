@@ -97,7 +97,7 @@ fn chrome(
             band,
             frame.heading,
             mode,
-            measured.kit.paper,
+            measured.kit.palette.paper,
             painted_color,
             &mut out.ops,
         );

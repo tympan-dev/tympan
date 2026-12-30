@@ -244,7 +244,7 @@ impl Painter<'_> {
     fn style(&self, name: &str) -> Built<TextStyle> {
         let entry = &self.plan["type"][name];
         let digest = word(&entry["font_sha256"])?;
-        let mut fonts = self.kit.fonts.iter();
+        let mut fonts = self.kit.typography.fonts.iter();
         let font = fonts
             .position(|f| tympan_kit::font_digest(&f.bytes) == digest)
             .ok_or("no such font")?;
@@ -599,7 +599,7 @@ fn differs(plan: &Value, file: &str, kit: &Kit) -> Built<()> {
     let painter = Painter {
         plan,
         kit,
-        fonts: Fonts::new(&kit.fonts),
+        fonts: Fonts::new(&kit.typography.fonts),
         file: false,
         written: Cell::new(0),
     };
@@ -928,7 +928,7 @@ fn as_file(plan: &Value, kit: &Kit) -> Built<String> {
     let painter = Painter {
         plan,
         kit,
-        fonts: Fonts::new(&kit.fonts),
+        fonts: Fonts::new(&kit.typography.fonts),
         file: true,
         written: Cell::new(0),
     };

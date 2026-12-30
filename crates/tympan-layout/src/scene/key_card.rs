@@ -51,7 +51,7 @@ pub(super) fn draw(
             slot,
             Some(index),
             ItemRef::BoxLabel(b.decl.name.value.clone()),
-            measured.kit.muted,
+            measured.kit.palette.muted,
         );
         y = add(add(y, h), 8 * U);
     }
@@ -111,7 +111,8 @@ fn background(
         .surface
         .as_ref()
         .map_or(Surface::Card, |s| s.value);
-    let (card_color, filled) = paint::apply_surface(measured.kit, measured.kit.neutral, surface);
+    let (card_color, filled) =
+        paint::apply_surface(measured.kit, measured.kit.palette.neutral, surface);
     if filled || b.style.stroke > 0 {
         out.ops.push(Op {
             item: index,
@@ -202,7 +203,7 @@ fn label(
             slot,
             Some(index),
             ItemRef::Key(entry_idx, KeyPart::Label),
-            measured.kit.muted,
+            measured.kit.palette.muted,
         );
     }
 }

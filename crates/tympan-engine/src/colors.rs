@@ -75,7 +75,8 @@ pub(crate) fn hex(c: Rgb8) -> String {
 /// The colours the figure names that this theme of the kit draws other than written.
 pub(crate) fn moved<'k>(figure: &Figure, kit: &'k Kit) -> Vec<(&'k Name, Moved)> {
     let named = named(figure);
-    kit.moved
+    kit.palette
+        .moved
         .iter()
         .filter(|(name, _)| named.contains(name))
         .map(|(name, moved)| (name, *moved))
@@ -105,8 +106,12 @@ pub(crate) fn warnings(
     drawn: &dyn Fn(&[u8], &str) -> Option<Drawn>,
 ) -> Vec<Diagnostic> {
     // The run's own theme first, for the canvas a fix reports.
-    let others = kit.themes.iter().filter(|t| **t != kit.theme);
-    let themes: Vec<&str> = std::iter::once(&kit.theme)
+    let others = kit
+        .identity
+        .themes
+        .iter()
+        .filter(|t| **t != kit.identity.theme);
+    let themes: Vec<&str> = std::iter::once(&kit.identity.theme)
         .chain(others)
         .map(String::as_str)
         .collect();
@@ -117,7 +122,7 @@ pub(crate) fn warnings(
         if tympan_chart::alike_to_the_eye(from, to) {
             continue;
         }
-        let have = contrast::ratio(from, kit.paper);
+        let have = contrast::ratio(from, kit.palette.paper);
         // Which way the line went says what was wrong with the value.
         let darker = contrast::ratio(to, BLACK) < contrast::ratio(from, BLACK);
         let end = if darker { "too pale" } else { "too dark" };
@@ -125,7 +130,7 @@ pub(crate) fn warnings(
             "'{name}' ({}) is {end} for a line on the paper of the {} theme, {}.{:02} to 1; its \
              lines are drawn {}.",
             hex(from),
-            kit.theme,
+            kit.identity.theme,
             have.saturating_div(100),
             have.checked_rem(100).unwrap_or_default(),
             hex(to),
@@ -161,7 +166,7 @@ pub(crate) fn moves(figure: &Figure, kit: &Kit) -> Vec<ColorMove> {
             name: name.to_string(),
             written: hex(from),
             drawn: hex(to),
-            theme: kit.theme.clone(),
+            theme: kit.identity.theme.clone(),
         })
         .collect()
 }

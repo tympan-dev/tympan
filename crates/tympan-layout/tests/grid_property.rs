@@ -156,16 +156,16 @@ impl Build {
 
 fn a_kit(rng: &mut Rng) -> Kit {
     let mut kit: KitParts = kit_parts();
-    for style in [&mut kit.plain, &mut kit.container] {
+    for style in [&mut kit.boxes.plain, &mut kit.boxes.container] {
         style.padding = rng.insets(20);
         style.stroke = rng.length(3);
         style.heading_gap = rng.length(12);
     }
     for style in [
-        &mut kit.text.title,
-        &mut kit.text.label,
-        &mut kit.text.note,
-        &mut kit.text.group,
+        &mut kit.typography.text.title,
+        &mut kit.typography.text.label,
+        &mut kit.typography.text.note,
+        &mut kit.typography.text.group,
     ] {
         // Sometimes tighter than the font's ascent and descent.
         style.line_height = style.size / 2 + rng.length(24);

@@ -43,8 +43,8 @@ impl<'a> Measured<'a> {
 
         let mut wraps = WrapCache::default();
         let [title, subtitle] = [
-            (&figure.title, &kit.text.title),
-            (&figure.subtitle, &kit.text.note),
+            (&figure.title, &kit.typography.text.title),
+            (&figure.subtitle, &kit.typography.text.note),
         ]
         .map(|(said, style)| {
             let said = said.as_ref()?;
@@ -173,7 +173,7 @@ fn heading_caption(
 ) -> Option<Caption> {
     let limit = figure
         .wraps()
-        .then_some(kit.text.title.wrap_width)
+        .then_some(kit.typography.text.title.wrap_width)
         .flatten();
     let text = wrapped(&said.value, figure.math, limit, style, measure, wraps);
     Caption::shape(Some((text.as_ref(), style)), None, Flush::Left, measure)
@@ -192,7 +192,7 @@ fn card_title(
 ) -> Option<Caption> {
     figure.key_card.title.as_ref().and_then(|t| {
         Caption::shape(
-            Some((t.value.as_str(), &kit.text.group)),
+            Some((t.value.as_str(), &kit.typography.text.group)),
             None,
             Flush::Left,
             measure,
@@ -241,7 +241,7 @@ fn edge_labels(
                         Code::K003,
                         format!(
                             "The kit '{}' has no text role '{}'{}",
-                            kit.name,
+                            kit.identity.name,
                             name.value,
                             near::ending(name.value.as_str(), kit.text_style_names())
                         ),
@@ -253,7 +253,7 @@ fn edge_labels(
                 }
                 style
             }
-            None => Some(&kit.text.edge),
+            None => Some(&kit.typography.text.edge),
         };
         let Some(style) = style else { continue };
         let edge_wraps = edge
@@ -307,14 +307,14 @@ fn measured_callout<'a>(
     let color = decl
         .color
         .as_ref()
-        .and_then(|c| kit.colors.get(&c.value).copied())
-        .unwrap_or(kit.neutral);
+        .and_then(|c| kit.palette.colors.get(&c.value).copied())
+        .unwrap_or(kit.palette.neutral);
     let note = decl
         .note
         .as_ref()
-        .map(|n| (n.value.as_str(), &kit.text.note));
+        .map(|n| (n.value.as_str(), &kit.typography.text.note));
     let caption = match Caption::shape(
-        Some((decl.label.value.as_str(), &kit.text.note)),
+        Some((decl.label.value.as_str(), &kit.typography.text.note)),
         note,
         Flush::Left,
         measure,

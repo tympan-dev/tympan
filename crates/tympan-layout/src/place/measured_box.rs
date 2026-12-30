@@ -103,7 +103,7 @@ pub(super) fn measured_box<'a>(
     Some(MeasuredBox {
         decl,
         style,
-        color: roles.color.unwrap_or(kit.neutral),
+        color: roles.color.unwrap_or(kit.palette.neutral),
         coloured: roles.color.is_some(),
         caption,
         symbol: symbol.symbol,
@@ -122,7 +122,7 @@ fn key_card_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<Measur
     let (figure, kit, measure) = (inputs.figure, inputs.kit, inputs.measure);
     let key_card_dims = inputs.key_card_dims;
     let caption = Caption::shape(None, None, Flush::Left, measure).ok()?;
-    let mut style = kit.plain.clone();
+    let mut style = kit.boxes.plain.clone();
     style.widths = Vec::new();
     style.padding = Insets {
         top: 10 * SUBUNITS_PER_UNIT,
@@ -141,7 +141,7 @@ fn key_card_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<Measur
     Some(MeasuredBox {
         decl,
         style,
-        color: kit.panel_depths[0],
+        color: kit.palette.panel_depths[0],
         coloured: false,
         caption,
         symbol: None,
@@ -162,16 +162,17 @@ fn key_card_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<Measur
 fn chart_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<MeasuredBox<'a>> {
     let (kit, measure, charts) = (inputs.kit, inputs.measure, inputs.charts);
     let border_line = kit
+        .palette
         .colors
         .iter()
         .find(|(n, _)| n.as_str() == "panel")
-        .map_or(kit.neutral.line, |(_, r)| r.line);
+        .map_or(kit.palette.neutral.line, |(_, r)| r.line);
     let color = ColorRole {
-        fill: kit.paper,
+        fill: kit.palette.paper,
         line: border_line,
         border: border_line,
-        text: kit.ink,
-        solid: kit.neutral.solid,
+        text: kit.palette.ink,
+        solid: kit.palette.neutral.solid,
     };
     let caption = Caption::shape(None, None, Flush::Left, measure).ok()?;
     let chart_content = charts
@@ -181,7 +182,7 @@ fn chart_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<MeasuredB
         decl,
         style: BoxStyle {
             widths: Vec::new(),
-            ..kit.plain.clone()
+            ..kit.boxes.plain.clone()
         },
         color,
         coloured: false,
@@ -254,8 +255,8 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
         && let Some(role) = decl.role.as_ref().map(|r| r.value)
     {
         let rs = match role {
-            BoxRole::Primary => kit.role_styles.primary,
-            BoxRole::Quiet => kit.role_styles.quiet,
+            BoxRole::Primary => kit.boxes.roles.primary,
+            BoxRole::Quiet => kit.boxes.roles.quiet,
         };
         if let Some(stroke) = rs.stroke {
             style.stroke = stroke;

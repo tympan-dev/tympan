@@ -78,7 +78,7 @@ fn frames_differ_only_where_later_things_are_painted() {
     for (name, source) in figures {
         let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("parses");
         let frames = figure.frames().expect("frames");
-        let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
+        let fonts = Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.math));
         let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
         let want = Want::Png {
             width: None,

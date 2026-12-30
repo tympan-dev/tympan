@@ -19,7 +19,7 @@ use tympan_model::span::Span;
 /// The test kit with an arrowhead 6 long and 6 wide.
 fn kit_with_head() -> KitParts {
     let mut kit = kit_parts();
-    kit.edge.head = Some(ArrowHead {
+    kit.edges.default.head = Some(ArrowHead {
         length: 6 * U,
         width: 6 * U,
     });
@@ -406,8 +406,8 @@ fn a_line_round_the_outside_keeps_the_margin() {
 #[test]
 fn a_square_box_keeps_its_lines_off_its_corners() {
     let mut kit = kit_with_head();
-    kit.plain.radius = 0;
-    for style in kit.box_styles.values_mut() {
+    kit.boxes.plain.radius = 0;
+    for style in kit.boxes.named.values_mut() {
         style.radius = 0;
     }
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
@@ -454,6 +454,10 @@ fn a_stem_of_two_colours_is_neutral() {
             .collect::<Vec<_>>()
     };
     assert_eq!(stems("blue"), [None, None]);
-    let neutral = Kit::new(kit_with_head()).expect("a kit").neutral.line;
+    let neutral = Kit::new(kit_with_head())
+        .expect("a kit")
+        .palette
+        .neutral
+        .line;
     assert_eq!(stems("jade"), [Some(neutral), Some(neutral)]);
 }

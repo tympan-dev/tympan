@@ -489,14 +489,18 @@ fn drawn(
         ops: Vec::new(),
     };
     let margin = kit.spacing.margin;
-    let note = tabular(&kit.text.note);
-    let edge = kit.text.edge.clone();
+    let note = tabular(&kit.typography.text.note);
+    let edge = kit.typography.text.edge.clone();
     let mut strong = edge.clone();
     strong.weight = 700;
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-    let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-    let grid = mix(kit.paper, panel, 55);
-    let base = mix(kit.paper, kit.muted, 60);
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
+    let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+    let grid = mix(kit.palette.paper, panel, 55);
+    let base = mix(kit.palette.paper, kit.palette.muted, 60);
     let turn = Turn {
         across: chart.bars.horizontal,
     };
@@ -718,7 +722,7 @@ fn drawn(
         let y = top.saturating_add(baseline(&written, &note));
         let deep = line_box(&written, &note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
-        sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
+        sheet.label(written, At::Left, left, y, kit.palette.muted, Some(0), what);
         plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
     }
     // The title of the category axis heads the names of lying bars and stands under those of
@@ -733,7 +737,7 @@ fn drawn(
         if turn.across {
             let y = plot_top.saturating_add(baseline(&written, &note));
             let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
-            sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
+            sheet.label(written, At::Left, left, y, kit.palette.muted, Some(0), what);
             plot_top = plot_top.saturating_add(deep);
         } else {
             title_room = deep;
@@ -994,7 +998,15 @@ fn drawn(
                 .saturating_add(2 * U)
                 .saturating_add(baseline(&written, &note));
             let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
-            sheet.label(written, At::Centre, middle, y, kit.muted, Some(0), what);
+            sheet.label(
+                written,
+                At::Centre,
+                middle,
+                y,
+                kit.palette.muted,
+                Some(0),
+                what,
+            );
         }
         span_bounds = (under_names, v0.max(v1));
     }
@@ -1199,7 +1211,7 @@ fn drawn(
         let (a, b) = band.y.value;
         sheet.draw(OpKind::Polygon {
             points: corners(v_rect(values_at.at(a.parts()), values_at.at(b.parts()))),
-            fill: mix(kit.paper, color.line, 15),
+            fill: mix(kit.palette.paper, color.line, 15),
         });
     }
     // Bars and keys are painted in the vivid tone of their lines. A chart that writes a value
@@ -1207,7 +1219,7 @@ fn drawn(
     let mut painted: Vec<(usize, usize)> = Vec::with_capacity(all.len());
     let mut written_inside = false;
     for (bar, &shape) in all.iter().zip(&shapes) {
-        let fill = hues.get(bar.series).map_or(kit.ink, |c| c.line);
+        let fill = hues.get(bar.series).map_or(kit.palette.ink, |c| c.line);
         painted.push((sheet.ops.len(), bar.series));
         sheet.draw(OpKind::Polygon {
             points: corners(shape),
@@ -1295,7 +1307,7 @@ fn drawn(
                 (At::Centre, middle, y.saturating_add(lift))
             };
             let what = ItemRef::Chart(name.clone(), ChartPart::XTick(row));
-            sheet.label(written, side, x, y, kit.muted, Some(0), what);
+            sheet.label(written, side, x, y, kit.palette.muted, Some(0), what);
         }
     }
 
@@ -1316,7 +1328,7 @@ fn drawn(
                 at.saturating_add(written.cap >> 1),
             )
         };
-        sheet.label(written, side, x, y, kit.muted, Some(0), what);
+        sheet.label(written, side, x, y, kit.palette.muted, Some(0), what);
     }
 
     // Values: past the bar's end, else just within it; a part of a pile within its own.
@@ -1387,7 +1399,7 @@ fn drawn(
                         && sheet.free(&lines, std::slice::from_ref(spot), plot, 2 * U)
                 });
             let (spot, color) = match outside_at {
-                Some(spot) => (Some(spot), kit.ink),
+                Some(spot) => (Some(spot), kit.palette.ink),
                 None => {
                     let inside = if stack {
                         centre(bar)
@@ -1406,8 +1418,12 @@ fn drawn(
                         && sheet.free(&lines, std::slice::from_ref(&inside), plot, U);
                     let solid = hues
                         .get(bar.series)
-                        .map_or(kit.neutral.solid, |color| color.solid);
-                    let ink = tympan_model::contrast::solid_ink(kit.paper, kit.ink, solid);
+                        .map_or(kit.palette.neutral.solid, |color| color.solid);
+                    let ink = tympan_model::contrast::solid_ink(
+                        kit.palette.paper,
+                        kit.palette.ink,
+                        solid,
+                    );
                     written_inside |= fits;
                     (fits.then_some(inside), ink)
                 }
@@ -1471,7 +1487,7 @@ fn drawn(
             }
             let (at, x, y) = (spot.at, spot.x, spot.y);
             let what = ItemRef::Chart(name.clone(), ChartPart::Total(row));
-            sheet.label(written, at, x, y, kit.ink, Some(0), what);
+            sheet.label(written, at, x, y, kit.palette.ink, Some(0), what);
         }
     }
 
@@ -1489,7 +1505,7 @@ fn drawn(
     // Names of the series, on their bars where each has a place, and of the keys.
     if named && plan.naming == Naming::Key {
         for ((n, written), &(x, y)) in names.into_iter().flatten().enumerate().zip(&keys) {
-            let color = hues.get(n).map_or(kit.ink, |c| c.text);
+            let color = hues.get(n).map_or(kit.palette.ink, |c| c.text);
             let x = x.saturating_add(KEY).saturating_add(6 * U);
             let spot = centred(&written, At::Left, x, y.saturating_add(line >> 1));
             let (at, x, y) = (spot.at, spot.x, spot.y);
@@ -1508,7 +1524,7 @@ fn drawn(
                 continue;
             };
             let y = part.near.saturating_add(part.far) >> 1;
-            let color = hues.get(n).map_or(kit.ink, |c| c.text);
+            let color = hues.get(n).map_or(kit.palette.ink, |c| c.text);
             let from = Point {
                 x: part.c1.saturating_add(3 * U),
                 y,
@@ -1527,7 +1543,7 @@ fn drawn(
                     x: x.saturating_sub(4 * U),
                     y,
                 };
-                let line_color = hues.get(n).map_or(kit.ink, |c| c.line);
+                let line_color = hues.get(n).map_or(kit.palette.ink, |c| c.line);
                 // Only the last pile has nothing between it and the column.
                 if to.x.saturating_sub(from.x) > 4 * U {
                     sheet.draw(OpKind::Line {
@@ -1615,7 +1631,7 @@ fn drawn(
                 missed.name = true;
                 continue;
             };
-            let color = hues.get(n).map_or(kit.ink, |c| c.text);
+            let color = hues.get(n).map_or(kit.palette.ink, |c| c.text);
             for (written, (at, x, y)) in rows.into_iter().zip(spots) {
                 let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
                 sheet.label(written, at, x, y, color, Some(0), what);
@@ -1723,7 +1739,7 @@ fn drawn(
             continue;
         };
         let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
-        sheet.label(label, side, x, y, kit.ink, Some(0), what);
+        sheet.label(label, side, x, y, kit.palette.ink, Some(0), what);
         if let Some(set) = second {
             let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
             sheet.label(
@@ -1731,7 +1747,7 @@ fn drawn(
                 side,
                 x,
                 y.saturating_add(under),
-                kit.muted,
+                kit.palette.muted,
                 Some(0),
                 what,
             );
@@ -1768,7 +1784,7 @@ fn drawn(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {

@@ -93,13 +93,13 @@ impl Build {
 /// The kit's distances, varied around the built-in ones.
 fn a_kit(rng: &mut Rng) -> Kit {
     let mut kit: KitParts = kit_parts();
-    kit.edge.stroke = rng.units(1, 3);
-    kit.edge.corner = rng.units(0, 10);
-    kit.edge.head = rng.chance(85).then(|| ArrowHead {
+    kit.edges.default.stroke = rng.units(1, 3);
+    kit.edges.default.corner = rng.units(0, 10);
+    kit.edges.default.head = rng.chance(85).then(|| ArrowHead {
         length: rng.units(4, 14),
         width: rng.units(4, 12),
     });
-    kit.plain.radius = rng.units(0, 10);
+    kit.boxes.plain.radius = rng.units(0, 10);
     kit.spacing.column_gap = rng.units(8, 56);
     kit.spacing.row_gap = rng.units(8, 48);
     kit.spacing.clearance = rng.units(0, 12);

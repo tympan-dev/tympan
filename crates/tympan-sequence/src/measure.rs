@@ -129,7 +129,7 @@ fn unknown(
         Code::K003,
         format!(
             "The kit '{}' has no {kind} '{}'{ending}",
-            kit.name, given.value
+            kit.identity.name, given.value
         ),
     );
     let item = ItemRef::Box(name.clone());
@@ -167,11 +167,11 @@ fn head<'a>(
             }
             style?
         }
-        None => &kit.plain,
+        None => &kit.boxes.plain,
     };
     let stated = match &decl.color {
         Some(given) => {
-            let color = kit.colors.get(&given.value).copied();
+            let color = kit.palette.colors.get(&given.value).copied();
             if color.is_none() {
                 let ending = kit.color_ending(given.value.as_str());
                 found.push(unknown(figure, kit, name, "colour", given, &ending));
@@ -215,9 +215,9 @@ fn head<'a>(
             }
         }
     };
-    let label = set(&decl.label, &kit.text.label)?;
+    let label = set(&decl.label, &kit.typography.text.label)?;
     let note = match &decl.note {
-        Some(note) => set(note, &kit.text.note)?,
+        Some(note) => set(note, &kit.typography.text.note)?,
         None => Words {
             lines: Vec::new(),
             line_height: 0,
@@ -225,7 +225,7 @@ fn head<'a>(
             height: 0,
         },
     };
-    let color = stated.unwrap_or(kit.neutral);
+    let color = stated.unwrap_or(kit.palette.neutral);
     let size = |symbol: &Symbol| {
         let bounds: Rect = Rect {
             x0: symbol.bounds.x0,
@@ -248,7 +248,7 @@ fn head<'a>(
         decl,
         style,
         color,
-        quiet: stated.map_or(kit.muted, |c| c.text),
+        quiet: stated.map_or(kit.palette.muted, |c| c.text),
         label,
         note,
         symbol,
@@ -292,10 +292,16 @@ pub(crate) fn measure<'a>(
         Some(t) => {
             let limit = figure
                 .wraps()
-                .then_some(kit.text.title.wrap_width)
+                .then_some(kit.typography.text.title.wrap_width)
                 .flatten();
-            let text = wrapped(&t.value, figure.math, limit, &kit.text.title, measure);
-            match Words::of(text.as_ref(), &kit.text.title, measure) {
+            let text = wrapped(
+                &t.value,
+                figure.math,
+                limit,
+                &kit.typography.text.title,
+                measure,
+            );
+            match Words::of(text.as_ref(), &kit.typography.text.title, measure) {
                 Ok(words) => words,
                 Err(error) => {
                     let item = ItemRef::Figure;
@@ -325,17 +331,29 @@ pub(crate) fn measure<'a>(
         };
         let (said, kind) = match &step.kind {
             StepKind::Message(message) => {
-                let limit = figure.wraps().then_some(kit.text.edge.wrap_width).flatten();
-                let text = wrapped(&message.words, figure.math, limit, &kit.text.edge, measure);
-                (set(text.as_ref(), &kit.text.edge), None)
+                let limit = figure
+                    .wraps()
+                    .then_some(kit.typography.text.edge.wrap_width)
+                    .flatten();
+                let text = wrapped(
+                    &message.words,
+                    figure.math,
+                    limit,
+                    &kit.typography.text.edge,
+                    measure,
+                );
+                (set(text.as_ref(), &kit.typography.text.edge), None)
             }
             StepKind::Open { group, words } => (
-                set(words, &kit.text.edge),
-                set(group.word(), &kit.text.group),
+                set(words, &kit.typography.text.edge),
+                set(group.word(), &kit.typography.text.group),
             ),
-            StepKind::Else { words } => (set(words, &kit.text.edge), set("else", &kit.text.group)),
+            StepKind::Else { words } => (
+                set(words, &kit.typography.text.edge),
+                set("else", &kit.typography.text.group),
+            ),
             StepKind::Note { words, .. } | StepKind::Gap { words } => {
-                (set(words, &kit.text.edge), None)
+                (set(words, &kit.typography.text.edge), None)
             }
             StepKind::End => (None, None),
         };

@@ -110,11 +110,11 @@ pub(crate) fn stretches_x(b: &MeasuredBox<'_>) -> bool {
 
 fn label_text_style<'a>(kit: &'a Kit, decl: &BoxDecl) -> &'a TextStyle {
     let default_text = if decl.container.is_some() {
-        &kit.text.group
+        &kit.typography.text.group
     } else if decl.table.is_some() {
-        &kit.table.head_text
+        &kit.boxes.table.head_text
     } else {
-        &kit.text.label
+        &kit.typography.text.label
     };
     decl.text
         .as_ref()
@@ -168,9 +168,19 @@ pub(crate) fn reflow_stretched(
         ));
         let label_style = label_text_style(kit, b.decl);
         let label_limit = label_style.wrap_width.map(|w| w.max(avail_room));
-        let note_limit = kit.text.note.wrap_width.map(|w| w.max(avail_room));
+        let note_limit = kit
+            .typography
+            .text
+            .note
+            .wrap_width
+            .map(|w| w.max(avail_room));
         let grew_label = label_style.wrap_width.is_some_and(|w| avail_room > w);
-        let grew_note = kit.text.note.wrap_width.is_some_and(|w| avail_room > w);
+        let grew_note = kit
+            .typography
+            .text
+            .note
+            .wrap_width
+            .is_some_and(|w| avail_room > w);
         if !grew_label && !grew_note {
             continue;
         }
@@ -187,13 +197,13 @@ pub(crate) fn reflow_stretched(
                 &n.value,
                 figure.math,
                 note_limit,
-                &kit.text.note,
+                &kit.typography.text.note,
                 measure,
                 wraps,
             )
         });
         let label = Some((label_text.as_ref(), label_style));
-        let note = note_text.as_deref().map(|n| (n, &kit.text.note));
+        let note = note_text.as_deref().map(|n| (n, &kit.typography.text.note));
         if let Ok(next) = Caption::shape(label, note, b.caption.flush, measure) {
             b.caption = next;
         }

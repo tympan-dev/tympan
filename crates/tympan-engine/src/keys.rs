@@ -36,7 +36,7 @@ pub(crate) fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
 /// quiet default panel tint).
 pub(crate) fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
     if let Some(name) = &decl.color
-        && let Some(&role) = kit.colors.get(&name.value)
+        && let Some(&role) = kit.palette.colors.get(&name.value)
     {
         return (role, true);
     }
@@ -46,23 +46,23 @@ pub(crate) fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
         .and_then(|name| kit.box_style(name.value.as_str()))
         .unwrap_or_else(|| {
             if decl.container.is_some() {
-                &kit.container
+                &kit.boxes.container
             } else if decl.table.is_some() {
                 kit.table_box()
             } else {
-                &kit.plain
+                &kit.boxes.plain
             }
         });
     match style.color {
         Some(role) => (role, decl.container.is_none()),
-        None => (kit.neutral, false),
+        None => (kit.palette.neutral, false),
     }
 }
 
 /// The colour of an edge as drawn.
 pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRole {
     if let Some(name) = &decl.color
-        && let Some(&role) = kit.colors.get(&name.value)
+        && let Some(&role) = kit.palette.colors.get(&name.value)
     {
         return role;
     }
@@ -71,13 +71,13 @@ pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRo
         .as_ref()
         .map_or(EdgeColor::Neutral, |c| c.value);
     let end = match mode {
-        EdgeColor::Neutral => return kit.neutral,
+        EdgeColor::Neutral => return kit.palette.neutral,
         EdgeColor::Target => &decl.to.value,
         EdgeColor::Source => &decl.from.value,
     };
-    figure.box_named(end).map_or(kit.neutral, |b| {
+    figure.box_named(end).map_or(kit.palette.neutral, |b| {
         let (role, own) = box_color(kit, b);
-        if own { role } else { kit.neutral }
+        if own { role } else { kit.palette.neutral }
     })
 }
 
@@ -97,7 +97,7 @@ fn matches_edge(figure: &Figure, kit: &Kit, key: &KeyDecl, edge: &EdgeDecl) -> b
         return false;
     }
     if let Some(color) = &key.color {
-        let Some(&wanted) = kit.colors.get(&color.value) else {
+        let Some(&wanted) = kit.palette.colors.get(&color.value) else {
             return false;
         };
         if edge_color(figure, kit, edge) != wanted {
@@ -136,7 +136,7 @@ fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
         return false;
     }
     if let Some(color) = &key.color {
-        let Some(&wanted) = kit.colors.get(&color.value) else {
+        let Some(&wanted) = kit.palette.colors.get(&color.value) else {
             return false;
         };
         if box_color(kit, decl).0 != wanted {
@@ -165,14 +165,14 @@ fn matches_zone(kit: &Kit, key: &KeyDecl, zone: &tympan_model::figure::ZoneDecl)
         return false;
     }
     if let Some(color) = &key.color {
-        let Some(&wanted) = kit.colors.get(&color.value) else {
+        let Some(&wanted) = kit.palette.colors.get(&color.value) else {
             return false;
         };
         let zc = zone
             .color
             .as_ref()
-            .and_then(|c| kit.colors.get(&c.value).copied())
-            .unwrap_or(kit.neutral);
+            .and_then(|c| kit.palette.colors.get(&c.value).copied())
+            .unwrap_or(kit.palette.neutral);
         if zc != wanted {
             return false;
         }

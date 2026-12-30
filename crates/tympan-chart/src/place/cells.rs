@@ -79,10 +79,11 @@ struct Palette {
 impl Palette {
     fn of(kit: &Kit) -> Palette {
         Palette {
-            paper: kit.paper,
-            ink: kit.ink,
-            muted: kit.muted,
-            text_least: contrast::apca_threshold(kit.text.edge.size, 600).max(TEXT_CONTRAST),
+            paper: kit.palette.paper,
+            ink: kit.palette.ink,
+            muted: kit.palette.muted,
+            text_least: contrast::apca_threshold(kit.typography.text.edge.size, 600)
+                .max(TEXT_CONTRAST),
         }
     }
 
@@ -100,12 +101,12 @@ impl Palette {
 /// Picks `kit.ink` or `kit.paper`, whichever has higher APCA contrast against `fill`.
 #[must_use]
 pub fn pick_text_color(kit: &Kit, fill: Rgb8) -> Rgb8 {
-    if contrast::apca_lc(kit.ink, fill).unsigned_abs()
-        >= contrast::apca_lc(kit.paper, fill).unsigned_abs()
+    if contrast::apca_lc(kit.palette.ink, fill).unsigned_abs()
+        >= contrast::apca_lc(kit.palette.paper, fill).unsigned_abs()
     {
-        kit.ink
+        kit.palette.ink
     } else {
-        kit.paper
+        kit.palette.paper
     }
 }
 
@@ -562,7 +563,7 @@ fn lookup_role(
         Some(c) => (c.value.as_str(), c.path.as_str(), c.span),
         None => (default, fallback.0, fallback.1),
     };
-    let found = kit.colors.iter().find(|(n, _)| n.as_str() == name);
+    let found = kit.palette.colors.iter().find(|(n, _)| n.as_str() == name);
     found
         .map(|(_, role)| (name.to_owned(), *role))
         .ok_or_else(|| {
@@ -583,7 +584,8 @@ pub(crate) fn waffle_colors(
     kit: &Kit,
 ) -> Result<Vec<ColorRole>, Diagnostic> {
     let role = |name: &str| {
-        kit.colors
+        kit.palette
+            .colors
             .iter()
             .find(|(n, _)| n.as_str() == name)
             .map(|(_, role)| *role)
@@ -934,7 +936,7 @@ fn resolve_ramp(
                      the {} theme have neighbouring colours {}.{} apart in OKLab (under {}.0); \
                      the maximum separable step count for this pair is {max_steps}.",
                     spec.steps.path,
-                    kit.theme,
+                    kit.identity.theme,
                     dist.div_euclid(10),
                     dist.rem_euclid(10),
                     MIN_STEP_APART.div_euclid(10),
@@ -962,7 +964,7 @@ fn resolve_ramp(
                      neighbouring colours {}.{} apart in OKLab (under {}.0); the maximum \
                      separable step count for `{role_name}` is {max_steps}.",
                     spec.steps.path,
-                    kit.theme,
+                    kit.identity.theme,
                     dist.div_euclid(10),
                     dist.rem_euclid(10),
                     MIN_STEP_APART.div_euclid(10),
@@ -1195,17 +1197,28 @@ fn heatmap_key_entries(
 
 /// Neutral border colour for empty outline-only cells.
 fn empty_cell_border(kit: &Kit) -> Rgb8 {
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-    let line = panel.map_or(kit.muted, |(_, role)| role.line);
-    mix(kit.paper, line, 85)
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
+    let line = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+    mix(kit.palette.paper, line, 85)
 }
 
 /// Neutral fill and border for empty remainder waffle cells.
 fn waffle_empty_style(kit: &Kit) -> (Rgb8, Rgb8) {
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
     match panel {
         Some((_, role)) => (role.fill, role.line),
-        None => (mix(kit.paper, kit.muted, 12), mix(kit.paper, kit.muted, 40)),
+        None => (
+            mix(kit.palette.paper, kit.palette.muted, 12),
+            mix(kit.palette.paper, kit.palette.muted, 40),
+        ),
     }
 }
 
@@ -1214,7 +1227,7 @@ fn finish_cells(sheet: Sheet<'_>, canvas: Rect, kit: &Kit) -> Result<Placed, Vec
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {
@@ -1302,8 +1315,8 @@ fn place_matrix(
         ops: Vec::new(),
     };
     let margin = kit.spacing.margin;
-    let note = tabular(&kit.text.note);
-    let mut val_style = tabular(&kit.text.edge);
+    let note = tabular(&kit.typography.text.note);
+    let mut val_style = tabular(&kit.typography.text.edge);
     val_style.weight = 600;
     let name = chart.name.value.clone();
 
@@ -1457,7 +1470,7 @@ fn place_matrix(
             At::Centre,
             cx,
             x_baseline,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::XTick(c)),
         );
@@ -1476,7 +1489,7 @@ fn place_matrix(
             At::Right,
             y_right,
             by,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::YTick(r)),
         );
@@ -1503,7 +1516,7 @@ fn place_matrix(
             match val {
                 Some(v) => {
                     let b = scale.bucket(v, ramp.len());
-                    let fill = ramp.get(b).copied().unwrap_or(kit.muted);
+                    let fill = ramp.get(b).copied().unwrap_or(kit.palette.muted);
                     let item = push_box(
                         &mut sheet,
                         cell_rect,
@@ -1552,7 +1565,7 @@ fn place_matrix(
         (grid_x0, key_y0),
         max_key_x,
         &note,
-        kit.muted,
+        kit.palette.muted,
     );
 
     let frame = Rect {
@@ -1602,8 +1615,8 @@ fn place_calendar(
         ops: Vec::new(),
     };
     let margin = kit.spacing.margin;
-    let note = tabular(&kit.text.note);
-    let mut val_style = tabular(&kit.text.edge);
+    let note = tabular(&kit.typography.text.note);
+    let mut val_style = tabular(&kit.typography.text.edge);
     val_style.weight = 600;
     let name = chart.name.value.clone();
 
@@ -1718,7 +1731,7 @@ fn place_calendar(
             At::Left,
             col_x,
             top.saturating_add(month_base),
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::XTick(tick_idx)),
         );
@@ -1739,7 +1752,7 @@ fn place_calendar(
             At::Right,
             wd_right,
             by,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::YTick(n)),
         );
@@ -1771,7 +1784,7 @@ fn place_calendar(
             match cells.get(idx).copied().flatten() {
                 Some(v) => {
                     let b = scale.bucket(v, ramp.len());
-                    let fill = ramp.get(b).copied().unwrap_or(kit.muted);
+                    let fill = ramp.get(b).copied().unwrap_or(kit.palette.muted);
                     let item = push_box(
                         &mut sheet,
                         cell_rect,
@@ -1825,7 +1838,7 @@ fn place_calendar(
         (grid_x0, key_y0),
         max_key_x,
         &note,
-        kit.muted,
+        kit.palette.muted,
     );
 
     let frame = Rect {
@@ -1871,7 +1884,7 @@ fn place_waffle(
         ops: Vec::new(),
     };
     let margin = kit.spacing.margin;
-    let note = tabular(&kit.text.note);
+    let note = tabular(&kit.typography.text.note);
     let name = chart.name.value.clone();
 
     sheet.table.push(ItemRef::Box(name.clone()));
@@ -1982,7 +1995,7 @@ fn place_waffle(
             let idx = r.saturating_mul(cols).saturating_add(c);
             match owner.get(idx).copied().flatten() {
                 Some(p) => {
-                    let fill = hues.get(p).map_or(kit.muted, |role| role.line);
+                    let fill = hues.get(p).map_or(kit.palette.muted, |role| role.line);
                     push_box(
                         &mut sheet,
                         cell_rect,
@@ -2014,7 +2027,7 @@ fn place_waffle(
     let empty = total.saturating_sub(filled);
     let mut entries = Vec::with_capacity(spec.parts.len().saturating_add(usize::from(empty > 0)));
     for (p, part) in spec.parts.iter().enumerate() {
-        let fill = hues.get(p).map_or(kit.muted, |role| role.line);
+        let fill = hues.get(p).map_or(kit.palette.muted, |role| role.line);
         let text = if total == 100 {
             format!("{} ({}%)", part.label.value, part.count.value)
         } else {
@@ -2064,7 +2077,7 @@ fn place_waffle(
         (grid_x0, key_y0),
         max_key_x,
         &note,
-        kit.ink,
+        kit.palette.ink,
     );
 
     let frame = Rect {

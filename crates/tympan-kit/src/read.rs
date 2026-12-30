@@ -32,7 +32,10 @@ use theme::{Extra, color_words, kit_colors, role_names, theme, themed};
 use toml::Value;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::id::Name;
-use tympan_model::kit::{BoxStyle, Kit, KitParts, SequenceStyle, TableStyle, TimelineStyle};
+use tympan_model::kit::{
+    BoxStyle, BoxStyles, EdgeStyles, Kit, KitIdentity, KitParts, Palette, SequenceStyle,
+    TableStyle, TimelineStyle, Typography,
+};
 use tympan_model::near;
 use type_styles::{TEXT_ROLES, math_face, text_roles, text_style};
 
@@ -300,35 +303,45 @@ fn parts(
     let edge = edges.remove("default")?;
     let color_words = color_words(faults, root, &theme)?;
     Some(KitParts {
-        name: name?,
-        theme: wanted.to_owned(),
-        digest: format!("sha256:{}", hash.finish()),
-        fonts: fonts.data,
-        paper: theme.paper,
-        ink: theme.ink,
-        muted: theme.muted,
-        neutral: theme.neutral,
-        panel_depths: theme.panel_depths,
-        role_styles: roles_cfg?,
-        colors: theme.colors,
-        moved: theme.moved,
-        themes: names.iter().map(|&name| name.to_owned()).collect(),
-        color_words,
-        text: required?,
-        text_styles: named(text),
-        plain,
-        container,
-        box_styles: named(boxes),
-        borders: named(borders?),
-        edge,
-        edge_styles: named(edges),
+        identity: KitIdentity {
+            name: name?,
+            theme: wanted.to_owned(),
+            digest: format!("sha256:{}", hash.finish()),
+            themes: names.iter().map(|&name| name.to_owned()).collect(),
+        },
+        palette: Palette {
+            paper: theme.paper,
+            ink: theme.ink,
+            muted: theme.muted,
+            neutral: theme.neutral,
+            panel_depths: theme.panel_depths,
+            colors: theme.colors,
+            moved: theme.moved,
+            color_words,
+        },
+        typography: Typography {
+            fonts: fonts.data,
+            text: required?,
+            text_styles: named(text),
+            math: math?,
+            min_px: min_px?,
+        },
+        boxes: BoxStyles {
+            plain,
+            container,
+            named: named(boxes),
+            borders: named(borders?),
+            roles: roles_cfg?,
+            table: table_look?,
+        },
+        edges: EdgeStyles {
+            default: edge,
+            named: named(edges),
+        },
         symbols: symbols?,
         spacing: spacing?,
         sequence: sequence?,
         timeline: timeline?,
-        table: table_look?,
-        math: math?,
-        min_px: min_px?,
     })
 }
 

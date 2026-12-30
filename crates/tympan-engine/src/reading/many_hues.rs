@@ -47,7 +47,7 @@ fn is_chromatic_rgb(c: Rgb8) -> bool {
 }
 
 fn is_chromatic(kit: &Kit, role: ColorRole) -> bool {
-    if role == kit.neutral || kit.container.color == Some(role) {
+    if role == kit.palette.neutral || kit.boxes.container.color == Some(role) {
         return false;
     }
     is_chromatic_rgb(role.line) || is_chromatic_rgb(role.fill)
@@ -97,7 +97,7 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
 
     // Map each ColorRole key back to its first kit colour name for clear reporting.
     let mut role_names: BTreeMap<RoleKey, String> = BTreeMap::new();
-    for (name, &role) in &kit.colors {
+    for (name, &role) in &kit.palette.colors {
         role_names
             .entry(role_key(role))
             .or_insert_with(|| name.to_string());
@@ -137,7 +137,7 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
     let mut explained = Vec::new();
     for entry in &figure.key {
         if let Some(color) = &entry.color
-            && let Some(&role) = kit.colors.get(&color.value)
+            && let Some(&role) = kit.palette.colors.get(&color.value)
             && is_chromatic(kit, role)
         {
             explained.push(intern(role));

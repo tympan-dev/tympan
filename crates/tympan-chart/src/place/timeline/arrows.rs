@@ -194,7 +194,7 @@ pub(super) fn draw(
     let width = kit.timeline.arrow;
     // Four fifths of a diagram's head, its width an even number of units so that the tip is
     // on the line's middle.
-    let (length, across) = kit.edge.head.map_or(HEAD, |h| (h.length, h.width));
+    let (length, across) = kit.edges.default.head.map_or(HEAD, |h| (h.length, h.width));
     let length = four_fifths(length);
     let across = four_fifths(across >> 1).saturating_mul(2);
     let shape = Shape {
@@ -203,7 +203,7 @@ pub(super) fn draw(
         across,
         air: AIR,
         last: length.saturating_add(CROSSED),
-        corner: kit.edge.corner,
+        corner: kit.edges.default.corner,
         plot,
         rules,
     };
@@ -291,7 +291,7 @@ pub(super) fn draw(
 
     let trunks = shared(&ways);
     // Lighter than a line of a diagram: the bars are what is read, the arrows their order.
-    let color = legible(kit.paper, kit.neutral.line);
+    let color = legible(kit.palette.paper, kit.palette.neutral.line);
     let mut edges = Vec::new();
     for (n, way) in ways.iter().enumerate() {
         let (Some(&Some(a)), Some(&Some(b))) = (ends.get(way.from), ends.get(way.to)) else {
@@ -325,7 +325,7 @@ pub(super) fn draw(
             continue;
         };
         let (dx, dy) = (dir(tip.x, before.x), dir(tip.y, before.y));
-        let radius = kit.edge.corner;
+        let radius = kit.edges.default.corner;
         for bend in bends(&drawn, radius, width).into_iter().flatten() {
             sheet.table.push(ItemRef::Edge(n));
             sheet.items.push(item(Role::Mark, bend.ink));

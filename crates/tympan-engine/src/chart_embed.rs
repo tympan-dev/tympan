@@ -282,8 +282,8 @@ fn merge(
         }
     }
 
-    let pad = kit.plain.padding;
-    let border = kit.plain.stroke.max(0);
+    let pad = kit.boxes.plain.padding;
+    let border = kit.boxes.plain.stroke.max(0);
     let pad_left = up_whole(pad.left.max(0).saturating_add(border));
     let pad_right = up_whole(pad.right.max(0).saturating_add(border));
     let pad_top = up_whole(pad.top.max(0).saturating_add(border));
