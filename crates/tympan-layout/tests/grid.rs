@@ -685,7 +685,9 @@ fn fifty_box_multi_container_global_placement_is_fast_and_exact() {
         })
         .min()
         .expect("a run");
-    let limit_ms = 5;
+    // The gate builds its tests optimised; a plain `cargo test` does the same work far slower.
+    let optimised = option_env!("CARGO_PROFILE_DEV_OPT_LEVEL").is_some_and(|level| level != "0");
+    let limit_ms = if optimised { 5 } else { 50 };
     assert!(
         elapsed.as_millis() < limit_ms,
         "50-box global placement took {elapsed:?} (limit {limit_ms} ms)"
