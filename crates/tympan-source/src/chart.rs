@@ -110,8 +110,13 @@ struct Stated {
     size: Option<Located<(i32, i32)>>,
     panels: bool,
     columns: Option<Located<usize>>,
-    series: Option<Vec<Asked>>,
-    by_value: Vec<ByValue>,
+    /// The series and those that name a value of `by`.
+    series: Option<(Vec<Asked>, Vec<ByValue>)>,
+    notes: Notes,
+}
+
+/// What is drawn besides the series, each `None` when it cannot be read.
+struct Notes {
     lines: Option<Vec<Level>>,
     bands: Option<Bands>,
     marks: Option<Vec<AskedMark>>,
@@ -155,9 +160,9 @@ fn stated(
     let panels = kind == Some(Kind::Line) && flag(sink, table, "panels").unwrap_or(false);
     let columns = columns(sink, table, panels);
     let series = series(sink, table, most_series(panels));
-    let (series, by_value) = series.map_or((None, Vec::new()), |(a, b)| (Some(a), b));
+    let first_value = series.as_ref().and_then(|(_, by_value)| by_value.first());
     if by.is_none()
-        && let Some(entry) = by_value.first()
+        && let Some(entry) = first_value
     {
         let message = format!(
             "{}: `value` names one series of data with `by`; without it, a series is named by \
@@ -174,9 +179,11 @@ fn stated(
         );
         return None;
     }
-    let lines = lines(sink, table);
-    let bands = bands(sink, table);
-    let marks = marks(sink, table, kind);
+    let notes = Notes {
+        lines: lines(sink, table),
+        bands: bands(sink, table),
+        marks: marks(sink, table, kind),
+    };
     Some(Stated {
         kind,
         bars,
@@ -190,10 +197,7 @@ fn stated(
         panels,
         columns,
         series,
-        by_value,
-        lines,
-        bands,
-        marks,
+        notes,
     })
 }
 
@@ -215,14 +219,15 @@ fn plot(
     let x_name = x_name?;
     let kind = stated.kind?;
     let (bars, panels, by) = (stated.bars, stated.panels, stated.by);
+    let notes = stated.notes;
     let (data, series) = match &by {
         Some(by) => {
-            let asked = (stated.series?, stated.by_value);
+            let asked = stated.series?;
             let most = most_series(panels);
             let (data, series) = gathered(sink, table, &data, (&x_name, by), asked, most)?;
             (data, Some(series))
         }
-        None => (data, stated.series),
+        None => (data, stated.series.map(|(series, _)| series)),
     };
     let x = x_cells(sink, table, &data, &x_name, (kind, time));
     let (drawn, whole) = drawn_series(sink, table, &data, series?);
@@ -237,17 +242,17 @@ fn plot(
     };
     if kind == Kind::Scatter
         && names.is_none()
-        && !rules::names_unasked(sink, table, stated.marks.as_deref())
+        && !rules::names_unasked(sink, table, notes.marks.as_deref())
     {
         return None;
     }
     let marks = if whole {
         let rows = (&x, time, names.as_deref());
-        placed_marks(sink, table, &data, rows, &drawn, stated.marks?)
+        placed_marks(sink, table, &data, rows, &drawn, notes.marks?)
     } else {
         None
     };
-    let (lines, (bands, asked, ranges), marks) = (stated.lines?, stated.bands?, marks?);
+    let (lines, (bands, asked, ranges), marks) = (notes.lines?, notes.bands?, marks?);
     if !rules::range_alone(sink, table, ranges.first(), (kind, panels, by.is_some())) {
         return None;
     }
