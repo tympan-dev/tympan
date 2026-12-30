@@ -176,6 +176,7 @@ fn align(sides: &mut Sides, plan: usize, hugs: bool) -> bool {
     true
 }
 
+/// Two routes through one gap that trade heights, each entering level with where the other
 /// leaves, lie along each other whichever takes the nearer track. One end of the later one is
 /// moved off the line, and the two cross cleanly.
 fn part_mirrored(plans: &[Plan<'_>], sides: &mut Sides) {

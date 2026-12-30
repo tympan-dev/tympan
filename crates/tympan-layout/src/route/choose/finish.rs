@@ -15,7 +15,8 @@ use super::super::paint::{label, short_of_room};
 use super::super::plans::{crowded, steer};
 use super::super::types::{Geometry, Plan, ROUTING_LIMIT, Shape, Way};
 use super::passes;
-use super::settle::{ROUNDS, Sketch, conflict, sketch};
+use super::settle::ROUNDS;
+use super::sketch::{Sketch, conflict, sketch};
 
 /// Labels, shifts margins, adds the figure key, and finishes a routed scene.
 pub(super) fn finish_placed(

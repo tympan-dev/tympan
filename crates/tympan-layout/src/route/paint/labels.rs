@@ -136,6 +136,10 @@ fn loop_outer_sides(way: Way, points: &[(i64, i64)]) -> Option<[bool; 4]> {
 /// three take, the outer arc of a loop, and whether the ends are placed already.
 type LabelSideChoice = (Option<bool>, Option<[bool; 4]>, bool);
 
+/// A label the author offsets: the item and its margin, by how much, and the containers it may
+/// stand in.
+type Nudged = ((usize, i64), (i64, i64), BTreeSet<usize>);
+
 /// The labels of one figure while they are placed.
 struct Labelling<'a, 'm, 'p> {
     measured: &'a Measured<'m>,
@@ -145,9 +149,7 @@ struct Labelling<'a, 'm, 'p> {
     out: &'a mut Out,
     canvas: Rect,
     sides: BTreeMap<usize, LabelSideChoice>,
-    /// The labels the author offsets: the item and its margin, by how much, and the containers
-    /// it may stand in.
-    nudged: Vec<((usize, i64), (i64, i64), BTreeSet<usize>)>,
+    nudged: Vec<Nudged>,
     found: Vec<Diagnostic>,
 }
 

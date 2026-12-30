@@ -8,6 +8,7 @@
 mod finish;
 mod meeting;
 mod settle;
+mod sketch;
 
 use std::collections::BTreeSet;
 
