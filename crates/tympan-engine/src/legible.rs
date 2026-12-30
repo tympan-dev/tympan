@@ -197,7 +197,7 @@ fn narrower(chart: &Chart, source: &str, tried: &Tried<'_>, diagnostic: &mut Dia
     let Some((canvas, widest)) = measured("canvas_width").zip(measured("widest_canvas")) else {
         return;
     };
-    let (width, height) = match &chart.size {
+    let (width, height) = match &chart.layout.size {
         Some(stated) => stated.value,
         None => tympan_chart::default_size(chart),
     };
@@ -209,7 +209,7 @@ fn narrower(chart: &Chart, source: &str, tried: &Tried<'_>, diagnostic: &mut Dia
     }
     let path = format!("chart.{}.size", chart.name.value);
     let value = format!("[{narrow}, {}]", height >> 10);
-    let stated = chart.size.as_ref().map(|s| s.span);
+    let stated = chart.layout.size.as_ref().map(|s| s.span);
     let after = chart.name.span.end();
     let Some(edit) = assign(source, &path, stated, after, value.clone()) else {
         return;

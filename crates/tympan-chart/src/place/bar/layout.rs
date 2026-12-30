@@ -153,7 +153,7 @@ pub(super) fn lying(
         line.saturating_add(8 * U)
     });
     let natural = pitch.saturating_mul(count);
-    let foot = match &chart.size {
+    let foot = match &chart.layout.size {
         Some(size) => top.saturating_add(up(size.value.1)),
         None => plot_top
             .saturating_add(natural)
@@ -217,13 +217,13 @@ pub(super) fn standing(
     } else {
         0
     });
-    let height = up(chart.size.as_ref().map_or(SIZE.1, |s| s.value.1));
+    let height = up(chart.layout.size.as_ref().map_or(SIZE.1, |s| s.value.1));
     let frame_foot = top.saturating_add(height);
     let foot = frame_foot.saturating_sub(title_room);
     let bottom_labels = line.saturating_mul(lines_of).saturating_add(6 * U);
     let room = down(x1.saturating_sub(x0).checked_div(count).unwrap_or(0));
     let middle = |n: usize| {
-        let (from, to) = chart.spans.get(n).map_or((0, 0), |s| s.x.value);
+        let (from, to) = chart.overlays.spans.get(n).map_or((0, 0), |s| s.x.value);
         let halves = from.saturating_add(to).saturating_add(1);
         let half = i128::from(room >> 1);
         x0.saturating_add(i32::try_from(halves.saturating_mul(half)).unwrap_or(0))

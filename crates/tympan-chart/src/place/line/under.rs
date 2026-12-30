@@ -36,7 +36,7 @@ impl Under {
     pub(super) fn held_by(&self, chart: &Chart, n: usize) -> Vec<&range::Run> {
         let inner = self.ranges.iter().enumerate();
         inner
-            .filter(|(m, _)| range::holders(&chart.ranges, *m).any(|h| h == n))
+            .filter(|(m, _)| range::holders(&chart.overlays.ranges, *m).any(|h| h == n))
             .flat_map(|(_, (runs, _))| runs)
             .collect()
     }
@@ -87,7 +87,12 @@ pub(super) fn spans(
     // Spans lie under everything, then bands.
     // Where a span's tint starts or ends inside the plot: a name reads better on one side.
     let mut edges = Vec::new();
-    for (span, fill) in chart.spans.iter().zip(span::tints(figure, chart, kit)?) {
+    for (span, fill) in chart
+        .overlays
+        .spans
+        .iter()
+        .zip(span::tints(figure, chart, kit)?)
+    {
         let (from, to) = span.x.value;
         let (near, far) = (plane.x(from), plane.x(to));
         edges.extend([near, far].into_iter().filter(|&x| x0 < x && x < x1));
@@ -127,7 +132,7 @@ pub(super) fn bands(
     let place_y = |v: i128| plane.y(v);
     let one = |d: Diagnostic| vec![d];
     let mut bands = Vec::new();
-    for band in &chart.bands {
+    for band in &chart.overlays.bands {
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let (low, high) = band.y.value;
         let (top, foot) = (place_y(high.parts()), place_y(low.parts()));
@@ -159,16 +164,16 @@ pub(super) fn ranges(
     let points = &head.points;
     let place_x = |v: i128| plane.x(v);
     let place_y = |v: i128| plane.y(v);
-    let first_range = chart.bands.len();
+    let first_range = chart.overlays.bands.len();
     let one = |d: Diagnostic| vec![d];
     let mut ranges = Vec::new();
     let mut painted = Vec::new();
-    for (n, asked) in chart.ranges.iter().enumerate() {
+    for (n, asked) in chart.overlays.ranges.iter().enumerate() {
         let color = role(figure, chart, kit, asked.color.as_ref()).map_err(one)?;
         let runs = range::runs(points, asked, place_x, place_y);
-        let at = first_range.saturating_add(chart.spans.len());
+        let at = first_range.saturating_add(chart.overlays.spans.len());
         let group = band_group(chart, at.saturating_add(n));
-        let (step, steps) = range::step(&chart.ranges, n);
+        let (step, steps) = range::step(&chart.overlays.ranges, n);
         let fills = range::tints(kit.paper, color, steps);
         let fill = fills.get(step).copied().unwrap_or(kit.paper);
         let ops: Vec<Op> = runs

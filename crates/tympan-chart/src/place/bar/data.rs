@@ -9,7 +9,7 @@ use crate::place::yaxis::{not_zero, outside};
 /// The values drawn, in drawing order, as `(series, row)`: the fills after those of the bands.
 pub(crate) fn fills(chart: &Chart) -> Vec<(usize, usize)> {
     let mut all = Vec::new();
-    for row in 0..chart.x.len() {
+    for row in 0..chart.x.values.len() {
         for (n, series) in chart.series.iter().enumerate() {
             if series.values.get(row).copied().flatten().is_some() {
                 all.push((n, row));
@@ -37,7 +37,7 @@ pub(super) fn sums(chart: &Chart, row: usize) -> (i128, i128) {
 /// What the values span, zero included.
 pub(super) fn span(chart: &Chart) -> (i128, i128) {
     let (mut low, mut high) = (0_i128, 0_i128);
-    for row in 0..chart.x.len() {
+    for row in 0..chart.x.values.len() {
         if chart.bars.stack {
             let (above, under) = sums(chart, row);
             (low, high) = (low.min(under), high.max(above));
@@ -51,11 +51,11 @@ pub(super) fn span(chart: &Chart) -> (i128, i128) {
             }
         }
     }
-    for level in &chart.lines {
+    for level in &chart.overlays.lines {
         let v = level.y.value.parts();
         (low, high) = (low.min(v), high.max(v));
     }
-    for band in &chart.bands {
+    for band in &chart.overlays.bands {
         let (a, b) = band.y.value;
         (low, high) = (low.min(a.parts()), high.max(b.parts()));
     }
@@ -76,7 +76,7 @@ pub(super) fn total_of(chart: &Chart, row: usize) -> Option<Number> {
 
 /// The rows that have a total to write.
 pub(crate) fn totalled(chart: &Chart) -> Vec<usize> {
-    (0..chart.x.len())
+    (0..chart.x.values.len())
         .filter(|&row| total_of(chart, row).is_some())
         .collect()
 }
@@ -101,7 +101,7 @@ pub(super) fn check(figure: &Figure, chart: &Chart) -> Result<(), Vec<Diagnostic
     }
     // A pile past a stated end would be cut.
     let (mut low, mut high) = (0_i128, 0_i128);
-    for row in 0..chart.x.len() {
+    for row in 0..chart.x.values.len() {
         let (above, under) = sums(chart, row);
         (low, high) = (low.min(under), high.max(above));
     }

@@ -1,8 +1,8 @@
 //! Wildcard-free text collection for charts and timelines ([texts in the report RFC]).
 
 use tympan_model::chart::{
-    Band, Chart, HeatmapLayout, HeatmapSpec, Kind as ChartKind, Level, Mark, Ranged, Series,
-    Stretch, ValueAxis, WafflePart, WaffleSpec, XColumn,
+    Band, Chart, HeatmapLayout, HeatmapSpec, Kind as ChartKind, Layout, Level, Mark, Overlays,
+    Ranged, Series, Stretch, ValueAxis, WafflePart, WaffleSpec, XAxis, XColumn,
 };
 use tympan_model::span::Located;
 use tympan_model::texts::{ChartTextRole, TextRole, TimelineTextRole};
@@ -122,12 +122,15 @@ pub(super) fn collect_chart(ctx: &mut Collector<'_>, chart: &Chart) {
         subtitle,
         kind,
         bars: _,
-        x,
-        x_log: _,
+        x:
+            XAxis {
+                values: x,
+                log: _,
+                column: x_column,
+                title: x_title,
+                unit: x_unit,
+            },
         names,
-        x_column,
-        x_title,
-        x_unit,
         y:
             ValueAxis {
                 title: y_title,
@@ -137,14 +140,19 @@ pub(super) fn collect_chart(ctx: &mut Collector<'_>, chart: &Chart) {
                 to: _,
             },
         series,
-        lines,
-        bands,
-        spans,
-        ranges,
-        marks,
-        panels,
-        columns: _,
-        size: _,
+        overlays:
+            Overlays {
+                lines,
+                bands,
+                spans,
+                ranges,
+                marks,
+            },
+        layout: Layout {
+            panels,
+            columns: _,
+            size: _,
+        },
         heatmap,
         waffle,
     } = chart;

@@ -8,11 +8,11 @@ use tympan_model::figure::Figure;
 /// looks like one: whole numbers, rising, within 2001 to 2100. An x with a unit is a number.
 #[must_use]
 pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
-    let XColumn::Numbers(all) = &chart.x else {
+    let XColumn::Numbers(all) = &chart.x.values else {
         return None;
     };
     if matches!(chart.kind, Kind::Bar | Kind::Heatmap | Kind::Waffle)
-        || chart.x_unit.is_some()
+        || chart.x.unit.is_some()
         || all.len() < 2
     {
         return None;
@@ -46,7 +46,7 @@ pub(super) fn unix_like(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
             chart.name.value
         ),
     );
-    let column = &chart.x_column;
+    let column = &chart.x.column;
     diagnostic
         .subjects
         .push(figure.subject(None, &column.path, column.span));
@@ -62,7 +62,7 @@ pub(super) fn counted_twice(figure: &Figure, chart: &Chart) -> Option<Diagnostic
         return None;
     }
     let value = |s: &Series, row: usize| s.values.get(row).copied().flatten().map(Number::parts);
-    let rows: Option<Vec<i128>> = (0..chart.x.len())
+    let rows: Option<Vec<i128>> = (0..chart.x.values.len())
         .map(|row| {
             let mut parts = chart.series.iter().map(|s| value(s, row));
             parts.try_fold(0_i128, |sum, v| sum.checked_add(v?))
@@ -100,8 +100,8 @@ pub(super) fn counted_twice(figure: &Figure, chart: &Chart) -> Option<Diagnostic
 /// W020: the ranges inside another or round one that have no name, so that nobody can tell what
 /// each step of the tint stands for.
 pub(super) fn unnamed(figure: &Figure, chart: &Chart) -> Vec<Diagnostic> {
-    let holds = |n: usize| chart.ranges.iter().any(|r| r.inside == Some(n));
-    let ranges = chart.ranges.iter().enumerate();
+    let holds = |n: usize| chart.overlays.ranges.iter().any(|r| r.inside == Some(n));
+    let ranges = chart.overlays.ranges.iter().enumerate();
     ranges
         .filter(|(n, r)| r.label.is_none() && (r.inside.is_some() || holds(*n)))
         .map(|(_, range)| {

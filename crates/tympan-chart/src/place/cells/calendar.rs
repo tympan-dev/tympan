@@ -178,6 +178,7 @@ fn cell_size(
 ) -> i32 {
     let chart = heat.chart;
     let target_w = chart
+        .layout
         .size
         .as_ref()
         .map_or(SIZE.0, |s| up(s.value.0))
@@ -189,7 +190,7 @@ fn cell_size(
             .checked_div(weeks_i)
             .unwrap_or(11 * U),
     );
-    if let Some(stated) = &chart.size {
+    if let Some(stated) = &chart.layout.size {
         let key_reserve = up(note.line_height).saturating_add(24 * U);
         let avail_h = up(stated.value.1)
             .saturating_sub(head)

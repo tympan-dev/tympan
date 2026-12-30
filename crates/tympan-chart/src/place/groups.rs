@@ -15,9 +15,9 @@ pub(super) fn level_group(chart: &Chart, n: usize) -> usize {
 }
 
 pub(super) fn band_group(chart: &Chart, n: usize) -> usize {
-    mark_group(chart, chart.marks.len()).saturating_add(n)
+    mark_group(chart, chart.overlays.marks.len()).saturating_add(n)
 }
 
 pub(super) fn mark_group(chart: &Chart, n: usize) -> usize {
-    level_group(chart, chart.lines.len()).saturating_add(n)
+    level_group(chart, chart.overlays.lines.len()).saturating_add(n)
 }

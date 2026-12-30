@@ -141,26 +141,26 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
 fn chart_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
     for chart in figure.charts() {
         push_loc(out, chart.subtitle.as_ref(), None, true);
-        push_loc(out, chart.x_title.as_ref(), None, true);
-        push_loc(out, chart.x_unit.as_ref(), None, true);
+        push_loc(out, chart.x.title.as_ref(), None, true);
+        push_loc(out, chart.x.unit.as_ref(), None, true);
         push_loc(out, chart.y.title.as_ref(), None, true);
         push_loc(out, chart.y.unit.as_ref(), None, true);
         for series in &chart.series {
             push_loc(out, series.label.as_ref(), None, true);
         }
-        for level in &chart.lines {
+        for level in &chart.overlays.lines {
             push_loc(out, level.label.as_ref(), None, true);
         }
-        for band in &chart.bands {
+        for band in &chart.overlays.bands {
             push_loc(out, band.label.as_ref(), None, true);
         }
-        for span in &chart.spans {
+        for span in &chart.overlays.spans {
             push_loc(out, span.label.as_ref(), None, true);
         }
-        for range in &chart.ranges {
+        for range in &chart.overlays.ranges {
             push_loc(out, range.label.as_ref(), None, true);
         }
-        for mark in &chart.marks {
+        for mark in &chart.overlays.marks {
             push_loc(out, Some(&mark.label), None, true);
             push_loc(out, mark.note.as_ref(), None, true);
         }

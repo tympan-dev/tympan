@@ -17,8 +17,12 @@ pub(super) fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<D
     let mut bands = 0_usize;
     let mut spans = 0_usize;
     // Panels draw each span once each.
-    let plots = if chart.panels { chart.series.len() } else { 1 };
-    let tints = chart.spans.len().saturating_mul(plots);
+    let plots = if chart.layout.panels {
+        chart.series.len()
+    } else {
+        1
+    };
+    let tints = chart.overlays.spans.len().saturating_mul(plots);
     for op in &drawing.ops {
         match &op.kind {
             OpKind::Rule {
@@ -35,7 +39,7 @@ pub(super) fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<D
             OpKind::Polygon { .. } if spans < tints => {
                 spans = spans.saturating_add(1);
             }
-            OpKind::Polygon { points, .. } if bands < chart.bands.len() => {
+            OpKind::Polygon { points, .. } if bands < chart.overlays.bands.len() => {
                 edges.extend(points.first().map(|p| (p.y, bands)));
                 edges.extend(points.get(2).map(|p| (p.y, bands)));
                 bands = bands.saturating_add(1);
@@ -55,7 +59,7 @@ pub(super) fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<D
         }
     }
     // Panels repeat every line: the first panel's say how they lie to one another.
-    if chart.panels {
+    if chart.layout.panels {
         lines.sort_unstable_by_key(|&(y, _, n)| (n, y));
         lines.dedup_by_key(|&mut (_, _, n)| n);
     }
@@ -64,7 +68,7 @@ pub(super) fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<D
         a.abs_diff(b) < ink.saturating_add(stroke::INK_GAP).unsigned_abs()
     };
     let level = |n: usize| {
-        let y = chart.lines.get(n).map(|l| &l.y);
+        let y = chart.overlays.lines.get(n).map(|l| &l.y);
         y.map(|y| (y.path.clone(), y.span, y.value.written(y.value.places())))
     };
     let mut found = Vec::new();
@@ -93,7 +97,7 @@ pub(super) fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<D
         let close = edges.iter().find(|&&(edge, _)| near(y, edge, half));
         if let Some(&(_, band)) = close
             && let Some(one) = level(n)
-            && let Some(b) = chart.bands.get(band)
+            && let Some(b) = chart.overlays.bands.get(band)
         {
             let (low, high) = b.y.value;
             let range = format!(

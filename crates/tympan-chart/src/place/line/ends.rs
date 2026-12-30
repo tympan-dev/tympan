@@ -212,13 +212,14 @@ pub(super) fn level_entry(right: &Right<'_>, level: Level<'_>, set: Set) -> Entr
     let &Plane { x1, y0, .. } = right.plane;
     let Under { bands, ranges, .. } = right.under;
     let (levels, line_ends) = (right.levels, &right.line_ends);
-    let first_range = chart.bands.len();
+    let first_range = chart.overlays.bands.len();
     let (band, n) = level.key;
     let past = n.checked_sub(first_range).filter(|_| band);
     let ended = past.and_then(|n| {
         let (runs, group) = ranges.get(n)?;
         // A range by itself is pointed at in its middle.
-        let one = right.under.held_by(chart, n).is_empty() && chart.ranges.get(n)?.inside.is_none();
+        let one = right.under.held_by(chart, n).is_empty()
+            && chart.overlays.ranges.get(n)?.inside.is_none();
         let end = runs.last()?.end()?;
         let at_end = line_ends
             .iter()

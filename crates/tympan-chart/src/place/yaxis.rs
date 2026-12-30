@@ -42,13 +42,13 @@ pub(super) fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> 
         let rows = s.values.iter().enumerate();
         rows.filter_map(move |(row, v)| Some(((*v)?, Shown::Row(name, row))))
     });
-    let lines = chart.lines.iter().map(|l| l.y.value).enumerate();
+    let lines = chart.overlays.lines.iter().map(|l| l.y.value).enumerate();
     let lines = lines.map(|(n, v)| (v, Shown::Line(n)));
-    let bands = chart.bands.iter().enumerate().flat_map(|(n, b)| {
+    let bands = chart.overlays.bands.iter().enumerate().flat_map(|(n, b)| {
         let (low, high) = b.y.value;
         [(low, Shown::Band(n)), (high, Shown::Band(n))]
     });
-    let ranges = chart.ranges.iter().flat_map(|r| {
+    let ranges = chart.overlays.ranges.iter().flat_map(|r| {
         let rows = r.rows.iter().enumerate();
         rows.filter_map(|(row, ends)| Some((row, (*ends)?)))
             .flat_map(move |(row, (low, high))| {
@@ -196,18 +196,22 @@ pub(super) fn not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic>
         .map(|(value, what)| {
             let (path, span) = match what {
                 Shown::Row(..) | Shown::Stack(_) => (chart.name.path.as_str(), chart.name.span),
-                Shown::Line(n) => chart.lines.get(n).map_or_else(
+                Shown::Line(n) => chart.overlays.lines.get(n).map_or_else(
                     || (chart.name.path.as_str(), chart.name.span),
                     |l| (l.y.path.as_str(), l.y.span),
                 ),
-                Shown::Band(n) => chart.bands.get(n).map_or_else(
+                Shown::Band(n) => chart.overlays.bands.get(n).map_or_else(
                     || (chart.name.path.as_str(), chart.name.span),
                     |b| (b.y.path.as_str(), b.y.span),
                 ),
             };
             let what = match what {
-                Shown::Row(name, row) => format!("{name} at {}", scale::moment(&chart.x, row)),
-                Shown::Stack(row) => format!("the stack at {}", scale::moment(&chart.x, row)),
+                Shown::Row(name, row) => {
+                    format!("{name} at {}", scale::moment(&chart.x.values, row))
+                }
+                Shown::Stack(row) => {
+                    format!("the stack at {}", scale::moment(&chart.x.values, row))
+                }
                 Shown::Line(_) => format!("the reference line {path}"),
                 Shown::Band(_) => format!("an end of the band {path}"),
             };
@@ -233,10 +237,10 @@ pub(super) fn not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic>
 
 /// G014 for an x of a logarithmic axis at or below zero.
 pub(super) fn x_not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
-    let XColumn::Numbers(all) = &chart.x else {
+    let XColumn::Numbers(all) = &chart.x.values else {
         return None;
     };
-    let mut rows = all.iter().enumerate().filter(|_| chart.x_log);
+    let mut rows = all.iter().enumerate().filter(|_| chart.x.log);
     let (row, value) = rows.find(|(_, v)| v.parts() <= 0)?;
     let named = chart.names.as_ref().and_then(|n| n.get(row));
     let named = named.and_then(Option::as_deref);
@@ -244,7 +248,7 @@ pub(super) fn x_not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnosti
         || format!("in row {}", row.saturating_add(1)),
         |name| format!("at {name}"),
     );
-    let column = &chart.x_column;
+    let column = &chart.x.column;
     let mut diagnostic = Diagnostic::new(
         Code::G014,
         format!(
@@ -331,7 +335,7 @@ pub(super) fn not_zero(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
 
 /// How many steps of a value axis the chart's height has room for, 44 units each.
 pub(crate) fn steps_that_fit(chart: &Chart) -> i128 {
-    let height = chart.size.as_ref().map_or(SIZE.1, |s| s.value.1);
+    let height = chart.layout.size.as_ref().map_or(SIZE.1, |s| s.value.1);
     i128::from(height.div_euclid(44 * U))
 }
 

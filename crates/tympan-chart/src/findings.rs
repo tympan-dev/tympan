@@ -105,7 +105,7 @@ fn leader_remedy(chart: &Chart, group: usize) -> &'static str {
     let named = chart
         .series
         .len()
-        .saturating_add(chart.lines.len())
+        .saturating_add(chart.overlays.lines.len())
         .saturating_add(1);
     if group < named {
         return "Set `end_label = false` on it.";

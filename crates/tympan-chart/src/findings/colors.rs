@@ -24,7 +24,7 @@ pub fn alike_to_the_eye(a: Rgb8, b: Rgb8) -> bool {
 /// or look nearly so. The colours Tympan gives never warn.
 pub(super) fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
     // Panels share a hue on purpose: each has its heading.
-    if chart.panels || chart.kind == Kind::Heatmap {
+    if chart.layout.panels || chart.kind == Kind::Heatmap {
         return Vec::new();
     }
     if chart.kind == Kind::Waffle {

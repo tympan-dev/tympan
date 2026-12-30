@@ -46,10 +46,14 @@ pub(crate) fn named(figure: &Figure) -> BTreeSet<&Name> {
     let key = figure.key.iter().filter_map(|k| k.color.as_ref());
     let chart = figure.charts().iter().flat_map(|chart| {
         let series = chart.series.iter().filter_map(|s| s.color.as_ref());
-        let lines = chart.lines.iter().filter_map(|l| l.color.as_ref());
-        let bands = chart.bands.iter().filter_map(|b| b.color.as_ref());
-        let spans = chart.spans.iter().filter_map(|s| s.color.as_ref());
-        let ranges = chart.ranges.iter().filter_map(|r| r.color.as_ref());
+        let lines = chart.overlays.lines.iter().filter_map(|l| l.color.as_ref());
+        let bands = chart.overlays.bands.iter().filter_map(|b| b.color.as_ref());
+        let spans = chart.overlays.spans.iter().filter_map(|s| s.color.as_ref());
+        let ranges = chart
+            .overlays
+            .ranges
+            .iter()
+            .filter_map(|r| r.color.as_ref());
         series.chain(lines).chain(bands).chain(spans).chain(ranges)
     });
     let timeline = figure.timeline().into_iter().flat_map(|timeline| {

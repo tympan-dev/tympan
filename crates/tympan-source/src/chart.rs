@@ -38,7 +38,9 @@ use self::xvalues::{categories, x_values};
 use crate::read::Table;
 use crate::sink::{Sink, quote};
 use toml::de::DeValue;
-use tympan_model::chart::{Bars, Chart, DataFiles, Kind, MAX_PANELS, MAX_SERIES, Series, XColumn};
+use tympan_model::chart::{
+    Bars, Chart, DataFiles, Kind, Layout, MAX_PANELS, MAX_SERIES, Overlays, Series, XAxis, XColumn,
+};
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
 use tympan_model::span::Located;
@@ -273,27 +275,33 @@ fn plot(
         }
     }
     whole.then(|| Chart {
-        panels,
-        columns: stated.columns,
         kind,
         bars,
         name: named,
-        x_column: x_name,
         span: table.span,
         subtitle: stated.subtitle,
-        x,
-        x_log: x_log.is_some(),
+        x: XAxis {
+            values: x,
+            log: x_log.is_some(),
+            column: x_name,
+            title: x_title,
+            unit: x_unit,
+        },
         names,
-        x_title,
-        x_unit,
         y: stated.y,
         series: drawn,
-        lines,
-        bands,
-        spans,
-        ranges,
-        marks,
-        size: stated.size,
+        overlays: Overlays {
+            lines,
+            bands,
+            spans,
+            ranges,
+            marks,
+        },
+        layout: Layout {
+            panels,
+            columns: stated.columns,
+            size: stated.size,
+        },
         heatmap: None,
         waffle: None,
     })

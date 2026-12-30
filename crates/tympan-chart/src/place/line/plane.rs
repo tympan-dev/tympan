@@ -123,8 +123,8 @@ pub(super) fn plane<'a>(
     let room = x1.saturating_sub(x0).max(U);
     let mut widest = if points.len() > 1 { 72 * U } else { U };
     // The last label carries the x axis's unit, so ticks stand further apart for a long one.
-    if chart.x_unit.is_some() {
-        let written = along_x(chart, chart.x.len().saturating_sub(1));
+    if chart.x.unit.is_some() {
+        let written = along_x(chart, chart.x.values.len().saturating_sub(1));
         let set = sheet
             .set(&written, note, &chart.name.path, chart.span)
             .map_err(one)?;
@@ -139,7 +139,7 @@ pub(super) fn plane<'a>(
     let axis_x = scatter::Axis::of(chart, points, most);
     let place_x = |v: i128| axis_x.place(v, (x0, x1));
     let middle = |n: usize| {
-        let ends = chart.spans.get(n).map(|s| s.x.value);
+        let ends = chart.overlays.spans.get(n).map(|s| s.x.value);
         let (from, to) = ends.unwrap_or((axis_x.low, axis_x.low));
         place_x(from).saturating_add(place_x(to)) >> 1
     };
@@ -153,7 +153,7 @@ pub(super) fn plane<'a>(
     plot_top = plot_top.saturating_add(header);
     let periods = axis_x.ticks.iter().any(|t| t.period.is_some());
     // The title of the x axis stands under its labels.
-    let titled = match &chart.x_title {
+    let titled = match &chart.x.title {
         Some(title) => Some(
             sheet
                 .set(&title.value, note, &title.path, title.span)

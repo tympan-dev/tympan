@@ -84,7 +84,13 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             }),
             ChartPart::Drawn(Drawn::Line(n)) => figure
                 .chart_named(name)
-                .and_then(|c| c.lines.get(*n).map(|l| l.y.span).or(Some(c.name.span)))
+                .and_then(|c| {
+                    c.overlays
+                        .lines
+                        .get(*n)
+                        .map(|l| l.y.span)
+                        .or(Some(c.name.span))
+                })
                 .or_else(|| {
                     figure.timeline().and_then(|t| {
                         t.lines

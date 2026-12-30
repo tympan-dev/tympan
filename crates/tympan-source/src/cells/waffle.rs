@@ -5,7 +5,8 @@ use crate::read::{Field, Table};
 use crate::sink::Sink;
 use toml::de::DeValue;
 use tympan_model::chart::{
-    Bars, Chart, Kind, MAX_CELLS, ValueAxis, WafflePart, WaffleSpec, XColumn,
+    Bars, Chart, Kind, Layout, MAX_CELLS, Overlays, ValueAxis, WafflePart, WaffleSpec, XAxis,
+    XColumn,
 };
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
@@ -78,22 +79,21 @@ pub(crate) fn waffle(
         subtitle,
         kind: Kind::Waffle,
         bars: Bars::default(),
-        x: XColumn::Names(Vec::new()),
-        x_log: false,
+        x: XAxis {
+            values: XColumn::Names(Vec::new()),
+            log: false,
+            column: Located::new(String::new(), table.span, table.path.clone()),
+            title: None,
+            unit: None,
+        },
         names: None,
-        x_column: Located::new(String::new(), table.span, table.path.clone()),
-        x_title: None,
-        x_unit: None,
         y: ValueAxis::default(),
         series: Vec::new(),
-        lines: Vec::new(),
-        bands: Vec::new(),
-        spans: Vec::new(),
-        ranges: Vec::new(),
-        marks: Vec::new(),
-        panels: false,
-        columns: None,
-        size,
+        overlays: Overlays::default(),
+        layout: Layout {
+            size,
+            ..Layout::default()
+        },
         heatmap: None,
         waffle: Some(spec),
     })

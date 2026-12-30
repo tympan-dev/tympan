@@ -55,7 +55,7 @@ pub(super) fn marks(
         ..area
     };
     // Every marked point first, so that no name or leader is put where another point will be.
-    for (n, mark) in chart.marks.iter().enumerate() {
+    for (n, mark) in chart.overlays.marks.iter().enumerate() {
         if let Some((_, _, centre)) = marked(chart, head, plane, mark) {
             if let Some(look) = look {
                 let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
@@ -82,7 +82,7 @@ pub(super) fn marks(
         canvas: head.canvas.x1,
         across: across_chart,
     };
-    for (n, mark) in chart.marks.iter().enumerate() {
+    for (n, mark) in chart.overlays.marks.iter().enumerate() {
         let Some((series, value, at)) = marked(chart, head, plane, mark) else {
             continue;
         };

@@ -250,7 +250,7 @@ pub(super) fn level_names<'a>(
     let one = |d: Diagnostic| vec![d];
     // The names of the lines and bands, and those of them that stand outside the plot.
     let mut levels_named = Vec::new();
-    for (n, level) in chart.lines.iter().enumerate() {
+    for (n, level) in chart.overlays.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
         let value = worded(chart, level.y.value, axis_places);
         levels_named.push(Level {
@@ -261,7 +261,7 @@ pub(super) fn level_names<'a>(
             color: role(figure, chart, kit, level.color.as_ref()).map_err(one)?,
         });
     }
-    for (n, band) in chart.bands.iter().enumerate() {
+    for (n, band) in chart.overlays.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (low, high) = band.y.value;
         let low = styled(low, axis_places.max(low.places()));
@@ -276,10 +276,10 @@ pub(super) fn level_names<'a>(
     }
     // Ranges between columns are numbered after the bands among names, and after the spans too
     // among the chart's parts.
-    let first_range = chart.bands.len();
-    for (n, range) in chart.ranges.iter().enumerate() {
+    let first_range = chart.overlays.bands.len();
+    for (n, range) in chart.overlays.ranges.iter().enumerate() {
         let Some(label) = &range.label else { continue };
-        let part = first_range.saturating_add(chart.spans.len());
+        let part = first_range.saturating_add(chart.overlays.spans.len());
         levels_named.push(Level {
             key: (true, first_range.saturating_add(n)),
             label,

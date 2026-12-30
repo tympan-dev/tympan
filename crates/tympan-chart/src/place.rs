@@ -71,7 +71,7 @@ pub fn place(
             }
         }
     }
-    if chart.panels {
+    if chart.layout.panels {
         return panels::place(figure, chart, kit, measure);
     }
     let mut need = Need::default();

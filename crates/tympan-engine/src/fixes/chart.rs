@@ -80,7 +80,7 @@ pub(super) fn enlarge(
         uncovering: false,
     };
     // Fewer words before a larger chart: a mark without its note.
-    for (n, mark) in chart.marks.iter().enumerate() {
+    for (n, mark) in chart.overlays.marks.iter().enumerate() {
         let Some(note) = &mark.note else { continue };
         let removal = trial.remove(&note.path, note.span);
         let Some(edit) = removal.or_else(|| trial.remove_after(&note.path, note.span)) else {
@@ -102,7 +102,7 @@ pub(super) fn enlarge(
         break;
     }
     let units = |v: i32| v.checked_div(1024).unwrap_or(0);
-    let (width, height) = chart.size.as_ref().map_or_else(
+    let (width, height) = chart.layout.size.as_ref().map_or_else(
         || {
             let (width, height) = tympan_chart::default_size(chart);
             (units(width), units(height))
@@ -113,7 +113,7 @@ pub(super) fn enlarge(
     for quarters in [5, 6] {
         let larger = |v: i32| v.saturating_mul(quarters) >> 2;
         let value = format!("[{}, {}]", larger(width), larger(height));
-        let edit = match &chart.size {
+        let edit = match &chart.layout.size {
             Some(stated) => Some(trial.set(&path, stated.span, value.clone())),
             None => trial.add(&path, chart.name.span.end(), value.clone()),
         };
@@ -166,7 +166,7 @@ pub fn offer_left_out(
         candidates.push((format!("Set {path} to true"), edit));
     }
     let units = |v: i32| v.checked_div(1024).unwrap_or(0);
-    let (width, height) = chart.size.as_ref().map_or_else(
+    let (width, height) = chart.layout.size.as_ref().map_or_else(
         || {
             let (width, height) = tympan_chart::default_size(chart);
             (units(width), units(height))
@@ -177,7 +177,7 @@ pub fn offer_left_out(
     for quarters in [5, 6] {
         let larger = |v: i32| v.saturating_mul(quarters) >> 2;
         let value = format!("[{}, {}]", larger(width), larger(height));
-        let edit = match &chart.size {
+        let edit = match &chart.layout.size {
             Some(stated) => Some(trial.set(&path, stated.span, value.clone())),
             None => trial.add(&path, after, value.clone()),
         };
@@ -211,7 +211,7 @@ pub fn offer_unix_time(
     let Some(warned) = found.iter().position(|d| d.code() == Code::W016) else {
         return;
     };
-    let column = &chart.x_column;
+    let column = &chart.x.column;
     let written = source.get(column.span.start()..column.span.end());
     let (Some(kind), Some(written)) = (tympan_chart::looks_like_unix_time(chart), written) else {
         return;

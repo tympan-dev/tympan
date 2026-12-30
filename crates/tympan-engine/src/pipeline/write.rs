@@ -167,7 +167,7 @@ pub(super) fn draw(
     // A chart's picture depends on its data too.
     let mut of = source.to_vec();
     for chart in figure.charts() {
-        of.extend(format!("{:?}{:?}", chart.x, chart.series).into_bytes());
+        of.extend(format!("{:?}{:?}", chart.x.values, chart.series).into_bytes());
     }
     let prefix = id_prefix(&of, &kit.digest, variant);
     let options = SvgOptions {

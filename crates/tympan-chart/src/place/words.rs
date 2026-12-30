@@ -51,12 +51,12 @@ pub(super) fn with_unit(chart: &Chart, written: String) -> String {
 
 /// The x of a row as a label writes it, with the unit of the axis.
 pub(crate) fn along_x(chart: &Chart, row: usize) -> String {
-    with_x_unit(chart, scale::moment(&chart.x, row))
+    with_x_unit(chart, scale::moment(&chart.x.values, row))
 }
 
 /// `written`, an x, followed by the axis's unit.
 pub(super) fn with_x_unit(chart: &Chart, written: String) -> String {
-    match chart.x_unit.as_ref().map(|u| u.value.as_str()) {
+    match chart.x.unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
         None => written,

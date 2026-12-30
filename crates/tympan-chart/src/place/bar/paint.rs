@@ -84,7 +84,12 @@ pub(super) fn spans(
     } = layout;
     let pitch = piles.pitch;
     // Bands behind the bars, then the bars, the zero line and the reference lines.
-    for (span, fill) in chart.spans.iter().zip(span::tints(figure, chart, kit)?) {
+    for (span, fill) in chart
+        .overlays
+        .spans
+        .iter()
+        .zip(span::tints(figure, chart, kit)?)
+    {
         // Its categories' whole room, less a hair between neighbouring spans.
         let at = |v: i128| {
             let v = i32::try_from(v).unwrap_or(0);
@@ -105,12 +110,16 @@ pub(super) fn spans(
     }
     if turn.across {
         for name in span_names {
-            let (from, to) = chart.spans.get(name.span).map_or((0, 0), |s| s.x.value);
+            let (from, to) = chart
+                .overlays
+                .spans
+                .get(name.span)
+                .map_or((0, 0), |s| s.x.value);
             let halves = i32::try_from(from.saturating_add(to).saturating_add(1)).unwrap_or(0);
             let middle = c_start.saturating_add(halves.saturating_mul(pitch >> 1));
             let spot = centred(&name.set, At::Right, right.saturating_sub(4 * U), middle);
             let (side, x, y) = (spot.at, spot.x, spot.y);
-            let at = chart.bands.len().saturating_add(name.span);
+            let at = chart.overlays.bands.len().saturating_add(name.span);
             let what = ItemRef::Chart(chart.name.value.clone(), ChartPart::Band(at));
             sheet.label(name.set, side, x, y, name.color, Some(0), what);
         }
@@ -153,7 +162,7 @@ pub(super) fn paint(
     } = piles;
     let one = |d: Diagnostic| vec![d];
     let v_rect = |a: i32, b: i32| turn.rect(layout.c_start, layout.c_end, a, b);
-    for band in &chart.bands {
+    for band in &chart.overlays.bands {
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let (a, b) = band.y.value;
         sheet.draw(OpKind::Polygon {
@@ -174,7 +183,7 @@ pub(super) fn paint(
     }
     let (from_end, to_end) = across.line(turn, across.foot);
     sheet.rule(from_end, to_end, base);
-    for (n, level) in chart.lines.iter().enumerate() {
+    for (n, level) in chart.overlays.lines.iter().enumerate() {
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let ((x0, y0), (x1, y1)) = across.line(turn, values_at.at(level.y.value.parts()));
         sheet.draw(OpKind::Rule {

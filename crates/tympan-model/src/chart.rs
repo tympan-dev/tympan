@@ -534,6 +534,48 @@ impl Default for Bars {
     }
 }
 
+/// The x axis of a chart and the column of the data along it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct XAxis {
+    /// The x column: strictly increasing, or for bars the categories as written. The points of
+    /// [`Kind::Scatter`] are in any order.
+    pub values: XColumn,
+    /// A logarithmic x axis, which only [`Kind::Scatter`] has.
+    pub log: bool,
+    /// The column of the data along x, as `x` names it.
+    pub column: Located<String>,
+    /// Set under the x axis.
+    pub title: Option<Located<String>>,
+    /// Written after an x in a label.
+    pub unit: Option<Located<String>>,
+}
+
+/// What a chart lays over its data, each kind in source order.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Overlays {
+    /// Reference lines, in source order.
+    pub lines: Vec<Level>,
+    /// Bands, in source order.
+    pub bands: Vec<Band>,
+    /// Spans of the x axis.
+    pub spans: Vec<Stretch>,
+    /// Ranges between two columns. A label is numbered over bands, spans and these.
+    pub ranges: Vec<Ranged>,
+    /// Marked points, in source order.
+    pub marks: Vec<Mark>,
+}
+
+/// How the plots of a chart are arranged and how large its box is.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Layout {
+    /// Each series in its own plot, on shared scales: small multiples.
+    pub panels: bool,
+    /// The columns of panels; chosen from their number when absent.
+    pub columns: Option<Located<usize>>,
+    /// Width and height of the chart box in sub-units; the default when absent.
+    pub size: Option<Located<(i32, i32)>>,
+}
+
 /// One `[chart.<id>]`, its data included.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Chart {
@@ -548,39 +590,18 @@ pub struct Chart {
     /// How bars are laid out, read only for [`Kind::Bar`]; but `stack` is read for
     /// [`Kind::Area`] too.
     pub bars: Bars,
-    /// The x column: strictly increasing, or for bars the categories as written. The points of
-    /// [`Kind::Scatter`] are in any order.
-    pub x: XColumn,
-    /// A logarithmic x axis, which only [`Kind::Scatter`] has.
-    pub x_log: bool,
+    /// The x axis and its column.
+    pub x: XAxis,
     /// What the rows of [`Kind::Scatter`] are called, from the column `names` says.
     pub names: Option<Vec<Option<String>>>,
-    /// The column of the data along x, as `x` names it.
-    pub x_column: Located<String>,
-    /// Set under the x axis.
-    pub x_title: Option<Located<String>>,
-    /// Written after an x in a label.
-    pub x_unit: Option<Located<String>>,
     /// The y axis.
     pub y: ValueAxis,
     /// The lines, in source order.
     pub series: Vec<Series>,
-    /// Reference lines, in source order.
-    pub lines: Vec<Level>,
-    /// Bands, in source order.
-    pub bands: Vec<Band>,
-    /// Spans of the x axis.
-    pub spans: Vec<Stretch>,
-    /// Ranges between two columns. A label is numbered over bands, spans and these.
-    pub ranges: Vec<Ranged>,
-    /// Marked points, in source order.
-    pub marks: Vec<Mark>,
-    /// Each series in its own plot, on shared scales: small multiples.
-    pub panels: bool,
-    /// The columns of panels; chosen from their number when absent.
-    pub columns: Option<Located<usize>>,
-    /// Width and height of the chart box in sub-units; the default when absent.
-    pub size: Option<Located<(i32, i32)>>,
+    /// Reference lines, bands, spans, ranges and marks.
+    pub overlays: Overlays,
+    /// Panels and the size of the box.
+    pub layout: Layout,
     /// Heat map details, present only for [`Kind::Heatmap`].
     pub heatmap: Option<HeatmapSpec>,
     /// Waffle chart details, present only for [`Kind::Waffle`].
@@ -592,9 +613,11 @@ impl Chart {
     #[must_use]
     pub fn label_offset(&self, part: ChartPart) -> Option<Point> {
         let offset = match part {
-            ChartPart::Line(n) => self.lines.get(n)?.offset.as_ref(),
-            ChartPart::Band(n) => self.bands.get(n)?.offset.as_ref(),
-            ChartPart::Mark(n) | ChartPart::MarkNote(n) => self.marks.get(n)?.offset.as_ref(),
+            ChartPart::Line(n) => self.overlays.lines.get(n)?.offset.as_ref(),
+            ChartPart::Band(n) => self.overlays.bands.get(n)?.offset.as_ref(),
+            ChartPart::Mark(n) | ChartPart::MarkNote(n) => {
+                self.overlays.marks.get(n)?.offset.as_ref()
+            }
             ChartPart::Subtitle
             | ChartPart::YTitle
             | ChartPart::XTitle
@@ -626,11 +649,11 @@ impl Chart {
     pub fn stroke_groups(&self) -> usize {
         1_usize
             .saturating_add(self.series.len())
-            .saturating_add(self.lines.len())
-            .saturating_add(self.marks.len())
-            .saturating_add(self.bands.len())
-            .saturating_add(self.spans.len())
-            .saturating_add(self.ranges.len())
+            .saturating_add(self.overlays.lines.len())
+            .saturating_add(self.overlays.marks.len())
+            .saturating_add(self.overlays.bands.len())
+            .saturating_add(self.overlays.spans.len())
+            .saturating_add(self.overlays.ranges.len())
     }
 
     /// What the strokes of a group are: the gridlines, then the series, the reference lines,
@@ -643,10 +666,10 @@ impl Chart {
         let Some(past) = n.checked_sub(self.series.len()) else {
             return Drawn::Series(n);
         };
-        let Some(mark) = past.checked_sub(self.lines.len()) else {
+        let Some(mark) = past.checked_sub(self.overlays.lines.len()) else {
             return Drawn::Line(past);
         };
-        match mark.checked_sub(self.marks.len()) {
+        match mark.checked_sub(self.overlays.marks.len()) {
             Some(band) => Drawn::Band(band),
             None => Drawn::Mark(mark),
         }

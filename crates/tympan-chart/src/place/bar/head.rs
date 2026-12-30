@@ -95,7 +95,7 @@ pub(super) fn head(
     // standing ones.
     let mut under_title = None;
     let mut title_room = 0;
-    if let Some(title) = &chart.x_title {
+    if let Some(title) = &chart.x.title {
         let written = sheet
             .set(&title.value, note, &title.path, title.span)
             .map_err(one)?;
@@ -212,7 +212,7 @@ pub(super) fn categories(
         ..
     } = job;
     // The category axis's labels.
-    let categories: &[String] = match &chart.x {
+    let categories: &[String] = match &chart.x.values {
         XColumn::Names(all) => all,
         XColumn::Numbers(_) | XColumn::Times { .. } => &[],
     };

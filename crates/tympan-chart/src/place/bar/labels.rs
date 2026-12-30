@@ -157,6 +157,10 @@ pub(super) fn gridlines(
             under.extend(sheet.upright(ends, x, grid));
         }
     }
-    let at = chart.bands.len().saturating_add(chart.spans.len());
+    let at = chart
+        .overlays
+        .bands
+        .len()
+        .saturating_add(chart.overlays.spans.len());
     sheet.ops.splice(at..at, under);
 }

@@ -200,7 +200,7 @@ pub(super) fn names_beside(
         ..
     } = named.layout;
     // Beside the parts of the last pile, in one column with the lines' names.
-    let last = chart.x.len().saturating_sub(1);
+    let last = chart.x.values.len().saturating_sub(1);
     let x = c_end.saturating_add(16 * U);
     let mut entries: Vec<Beside> = Vec::new();
     for (n, written) in names.into_iter().flatten().enumerate() {

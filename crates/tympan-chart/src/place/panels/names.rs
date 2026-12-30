@@ -119,7 +119,7 @@ pub(super) fn marks(plots: &Plots<'_>, sheet: &mut Sheet<'_>) -> Result<(), Vec<
         };
         Some((panel, series, value, at))
     };
-    for (n, mark) in chart.marks.iter().enumerate() {
+    for (n, mark) in chart.overlays.marks.iter().enumerate() {
         if let Some((panel, _, _, centre)) = marked(mark) {
             sheet.draw(OpKind::Dot {
                 centre,
@@ -129,7 +129,7 @@ pub(super) fn marks(plots: &Plots<'_>, sheet: &mut Sheet<'_>) -> Result<(), Vec<
             });
         }
     }
-    for (n, mark) in chart.marks.iter().enumerate() {
+    for (n, mark) in chart.overlays.marks.iter().enumerate() {
         let Some((panel, series, value, at)) = marked(mark) else {
             continue;
         };
@@ -193,7 +193,7 @@ pub(super) fn span_names(
     let place_x = |panel: &Panel, v: i128| plots.scales.x(panel, v);
     let clearance = kit.spacing.clearance;
     for name_of in span::names(sheet, figure, chart, kit, strong)? {
-        let Some(span) = chart.spans.get(name_of.span) else {
+        let Some(span) = chart.overlays.spans.get(name_of.span) else {
             continue;
         };
         let (from, to) = span.x.value;
@@ -218,7 +218,7 @@ pub(super) fn span_names(
         ) else {
             continue;
         };
-        let part = ChartPart::Band(chart.bands.len().saturating_add(name_of.span));
+        let part = ChartPart::Band(chart.overlays.bands.len().saturating_add(name_of.span));
         let what = ItemRef::Chart(name.clone(), part);
         sheet.label(name_of.set, At::Left, x, y_at, name_of.color, Some(0), what);
     }
@@ -245,14 +245,14 @@ pub(super) fn level_names(
     let clearance = kit.spacing.clearance;
     let one = |d: Diagnostic| vec![d];
     let mut named = Vec::new();
-    for (n, level) in chart.lines.iter().enumerate() {
+    for (n, level) in chart.overlays.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
         let value = worded(chart, level.y.value, y.places);
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let text = with_level(figure, &label.value, &value);
         named.push((None, level.y.value, text, label, ChartPart::Line(n), color));
     }
-    for (n, band) in chart.bands.iter().enumerate() {
+    for (n, band) in chart.overlays.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (from, to) = band.y.value;
         let from_written = styled(from, y.places.max(from.places()));
@@ -326,7 +326,11 @@ pub(super) fn gridlines_again(plots: &Plots<'_>, sheet: &mut Sheet<'_>, gridline
     for &(_, ends, at) in gridlines {
         under.extend(sheet.broken(ends, &[at], grid, 3 * U));
     }
-    let tinted = chart.bands.len().saturating_add(chart.spans.len());
+    let tinted = chart
+        .overlays
+        .bands
+        .len()
+        .saturating_add(chart.overlays.spans.len());
     let tinted = tinted.saturating_mul(count);
     sheet.ops.splice(tinted..tinted, under);
 
