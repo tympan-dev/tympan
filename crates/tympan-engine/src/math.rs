@@ -4,16 +4,20 @@
 //! [math RFC, "Refusals"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md#refusals
 
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::Figure;
+use tympan_model::figure::{Figure, SlotRow};
 use tympan_model::id::ItemRef;
 use tympan_model::kit::Kit;
+use tympan_model::sequence::StepKind;
 use tympan_model::span::{Located, Span};
 use tympan_text::math::{self, Fault, Piece, Refusal};
 
 /// A text of a figure that is drawn.
 struct Label<'a> {
-    text: &'a Located<String>,
+    value: &'a str,
+    span: Span,
+    path: &'a str,
     item: Option<ItemRef>,
+    repairable: bool,
 }
 
 /// One change of a text that may remove a diagnostic.
@@ -25,52 +29,204 @@ pub(crate) struct Repair {
     pub(crate) value: String,
 }
 
+fn push_loc<'a>(
+    out: &mut Vec<Label<'a>>,
+    text: Option<&'a Located<String>>,
+    item: Option<ItemRef>,
+    repairable: bool,
+) {
+    if let Some(text) = text {
+        out.push(Label {
+            value: &text.value,
+            span: text.span,
+            path: &text.path,
+            item,
+            repairable,
+        });
+    }
+}
+
 /// Every text of the figure that may hold math.
 fn labels<'a>(figure: &'a Figure) -> Vec<Label<'a>> {
     let mut out = Vec::new();
-    let mut add = |text: Option<&'a Located<String>>, item| {
-        if let Some(text) = text {
-            out.push(Label { text, item });
-        }
-    };
-    add(figure.title.as_ref(), None);
+    push_loc(&mut out, figure.title.as_ref(), None, true);
+    push_loc(&mut out, figure.subtitle.as_ref(), None, true);
+    diagram_labels(figure, &mut out);
+    chart_labels(figure, &mut out);
+    sequence_and_timeline_labels(figure, &mut out);
+    out
+}
+
+fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
     for decl in &figure.boxes {
         let name = &decl.name.value;
-        add(Some(&decl.label), Some(ItemRef::BoxLabel(name.clone())));
-        add(decl.note.as_ref(), Some(ItemRef::BoxNote(name.clone())));
+        push_loc(
+            out,
+            Some(&decl.label),
+            Some(ItemRef::BoxLabel(name.clone())),
+            true,
+        );
+        push_loc(
+            out,
+            decl.note.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            true,
+        );
+        push_loc(
+            out,
+            decl.footer.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            true,
+        );
+        if let Some(slots) = &decl.slots {
+            for row in &slots.rows {
+                match &row.value {
+                    SlotRow::Item { label, meta, .. } => {
+                        push_loc(out, Some(label), None, false);
+                        push_loc(out, meta.as_ref(), None, false);
+                    }
+                    SlotRow::Ellipsis(text) => push_loc(out, Some(text), None, false),
+                    SlotRow::Divider => {}
+                }
+            }
+        }
     }
     for edge in &figure.edges {
-        add(edge.label.as_ref(), None);
-        add(edge.from_label.as_ref(), None);
-        add(edge.to_label.as_ref(), None);
+        push_loc(out, edge.label.as_ref(), None, true);
+        push_loc(out, edge.from_label.as_ref(), None, true);
+        push_loc(out, edge.to_label.as_ref(), None, true);
     }
+    for zone in &figure.zones {
+        let name = &zone.name.value;
+        push_loc(
+            out,
+            zone.label.as_ref(),
+            Some(ItemRef::BoxLabel(name.clone())),
+            true,
+        );
+        push_loc(
+            out,
+            zone.note.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            true,
+        );
+        push_loc(
+            out,
+            zone.footer.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            true,
+        );
+    }
+    for callout in &figure.callouts {
+        let name = &callout.name.value;
+        push_loc(
+            out,
+            Some(&callout.label),
+            Some(ItemRef::BoxNote(name.clone())),
+            true,
+        );
+        push_loc(
+            out,
+            callout.note.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            true,
+        );
+    }
+    push_loc(out, figure.key_card.title.as_ref(), None, true);
+    for key in &figure.key {
+        push_loc(out, Some(&key.label), None, true);
+    }
+}
+
+fn chart_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
     for chart in figure.charts() {
-        add(chart.subtitle.as_ref(), None);
-        add(chart.x_title.as_ref(), None);
-        add(chart.x_unit.as_ref(), None);
-        add(chart.y.title.as_ref(), None);
-        add(chart.y.unit.as_ref(), None);
+        push_loc(out, chart.subtitle.as_ref(), None, true);
+        push_loc(out, chart.x_title.as_ref(), None, true);
+        push_loc(out, chart.x_unit.as_ref(), None, true);
+        push_loc(out, chart.y.title.as_ref(), None, true);
+        push_loc(out, chart.y.unit.as_ref(), None, true);
         for series in &chart.series {
-            add(series.label.as_ref(), None);
+            push_loc(out, series.label.as_ref(), None, true);
         }
         for level in &chart.lines {
-            add(level.label.as_ref(), None);
+            push_loc(out, level.label.as_ref(), None, true);
         }
         for band in &chart.bands {
-            add(band.label.as_ref(), None);
+            push_loc(out, band.label.as_ref(), None, true);
         }
         for span in &chart.spans {
-            add(span.label.as_ref(), None);
+            push_loc(out, span.label.as_ref(), None, true);
         }
         for range in &chart.ranges {
-            add(range.label.as_ref(), None);
+            push_loc(out, range.label.as_ref(), None, true);
         }
         for mark in &chart.marks {
-            add(Some(&mark.label), None);
-            add(mark.note.as_ref(), None);
+            push_loc(out, Some(&mark.label), None, true);
+            push_loc(out, mark.note.as_ref(), None, true);
+        }
+        if let Some(waffle) = &chart.waffle {
+            for part in &waffle.parts {
+                push_loc(out, Some(&part.label), None, true);
+            }
         }
     }
-    out
+}
+
+fn sequence_and_timeline_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
+    if let Some(timeline) = figure.timeline() {
+        push_loc(out, timeline.subtitle.as_ref(), None, true);
+        push_loc(out, timeline.axis.title.as_ref(), None, true);
+        for lane in &timeline.lanes {
+            push_loc(out, Some(&lane.name), None, true);
+        }
+        for item in &timeline.items {
+            push_loc(out, Some(&item.label), None, true);
+        }
+        for day in &timeline.lines {
+            push_loc(out, day.label.as_ref(), None, true);
+        }
+        for band in &timeline.bands {
+            push_loc(out, band.label.as_ref(), None, true);
+        }
+    }
+    if let Some(sequence) = figure.sequence() {
+        for decl in &sequence.participants {
+            let name = &decl.name.value;
+            if decl.label.span != decl.name.span {
+                push_loc(
+                    out,
+                    Some(&decl.label),
+                    Some(ItemRef::BoxLabel(name.clone())),
+                    true,
+                );
+            }
+            push_loc(
+                out,
+                decl.note.as_ref(),
+                Some(ItemRef::BoxNote(name.clone())),
+                true,
+            );
+        }
+        for (idx, step) in sequence.steps.iter().enumerate() {
+            let words = match &step.kind {
+                StepKind::Message(m) => &m.words,
+                StepKind::Open { words, .. }
+                | StepKind::Else { words }
+                | StepKind::Note { words, .. }
+                | StepKind::Gap { words } => words,
+                StepKind::End => continue,
+            };
+            if !words.is_empty() {
+                out.push(Label {
+                    value: words,
+                    span: step.words_span.unwrap_or(step.span),
+                    path: "sequence.steps",
+                    item: Some(ItemRef::Step(idx)),
+                    repairable: false,
+                });
+            }
+        }
+    }
 }
 
 fn code_of(fault: Fault) -> Code {
@@ -222,10 +378,9 @@ pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>
         return (vec![diagnostic], repairs);
     }
     for label in labels {
-        let Located { value, span, path } = label.text;
         let said = if figure.math {
-            read(value)
-        } else if value.contains("$\\") {
+            read(label.value)
+        } else if label.value.contains("$\\") {
             vec![(
                 Code::W013,
                 "holds `$\\` and is drawn as written; `math = true` in [figure] sets math."
@@ -236,17 +391,19 @@ pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>
             Vec::new()
         };
         for (code, message, fixed) in said {
-            let mut diagnostic = Diagnostic::new(code, format!("{path}: {message}"));
+            let mut diagnostic = Diagnostic::new(code, format!("{}: {message}", label.path));
             diagnostic
                 .subjects
-                .push(figure.subject(label.item.as_ref(), path, *span));
+                .push(figure.subject(label.item.as_ref(), label.path, label.span));
             found.push(diagnostic);
-            repairs.extend(fixed.into_iter().map(|value| Repair {
-                code,
-                path: path.clone(),
-                span: *span,
-                value: quoted(&value),
-            }));
+            if label.repairable {
+                repairs.extend(fixed.into_iter().map(|value| Repair {
+                    code,
+                    path: label.path.to_owned(),
+                    span: label.span,
+                    value: quoted(&value),
+                }));
+            }
         }
     }
     (found, repairs)

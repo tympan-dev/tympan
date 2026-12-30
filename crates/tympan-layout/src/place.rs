@@ -412,7 +412,7 @@ impl<'a> Measured<'a> {
         let zones: Vec<MeasuredZone<'a>> = figure
             .zones
             .iter()
-            .filter_map(|z| measured_zone(figure, kit, z, measure, &mut found))
+            .filter_map(|z| crate::scallop::measured_zone(figure, kit, z, measure, &mut found))
             .collect();
         let callouts: Vec<MeasuredCallout<'a>> = figure
             .callouts
@@ -2214,82 +2214,6 @@ fn key_card_content_size(
         up_whole(grid_w.max(title_w)),
         up_whole(add(title_h, grid_h)),
     )
-}
-
-fn measured_zone<'a>(
-    figure: &Figure,
-    kit: &'a Kit,
-    decl: &'a ZoneDecl,
-    measure: &dyn Measure,
-    found: &mut Vec<Diagnostic>,
-) -> Option<MeasuredZone<'a>> {
-    let base = decl
-        .color
-        .as_ref()
-        .and_then(|c| kit.colors.get(&c.value).copied())
-        .unwrap_or(kit.panel_depths[0]);
-    let surface = decl.surface.as_ref().map_or(Surface::Wash, |s| s.value);
-    let (color, filled) = draw::apply_surface(kit, base, surface);
-    let border = decl
-        .border
-        .as_ref()
-        .and_then(|b| kit.border(b.value.as_str()));
-    let label = match &decl.label {
-        Some(l) if !l.value.trim().is_empty() => {
-            let note = decl
-                .note
-                .as_ref()
-                .map(|n| (n.value.as_str(), &kit.text.note));
-            match Caption::shape(
-                Some((l.value.as_str(), &kit.text.group)),
-                note,
-                Flush::Left,
-                measure,
-            ) {
-                Ok(cap) => Some(cap),
-                Err((_, error)) => {
-                    found.push(text_fault(
-                        figure,
-                        &ItemRef::BoxLabel(decl.name.value.clone()),
-                        l,
-                        error,
-                    ));
-                    return None;
-                }
-            }
-        }
-        _ => None,
-    };
-    let footer = match &decl.footer {
-        Some(f) if !f.value.trim().is_empty() => {
-            match Caption::shape(
-                Some((f.value.as_str(), &kit.text.note)),
-                None,
-                Flush::Left,
-                measure,
-            ) {
-                Ok(cap) => Some(cap),
-                Err((_, error)) => {
-                    found.push(text_fault(
-                        figure,
-                        &ItemRef::BoxNote(decl.name.value.clone()),
-                        f,
-                        error,
-                    ));
-                    return None;
-                }
-            }
-        }
-        _ => None,
-    };
-    Some(MeasuredZone {
-        decl,
-        color,
-        filled,
-        border,
-        label,
-        footer,
-    })
 }
 
 fn measured_callout<'a>(

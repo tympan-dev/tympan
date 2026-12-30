@@ -418,6 +418,7 @@ fn steps(names: &[&str], lines: Vec<Line>) -> Vec<Step> {
             Some(Step {
                 id,
                 span: line.span,
+                words_span: line.words_span,
                 kind,
             })
         })

@@ -7,13 +7,19 @@
 
 use tympan_kernel::Rect;
 use tympan_kernel::zone::{SCALLOP_MAX_MARGIN, SCALLOP_MIN_MARGIN, adaptive_scallop_hull_ok};
+use tympan_model::diag::Diagnostic;
 use tympan_model::drawing::{Op, OpKind};
+use tympan_model::figure::{Figure, Surface, ZoneDecl};
 use tympan_model::geom::{PathCommand, Point};
-use tympan_model::kit::{BoxStyle, ColorRole, Paint, Shape, Stroke};
+use tympan_model::id::ItemRef;
+use tympan_model::kit::{BoxStyle, ColorRole, Kit, Paint, Rgb8, Shape, Stroke, TextStyle};
+use tympan_model::span::Located;
+use tympan_model::text::Measure;
 
-use crate::block::{add, half, rect, sub, to_i32, up_whole};
+use crate::block::{Caption, Flush, add, half, rect, sub, to_i32, up_whole};
 use crate::draw;
-use crate::place::{Measured, MeasuredZone};
+use crate::place::{Measured, MeasuredZone, text_fault};
+use crate::scene::{Out, Side, Spot};
 
 const U: i64 = 1024;
 /// Default constant scallop lobe margin: `24u` (`24 * 1024 = 24,576`), cleanly inside `[22u, 28u]`.
@@ -263,5 +269,136 @@ fn pt(x: i64, y: i64) -> Point {
     Point {
         x: to_i32(x),
         y: to_i32(y),
+    }
+}
+
+/// Measures a `[zone.<id>]` backdrop's colours, optional label+note caption, and optional footer.
+pub(crate) fn measured_zone<'a>(
+    figure: &Figure,
+    kit: &'a Kit,
+    decl: &'a ZoneDecl,
+    measure: &dyn Measure,
+    found: &mut Vec<Diagnostic>,
+) -> Option<MeasuredZone<'a>> {
+    let base = decl
+        .color
+        .as_ref()
+        .and_then(|c| kit.colors.get(&c.value).copied())
+        .unwrap_or(kit.panel_depths[0]);
+    let surface = decl.surface.as_ref().map_or(Surface::Wash, |s| s.value);
+    let (color, filled) = draw::apply_surface(kit, base, surface);
+    let border = decl
+        .border
+        .as_ref()
+        .and_then(|b| kit.border(b.value.as_str()));
+    let text_of = |loc: Option<&'a Located<String>>, style: &'a TextStyle| {
+        loc.filter(|s| !s.value.trim().is_empty())
+            .map(|s| (s.value.as_str(), style))
+    };
+    let (label_part, note_part) = (
+        text_of(decl.label.as_ref(), &kit.text.group),
+        text_of(decl.note.as_ref(), &kit.text.note),
+    );
+    let label = if label_part.is_some() || note_part.is_some() {
+        match Caption::shape(label_part, note_part, Flush::Left, measure) {
+            Ok(cap) => Some(cap),
+            Err((is_note, error)) => {
+                let target = if is_note {
+                    decl.note.as_ref()
+                } else {
+                    decl.label.as_ref()
+                }
+                .or(decl.label.as_ref())
+                .or(decl.note.as_ref());
+                if let Some(target) = target {
+                    found.push(text_fault(
+                        figure,
+                        &ItemRef::BoxLabel(decl.name.value.clone()),
+                        target,
+                        error,
+                    ));
+                }
+                return None;
+            }
+        }
+    } else {
+        None
+    };
+    let footer = match &decl.footer {
+        Some(f) if !f.value.trim().is_empty() => {
+            match Caption::shape(
+                Some((f.value.as_str(), &kit.text.note)),
+                None,
+                Flush::Left,
+                measure,
+            ) {
+                Ok(cap) => Some(cap),
+                Err((_, error)) => {
+                    found.push(text_fault(
+                        figure,
+                        &ItemRef::BoxNote(decl.name.value.clone()),
+                        f,
+                        error,
+                    ));
+                    return None;
+                }
+            }
+        }
+        _ => None,
+    };
+    Some(MeasuredZone {
+        decl,
+        color,
+        filled,
+        border,
+        label,
+        footer,
+    })
+}
+
+/// Paints both `label` and `note` of a left-flush caption block (used by zones and callouts).
+pub(crate) fn paint_caption(
+    out: &mut Out,
+    caption: &Caption,
+    (x0, y0): (i64, i64),
+    slot_right: i64,
+    (label_item, note_item): (ItemRef, ItemRef),
+    (label_color, note_color): (Rgb8, Rgb8),
+) {
+    let bottom = add(y0, up_whole(caption.height));
+    let split = add(y0, caption.split).clamp(y0, bottom);
+    let top_base = caption.on_whole(y0);
+    let anchor = add(x0, caption.left);
+    let spot = |down| Spot {
+        anchor,
+        top: add(top_base, down),
+        room: add(y0, down),
+        edge: Some(Side::Left(x0)),
+    };
+    if let Some(block) = &caption.label {
+        let end = if caption.note.is_some() {
+            split
+        } else {
+            bottom
+        };
+        out.text(
+            block,
+            spot(caption.label_top),
+            rect(x0, y0, slot_right, end),
+            None,
+            label_item,
+            label_color,
+        );
+    }
+    if let Some(block) = &caption.note {
+        let start = if caption.label.is_some() { split } else { y0 };
+        out.text(
+            block,
+            spot(caption.note_top),
+            rect(x0, start, slot_right, bottom),
+            None,
+            note_item,
+            note_color,
+        );
     }
 }

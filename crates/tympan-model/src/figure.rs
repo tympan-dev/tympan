@@ -354,10 +354,10 @@ pub enum SlotRow {
     Item {
         /// Optional slot id (`[a-z][a-z0-9_-]*`) addressable by edges as `box.slot`.
         id: Option<String>,
-        /// Primary text (supports inline `**bold**`, `*italic*`, `` `code` ``).
-        label: String,
-        /// Optional right-aligned secondary metadata / badge text.
-        meta: Option<String>,
+        /// Primary text (supports inline `**bold**`, `*italic*`, `` `code` ``) with inner value span.
+        label: Located<String>,
+        /// Optional right-aligned secondary metadata / badge text with inner value span.
+        meta: Option<Located<String>>,
         /// Optional highlight colour role.
         color: Option<Name>,
         /// Optional highlight surface (`tint`, `solid`, `wash`).
@@ -365,8 +365,8 @@ pub enum SlotRow {
     },
     /// Horizontal section divider (`---`).
     Divider,
-    /// Omission row (`... N more`).
-    Ellipsis(String),
+    /// Omission row (`... N more`) with inner line span.
+    Ellipsis(Located<String>),
 }
 
 /// A parsed `slots = '''...'''` compartment card on a box.

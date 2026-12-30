@@ -480,6 +480,13 @@
         "null"
       ]
     },
+    "texts": {
+      "description": "Every text drawn by the figure (plus `figure.alt`), with source spans; present whenever the figure parses",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text_entry"
+      }
+    },
     "plan": {
       "description": "Asked for with --plan: null unless the report is ok. What is inside is described by the schema it names, a draft until that says otherwise.",
       "type": [
@@ -2285,6 +2292,95 @@
         "lanes",
         "items",
         "arrows"
+      ],
+      "additionalProperties": false
+    },
+    "text_entry": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "figure.title",
+            "figure.subtitle",
+            "alt",
+            "box.label",
+            "box.note",
+            "box.footer",
+            "slot.label",
+            "slot.meta",
+            "slot.ellipsis",
+            "table.row",
+            "table.type",
+            "table.ellipsis",
+            "edge.label",
+            "edge.from_label",
+            "edge.to_label",
+            "zone.label",
+            "zone.note",
+            "zone.footer",
+            "callout.label",
+            "callout.note",
+            "key.title",
+            "key.label",
+            "sequence.message",
+            "sequence.group",
+            "sequence.note",
+            "sequence.gap",
+            "timeline.lane",
+            "timeline.item",
+            "timeline.line",
+            "timeline.band",
+            "chart.subtitle",
+            "chart.axis",
+            "chart.unit",
+            "chart.series",
+            "chart.category",
+            "chart.line",
+            "chart.band",
+            "chart.span",
+            "chart.range",
+            "chart.mark",
+            "chart.mark_note"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "span": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "fallback": {
+          "const": true
+        }
+      },
+      "required": [
+        "text",
+        "role",
+        "subject",
+        "path",
+        "line",
+        "column",
+        "span"
       ],
       "additionalProperties": false
     }

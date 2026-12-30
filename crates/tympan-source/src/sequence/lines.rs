@@ -5,7 +5,7 @@ use tympan_model::near::closest;
 use tympan_model::sequence::Group;
 use tympan_model::span::Span;
 
-use super::{Found, MAX_PARTICIPANTS, MAX_STEPS};
+use super::{Found, MAX_STEPS};
 use crate::inside::{Repair, Spelling, Spellings, Text};
 use crate::sink::{list, quote};
 
@@ -14,6 +14,8 @@ pub(super) struct Line {
     pub(super) what: What,
     /// The line without its indentation.
     pub(super) span: Span,
+    /// Exact source span of trailing words on the line, when non-empty.
+    pub(super) words_span: Option<Span>,
     /// Where the line stands, as `3`, counted from 1 within `steps`.
     pub(super) number: usize,
 }
@@ -228,22 +230,22 @@ impl Reader<'_> {
             return false;
         }
         match lower.as_str() {
-            "end" if rest.is_empty() => self.push(at, What::End),
+            "end" if rest.is_empty() => self.push(at, What::End, None),
             "loop" => self.open(at, Group::Loop, rest),
             "opt" => self.open(at, Group::Opt, rest),
             "alt" => self.open(at, Group::Alt, rest),
             "else" => {
                 let words = self.words(at, rest);
-                self.push(at, What::Else(words));
+                self.push(at, What::Else(words), words_span(self.text, at, rest));
             }
             "gap:" => {
                 let words = self.words(at, rest);
-                self.push(at, What::Gap(words));
+                self.push(at, What::Gap(words), words_span(self.text, at, rest));
             }
             "note" => self.note(found, at),
             "par" | "critical" | "break" | "rect" | "box" => {
                 self.left_out(at);
-                self.push(at, What::Unknown);
+                self.push(at, What::Unknown, None);
             }
             "and" | "option" | "create" | "destroy" | "links" | "link" => self.left_out(at),
             "sequencediagram" | "autonumber" => {
@@ -285,18 +287,22 @@ impl Reader<'_> {
         true
     }
 
-    fn push(&mut self, at: At<'_>, what: What) {
+    fn push(&mut self, at: At<'_>, what: What, words_span: Option<Span>) {
         let span = self.span(at.from, at.to());
         self.lines.push(Line {
             what,
             span,
+            words_span,
             number: at.number,
         });
     }
 
     fn open(&mut self, at: At<'_>, group: Group, rest: &str) {
-        let words = rest.to_owned().replace("\\n", "\n");
-        self.push(at, What::Open(group, words));
+        self.push(
+            at,
+            What::Open(group, rest.replace("\\n", "\n")),
+            words_span(self.text, at, rest),
+        );
     }
 
     fn left_out(&mut self, at: At<'_>) {
@@ -389,7 +395,8 @@ impl Reader<'_> {
             self.refuse("note", at, advice, vec![edit]);
         }
         let said_at = head.len().saturating_add(1);
-        let words = self.words(at, at.line.get(said_at..).unwrap_or_default().trim());
+        let said_raw = at.line.get(said_at..).unwrap_or_default().trim();
+        let words = self.words(at, said_raw);
         let places: Vec<usize> = named
             .iter()
             .filter_map(|name| self.who(found, at, name))
@@ -403,7 +410,11 @@ impl Reader<'_> {
         }
         let first = places.iter().copied().min().unwrap_or(0);
         let last = places.iter().copied().max().unwrap_or(0);
-        self.push(at, What::Note(first, last, words));
+        self.push(
+            at,
+            What::Note(first, last, words),
+            words_span(self.text, at, said_raw),
+        );
     }
 
     /// The place of a participant. An unknown name close to one is read as that one, so that
@@ -594,66 +605,20 @@ impl Reader<'_> {
                 after: self.span(mark_at, mark_at),
                 mark: self.span(mark_at, mark_at.saturating_add(mark_len)),
             }),
+            words_span(self.text, at, said),
         );
     }
 
     /// `participant` lines: they go, and what they said goes to `[box.<id>]` tables.
     fn participants(&mut self) {
         let declared = std::mem::take(&mut self.declared);
-        let Some(&(_, _, _, first)) = declared.first() else {
-            return;
-        };
-        let mut edits = Vec::new();
-        let mut tables = String::new();
-        let mut advice = Vec::new();
-        // More than a sequence takes are counted and not looked into, and nothing is rewritten.
-        let mut whole = declared.len() <= MAX_PARTICIPANTS;
-        for (name, label, actor, span) in declared.iter().take(MAX_PARTICIPANTS) {
-            let mut table = Vec::new();
-            if let Some(label) = label {
-                let quoted = label.replace('\\', "\\\\").replace('"', "\\\"");
-                table.push(format!("label = \"{quoted}\""));
-            }
-            if *actor {
-                table.push("shape = \"person\"".to_owned());
-            }
-            let headed = !table.is_empty() && self.source.contains(&format!("[box.{name}]"));
-            whole &= self.names.contains(&name.as_str()) && !headed;
-            if advice.is_empty() {
-                let keys = if table.is_empty() {
-                    String::new()
-                } else {
-                    format!(", and [box.{name}] with {}", table.join(" and "))
-                };
-                advice.push(format!(
-                    "Participants are named in lifelines: put \"{name}\" there{keys}, and delete \
-                     this line."
-                ));
-            }
-            if !table.is_empty() {
-                tables.push_str(&format!("\n[box.{name}]\n{}\n", table.join("\n")));
-            }
-            edits.push((*span, String::new()));
+        if let Some(spelling) = super::participant_spelling(self.source, self.names, &declared) {
+            self.spellings.set("participant", spelling);
         }
-        if !tables.is_empty() {
-            let end = self.source.len();
-            let lead = if self.source.ends_with('\n') {
-                ""
-            } else {
-                "\n"
-            };
-            edits.push((Span::new(end, end), format!("{lead}{tables}")));
-        }
-        self.spellings.set(
-            "participant",
-            Spelling {
-                count: declared.len(),
-                first,
-                advice: advice.concat(),
-                title: "Name the participants in lifelines and [box] tables",
-                edits: if whole { edits } else { Vec::new() },
-                whole,
-            },
-        );
     }
+}
+
+/// Exact source span of `written` at the trimmed end of `at.line`, or `None` if empty.
+fn words_span(text: &Text, at: At<'_>, written: &str) -> Option<Span> {
+    (!written.is_empty()).then(|| text.span(at.to().saturating_sub(written.len()), at.to()))
 }

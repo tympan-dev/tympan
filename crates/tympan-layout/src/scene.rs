@@ -931,6 +931,14 @@ pub(crate) fn zones_and_callouts(
     let mut shift_x = 0_i64;
     let mut shift_y = 0_i64;
 
+    let min_top = if arrangement.title > 0 {
+        add(
+            arrangement.title,
+            up_whole(i64::from(measured.kit.spacing.title_gap).max(4 * U)),
+        )
+    } else {
+        margin.top
+    };
     let mut zone_rects: Vec<Option<Rect>> = Vec::with_capacity(measured.zones.len());
     for (zi, zone) in measured.zones.iter().enumerate() {
         let mut union: Option<Rect> = None;
@@ -969,7 +977,6 @@ pub(crate) fn zones_and_callouts(
             add(i64::from(u.y1), pad_bot),
         );
         let zr = crate::scallop::zone_outer_rect(measured, zone, zr);
-        let min_top = arrangement.title.max(margin.top);
         if i64::from(zr.x0) < margin.left {
             shift_x = shift_x.max(sub(margin.left, i64::from(zr.x0)));
         }
@@ -1019,55 +1026,31 @@ pub(crate) fn zones_and_callouts(
         if let Some(op) = op {
             backdrop_ops.push(op);
         }
-        if let Some(lbl) = &zone.label
-            && let Some(block) = &lbl.label
-        {
-            let h = up_whole(lbl.height);
-            let slot = rect(
-                inner_x0,
-                inner_y0,
+        let zname = &zone.decl.name.value;
+        let muted = measured.kit.muted;
+        if let Some(lbl) = &zone.label {
+            crate::scallop::paint_caption(
+                out,
+                lbl,
+                (inner_x0, inner_y0),
                 add(inner_x0, lbl.width).min(inner_x1),
-                add(inner_y0, h),
-            );
-            let spot = Spot {
-                anchor: add(inner_x0, lbl.left),
-                top: add(lbl.on_whole(inner_y0), lbl.label_top),
-                room: add(inner_y0, lbl.label_top),
-                edge: Some(Side::Left(inner_x0)),
-            };
-            out.text(
-                block,
-                spot,
-                slot,
-                None,
-                ItemRef::BoxLabel(zone.decl.name.value.clone()),
-                measured.kit.muted,
+                (
+                    ItemRef::BoxLabel(zname.clone()),
+                    ItemRef::BoxNote(zname.clone()),
+                ),
+                (muted, muted),
             );
         }
-        if let Some(foot) = &zone.footer
-            && let Some(block) = &foot.label
-        {
-            let h = up_whole(foot.height);
-            let fy0 = sub(inner_y1, h);
-            let slot = rect(
-                inner_x0,
-                fy0,
+        if let Some(foot) = &zone.footer {
+            let fy0 = sub(inner_y1, up_whole(foot.height));
+            let note = ItemRef::BoxNote(zname.clone());
+            crate::scallop::paint_caption(
+                out,
+                foot,
+                (inner_x0, fy0),
                 add(inner_x0, foot.width).min(inner_x1),
-                inner_y1,
-            );
-            let spot = Spot {
-                anchor: add(inner_x0, foot.left),
-                top: add(foot.on_whole(fy0), foot.label_top),
-                room: add(fy0, foot.label_top),
-                edge: Some(Side::Left(inner_x0)),
-            };
-            out.text(
-                block,
-                spot,
-                slot,
-                None,
-                ItemRef::BoxNote(zone.decl.name.value.clone()),
-                measured.kit.muted,
+                (note.clone(), note),
+                (muted, muted),
             );
         }
     }
@@ -1151,7 +1134,6 @@ pub(crate) fn zones_and_callouts(
             }
         }
 
-        let min_top = arrangement.title.max(margin.top);
         let dx = if i64::from(cr.x0) < margin.left {
             to_i32(up_whole(sub(margin.left, i64::from(cr.x0))))
         } else {
@@ -1287,24 +1269,15 @@ pub(crate) fn zones_and_callouts(
         } else {
             measured.kit.muted
         };
-        if let Some(block) = &callout.caption.label {
-            let lx = i64::from(cr.x0);
-            let ly = i64::from(cr.y0);
-            let spot = Spot {
-                anchor: add(lx, callout.caption.left),
-                top: add(callout.caption.on_whole(ly), callout.caption.label_top),
-                room: add(ly, callout.caption.label_top),
-                edge: Some(Side::Left(lx)),
-            };
-            out.text(
-                block,
-                spot,
-                cr,
-                None,
-                ItemRef::BoxNote(callout.decl.name.value.clone()),
-                text_color,
-            );
-        }
+        let item = ItemRef::BoxNote(callout.decl.name.value.clone());
+        crate::scallop::paint_caption(
+            out,
+            &callout.caption,
+            (i64::from(cr.x0), i64::from(cr.y0)),
+            i64::from(cr.x1),
+            (item.clone(), item),
+            (text_color, measured.kit.muted),
+        );
     }
     if !callout_diags.is_empty() {
         return Err(callout_diags);

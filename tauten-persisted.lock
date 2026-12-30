@@ -2,114 +2,8 @@
   "format_version": 1,
   "shapes": {
     "tympan_model::diag::Report": {
-      "sha256": "1778599543d1957373019b0f2c2240e3f70096de5ebfc61871bee27515702d32",
+      "sha256": "0f518b992b285a1f8c874e4a72c802258069c0c85daa4406226d7a7ce66b8f24",
       "covered_adts": {
-        "tympan_model::diag::AppliedFix": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "AppliedFix",
-              "fields": [
-                {
-                  "name": "code",
-                  "ty": "diag::Code",
-                  "adt_paths": [
-                    "tympan_model::diag::Code"
-                  ]
-                },
-                {
-                  "name": "title",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "edits",
-                  "ty": "std::vec::Vec<diag::Edit>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Edit"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "tympan_model::diag::ArrangedFinalist": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "ArrangedFinalist",
-              "fields": [
-                {
-                  "name": "rank",
-                  "ty": "usize"
-                },
-                {
-                  "name": "sound",
-                  "ty": "bool"
-                },
-                {
-                  "name": "errors",
-                  "ty": "usize"
-                },
-                {
-                  "name": "warnings",
-                  "ty": "usize"
-                },
-                {
-                  "name": "crossings",
-                  "ty": "usize"
-                },
-                {
-                  "name": "canvas_area",
-                  "ty": "std::option::Option<u64>",
-                  "adt_paths": [
-                    "std::option::Option"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        "tympan_model::diag::ArrangedSummary": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "ArrangedSummary",
-              "fields": [
-                {
-                  "name": "scored",
-                  "ty": "usize"
-                },
-                {
-                  "name": "checked",
-                  "ty": "usize"
-                },
-                {
-                  "name": "written",
-                  "ty": "std::vec::Vec<std::string::String>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::string::String",
-                    "std::vec::Vec"
-                  ]
-                },
-                {
-                  "name": "finalists",
-                  "ty": "std::vec::Vec<diag::ArrangedFinalist>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::ArrangedFinalist"
-                  ]
-                }
-              ]
-            }
-          ]
-        },
         "tympan_model::diag::Artifact": {
           "kind": "struct",
           "variants": [
@@ -1614,47 +1508,6 @@
             }
           ]
         },
-        "tympan_model::diag::NotKeptFix": {
-          "kind": "struct",
-          "variants": [
-            {
-              "name": "NotKeptFix",
-              "fields": [
-                {
-                  "name": "code",
-                  "ty": "diag::Code",
-                  "adt_paths": [
-                    "tympan_model::diag::Code"
-                  ]
-                },
-                {
-                  "name": "title",
-                  "ty": "std::string::String",
-                  "adt_paths": [
-                    "std::string::String"
-                  ]
-                },
-                {
-                  "name": "edits",
-                  "ty": "std::vec::Vec<diag::Edit>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::vec::Vec",
-                    "tympan_model::diag::Edit"
-                  ]
-                },
-                {
-                  "name": "errors",
-                  "ty": "usize"
-                },
-                {
-                  "name": "warnings",
-                  "ty": "usize"
-                }
-              ]
-            }
-          ]
-        },
         "tympan_model::diag::PlacedBorder": {
           "kind": "struct",
           "variants": [
@@ -2182,39 +2035,28 @@
                   ]
                 },
                 {
-                  "name": "applied",
-                  "ty": "std::option::Option<std::vec::Vec<diag::AppliedFix>>",
+                  "name": "fix",
+                  "ty": "diag_fix::FixOutcome",
                   "adt_paths": [
-                    "std::alloc::Global",
-                    "std::option::Option",
-                    "std::vec::Vec",
-                    "tympan_model::diag::AppliedFix"
-                  ]
-                },
-                {
-                  "name": "not_kept",
-                  "ty": "std::option::Option<std::vec::Vec<diag::NotKeptFix>>",
-                  "adt_paths": [
-                    "std::alloc::Global",
-                    "std::option::Option",
-                    "std::vec::Vec",
-                    "tympan_model::diag::NotKeptFix"
-                  ]
-                },
-                {
-                  "name": "fixed_source",
-                  "ty": "std::option::Option<std::option::Option<std::string::String>>",
-                  "adt_paths": [
-                    "std::option::Option",
-                    "std::string::String"
+                    "tympan_model::diag_fix::FixOutcome"
                   ]
                 },
                 {
                   "name": "arranged",
-                  "ty": "std::option::Option<diag::ArrangedSummary>",
+                  "ty": "std::option::Option<diag_fix::ArrangedSummary>",
                   "adt_paths": [
                     "std::option::Option",
-                    "tympan_model::diag::ArrangedSummary"
+                    "tympan_model::diag_fix::ArrangedSummary"
+                  ]
+                },
+                {
+                  "name": "texts",
+                  "ty": "std::option::Option<std::vec::Vec<texts::TextEntry>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::texts::TextEntry"
                   ]
                 },
                 {
@@ -2884,6 +2726,191 @@
                   "adt_paths": [
                     "std::string::String"
                   ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::AppliedFix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AppliedFix",
+              "fields": [
+                {
+                  "name": "code",
+                  "ty": "diag::Code",
+                  "adt_paths": [
+                    "tympan_model::diag::Code"
+                  ]
+                },
+                {
+                  "name": "title",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<diag::Edit>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Edit"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::ArrangedFinalist": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ArrangedFinalist",
+              "fields": [
+                {
+                  "name": "rank",
+                  "ty": "usize"
+                },
+                {
+                  "name": "sound",
+                  "ty": "bool"
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warnings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "crossings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "canvas_area",
+                  "ty": "std::option::Option<u64>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::ArrangedSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ArrangedSummary",
+              "fields": [
+                {
+                  "name": "scored",
+                  "ty": "usize"
+                },
+                {
+                  "name": "checked",
+                  "ty": "usize"
+                },
+                {
+                  "name": "written",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "finalists",
+                  "ty": "std::vec::Vec<diag_fix::ArrangedFinalist>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag_fix::ArrangedFinalist"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::FixOutcome": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FixOutcome",
+              "fields": [
+                {
+                  "name": "applied",
+                  "ty": "std::option::Option<std::vec::Vec<diag_fix::AppliedFix>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag_fix::AppliedFix"
+                  ]
+                },
+                {
+                  "name": "not_kept",
+                  "ty": "std::option::Option<std::vec::Vec<diag_fix::NotKeptFix>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag_fix::NotKeptFix"
+                  ]
+                },
+                {
+                  "name": "fixed_source",
+                  "ty": "std::option::Option<std::option::Option<std::string::String>>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::NotKeptFix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "NotKeptFix",
+              "fields": [
+                {
+                  "name": "code",
+                  "ty": "diag::Code",
+                  "adt_paths": [
+                    "tympan_model::diag::Code"
+                  ]
+                },
+                {
+                  "name": "title",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<diag::Edit>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Edit"
+                  ]
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warnings",
+                  "ty": "usize"
                 }
               ]
             }
@@ -4322,6 +4349,419 @@
                   "ty": "usize"
                 }
               ]
+            }
+          ]
+        },
+        "tympan_model::texts::BoxTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Footer",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::CalloutTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::ChartTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Axis",
+              "fields": []
+            },
+            {
+              "name": "Unit",
+              "fields": []
+            },
+            {
+              "name": "Series",
+              "fields": []
+            },
+            {
+              "name": "Category",
+              "fields": []
+            },
+            {
+              "name": "Line",
+              "fields": []
+            },
+            {
+              "name": "Band",
+              "fields": []
+            },
+            {
+              "name": "Span",
+              "fields": []
+            },
+            {
+              "name": "Range",
+              "fields": []
+            },
+            {
+              "name": "Mark",
+              "fields": []
+            },
+            {
+              "name": "MarkNote",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::EdgeTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "FromLabel",
+              "fields": []
+            },
+            {
+              "name": "ToLabel",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::FigureTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Title",
+              "fields": []
+            },
+            {
+              "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Alt",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::KeyTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Title",
+              "fields": []
+            },
+            {
+              "name": "Label",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::SequenceTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Message",
+              "fields": []
+            },
+            {
+              "name": "Group",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Gap",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::SlotTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Meta",
+              "fields": []
+            },
+            {
+              "name": "Ellipsis",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::TableTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Row",
+              "fields": []
+            },
+            {
+              "name": "Type",
+              "fields": []
+            },
+            {
+              "name": "Ellipsis",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::TextEntry": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TextEntry",
+              "fields": [
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "role",
+                  "ty": "texts::TextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::TextRole"
+                  ]
+                },
+                {
+                  "name": "subject",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "column",
+                  "ty": "usize"
+                },
+                {
+                  "name": "span",
+                  "ty": "span::Span",
+                  "adt_paths": [
+                    "tympan_model::span::Span"
+                  ]
+                },
+                {
+                  "name": "fallback",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::texts::TextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Figure",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::FigureTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::FigureTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Box",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::BoxTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::BoxTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Slot",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::SlotTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::SlotTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Table",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::TableTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::TableTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Edge",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::EdgeTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::EdgeTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Zone",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::ZoneTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::ZoneTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Callout",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::CalloutTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::CalloutTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Key",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::KeyTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::KeyTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Sequence",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::SequenceTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::SequenceTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Timeline",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::TimelineTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::TimelineTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Chart",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::ChartTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::ChartTextRole"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::texts::TimelineTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Lane",
+              "fields": []
+            },
+            {
+              "name": "Item",
+              "fields": []
+            },
+            {
+              "name": "Line",
+              "fields": []
+            },
+            {
+              "name": "Band",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::ZoneTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Footer",
+              "fields": []
             }
           ]
         }

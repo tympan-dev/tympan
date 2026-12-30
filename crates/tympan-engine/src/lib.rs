@@ -44,6 +44,7 @@ pub mod report;
 mod route_facts;
 pub mod stamp;
 mod taste;
+mod texts;
 mod words;
 mod wrap;
 
@@ -66,3 +67,8 @@ pub use tympan_model::diag::{
     TimelineReading, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};
+pub use tympan_model::texts::{
+    BoxTextRole, CalloutTextRole, ChartTextRole, EdgeTextRole, FigureTextRole, KeyTextRole,
+    SequenceTextRole, SlotTextRole, TableTextRole, TextEntry, TextRole, TimelineTextRole,
+    ZoneTextRole,
+};

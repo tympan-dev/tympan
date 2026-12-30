@@ -26,6 +26,7 @@ use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::span::Located;
+use tympan_model::texts::TextEntry;
 use tympan_text::Fonts;
 
 use crate::allows;
@@ -49,6 +50,7 @@ use crate::plan;
 use crate::raster;
 use crate::report::build;
 use crate::taste;
+use crate::texts;
 use crate::words;
 use crate::wrap;
 
@@ -476,11 +478,7 @@ pub fn fix(
     let Ok(initial_text) = std::str::from_utf8(source) else {
         let mut report = initial.outcome.report;
         report.set_changes(Comparison::Impossible);
-        report.set_applied(Vec::new());
-        report.set_not_kept(Vec::new());
-        if options.dry_run {
-            report.set_fixed_source(None);
-        }
+        report.set_fix_outcomes(Vec::new(), Vec::new(), options.dry_run.then_some(None));
         return Fixed {
             report,
             source: None,
@@ -568,11 +566,8 @@ pub fn fix(
     };
 
     report.set_changes(changes);
-    report.set_applied(applied);
-    report.set_not_kept(not_kept);
-    if options.dry_run {
-        report.set_fixed_source(fixed_text.clone());
-    }
+    let dry = options.dry_run.then(|| fixed_text.clone());
+    report.set_fix_outcomes(applied, not_kept, dry);
     Fixed {
         report,
         source: fixed_text,
@@ -807,9 +802,11 @@ fn evaluated(
                   mut found: Vec<Diagnostic>,
                   also: Vec<Diagnostic>,
                   work: u64,
-                  allows: Option<usize>| {
+                  allows: Option<usize>,
+                  drawn_texts: Option<Vec<TextEntry>>| {
         found.extend(also);
         let mut outcome = failed(info, found);
+        texts::attach(&mut outcome.report, drawn_texts);
         if options.want.plan() {
             outcome.report.set_plan(None);
         }
@@ -834,9 +831,10 @@ fn evaluated(
                 let repairs = tympan_source::repairs(file_name, source);
                 fixes::offer_repairs(text, &pipeline, &repairs, &mut found);
             }
-            return unlaid(info, found, also, 0, None);
+            return unlaid(info, found, also, 0, None, None);
         }
     };
+    let drawn_texts = texts::collect(&figure);
     // Kernel-audit every imported declarative parametric shape (`K011`/`K012`, `#427`, `#233`).
     if !figure.shapes.is_empty() {
         let mut shape_diags = Vec::new();
@@ -844,7 +842,7 @@ fn evaluated(
             shape_diags.extend(tympan_model::shape_pack::audit_template(tmpl));
         }
         if !shape_diags.is_empty() {
-            return unlaid(info, shape_diags, also, 0, None);
+            return unlaid(info, shape_diags, also, 0, None, Some(drawn_texts));
         }
     }
     let allows_count = Some(
@@ -862,7 +860,7 @@ fn evaluated(
                 fixes::offer_for_source(text, file_name, &pipeline, &mut found);
             }
             offer_for_kit(&figure, kit_files, data, options, &mut found);
-            return unlaid(info, found, also, 0, allows_count);
+            return unlaid(info, found, also, 0, allows_count, Some(drawn_texts));
         }
     };
     info.kit = Some(KitInfo {
@@ -932,7 +930,7 @@ fn evaluated(
         fixes::offer_math(&figure, text, &pipeline, &repairs, stopped, &mut found);
     }
     let Some(placed) = placed else {
-        return unlaid(info, found, also, work, allows_count);
+        return unlaid(info, found, also, work, allows_count, Some(drawn_texts));
     };
     if found.iter().any(legible::of_page)
         && let Ok(text) = std::str::from_utf8(source)
@@ -1129,6 +1127,7 @@ fn evaluated(
     }
     found.extend(also);
     let mut report = build(info, found);
+    report.set_texts(drawn_texts);
     report.set_reading(words::words(&figure, &placed));
     report.set_judged(review.sizes);
     report.set_excused(excused, |code| catalogue::slug(code).to_owned());

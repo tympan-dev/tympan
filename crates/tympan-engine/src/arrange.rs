@@ -163,30 +163,32 @@ pub fn arrange(
 
     let checked = summaries.len();
     if let Some((_, mut report, winning_text, written)) = best_sound {
-        report.set_arranged(ArrangedSummary {
-            scored: stage1.scored,
-            checked,
-            written,
-            finalists: summaries,
-        });
-        if config.dry_run {
-            let changed = (winning_text != source_text).then(|| winning_text.clone());
-            report.set_fixed_source(changed);
-        }
+        let fixed_source = config
+            .dry_run
+            .then(|| (winning_text != source_text).then(|| winning_text.clone()));
+        report.set_arranged(
+            ArrangedSummary {
+                scored: stage1.scored,
+                checked,
+                written,
+                finalists: summaries,
+            },
+            fixed_source,
+        );
         Arranged {
             report,
             source: Some(winning_text),
         }
     } else if let Some((_, mut report)) = best_unsound {
-        report.set_arranged(ArrangedSummary {
-            scored: stage1.scored,
-            checked,
-            written: Vec::new(),
-            finalists: summaries,
-        });
-        if config.dry_run {
-            report.set_fixed_source(None);
-        }
+        report.set_arranged(
+            ArrangedSummary {
+                scored: stage1.scored,
+                checked,
+                written: Vec::new(),
+                finalists: summaries,
+            },
+            config.dry_run.then_some(None),
+        );
         Arranged {
             report,
             source: None,

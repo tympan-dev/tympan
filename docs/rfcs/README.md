@@ -85,3 +85,4 @@ values and that each index row agrees with its file.
 | [Certified curves in the kernel, de Casteljau labels, and unified connector grammar](2026-12-29-certified-curves-and-connector-grammar.md) | 2026-12-29 | accepted | complete | [#430](https://github.com/tympan-dev/tympan/issues/430) |
 | [Proportion harmonization, fit containers, and bounded L1 spine alignment](2026-12-29-proportion-harmonization-and-l1-alignment.md) | 2026-12-29 | accepted | complete | [#432](https://github.com/tympan-dev/tympan/issues/432) |
 | [First-class zone layout reservation, adaptive scallop envelopes, and OKLab paratext docking](2026-12-29-first-class-zones-and-oklab-paratext-docking.md) | 2026-12-29 | accepted | complete | [#435](https://github.com/tympan-dev/tympan/issues/435) |
+| [The texts a figure draws, with source spans, in every parsed report](2026-12-30-texts-in-the-report.md) | 2026-12-30 | accepted | complete | [#439](https://github.com/tympan-dev/tympan/issues/439) |

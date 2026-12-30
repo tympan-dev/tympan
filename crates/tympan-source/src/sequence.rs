@@ -16,7 +16,7 @@ use tympan_model::id::Name;
 use tympan_model::sequence::Sequence;
 use tympan_model::span::{Located, Span};
 
-use crate::inside::{Repair, Text};
+use crate::inside::{Repair, Spelling, Text};
 use crate::read::{Node, Table, bad_name, entries, kind};
 use crate::sink::{Sink, quote};
 use crate::{boxes, structure};
@@ -240,6 +240,12 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
     decl.name = Located::new(decl.name.value, node.span, table.path.clone());
     if let Some(label) = table.string(sink, "label") {
         decl.label = label;
+    } else {
+        decl.label = Located::new(
+            decl.name.value.as_str().to_owned(),
+            node.span,
+            table.path.clone(),
+        );
     }
     decl.note = table.string(sink, "note");
     decl.symbol = table.optional_name(sink, "symbol");
@@ -256,4 +262,57 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
         });
     }
     decl
+}
+
+/// Builds the Mermaid `participant`/`actor` repair spelling for `lines::Reader`.
+pub(super) fn participant_spelling(
+    source: &str,
+    names: &[&str],
+    declared: &[(String, Option<String>, bool, Span)],
+) -> Option<Spelling> {
+    let &(_, _, _, first) = declared.first()?;
+    let mut edits = Vec::new();
+    let mut tables = String::new();
+    let mut advice = Vec::new();
+    let mut whole = declared.len() <= MAX_PARTICIPANTS;
+    for (name, label, actor, span) in declared.iter().take(MAX_PARTICIPANTS) {
+        let mut table = Vec::new();
+        if let Some(label) = label {
+            let quoted = label.replace('\\', "\\\\").replace('"', "\\\"");
+            table.push(format!("label = \"{quoted}\""));
+        }
+        if *actor {
+            table.push("shape = \"person\"".to_owned());
+        }
+        let headed = !table.is_empty() && source.contains(&format!("[box.{name}]"));
+        whole &= names.contains(&name.as_str()) && !headed;
+        if advice.is_empty() {
+            let keys = if table.is_empty() {
+                String::new()
+            } else {
+                format!(", and [box.{name}] with {}", table.join(" and "))
+            };
+            advice.push(format!(
+                "Participants are named in lifelines: put \"{name}\" there{keys}, and delete \
+                 this line."
+            ));
+        }
+        if !table.is_empty() {
+            tables.push_str(&format!("\n[box.{name}]\n{}\n", table.join("\n")));
+        }
+        edits.push((*span, String::new()));
+    }
+    if !tables.is_empty() {
+        let end = source.len();
+        let lead = if source.ends_with('\n') { "" } else { "\n" };
+        edits.push((Span::new(end, end), format!("{lead}{tables}")));
+    }
+    Some(Spelling {
+        count: declared.len(),
+        first,
+        advice: advice.concat(),
+        title: "Name the participants in lifelines and [box] tables",
+        edits: if whole { edits } else { Vec::new() },
+        whole,
+    })
 }

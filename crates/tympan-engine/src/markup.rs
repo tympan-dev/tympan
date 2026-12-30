@@ -4,7 +4,7 @@
 //! [code and bold RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-code-and-bold.md
 
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{BoxDecl, Figure};
+use tympan_model::figure::{BoxDecl, Figure, SlotRow};
 use tympan_model::id::ItemRef;
 use tympan_model::kit::{Kit, TextStyle};
 use tympan_model::sequence::StepKind;
@@ -20,6 +20,8 @@ enum Written {
     Value,
     /// The words at the end of a line in `sequence.steps` (unquoted).
     Words,
+    /// Embedded inside a multiline block (e.g. `slots`) where automatic repair is skipped.
+    None,
 }
 
 /// One label of a figure that recognises inline markup.
@@ -53,6 +55,7 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
         }
     };
     add(figure.title.as_ref(), None, "title", &kit.text.title);
+    add(figure.subtitle.as_ref(), None, "note", &kit.text.note);
     let named = |name: Option<&'a str>, fallback_role: &'a str, fallback: &'a TextStyle| {
         name.and_then(|n| kit.text_style(n).map(|s| (n, s)))
             .unwrap_or((fallback_role, fallback))
@@ -172,7 +175,101 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
             });
         }
     }
+    push_surface_v2_labels(figure, kit, &mut out);
     out
+}
+
+/// Adds Surface v2 text sites (`box.footer`, `slots`, `zones`, `callouts`, `key_card.title`).
+fn push_surface_v2_labels<'a>(figure: &'a Figure, kit: &'a Kit, out: &mut Vec<Label<'a>>) {
+    let mut add = |text: Option<&'a Located<String>>,
+                   item: Option<ItemRef>,
+                   role: &'a str,
+                   style: &'a TextStyle,
+                   written: Written| {
+        if let Some(text) = text {
+            out.push(Label {
+                value: &text.value,
+                span: text.span,
+                path: &text.path,
+                item,
+                role,
+                style,
+                written,
+            });
+        }
+    };
+    for decl in &figure.boxes {
+        let name = &decl.name.value;
+        add(
+            decl.footer.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            "note",
+            &kit.text.note,
+            Written::Value,
+        );
+        if let Some(slots) = &decl.slots {
+            for row in &slots.rows {
+                match &row.value {
+                    SlotRow::Item { label, meta, .. } => {
+                        add(Some(label), None, "box", &kit.text.label, Written::None);
+                        add(meta.as_ref(), None, "note", &kit.text.note, Written::None);
+                    }
+                    SlotRow::Ellipsis(text) => {
+                        add(Some(text), None, "note", &kit.text.note, Written::None);
+                    }
+                    SlotRow::Divider => {}
+                }
+            }
+        }
+    }
+    for zone in &figure.zones {
+        let name = &zone.name.value;
+        add(
+            zone.label.as_ref(),
+            Some(ItemRef::BoxLabel(name.clone())),
+            "group",
+            &kit.text.group,
+            Written::Value,
+        );
+        add(
+            zone.note.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            "note",
+            &kit.text.note,
+            Written::Value,
+        );
+        add(
+            zone.footer.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            "note",
+            &kit.text.note,
+            Written::Value,
+        );
+    }
+    for callout in &figure.callouts {
+        let name = &callout.name.value;
+        add(
+            Some(&callout.label),
+            Some(ItemRef::BoxNote(name.clone())),
+            "note",
+            &kit.text.note,
+            Written::Value,
+        );
+        add(
+            callout.note.as_ref(),
+            Some(ItemRef::BoxNote(name.clone())),
+            "note",
+            &kit.text.note,
+            Written::Value,
+        );
+    }
+    add(
+        figure.key_card.title.as_ref(),
+        None,
+        "group",
+        &kit.text.group,
+        Written::Value,
+    );
 }
 
 /// `value` as a TOML string: literal where it can be, so that a backslash stays one.
@@ -205,6 +302,7 @@ fn replacement(source: &str, label: &Label<'_>, fixed: &str) -> Option<String> {
             let head = there.strip_suffix(&label.value.replace('\n', "\\n"))?;
             Some(format!("{head}{}", fixed.replace('\n', "\\n")))
         }
+        Written::None => None,
     }
 }
 

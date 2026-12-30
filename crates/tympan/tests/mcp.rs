@@ -212,12 +212,30 @@ surface = "tint"
         .expect("guide text");
     assert!(guide_text.contains("areas"));
 
-    // 4. check report matches CLI byte-for-byte
+    // 4. check report matches CLI byte-for-byte and includes `texts`
     let check_text = responses[3]["result"]["content"][0]["text"]
         .as_str()
         .expect("check report");
     let check_json: Value = serde_json::from_str(check_text).expect("check json");
     assert_eq!(check_json["ok"], Value::Bool(true));
+    let check_texts = check_json["texts"]
+        .as_array()
+        .expect("texts on valid MCP check");
+    assert!(
+        check_texts
+            .iter()
+            .any(|t| t["text"] == "Tea service" && t["role"] == "figure.title")
+    );
+    assert!(
+        check_texts
+            .iter()
+            .any(|t| t["text"] == "Kettle" && t["role"] == "box.label")
+    );
+    assert!(
+        check_texts
+            .iter()
+            .any(|t| t["text"] == "Cup" && t["role"] == "box.label")
+    );
 
     // 5. render PNG returns report + base64 PNG image content
     let png_content = responses[4]["result"]["content"]
@@ -270,7 +288,7 @@ surface = "tint"
     .expect("pack report");
     assert_eq!(pack_report["ok"], Value::Bool(true));
 
-    // 10. failing figure is a tool result, NOT a JSON-RPC protocol error
+    // 10. failing figure is a tool result, NOT a JSON-RPC protocol error, and still emits `texts`
     assert!(responses[9]["error"].is_null());
     let fail_report: Value = serde_json::from_str(
         responses[9]["result"]["content"][0]["text"]
@@ -279,7 +297,40 @@ surface = "tint"
     )
     .expect("fail report");
     assert_eq!(fail_report["ok"], Value::Bool(false));
+    let fail_texts = fail_report["texts"]
+        .as_array()
+        .expect("texts present on G004 failure");
+    assert!(
+        fail_texts
+            .iter()
+            .any(|t| t["text"] == "Germination test room" && t["role"] == "box.label")
+    );
 
     // 11. missing required parameter is a JSON-RPC -32602 error
     assert_eq!(responses[10]["error"]["code"], -32602);
+}
+
+#[test]
+fn mcp_check_omits_texts_on_parse_error() {
+    let requests = vec![
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "check", "arguments": { "source": "[figure\nbroken" } }
+        })
+        .to_string(),
+    ];
+    let responses = run_session(&requests);
+    let report: Value = serde_json::from_str(
+        responses[0]["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .expect("parse error report");
+    assert_eq!(report["ok"], Value::Bool(false));
+    assert!(
+        report.get("texts").is_none(),
+        "S002 parse failure must omit texts: {report}"
+    );
 }

@@ -13,8 +13,11 @@ use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Serialize, Serializer};
 use tympan_kernel::{Rect, Rule, SUBUNITS_PER_UNIT};
 
+use crate::diag_fix::FixOutcome;
+pub use crate::diag_fix::{AppliedFix, ArrangedFinalist, ArrangedSummary, NotKeptFix};
 use crate::plan::Plan;
 use crate::span::{LineIndex, Span};
+use crate::texts::TextEntry;
 
 /// The schema name of the report ([diagnostics RFC, "The report"]).
 ///
@@ -1675,81 +1678,14 @@ pub struct Report {
     contrast: Vec<Contrast>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    applied: Option<Vec<AppliedFix>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    not_kept: Option<Vec<NotKeptFix>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    fixed_source: Option<Option<String>>,
+    #[serde(flatten)]
+    fix: FixOutcome,
     #[serde(skip_serializing_if = "Option::is_none")]
     arranged: Option<ArrangedSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    texts: Option<Vec<TextEntry>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Option<Box<Plan>>>,
-}
-
-/// One finalist grid evaluated during Stage 2 of `tympan arrange` ([arrange RFC]).
-///
-/// [arrange RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-arrange.md
-#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
-pub struct ArrangedFinalist {
-    /// 1-based candidate rank from Stage 1.
-    pub rank: usize,
-    /// Whether the finalist passed the checker with zero errors.
-    pub sound: bool,
-    /// Number of errors found by Stage 2 check.
-    pub errors: usize,
-    /// Number of warnings found by Stage 2 check.
-    pub warnings: usize,
-    /// Number of edge crossings reported in Stage 2.
-    pub crossings: usize,
-    /// Canvas area (`width * height` in scene units) when laid out.
-    pub canvas_area: Option<u64>,
-}
-
-/// Summary of a `tympan arrange` run ([arrange RFC]).
-///
-/// [arrange RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-arrange.md
-#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
-pub struct ArrangedSummary {
-    /// Number of candidate grids scored in Stage 1.
-    pub scored: usize,
-    /// Number of distinct finalists evaluated through the full pipeline in Stage 2.
-    pub checked: usize,
-    /// Grid paths written (e.g. `figure.areas`, `box.group.areas`); empty if nothing was written.
-    pub written: Vec<String>,
-    /// Stage 2 finalists with their measured outcomes.
-    pub finalists: Vec<ArrangedFinalist>,
-}
-
-/// A fix that `tympan fix` applied and kept ([fix command RFC]).
-///
-/// [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
-#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
-pub struct AppliedFix {
-    /// The diagnostic's code.
-    pub code: Code,
-    /// What the change is, in words.
-    pub title: String,
-    /// The edits that were applied.
-    pub edits: Vec<Edit>,
-}
-
-/// A fix that `tympan fix` tried and did not keep because the figure was not improved
-/// ([fix command RFC]).
-///
-/// [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
-#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
-pub struct NotKeptFix {
-    /// The diagnostic's code.
-    pub code: Code,
-    /// What the change would have done, in words.
-    pub title: String,
-    /// The edits that were tried.
-    pub edits: Vec<Edit>,
-    /// Errors in the figure after applying the fix.
-    pub errors: usize,
-    /// Warnings in the figure after applying the fix.
-    pub warnings: usize,
 }
 
 /// One check on the pixel grid, whether or not an artifact was requested.
@@ -1904,10 +1840,9 @@ impl Report {
             colors: Vec::new(),
             contrast: Vec::new(),
             changes: Comparison::NotAsked,
-            applied: None,
-            not_kept: None,
-            fixed_source: None,
+            fix: FixOutcome::default(),
             arranged: None,
+            texts: None,
             plan: None,
         };
         report.refresh();
@@ -2146,35 +2081,34 @@ impl Report {
     /// Fixes applied and kept by `tympan fix`; `None` outside a `fix` run.
     #[must_use]
     pub fn applied(&self) -> Option<&[AppliedFix]> {
-        self.applied.as_deref()
-    }
-
-    /// Records the fixes applied by `tympan fix`.
-    pub fn set_applied(&mut self, applied: Vec<AppliedFix>) {
-        self.applied = Some(applied);
+        self.fix.applied.as_deref()
     }
 
     /// Fixes tried by `tympan fix` and not kept; `None` outside a `fix` run.
     #[must_use]
     pub fn not_kept(&self) -> Option<&[NotKeptFix]> {
-        self.not_kept.as_deref()
+        self.fix.not_kept.as_deref()
     }
 
-    /// Records the fixes not kept by `tympan fix`.
-    pub fn set_not_kept(&mut self, not_kept: Vec<NotKeptFix>) {
-        self.not_kept = Some(not_kept);
+    /// Records the `tympan fix` outcomes (`applied`, `not_kept`, and optional `--dry-run` source).
+    pub fn set_fix_outcomes(
+        &mut self,
+        applied: Vec<AppliedFix>,
+        not_kept: Vec<NotKeptFix>,
+        fixed_source: Option<Option<String>>,
+    ) {
+        self.fix = FixOutcome {
+            applied: Some(applied),
+            not_kept: Some(not_kept),
+            fixed_source,
+        };
     }
 
-    /// The rewritten figure source under `tympan fix --dry-run`: `None` outside `--dry-run`,
-    /// `Some(None)` when unchanged, `Some(Some(text))` when changed.
+    /// The rewritten figure source under `tympan fix --dry-run` or `tympan arrange --dry-run`:
+    /// `None` outside `--dry-run`, `Some(None)` when unchanged, `Some(Some(text))` when changed.
     #[must_use]
     pub fn fixed_source(&self) -> Option<Option<&str>> {
-        self.fixed_source.as_ref().map(Option::as_deref)
-    }
-
-    /// Records the rewritten source for `tympan fix --dry-run` (`None` when unchanged).
-    pub fn set_fixed_source(&mut self, source: Option<String>) {
-        self.fixed_source = Some(source);
+        self.fix.fixed_source.as_ref().map(Option::as_deref)
     }
 
     /// Summary of a `tympan arrange` run; `None` outside `arrange`.
@@ -2183,9 +2117,21 @@ impl Report {
         self.arranged.as_ref()
     }
 
-    /// Records the summary of a `tympan arrange` run.
-    pub fn set_arranged(&mut self, summary: ArrangedSummary) {
+    /// Records the summary of a `tympan arrange` run and optional `--dry-run` source.
+    pub fn set_arranged(&mut self, summary: ArrangedSummary, fixed_source: Option<Option<String>>) {
         self.arranged = Some(summary);
+        self.fix.fixed_source = fixed_source;
+    }
+
+    /// Every text drawn by the figure (plus `figure.alt`), when the figure parsed.
+    #[must_use]
+    pub fn texts(&self) -> Option<&[TextEntry]> {
+        self.texts.as_deref()
+    }
+
+    /// Records the drawn texts collected from the parsed figure.
+    pub fn set_texts(&mut self, texts: Vec<TextEntry>) {
+        self.texts = Some(texts);
     }
 
     /// The drawing plan: `None` when none was asked for, `Some(None)` when there is none.

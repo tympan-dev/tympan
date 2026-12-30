@@ -54,7 +54,7 @@ pub(crate) fn parse_slots(
                 format!("… {note}")
             };
             rows.push(Located::new(
-                SlotRow::Ellipsis(label),
+                SlotRow::Ellipsis(Located::new(label, span, path.to_owned())),
                 span,
                 path.to_owned(),
             ));
@@ -66,9 +66,11 @@ pub(crate) fn parse_slots(
         let mut meta = None;
         let mut color = None;
         let mut surface = None;
-        if let Some(raw_attrs) = attrs_str {
+        if let Some((attrs_offset, raw_attrs)) = attrs_str {
             parse_slot_attrs(
                 sink,
+                &text,
+                start.saturating_add(attrs_offset),
                 box_id,
                 path,
                 span,
@@ -80,7 +82,7 @@ pub(crate) fn parse_slots(
         }
 
         // Optional `id:` prefix before label (only when colon precedes quotes and prefix is a valid Name).
-        let (id, label_raw) = split_slot_id(body);
+        let (id, label_offset, label_raw) = split_slot_id(body);
         if let Some(slot_id) = &id {
             if Name::new(slot_id).is_none() {
                 sink.error(Code::S005, Some(box_id), Some(path), span, || {
@@ -95,12 +97,17 @@ pub(crate) fn parse_slots(
                 continue;
             }
         }
+        let label_lead = label_raw.len().saturating_sub(label_raw.trim_start().len());
         let label_trimmed = label_raw.trim();
-        let label = unquote_slot(label_trimmed).unwrap_or_else(|| label_trimmed.to_owned());
+        let label_from = start
+            .saturating_add(label_offset)
+            .saturating_add(label_lead);
+        let label_span = text.span(label_from, label_from.saturating_add(label_trimmed.len()));
+        let label_val = unquote_slot(label_trimmed).unwrap_or_else(|| label_trimmed.to_owned());
         rows.push(Located::new(
             SlotRow::Item {
                 id,
-                label,
+                label: Located::new(label_val, label_span, path.to_owned()),
                 meta,
                 color,
                 surface,
@@ -120,7 +127,7 @@ pub(crate) fn parse_slots(
     Some(SlotsCard { span: whole, rows })
 }
 
-fn split_slot_attrs(line: &str) -> (&str, Option<&str>) {
+fn split_slot_attrs(line: &str) -> (&str, Option<(usize, &str)>) {
     let trimmed = line.trim_end();
     if !trimmed.ends_with(']') {
         return (trimmed, None);
@@ -144,25 +151,29 @@ fn split_slot_attrs(line: &str) -> (&str, Option<&str>) {
         }
     }
     match open {
-        Some(pos) => (
-            trimmed[..pos].trim_end(),
-            Some(&trimmed[pos + 1..trimmed.len() - 1]),
-        ),
+        Some(pos) => {
+            let start = pos.saturating_add(1);
+            let end = trimmed.len().saturating_sub(1);
+            (
+                trimmed.get(..pos).unwrap_or_default().trim_end(),
+                trimmed.get(start..end).map(|inner| (start, inner)),
+            )
+        }
         None => (trimmed, None),
     }
 }
 
-fn split_slot_id(body: &str) -> (Option<String>, &str) {
+fn split_slot_id(body: &str) -> (Option<String>, usize, &str) {
     if body.starts_with('"') {
-        return (None, body);
+        return (None, 0, body);
     }
     if let Some((prefix, rest)) = body.split_once(':') {
         let p = prefix.trim();
         if !p.is_empty() && !p.contains(char::is_whitespace) {
-            return (Some(p.to_owned()), rest);
+            return (Some(p.to_owned()), prefix.len().saturating_add(1), rest);
         }
     }
-    (None, body)
+    (None, 0, body)
 }
 
 fn unquote_slot(s: &str) -> Option<String> {
@@ -191,11 +202,13 @@ fn unquote_slot(s: &str) -> Option<String> {
 #[expect(clippy::too_many_arguments, reason = "slot attribute parser")]
 fn parse_slot_attrs(
     sink: &mut Sink,
+    text: &Text,
+    raw_offset: usize,
     box_id: &str,
     path: &str,
     span: Span,
     raw: &str,
-    meta: &mut Option<String>,
+    meta: &mut Option<Located<String>>,
     color: &mut Option<Name>,
     surface: &mut Option<Surface>,
 ) {
@@ -215,14 +228,19 @@ fn parse_slot_attrs(
         if ch == '"' {
             in_quotes = !in_quotes;
         } else if ch == ',' && !in_quotes {
-            pieces.push(&raw[start..i]);
+            if let Some(piece) = raw.get(start..i) {
+                pieces.push((start, piece));
+            }
             start = i.saturating_add(1);
         }
     }
-    if start < raw.len() {
-        pieces.push(&raw[start..]);
+    if start < raw.len()
+        && let Some(piece) = raw.get(start..)
+    {
+        pieces.push((start, piece));
     }
-    for piece in pieces {
+    for (piece_offset, piece) in pieces {
+        let lead = piece.len().saturating_sub(piece.trim_start().len());
         let trimmed = piece.trim();
         if trimmed.is_empty() {
             continue;
@@ -237,10 +255,18 @@ fn parse_slot_attrs(
             continue;
         };
         let key = k.trim();
+        let val_lead = v.len().saturating_sub(v.trim_start().len());
         let val_raw = v.trim();
+        let val_from = raw_offset
+            .saturating_add(piece_offset)
+            .saturating_add(lead)
+            .saturating_add(k.len())
+            .saturating_add(1)
+            .saturating_add(val_lead);
+        let val_span = text.span(val_from, val_from.saturating_add(val_raw.len()));
         let val = unquote_slot(val_raw).unwrap_or_else(|| val_raw.to_owned());
         match key {
-            "meta" | "badge" => *meta = Some(val),
+            "meta" | "badge" => *meta = Some(Located::new(val, val_span, path.to_owned())),
             "color" => match Name::new(&val) {
                 Some(n) => *color = Some(n),
                 None => sink.error(Code::S005, Some(box_id), Some(path), span, || {

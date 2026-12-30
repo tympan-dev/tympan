@@ -1258,3 +1258,64 @@ label = "`ok`"
         assert!(st == 2 && text.contains("S019"), "{args:?}: {text}");
     }
 }
+
+#[test]
+fn check_emits_texts_on_parsed_figures_and_omits_on_parse_error() {
+    let dir = scratch("texts_cli");
+    let source = r#"[figure]
+title = "Seed curation"
+alt = "Incoming packets are checked and filed into vault A."
+areas = "pipeline vault_a"
+
+edges = '''
+pipeline.verify -> vault_a : "curate"
+'''
+
+[box.pipeline]
+label = "Intake"
+footer = "daily batch"
+slots = '''
+validate: "Schema check" [meta = "sync"]
+verify: "Germination test"
+... 2 more stages
+'''
+
+[box.vault_a]
+"#;
+    fs::write(dir.join("pipeline.toml"), source).unwrap();
+    let (status, out) = tympan(&dir, &["check", "pipeline.toml"]);
+    assert_eq!(status, 0, "{}", String::from_utf8_lossy(&out));
+    let report: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let texts = report["texts"].as_array().expect("texts array");
+    assert!(texts.iter().any(|t| {
+        t["text"] == "Schema check"
+            && t["role"] == "slot.label"
+            && t["subject"] == "pipeline.validate"
+            && t["path"] == "box.pipeline.slots"
+            && t["line"] == 14
+            && t["column"] == 11
+    }));
+    assert!(texts.iter().any(|t| {
+        t["text"] == "Vault a"
+            && t["role"] == "box.label"
+            && t["subject"] == "vault_a"
+            && t["path"] == "box.vault_a"
+            && t["fallback"] == true
+    }));
+
+    // Geometry error (G004) still includes `texts`.
+    let broken =
+        "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"Much too wide for fixed box\"\nwidth = 30\n";
+    fs::write(dir.join("broken.toml"), broken).unwrap();
+    let (st_g, out_g) = tympan(&dir, &["check", "broken.toml"]);
+    assert_eq!(st_g, 1);
+    let rep_g: serde_json::Value = serde_json::from_slice(&out_g).unwrap();
+    assert!(rep_g["texts"].as_array().is_some_and(|a| !a.is_empty()));
+
+    // Parse error (S002) omits `texts`.
+    fs::write(dir.join("syntax.toml"), "[figure\n").unwrap();
+    let (st_s, out_s) = tympan(&dir, &["check", "syntax.toml"]);
+    assert_eq!(st_s, 2);
+    let rep_s: serde_json::Value = serde_json::from_slice(&out_s).unwrap();
+    assert!(rep_s.get("texts").is_none());
+}

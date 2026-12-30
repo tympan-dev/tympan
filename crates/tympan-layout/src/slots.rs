@@ -10,7 +10,6 @@ use tympan_model::figure::{BoxDecl, Figure, HeadingMode, SlotRow, SlotsCard, Sur
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::kit::{ColorRole, Kit, Stroke};
-use tympan_model::span::Located;
 use tympan_model::text::Measure;
 
 use crate::block::{Caption, Flush, add, half, rect, sub, to_i32, up_whole};
@@ -99,7 +98,7 @@ impl SetSlots {
                 } => {
                     let row_key = id.clone().unwrap_or_else(|| format!("row_{idx}"));
                     let lbl = match Caption::shape(
-                        Some((label.as_str(), &kit.text.label)),
+                        Some((label.value.as_str(), &kit.text.label)),
                         None,
                         Flush::Left,
                         measure,
@@ -108,16 +107,15 @@ impl SetSlots {
                         Err((_, err)) => {
                             let item =
                                 ItemRef::Row(decl.name.value.clone(), row_key, RowPart::Name);
-                            let loc = Located::new(label.clone(), row.span, row.path.clone());
-                            found.push(text_fault(figure, &item, &loc, err));
+                            found.push(text_fault(figure, &item, label, err));
                             ok = false;
                             continue;
                         }
                     };
                     let meta_cap = match meta {
-                        Some(m) if !m.trim().is_empty() => {
+                        Some(m) if !m.value.trim().is_empty() => {
                             match Caption::shape(
-                                Some((m.as_str(), &kit.text.note)),
+                                Some((m.value.as_str(), &kit.text.note)),
                                 None,
                                 Flush::Right,
                                 measure,
@@ -129,8 +127,7 @@ impl SetSlots {
                                         row_key,
                                         RowPart::Kind,
                                     );
-                                    let loc = Located::new(m.clone(), row.span, row.path.clone());
-                                    found.push(text_fault(figure, &item, &loc, err));
+                                    found.push(text_fault(figure, &item, m, err));
                                     ok = false;
                                     continue;
                                 }
@@ -166,17 +163,19 @@ impl SetSlots {
                 }
                 SlotRow::Ellipsis(text) => {
                     let cap = match Caption::shape(
-                        Some((text.as_str(), &kit.text.note)),
+                        Some((text.value.as_str(), &kit.text.note)),
                         None,
                         Flush::Left,
                         measure,
                     ) {
                         Ok(c) => c,
                         Err((_, err)) => {
-                            let item =
-                                ItemRef::Row(decl.name.value.clone(), text.clone(), RowPart::Name);
-                            let loc = Located::new(text.clone(), row.span, row.path.clone());
-                            found.push(text_fault(figure, &item, &loc, err));
+                            let item = ItemRef::Row(
+                                decl.name.value.clone(),
+                                text.value.clone(),
+                                RowPart::Name,
+                            );
+                            found.push(text_fault(figure, &item, text, err));
                             ok = false;
                             continue;
                         }

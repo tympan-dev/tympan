@@ -26,6 +26,9 @@ pub struct Step {
     pub id: String,
     /// The bytes of the line in the source, without its indentation.
     pub span: Span,
+    /// Exact source span of the step's trailing words (`Message`, `Open`, `Else`, `Note`, `Gap`),
+    /// when non-empty.
+    pub words_span: Option<Span>,
     /// What it states.
     pub kind: StepKind,
 }
