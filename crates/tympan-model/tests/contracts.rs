@@ -628,8 +628,8 @@ fn edge_ids_are_all_different_and_keep_to_their_ends() {
 #[test]
 fn an_end_at_a_row_is_named_as_written() {
     let mut at_row = edge("loan", "member", None);
-    at_row.from_row = Some(at("member_id".to_owned()));
-    at_row.to_row = Some(at("id".to_owned()));
+    at_row.from_end.row = Some(at("member_id".to_owned()));
+    at_row.to_end.row = Some(at("id".to_owned()));
     let ids = edge_ids(&[at_row.clone()]);
     assert_eq!(ids[0].text, "loan.member_id>member.id");
     at_row.by_row = true;

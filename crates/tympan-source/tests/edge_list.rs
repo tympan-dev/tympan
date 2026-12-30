@@ -67,43 +67,58 @@ to = "mill"
         assert_eq!(edge.to.path, format!("edge[0].to[{i}]"));
         assert_eq!(edge.table_path(), Some("edge[0]"));
         assert_eq!(edge.id, None);
-        assert_eq!(edge.label, None);
+        assert_eq!(edge.labels.main, None);
         assert_eq!(
-            edge.from_label.as_ref().map(|v| v.value.as_str()),
+            edge.labels.from.as_ref().map(|v| v.value.as_str()),
             Some("out")
         );
-        assert_eq!(edge.to_label.as_ref().map(|v| v.value.as_str()), Some("in"));
-        assert_eq!(edge.color.as_ref().map(|v| v.value.as_str()), Some("blue"));
         assert_eq!(
-            edge.style.as_ref().map(|v| v.value.as_str()),
+            edge.labels.to.as_ref().map(|v| v.value.as_str()),
+            Some("in")
+        );
+        assert_eq!(
+            edge.look.color.as_ref().map(|v| v.value.as_str()),
+            Some("blue")
+        );
+        assert_eq!(
+            edge.look.style.as_ref().map(|v| v.value.as_str()),
             Some("dashed")
         );
-        assert_eq!(edge.text.as_ref().map(|v| v.value.as_str()), Some("note"));
         assert_eq!(
-            edge.from_port.as_ref().map(|v| v.value),
+            edge.labels.role.as_ref().map(|v| v.value.as_str()),
+            Some("note")
+        );
+        assert_eq!(
+            edge.from_end.port.as_ref().map(|v| v.value),
             Some(Port {
                 side: Side::S,
                 at: PortAt::Auto
             })
         );
         assert_eq!(
-            edge.to_port.as_ref().map(|v| v.value),
+            edge.to_end.port.as_ref().map(|v| v.value),
             Some(Port {
                 side: Side::N,
                 at: PortAt::Auto
             })
         );
         assert_eq!(
-            edge.from_head.as_ref().map(|v| v.value),
+            edge.from_end.head.as_ref().map(|v| v.value),
             Some(Some(HeadKind::Open))
         );
         assert_eq!(
-            edge.to_head.as_ref().map(|v| v.value),
+            edge.to_end.head.as_ref().map(|v| v.value),
             Some(Some(HeadKind::Diamond))
         );
-        assert_eq!(edge.lane.as_ref().map(|v| v.value), Some(Lane::Below));
-        assert_eq!(edge.trunk.as_ref().map(|v| v.value.as_str()), Some("water"));
-        assert_eq!(edge.via.as_ref().map(|v| v.value.len()), Some(2));
+        assert_eq!(
+            edge.routing.lane.as_ref().map(|v| v.value),
+            Some(Lane::Below)
+        );
+        assert_eq!(
+            edge.routing.trunk.as_ref().map(|v| v.value.as_str()),
+            Some("water")
+        );
+        assert_eq!(edge.routing.via.as_ref().map(|v| v.value.len()), Some(2));
         assert_eq!(edge.reveal.as_ref().map(|v| v.value), Some(2));
     }
     assert_eq!(figure.edges[3].table_path(), Some("edge[1]"));
@@ -133,7 +148,7 @@ style = "dotted"
     );
     for edge in &figure.edges {
         assert_eq!(
-            edge.style.as_ref().map(|v| v.value.as_str()),
+            edge.look.style.as_ref().map(|v| v.value.as_str()),
             Some("dotted")
         );
     }

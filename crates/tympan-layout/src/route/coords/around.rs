@@ -214,9 +214,9 @@ impl Round<'_, '_, '_> {
             .enumerate()
         {
             let asked = if i == 0 {
-                &plan.decl.from_port
+                &plan.decl.from_end.port
             } else {
-                &plan.decl.to_port
+                &plan.decl.to_end.port
             };
             let at_row = plan.rows.get(i).is_some_and(Option::is_some);
             let inset = add(pen.head_width, pen.radius);

@@ -68,9 +68,9 @@ fn drawn(
     Option<Option<HeadKind>>,
 ) {
     (
-        edge.style.as_ref().map(|s| s.value.clone()),
-        edge.from_head.as_ref().map(|h| h.value),
-        edge.to_head.as_ref().map(|h| h.value),
+        edge.look.style.as_ref().map(|s| s.value.clone()),
+        edge.from_end.head.as_ref().map(|h| h.value),
+        edge.to_end.head.as_ref().map(|h| h.value),
     )
 }
 
@@ -254,10 +254,10 @@ fn side_ends<'a>(plans: &[Plan<'a>]) -> SideEnds<'a> {
             || plan.at_rows()
             || plan.trunk.is_some()
             || plan.reciprocal.is_some()
-            || plan.decl.lane.is_some()
+            || plan.decl.routing.lane.is_some()
             || way.shape == Shape::Loop;
-        let from_fixed = base_fixed || plan.decl.from_port.is_some();
-        let to_fixed = base_fixed || plan.decl.to_port.is_some();
+        let from_fixed = base_fixed || plan.decl.from_end.port.is_some();
+        let to_fixed = base_fixed || plan.decl.to_end.port.is_some();
         by_side
             .entry((&plan.decl.from.value, side_key(way.leave)))
             .or_default()

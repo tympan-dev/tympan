@@ -49,7 +49,7 @@ pub(super) fn check(
         .iter()
         .zip(edge_ids(&parts.edges))
         .map(|(e, id)| {
-            let row = e.from_row.clone().filter(|_| e.by_row);
+            let row = e.from_end.row.clone().filter(|_| e.by_row);
             let item = id.text;
             ((e.id.clone(), item, row), e.from.clone(), e.to.clone())
         })
@@ -285,7 +285,9 @@ fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
     };
     let mut reported_lanes = BTreeSet::new();
     for (i, edge) in figure.edges.iter().enumerate() {
-        let Some(lane) = &edge.lane else { continue };
+        let Some(lane) = &edge.routing.lane else {
+            continue;
+        };
         let (n, word) = match lane.value {
             Lane::Row(n) => (n.get(), "row"),
             Lane::Column(n) => (n.get(), "column"),

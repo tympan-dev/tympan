@@ -41,11 +41,11 @@ pub(super) use steer::steer;
 /// distinct boxes, making it eligible for reciprocal pairing.
 pub(super) fn is_bare_reciprocal_candidate(decl: &EdgeDecl) -> bool {
     decl.from.value != decl.to.value
-        && decl.from_port.is_none()
-        && decl.to_port.is_none()
-        && decl.lane.is_none()
-        && decl.via.is_none()
-        && decl.trunk.is_none()
+        && decl.from_end.port.is_none()
+        && decl.to_end.port.is_none()
+        && decl.routing.lane.is_none()
+        && decl.routing.via.is_none()
+        && decl.routing.trunk.is_none()
         && decl.row(false).is_none()
         && decl.row(true).is_none()
 }
@@ -81,7 +81,7 @@ pub(super) fn common<'a>(
 /// `None` when it names a colour the kit does not have.
 pub(super) fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<ColorRole> {
     let kit = measured.kit;
-    match &decl.color {
+    match &decl.look.color {
         Some(name) => kit.palette.colors.get(&name.value).copied(),
         None => {
             let mode = measured
@@ -177,7 +177,7 @@ fn roles<'a>(
             .push(measured.figure.subject(Some(&item), path, span));
         found.push(d);
     };
-    let style = match &decl.style {
+    let style = match &decl.look.style {
         Some(name) => kit.edge_style(name.value.as_str()).or_else(|| {
             let ending = near::ending(name.value.as_str(), kit.edge_style_names());
             unknown("edge style", &name.value, ending, &name.path, name.span);
@@ -187,7 +187,7 @@ fn roles<'a>(
     };
     let color = edge_color(measured, decl);
     if color.is_none()
-        && let Some(name) = &decl.color
+        && let Some(name) = &decl.look.color
     {
         let ending = kit.color_ending(name.value.as_str());
         unknown("colour", &name.value, ending, &name.path, name.span);
@@ -217,7 +217,7 @@ fn grid_of<'a>(
         found.push(diagnostic(measured, number, decl, Code::G012, message));
         return None;
     };
-    if let Some(l) = &decl.lane
+    if let Some(l) = &decl.routing.lane
         && !has_gap(measured, grid, l.value)
     {
         let mut d = Diagnostic::new(
@@ -256,7 +256,7 @@ pub(super) fn plans<'a>(
         let Some((grid, a, b)) = grid_of(measured, number, decl, &mut found) else {
             continue;
         };
-        if let (Some(via), Some(l)) = (&decl.via, &decl.lane) {
+        if let (Some(via), Some(l)) = (&decl.routing.via, &decl.routing.lane) {
             let message = format!(
                 "{} has no effect: {} already says where the edge runs. Remove one.",
                 l.path, via.path

@@ -252,9 +252,9 @@ impl BoxSide<'_, '_, '_> {
             return Some(PortAt::Offset(to_i32(sub(at, middle))));
         }
         let port = if end.target {
-            &plan.decl.to_port
+            &plan.decl.to_end.port
         } else {
-            &plan.decl.from_port
+            &plan.decl.from_end.port
         };
         port.as_ref().map(|p| p.value.at)
     }

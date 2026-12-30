@@ -78,7 +78,10 @@ pub(crate) fn port_text(port: Port) -> String {
 /// route; empty when there are none.
 pub(crate) fn set_on(figure: &Figure, edge: &EdgeDecl) -> String {
     let mut set = Vec::new();
-    for (key, port) in [("from_port", &edge.from_port), ("to_port", &edge.to_port)] {
+    for (key, port) in [
+        ("from_port", &edge.from_end.port),
+        ("to_port", &edge.to_end.port),
+    ] {
         if let Some(port) = port {
             set.push(format!("{key} = \"{}\"", port_text(port.value)));
         }

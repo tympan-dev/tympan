@@ -146,13 +146,13 @@ fn figure() -> Figure {
     quarantine.offset = Some(at(up, "[0, -20]", 0, "box.quarantine.offset"));
 
     let mut readings = edge(0, "stations", "ingest");
-    readings.label = Some(at("readings".into(), "\"readings\"", 0, "edge[0].label"));
+    readings.labels.main = Some(at("readings".into(), "\"readings\"", 0, "edge[0].label"));
     let mut replay = edge(1, "quarantine", "ingest");
     replay.id = Some(at(name("replay"), "\"replay\"", 0, "edge[1].id"));
-    replay.label = Some(at("replay".into(), "\"replay\"", 1, "edge[1].label"));
+    replay.labels.main = Some(at("replay".into(), "\"replay\"", 1, "edge[1].label"));
     let nudge = Point { x: 0, y: u(9) };
-    replay.label_offset = Some(at(nudge, "[0, 9]", 0, "edge[1].label_offset"));
-    replay.lane = Some(at(Lane::Below, "\"below\"", 0, "edge[1].lane"));
+    replay.labels.offset = Some(at(nudge, "[0, 9]", 0, "edge[1].label_offset"));
+    replay.routing.lane = Some(at(Lane::Below, "\"below\"", 0, "edge[1].lane"));
     let third = edge(2, "ingest", "validate");
 
     let allow = AllowDecl {

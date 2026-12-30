@@ -155,17 +155,17 @@ fn stretches_on(b: &MeasuredBox<'_>, across: bool) -> bool {
 
 /// Whether `edge` is one a spring may straighten at all.
 fn may_straighten(edge: &EdgeDecl, across: bool) -> bool {
-    if edge.via.is_some() || edge.lane.is_some() {
+    if edge.routing.via.is_some() || edge.routing.lane.is_some() {
         return false;
     }
     if edge.from.value == edge.to.value {
         return false;
     }
-    let ports_suit = [&edge.from_port, &edge.to_port]
+    let ports_suit = [&edge.from_end.port, &edge.to_end.port]
         .into_iter()
         .flatten()
         .all(|port| port.value.at == PortAt::Auto && sideways(port.value.side) != across);
-    ports_suit && !(across && (edge.from_row.is_some() || edge.to_row.is_some()))
+    ports_suit && !(across && (edge.from_end.row.is_some() || edge.to_end.row.is_some()))
 }
 
 /// Evaluates whether `edge` is a valid straight-edge alignment candidate on `across`.

@@ -13,8 +13,8 @@ mod charts;
 
 use tympan_model::diag::{Location, Report};
 use tympan_model::figure::{
-    BoxContentKind, BoxDecl, CalloutDecl, Decor, EdgeDecl, Figure, FigureParts, Header, KeyCard,
-    KeyDecl, SlotRow, SlotsCard, SourceFile, ZoneDecl,
+    BoxContentKind, BoxDecl, CalloutDecl, Decor, EdgeDecl, EdgeLabels, Figure, FigureParts, Header,
+    KeyCard, KeyDecl, SlotRow, SlotsCard, SourceFile, ZoneDecl,
 };
 use tympan_model::id::ItemRef;
 use tympan_model::sequence::{Message, Sequence, Step, StepKind};
@@ -298,41 +298,30 @@ fn collect_edge(ctx: &mut Collector<'_>, edge: &EdgeDecl, subject: &str) {
         id: _,
         from: _,
         to: _,
-        from_row: _,
-        to_row: _,
+        from_end: _,
+        to_end: _,
         by_row: _,
-        label,
-        from_label,
-        to_label,
-        color: _,
-        style: _,
-        text: _,
-        from_port: _,
-        to_port: _,
-        from_head: _,
-        to_head: _,
-        lane: _,
-        trunk: _,
-        via: _,
-        label_at: _,
-        label_offset: _,
+        labels:
+            EdgeLabels {
+                main,
+                from,
+                to,
+                role: _,
+                at: _,
+                offset: _,
+                wrap: _,
+            },
+        look: _,
+        routing: _,
         reveal: _,
-        wrap: _,
-        route: _,
-        join: _,
-        quiet: _,
     } = edge;
-    ctx.push_opt(label.as_ref(), TextRole::Edge(EdgeTextRole::Label), subject);
+    ctx.push_opt(main.as_ref(), TextRole::Edge(EdgeTextRole::Label), subject);
     ctx.push_opt(
-        from_label.as_ref(),
+        from.as_ref(),
         TextRole::Edge(EdgeTextRole::FromLabel),
         subject,
     );
-    ctx.push_opt(
-        to_label.as_ref(),
-        TextRole::Edge(EdgeTextRole::ToLabel),
-        subject,
-    );
+    ctx.push_opt(to.as_ref(), TextRole::Edge(EdgeTextRole::ToLabel), subject);
 }
 
 fn collect_zone(ctx: &mut Collector<'_>, zone: &ZoneDecl) {

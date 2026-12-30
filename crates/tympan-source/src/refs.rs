@@ -41,12 +41,12 @@ pub(crate) fn stated(id: &Name, table: &Table) -> Vec<EdgeDecl> {
         let refers = row.refers.as_ref()?;
         let place = |name: &Name| Located::new(name.clone(), row.name.span, row.name.path.clone());
         let mut edge = EdgeDecl::new(row.name.span, place(id), refers.to.clone());
-        edge.from_row = Some(row.name.clone());
-        edge.to_row = Some(refers.row.clone());
+        edge.from_end.row = Some(row.name.clone());
+        edge.to_end.row = Some(refers.row.clone());
         edge.by_row = true;
         let (tail, head) = feet(table, row);
         let foot = |kind| Located::new(Some(kind), row.name.span, row.name.path.clone());
-        (edge.from_head, edge.to_head) = (Some(foot(tail)), Some(foot(head)));
+        (edge.from_end.head, edge.to_end.head) = (Some(foot(tail)), Some(foot(head)));
         Some(edge)
     };
     table.rows().filter_map(edge).collect()
@@ -83,7 +83,10 @@ pub(crate) fn check(
     let mut seen_twice = BTreeSet::new();
     for (&(_, edge), id) in edges.iter().zip(ids) {
         let id = id.text;
-        for (end, row) in [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)] {
+        for (end, row) in [
+            (&edge.from, &edge.from_end.row),
+            (&edge.to, &edge.to_end.row),
+        ] {
             if let Some(row) = row
                 && let Some(table) = missing(sink, tables, end, &row.value)
                 && seen_unknown.insert(row.span)
@@ -92,7 +95,7 @@ pub(crate) fn check(
             }
         }
         let same = edge.from.value == edge.to.value && edge.row(false) == edge.row(true);
-        if same && let Some(row) = &edge.to_row {
+        if same && let Some(row) = &edge.to_end.row {
             sink.error(Code::S013, Some(&id), Some(&row.path), row.span, || {
                 format!(
                     "The row {} of {} is joined to itself, which no line can show: name another \

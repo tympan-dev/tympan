@@ -65,7 +65,7 @@ fn said(edge: &EdgeDecl) -> (String, Option<HeadKind>, Option<HeadKind>) {
     let head = |h: &Option<tympan_model::span::Located<Option<HeadKind>>>| {
         h.as_ref().and_then(|h| h.value)
     };
-    (ends, head(&edge.from_head), head(&edge.to_head))
+    (ends, head(&edge.from_end.head), head(&edge.to_end.head))
 }
 
 /// The crow's feet follow from the row: one where it is `unique` or the only `PK`, and at the
@@ -104,7 +104,7 @@ fn a_row_that_refers_states_an_edge_with_its_crows_feet() {
         // Each part is found in the file where it stands.
         let of = |span: tympan_model::span::Span| &source[span.start()..span.end()];
         assert_eq!(of(edge.to.span), "member");
-        assert_eq!(of(edge.to_row.as_ref().expect("a row").span), "id");
+        assert_eq!(of(edge.to_end.row.as_ref().expect("a row").span), "id");
         assert_eq!(figure.edge_path(0), "box.loan.table");
     }
 }

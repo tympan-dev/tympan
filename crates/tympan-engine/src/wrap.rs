@@ -141,10 +141,10 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
     }
     for edge in &figure.edges {
         let style = named(
-            edge.text.as_ref().map(|t| t.value.as_str()),
+            edge.labels.role.as_ref().map(|t| t.value.as_str()),
             &kit.typography.text.edge,
         );
-        for said in [&edge.label, &edge.from_label, &edge.to_label]
+        for said in [&edge.labels.main, &edge.labels.from, &edge.labels.to]
             .into_iter()
             .flatten()
         {

@@ -131,7 +131,7 @@ pub(super) fn route(
         // Drawn once the simple routes are.
         (Shape::Lane(_) | Shape::Loop | Shape::Detour, _) => return None,
         (Shape::Via, _) => {
-            let via = plan.decl.via.iter().flat_map(|v| &v.value);
+            let via = plan.decl.routing.via.iter().flat_map(|v| &v.value);
             let through = via.map(|p| (i64::from(p.x), i64::from(p.y)));
             let all: Vec<_> = std::iter::once(a)
                 .chain(through)

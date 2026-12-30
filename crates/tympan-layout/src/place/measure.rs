@@ -232,9 +232,9 @@ fn edge_labels(
     for (number, edge) in figure.edges.iter().enumerate() {
         let said = |text: &&Located<String>| !text.value.trim().is_empty();
         let texts: Vec<(Option<bool>, &Located<String>)> = [
-            (None, &edge.label),
-            (Some(false), &edge.from_label),
-            (Some(true), &edge.to_label),
+            (None, &edge.labels.main),
+            (Some(false), &edge.labels.from),
+            (Some(true), &edge.labels.to),
         ]
         .into_iter()
         .filter_map(|(end, text)| Some((end, text.as_ref().filter(said)?)))
@@ -248,7 +248,7 @@ fn edge_labels(
             continue;
         };
         let item = item_of(first);
-        let style = match &edge.text {
+        let style = match &edge.labels.role {
             Some(name) => {
                 let style = kit.text_style(name.value.as_str());
                 if style.is_none() {
@@ -272,6 +272,7 @@ fn edge_labels(
         };
         let Some(style) = style else { continue };
         let edge_wraps = edge
+            .labels
             .wrap
             .as_ref()
             .map_or_else(|| figure.wraps(), |w| w.value);

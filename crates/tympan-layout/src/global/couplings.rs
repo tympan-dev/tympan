@@ -162,7 +162,7 @@ fn collect_table_row_joins<'a>(
     let mut joins = Vec::new();
     let mut parent: BTreeMap<&'a Name, &'a Name> = BTreeMap::new();
     for edge in &measured.figure.edges {
-        if edge.via.is_some() || edge.lane.is_some() {
+        if edge.routing.via.is_some() || edge.routing.lane.is_some() {
             continue;
         }
         let (Some(row_a), Some(row_b)) = (edge.row(false), edge.row(true)) else {

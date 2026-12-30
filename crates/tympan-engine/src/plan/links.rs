@@ -68,7 +68,7 @@ impl Links<'_, '_> {
         let first = (*whole.first()?, *whole.get(1)?);
         let from = self.end((&decl.from.value, decl.row(false)), first, from)?;
         let to = self.end((&decl.to.value, decl.row(true)), last, to)?;
-        let named = decl.color.as_ref().or_else(|| {
+        let named = decl.look.color.as_ref().or_else(|| {
             let mode = self
                 .plan
                 .figure

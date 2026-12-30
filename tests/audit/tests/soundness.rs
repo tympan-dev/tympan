@@ -782,7 +782,7 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
         figure
             .edges
             .get(edge)
-            .is_some_and(|e| e.label_offset.is_some() || e.via.is_some())
+            .is_some_and(|e| e.labels.offset.is_some() || e.routing.via.is_some())
     };
     let scene = subject.placed.scene();
     let found = scene

@@ -56,7 +56,7 @@ fn off_the_grid(source: &[u8]) -> Option<Vec<i32>> {
     let moved = |what: &ItemRef| match what {
         ItemRef::EdgeLabel(edge) => {
             let decl = subject.figure.edges.get(*edge);
-            decl.is_some_and(|e| e.label_offset.is_some())
+            decl.is_some_and(|e| e.labels.offset.is_some())
         }
         _ => false,
     };

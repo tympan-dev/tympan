@@ -74,7 +74,7 @@ fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Vec<Unev
     let labelled = |a: &Name, b: &Name| {
         figure.edges.iter().any(|e| {
             let (from, to) = (&e.from.value, &e.to.value);
-            let said = e.label.is_some() || e.from_label.is_some() || e.to_label.is_some();
+            let said = e.labels.main.is_some() || e.labels.from.is_some() || e.labels.to.is_some();
             said && ((from == a && to == b) || (from == b && to == a))
         })
     };

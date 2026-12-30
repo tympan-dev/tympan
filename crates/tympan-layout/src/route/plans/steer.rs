@@ -38,13 +38,18 @@ pub(in crate::route) fn steer(
         let decl = plan.decl;
         // A port the figure places must be on its side, clear of the corners.
         if strict {
-            for (end, port) in [(&decl.from, &decl.from_port), (&decl.to, &decl.to_port)] {
+            for (end, port) in [
+                (&decl.from, &decl.from_end.port),
+                (&decl.to, &decl.to_end.port),
+            ] {
                 if let Some(port) = port {
                     steering.placed_port(plan, &end.value, port);
                 }
             }
         }
-        let Some(via) = &decl.via else { continue };
+        let Some(via) = &decl.routing.via else {
+            continue;
+        };
         let (Some(first), Some(last)) = (via.value.first(), via.value.last()) else {
             continue;
         };
@@ -120,9 +125,9 @@ impl Steering<'_, '_> {
         let figure = self.measured.figure;
         let at = (via.path.as_str(), via.span);
         let (end, port) = if target {
-            (&decl.to, &decl.to_port)
+            (&decl.to, &decl.to_end.port)
         } else {
-            (&decl.from, &decl.from_port)
+            (&decl.from, &decl.from_end.port)
         };
         let r = frame(self.arrangement, &end.value);
         let point = (i64::from(point.x), i64::from(point.y));

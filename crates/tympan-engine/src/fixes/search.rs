@@ -345,7 +345,7 @@ pub(super) fn additions(
             }
             let last = edge_end(trial.source, edge);
             let add = |key: &str, value: String| trial.add(&format!("{table}.{key}"), last, value);
-            let labelled = edge.label.is_some() && edge.label_at.is_none();
+            let labelled = edge.labels.main.is_some() && edge.labels.at.is_none();
             if labelled && matches!(diagnostic.code(), Code::G005 | Code::G008) {
                 out.extend(
                     (1..=3)
@@ -353,7 +353,7 @@ pub(super) fn additions(
                         .map(|e| vec![e]),
                 );
             }
-            if edge.lane.is_none() && edge.via.is_none() {
+            if edge.routing.lane.is_none() && edge.routing.via.is_none() {
                 out.extend(
                     lanes(figure)
                         .into_iter()

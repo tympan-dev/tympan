@@ -192,22 +192,22 @@ label = "Storage"
     assert_eq!(fig.edges.len(), 3);
     assert_eq!(fig.edges[0].to.value.as_str(), "sub");
     assert_eq!(
-        fig.edges[0].to_row.as_ref().map(|r| r.value.as_str()),
+        fig.edges[0].to_end.row.as_ref().map(|r| r.value.as_str()),
         Some("item_a")
     );
     assert_eq!(
-        fig.edges[1].route.as_ref().map(|r| r.value),
+        fig.edges[1].routing.style.as_ref().map(|r| r.value),
         Some(RouteStyle::Curve)
     );
     assert_eq!(
-        fig.edges[1].join.as_ref().map(|j| j.value),
+        fig.edges[1].routing.join.as_ref().map(|j| j.value),
         Some(JoinStyle::Whisker)
     );
     assert_eq!(
-        fig.edges[1].from_row.as_ref().map(|r| r.value.as_str()),
+        fig.edges[1].from_end.row.as_ref().map(|r| r.value.as_str()),
         Some("item_b")
     );
-    assert!(fig.edges[2].quiet);
+    assert!(fig.edges[2].look.quiet);
 }
 
 #[test]
@@ -288,5 +288,5 @@ edges = '''
     assert_eq!(fig.edges[1].to.value.as_str(), "c");
     assert_eq!(fig.edges[2].to.value.as_str(), "d");
     assert_eq!(fig.edges[3].to.value.as_str(), "e");
-    assert!(fig.edges[4].from_head.is_some());
+    assert!(fig.edges[4].from_end.head.is_some());
 }

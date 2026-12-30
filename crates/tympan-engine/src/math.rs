@@ -92,9 +92,9 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
         }
     }
     for edge in &figure.edges {
-        push_loc(out, edge.label.as_ref(), None, true);
-        push_loc(out, edge.from_label.as_ref(), None, true);
-        push_loc(out, edge.to_label.as_ref(), None, true);
+        push_loc(out, edge.labels.main.as_ref(), None, true);
+        push_loc(out, edge.labels.from.as_ref(), None, true);
+        push_loc(out, edge.labels.to.as_ref(), None, true);
     }
     for zone in &figure.decor.zones {
         let name = &zone.name.value;

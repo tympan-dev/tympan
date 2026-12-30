@@ -89,7 +89,11 @@ impl Lettering<'_, '_> {
         let of = |name: &Name| self.plan.boxes.get(name).map(|&(step, _)| step);
         let edge = |n: usize| {
             let decl = self.plan.figure.edges.get(n)?;
-            let kind = decl.text.as_ref().map_or("edge", |t| t.value.as_str());
+            let kind = decl
+                .labels
+                .role
+                .as_ref()
+                .map_or("edge", |t| t.value.as_str());
             Some((decl, kind, *self.plan.lines.get(&n)?))
         };
         match what {
@@ -125,14 +129,14 @@ impl Lettering<'_, '_> {
             }
             ItemRef::EdgeLabel(n) => {
                 let (decl, kind, step) = edge(*n)?;
-                Some((&decl.label.as_ref()?.value, kind, Some(step)))
+                Some((&decl.labels.main.as_ref()?.value, kind, Some(step)))
             }
             ItemRef::EndLabel(n, to) => {
                 let (decl, kind, step) = edge(*n)?;
                 let label = if *to {
-                    &decl.to_label
+                    &decl.labels.to
                 } else {
-                    &decl.from_label
+                    &decl.labels.from
                 };
                 Some((&label.as_ref()?.value, kind, Some(step)))
             }

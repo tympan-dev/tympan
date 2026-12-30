@@ -58,7 +58,10 @@ fn the_example_of_the_rfc() {
             "archive>forecasts"
         ]
     );
-    assert_eq!(f.edges[4].lane.as_ref().map(|l| l.value), Some(Lane::Below));
+    assert_eq!(
+        f.edges[4].routing.lane.as_ref().map(|l| l.value),
+        Some(Lane::Below)
+    );
     let forecasts = f.box_named(&name("forecasts")).expect("declared");
     let inner = &forecasts.container.as_ref().expect("a container").grid;
     assert_eq!(inner.areas.path, "box.forecasts.areas");
@@ -67,7 +70,7 @@ fn the_example_of_the_rfc() {
     assert_eq!(f.parent_of(&name("archive")), None);
 
     // Every value points at the text that wrote it.
-    let label = &f.edges[0].label.as_ref().expect("a label");
+    let label = &f.edges[0].labels.main.as_ref().expect("a label");
     assert_eq!(label.path, "edge[0].label");
     assert_eq!(
         &READINGS[label.span.start()..label.span.end()],
@@ -89,7 +92,7 @@ fn a_box_without_a_label_says_its_id_in_words() {
     assert_eq!(gauge.label.path, "box.rain_gauge.label");
     assert_eq!(gauge.label.span, gauge.name.span);
     assert_eq!(f.boxes[1].label.value, "Log");
-    assert!(f.edges[0].label.is_none());
+    assert!(f.edges[0].labels.main.is_none());
 }
 
 #[test]
@@ -242,14 +245,16 @@ reason = "meant"
     );
 
     let edge = &f.edges[0];
-    let port = edge.from_port.as_ref().expect("set").value;
+    let port = edge.from_end.port.as_ref().expect("set").value;
     assert_eq!(port.side, Side::S);
     assert!(matches!(port.at, PortAt::Fraction(x) if (x.numerator(), x.denominator()) == (1, 3)));
-    let port = edge.to_port.as_ref().expect("set").value;
+    let port = edge.to_end.port.as_ref().expect("set").value;
     assert_eq!((port.side, port.at), (Side::N, PortAt::Offset(-12800)));
-    assert!(matches!(edge.lane.as_ref().map(|l| l.value), Some(Lane::Column(n)) if n.get() == 2));
-    assert_eq!(edge.via.as_ref().map(|v| v.value.len()), Some(3));
-    assert_eq!(edge.label_at.as_ref().map(|v| v.value.get()), Some(2));
+    assert!(
+        matches!(edge.routing.lane.as_ref().map(|l| l.value), Some(Lane::Column(n)) if n.get() == 2)
+    );
+    assert_eq!(edge.routing.via.as_ref().map(|v| v.value.len()), Some(3));
+    assert_eq!(edge.labels.at.as_ref().map(|v| v.value.get()), Some(2));
 
     let items: Vec<_> = f
         .allows
@@ -297,7 +302,7 @@ fn the_gallery_figures_are_expressible_without_waypoints() {
         assert!(
             f.edges
                 .iter()
-                .all(|e| e.via.is_none() && e.label_offset.is_none())
+                .all(|e| e.routing.via.is_none() && e.labels.offset.is_none())
         );
         assert!(f.boxes.iter().all(|b| b.offset.is_none()));
     }
@@ -376,7 +381,10 @@ wrap = false
     assert!(!f.wraps());
     assert_eq!(f.boxes[0].wrap.as_ref().map(|w| w.value), Some(true));
     assert_eq!(f.boxes[1].wrap, None);
-    assert_eq!(f.edges[0].wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(
+        f.edges[0].labels.wrap.as_ref().map(|w| w.value),
+        Some(false)
+    );
 
     // Sequence figure & participant wrap flags.
     let seq = figure(

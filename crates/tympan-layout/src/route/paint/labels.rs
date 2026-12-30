@@ -39,7 +39,7 @@ fn containers(measured: &Measured<'_>, out: &Out, edge: &EdgeDecl) -> BTreeSet<u
 /// figure the checker refuses, and for a label the author offsets from its place, they are
 /// placed as if there were none.
 fn border_of(arrangement: &Arrangement, plan: &Plan<'_>) -> Border {
-    if plan.tight || plan.decl.label_offset.is_some() {
+    if plan.tight || plan.decl.labels.offset.is_some() {
         Border::default()
     } else {
         arrangement.border
@@ -172,7 +172,8 @@ impl<'a> Labelling<'a, '_, '_> {
         let count = points.len().saturating_sub(1);
         let forced = plan
             .decl
-            .label_at
+            .labels
+            .at
             .as_ref()
             .map(|at| (at, at.value.get().saturating_sub(1)));
         if let Some((at, leg)) = forced
@@ -294,7 +295,7 @@ impl<'a> Labelling<'a, '_, '_> {
             &mut self.canvas,
             &wanted,
         );
-        if let Some(offset) = &plan.decl.label_offset
+        if let Some(offset) = &plan.decl.labels.offset
             && self.out.items.len() > index
         {
             let by = (i64::from(offset.value.x), i64::from(offset.value.y));

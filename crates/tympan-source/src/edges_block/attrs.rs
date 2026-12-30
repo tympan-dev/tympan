@@ -61,33 +61,33 @@ impl EdgeAttrs {
 
     pub(super) fn apply(&self, decl: &mut EdgeDecl) {
         given(&mut decl.id, &self.id);
-        given(&mut decl.color, &self.color);
-        given(&mut decl.style, &self.style);
-        given(&mut decl.lane, &self.path.lane);
-        given(&mut decl.trunk, &self.path.trunk);
-        given(&mut decl.from_port, &self.from.port);
-        given(&mut decl.to_port, &self.to.port);
-        given(&mut decl.from_head, &self.from.head);
-        given(&mut decl.to_head, &self.to.head);
-        given(&mut decl.from_label, &self.from.label);
-        given(&mut decl.to_label, &self.to.label);
-        given(&mut decl.route, &self.path.route);
-        given(&mut decl.join, &self.path.join);
+        given(&mut decl.look.color, &self.color);
+        given(&mut decl.look.style, &self.style);
+        given(&mut decl.routing.lane, &self.path.lane);
+        given(&mut decl.routing.trunk, &self.path.trunk);
+        given(&mut decl.from_end.port, &self.from.port);
+        given(&mut decl.to_end.port, &self.to.port);
+        given(&mut decl.from_end.head, &self.from.head);
+        given(&mut decl.to_end.head, &self.to.head);
+        given(&mut decl.labels.from, &self.from.label);
+        given(&mut decl.labels.to, &self.to.label);
+        given(&mut decl.routing.style, &self.path.route);
+        given(&mut decl.routing.join, &self.path.join);
         if let Some(q) = self.quiet {
-            decl.quiet = q;
+            decl.look.quiet = q;
         }
         if let Some(b) = &self.path.bow {
             bow(decl, b);
         }
-        given(&mut decl.label_at, &self.label_at);
+        given(&mut decl.labels.at, &self.label_at);
         given(&mut decl.reveal, &self.reveal);
-        given(&mut decl.wrap, &self.wrap);
+        given(&mut decl.labels.wrap, &self.wrap);
     }
 }
 
 /// `bow` puts both ends on one side, unless a port is named.
 fn bow(decl: &mut EdgeDecl, b: &Located<Side>) {
-    if decl.from_port.is_some() || decl.to_port.is_some() {
+    if decl.from_end.port.is_some() || decl.to_end.port.is_some() {
         return;
     }
     let side_str = match b.value {
@@ -97,8 +97,8 @@ fn bow(decl: &mut EdgeDecl, b: &Located<Side>) {
         Side::W => "w",
     };
     if let Some(port) = parse_port(side_str) {
-        decl.from_port = Some(Located::new(port, b.span, b.path.clone()));
-        decl.to_port = Some(Located::new(port, b.span, b.path.clone()));
+        decl.from_end.port = Some(Located::new(port, b.span, b.path.clone()));
+        decl.to_end.port = Some(Located::new(port, b.span, b.path.clone()));
     }
 }
 

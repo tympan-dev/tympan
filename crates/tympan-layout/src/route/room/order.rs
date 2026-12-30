@@ -103,9 +103,9 @@ fn loose(plans: &[Plan<'_>], end: &End) -> bool {
         return false;
     };
     let asked = if end.target {
-        &plan.decl.to_port
+        &plan.decl.to_end.port
     } else {
-        &plan.decl.from_port
+        &plan.decl.from_end.port
     };
     let fixed = plan.met.is_some()
         || plan.at_rows()

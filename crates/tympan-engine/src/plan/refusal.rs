@@ -13,7 +13,7 @@ pub(super) fn unplannable(figure: &Figure) -> Option<Diagnostic> {
         || figure
             .edges
             .iter()
-            .any(|e| e.route.is_some() || e.join.is_some())
+            .any(|e| e.routing.style.is_some() || e.routing.join.is_some())
         || figure.boxes.iter().any(|b| {
             b.slots.is_some()
                 || b.custom_shape.is_some()

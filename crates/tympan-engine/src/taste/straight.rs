@@ -124,10 +124,10 @@ pub(crate) fn align_with_cure(
 ) -> Option<(Name, String, Vec<Edit>, Size)> {
     let edge = figure.edges.get(edge_idx)?;
     // What the author placed by hand is as meant.
-    let by_hand = edge.lane.is_some()
-        || edge.via.is_some()
-        || edge.from_port.is_some()
-        || edge.to_port.is_some();
+    let by_hand = edge.routing.lane.is_some()
+        || edge.routing.via.is_some()
+        || edge.from_end.port.is_some()
+        || edge.to_end.port.is_some();
     if by_hand || !steps_aside(points) {
         return None;
     }
@@ -234,7 +234,7 @@ pub(super) fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
         let apart = to.saturating_sub(from);
         let missed = |middle: i64| middle.saturating_sub(line).saturating_abs() >= SEEN;
         // A row is met at its middle, wherever in its box it is.
-        let at_row = decl.from_row.is_some() || decl.to_row.is_some();
+        let at_row = decl.from_end.row.is_some() || decl.to_end.row.is_some();
         (decl.from.value != decl.to.value
             && !at_row
             && (missed(from) || missed(to))
@@ -269,10 +269,10 @@ pub(super) fn off_centre(
             continue;
         };
         // What the author placed by hand is as meant.
-        if edge.lane.is_some()
-            || edge.via.is_some()
-            || edge.from_port.is_some()
-            || edge.to_port.is_some()
+        if edge.routing.lane.is_some()
+            || edge.routing.via.is_some()
+            || edge.from_end.port.is_some()
+            || edge.to_end.port.is_some()
         {
             continue;
         }

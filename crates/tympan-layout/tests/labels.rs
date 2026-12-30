@@ -25,7 +25,7 @@ fn with(rows: &[&str], boxes: Vec<BoxDecl>, edges: &[(&str, &str, &str)]) -> Fig
         .iter()
         .map(|(a, b, label)| {
             let mut edge = EdgeDecl::new(Span::new(0, 0), at(name(a), "from"), at(name(b), "to"));
-            edge.label = Some(at((*label).to_owned(), "edge.label"));
+            edge.labels.main = Some(at((*label).to_owned(), "edge.label"));
             edge
         })
         .collect();
@@ -135,12 +135,12 @@ fn the_labels_of_a_fork_stand_alike_and_apart() {
 fn the_figure_may_name_the_leg_and_nudge_the_label() {
     let mut parts = with(&["a b", ". c"], boxes("abc"), &[("a", "c", "yes")]);
     let free = place(parts.clone());
-    parts.edges[0].label_offset = Some(at(Point { x: 2 * U, y: -U }, "edge[0].label_offset"));
+    parts.edges[0].labels.offset = Some(at(Point { x: 2 * U, y: -U }, "edge[0].label_offset"));
     let nudged = place(parts.clone());
     let (a, b) = (slot(&free, 0), slot(&nudged, 0));
     assert_eq!(b, (a.0 + 2, a.1 - 1, a.2 + 2, a.3 - 1));
 
-    parts.edges[0].label_at = Some(at(
+    parts.edges[0].labels.at = Some(at(
         std::num::NonZeroUsize::new(5).expect("five"),
         "edge[0].label_at",
     ));
@@ -169,6 +169,6 @@ fn a_label_in_a_container_names_it_as_its_parent() {
 #[test]
 fn an_unknown_text_role_is_said() {
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b", "yes")]);
-    parts.edges[0].text = Some(at(name("loud"), "edge[0].text"));
+    parts.edges[0].labels.role = Some(at(name("loud"), "edge[0].text"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }

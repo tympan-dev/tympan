@@ -183,13 +183,13 @@ fn lift(
         let chain_a = ancestor_chain(&edge.from.value, parent_of);
         let chain_b = ancestor_chain(&edge.to.value, parent_of);
         if let Some((owner, child_a, child_b)) = lowest_common_pair(&chain_a, &chain_b) {
-            let directed = !edge.quiet;
-            let from_slot = edge.from_row.as_ref().and_then(|r| {
+            let directed = !edge.look.quiet;
+            let from_slot = edge.from_end.row.as_ref().and_then(|r| {
                 slot_index
                     .get(&(edge.from.value.clone(), r.value.clone()))
                     .copied()
             });
-            let to_slot = edge.to_row.as_ref().and_then(|r| {
+            let to_slot = edge.to_end.row.as_ref().and_then(|r| {
                 slot_index
                     .get(&(edge.to.value.clone(), r.value.clone()))
                     .copied()

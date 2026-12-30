@@ -171,7 +171,7 @@ fn lanes(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
         .table_path()
         .map_or_else(|| format!("edge[{n}]"), str::to_owned);
     let path = format!("{table}.lane");
-    if let Some(lane) = &edge.lane {
+    if let Some(lane) = &edge.routing.lane {
         let edit = unassign(source, &path, lane.span);
         return edit
             .map(|e| (format!("Remove {table}.lane"), vec![e]))
@@ -202,10 +202,14 @@ fn ports(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
     let ends = [
         (
             "from_port",
-            edge.from_port.is_some(),
-            edge.from_row.is_some(),
+            edge.from_end.port.is_some(),
+            edge.from_end.row.is_some(),
         ),
-        ("to_port", edge.to_port.is_some(), edge.to_row.is_some()),
+        (
+            "to_port",
+            edge.to_end.port.is_some(),
+            edge.to_end.row.is_some(),
+        ),
     ];
     for (key, stated, at_row) in ends {
         if stated {

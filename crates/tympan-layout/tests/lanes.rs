@@ -34,7 +34,7 @@ fn with(rows: &[&str], boxes: Vec<BoxDecl>, edges: &[(&str, &str, Option<Lane>)]
         .iter()
         .map(|(a, b, lane)| {
             let mut edge = EdgeDecl::new(Span::new(0, 0), at(name(a), "from"), at(name(b), "to"));
-            edge.lane = lane.map(|l| at(l, "edge.lane"));
+            edge.routing.lane = lane.map(|l| at(l, "edge.lane"));
             edge
         })
         .collect();
@@ -163,7 +163,7 @@ fn edges_of_one_trunk_leave_as_one_line() {
         &[("a", "b", None), ("a", "c", None)],
     );
     for edge in &mut parts.edges {
-        edge.trunk = Some(at(name("out"), "edge.trunk"));
+        edge.routing.trunk = Some(at(name("out"), "edge.trunk"));
     }
     let placed = place(parts);
     let found = routes(&placed);

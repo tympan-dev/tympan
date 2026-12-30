@@ -137,53 +137,78 @@ pub struct EdgeDecl {
     pub from: Located<Name>,
     /// The box it enters.
     pub to: Located<Name>,
-    /// The row of `from` it leaves, where the end names one.
-    pub from_row: Option<Located<String>>,
-    /// The row of `to` it enters.
-    pub to_row: Option<Located<String>>,
+    /// What is said of the end at `from`.
+    pub from_end: EdgeEnd,
+    /// What is said of the end at `to`.
+    pub to_end: EdgeEnd,
     /// Whether a row states the edge, by `->`, and not an `[[edge]]` table: every key it has is
     /// its row's.
     pub by_row: bool,
+    /// The words on the line and how they are set.
+    pub labels: EdgeLabels,
+    /// How the line is drawn.
+    pub look: EdgeLook,
+    /// Which way the line goes.
+    pub routing: EdgeRouting,
+    /// The first frame the edge is in, as written.
+    pub reveal: Option<Located<u8>>,
+}
+
+/// What an edge says of one of its ends: the row, the port and the head.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct EdgeEnd {
+    /// The row of the box that the edge leaves or enters, where the end names one.
+    pub row: Option<Located<String>>,
+    /// Where it leaves or arrives.
+    pub port: Option<Located<Port>>,
+    /// The head there. Absent, the edge style's at `to` and none at `from`; `None`, there is
+    /// none.
+    pub head: Option<Located<Option<HeadKind>>>,
+}
+
+/// The labels of an edge and how they are set.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct EdgeLabels {
     /// The text; lines are separated by `\n`.
-    pub label: Option<Located<String>>,
+    pub main: Option<Located<String>>,
     /// A short text beside the line next to its start.
-    pub from_label: Option<Located<String>>,
+    pub from: Option<Located<String>>,
     /// The same next to its end.
-    pub to_label: Option<Located<String>>,
+    pub to: Option<Located<String>>,
+    /// A kit text role for the label.
+    pub role: Option<Located<Name>>,
+    /// The leg of the route that carries the label, counted from 1.
+    pub at: Option<Located<NonZeroUsize>>,
+    /// A nudge of the label.
+    pub offset: Option<Located<Point>>,
+    /// Whether this edge's labels wrap automatically; overrides `[figure].wrap`.
+    pub wrap: Option<Located<bool>>,
+}
+
+/// What an edge chooses of its look.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct EdgeLook {
     /// A kit colour role. Absent, layout chooses.
     pub color: Option<Located<Name>>,
     /// A kit edge style.
     pub style: Option<Located<Name>>,
-    /// A kit text role for the label.
-    pub text: Option<Located<Name>>,
-    /// Where it leaves.
-    pub from_port: Option<Located<Port>>,
-    /// Where it arrives.
-    pub to_port: Option<Located<Port>>,
-    /// The head at `from`: absent or `None`, there is none.
-    pub from_head: Option<Located<Option<HeadKind>>>,
-    /// The head at `to`: absent, the edge style's; `None`, there is none.
-    pub to_head: Option<Located<Option<HeadKind>>>,
+    /// True for quiet structural ties (`--` in `edges = '''...'''`).
+    pub quiet: bool,
+}
+
+/// The way an edge's line goes.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct EdgeRouting {
     /// The way around.
     pub lane: Option<Located<Lane>>,
     /// Edges of one trunk that share an end may run as one line.
     pub trunk: Option<Located<Name>>,
     /// Waypoints in scene coordinates.
     pub via: Option<Located<Vec<Point>>>,
-    /// The leg of the route that carries the label, counted from 1.
-    pub label_at: Option<Located<NonZeroUsize>>,
-    /// A nudge of the label.
-    pub label_offset: Option<Located<Point>>,
-    /// The first frame the edge is in, as written.
-    pub reveal: Option<Located<u8>>,
-    /// Whether this edge's labels wrap automatically; overrides `[figure].wrap`.
-    pub wrap: Option<Located<bool>>,
     /// Connector geometry style (`ortho`, `curve`, `direct`).
-    pub route: Option<Located<RouteStyle>>,
+    pub style: Option<Located<RouteStyle>>,
     /// Multi-edge join style (`separate`, `trunk`, `whisker`).
     pub join: Option<Located<JoinStyle>>,
-    /// True for quiet structural ties (`--` in `edges = '''...'''`).
-    pub quiet: bool,
 }
 
 impl EdgeDecl {
@@ -195,37 +220,21 @@ impl EdgeDecl {
             id: None,
             from,
             to,
-            from_row: None,
-            to_row: None,
+            from_end: EdgeEnd::default(),
+            to_end: EdgeEnd::default(),
             by_row: false,
-            label: None,
-            from_label: None,
-            to_label: None,
-            color: None,
-            style: None,
-            text: None,
-            from_port: None,
-            to_port: None,
-            from_head: None,
-            to_head: None,
-            lane: None,
-            trunk: None,
-            via: None,
-            label_at: None,
-            label_offset: None,
+            labels: EdgeLabels::default(),
+            look: EdgeLook::default(),
+            routing: EdgeRouting::default(),
             reveal: None,
-            wrap: None,
-            route: None,
-            join: None,
-            quiet: false,
         }
     }
 
     /// The row one end names: of `to` when `target`, else of `from`.
     #[must_use]
     pub fn row(&self, target: bool) -> Option<&str> {
-        let row = if target { &self.to_row } else { &self.from_row };
-        row.as_ref().map(|row| row.value.as_str())
+        let end = if target { &self.to_end } else { &self.from_end };
+        end.row.as_ref().map(|row| row.value.as_str())
     }
 
     /// The path of the entry when this edge comes from a list in `from` or `to`

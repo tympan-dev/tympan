@@ -123,9 +123,9 @@ pub(super) fn port(
         return None;
     }
     let (name, stated, key) = if at_to {
-        (&edge.to.value, edge.to_port.as_ref(), "to_port")
+        (&edge.to.value, edge.to_end.port.as_ref(), "to_port")
     } else {
-        (&edge.from.value, edge.from_port.as_ref(), "from_port")
+        (&edge.from.value, edge.from_end.port.as_ref(), "from_port")
     };
     // A share of a side is as the author meant it.
     if stated.is_some_and(|p| matches!(p.value.at, PortAt::Fraction(_))) {
@@ -213,12 +213,12 @@ pub(super) fn candidates(
             )])
         };
         let nudge = |edge: &EdgeDecl| {
-            let stated = edge.label_offset.as_ref();
+            let stated = edge.labels.offset.as_ref();
             let was = stated.map_or((0, 0), |o| (o.value.x, o.value.y));
             set("label_offset", stated.map(|o| o.span), by.point(was))
         };
         let legs = (1..=3_u8)
-            .filter(|_| edge.label_at.is_none())
+            .filter(|_| edge.labels.at.is_none())
             .filter_map(|leg| set("label_at", None, leg.to_string()));
         return nudge(edge).into_iter().chain(legs).collect();
     }

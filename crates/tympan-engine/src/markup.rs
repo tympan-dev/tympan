@@ -153,13 +153,13 @@ impl<'a> Sites<'a> {
         let kit = self.kit;
         for edge in &figure.edges {
             let (role, style) = self.named(
-                edge.text.as_ref().map(|t| t.value.as_str()),
+                edge.labels.role.as_ref().map(|t| t.value.as_str()),
                 "edge",
                 &kit.typography.text.edge,
             );
-            self.add(edge.label.as_ref(), None, role, style);
-            self.add(edge.from_label.as_ref(), None, role, style);
-            self.add(edge.to_label.as_ref(), None, role, style);
+            self.add(edge.labels.main.as_ref(), None, role, style);
+            self.add(edge.labels.from.as_ref(), None, role, style);
+            self.add(edge.labels.to.as_ref(), None, role, style);
         }
     }
 

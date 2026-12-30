@@ -247,7 +247,7 @@ fn a_figure(seed: u64, across: bool, facing: bool, edges: usize) -> Option<(Figu
         let (a, b) = pairs.swap_remove(build.rng.pick(pairs.len()));
         let mut edge = EdgeDecl::new(Span::new(0, 0), at(a, "from"), at(b, "to"));
         let text = ["a", "a label", "two\nlines", "a rather long label"][build.rng.pick(4)];
-        edge.label = Some(at(text.to_owned(), "label"));
+        edge.labels.main = Some(at(text.to_owned(), "label"));
         parts.edges.push(edge);
     }
     Some((parts, kit))

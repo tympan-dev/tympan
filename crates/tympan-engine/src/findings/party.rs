@@ -222,9 +222,9 @@ impl Party {
             ItemRef::EndLabel(n, to) => {
                 let decl = run.figure.edges.get(*n)?;
                 let label = if *to {
-                    decl.to_label.as_ref()?
+                    decl.labels.to.as_ref()?
                 } else {
-                    decl.from_label.as_ref()?
+                    decl.labels.from.as_ref()?
                 };
                 let key = if *to { "to_label" } else { "from_label" };
                 let name = format!(
@@ -248,7 +248,7 @@ impl Party {
                 Some(new(name, &decl.label.path, decl.label.span))
             }
             ItemRef::EdgeLabel(n) => {
-                let label = run.figure.edges.get(*n)?.label.as_ref()?;
+                let label = run.figure.edges.get(*n)?.labels.main.as_ref()?;
                 let name = format!(
                     "the label {} of {}",
                     quoted(&label.value),
@@ -257,7 +257,7 @@ impl Party {
                 let mut party = new(name, &label.path, label.span);
                 party.quoted = quoted(&label.value);
                 let decl = run.figure.edges.get(*n)?;
-                if let Some(offset) = &decl.label_offset {
+                if let Some(offset) = &decl.labels.offset {
                     let id = Party::edge_id(run, *n)?;
                     party.at(
                         offset,

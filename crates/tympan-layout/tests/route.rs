@@ -275,7 +275,7 @@ fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
         );
         parts.style.edge_color = mode.map(|m| at(m, "figure.edge_color"));
         let mut jade = edge("b", "c");
-        jade.color = Some(at(name("jade"), "edge[2].color"));
+        jade.look.color = Some(at(name("jade"), "edge[2].color"));
         parts.edges = vec![edge("a", "b"), edge("b", "a"), jade];
         let placed = place(parts);
         let colors: Vec<u8> = placed
@@ -307,7 +307,7 @@ fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
 #[test]
 fn a_port_leaves_from_the_side_and_place_it_names() {
     let mut parts = with(&[". b", "a ."], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].from_port = Some(at(
+    parts.edges[0].from_end.port = Some(at(
         Port {
             side: Side::E,
             at: PortAt::Offset(-10 * U),
@@ -358,7 +358,7 @@ fn a_fixed_gap_too_small_to_turn_in_is_a_misfit() {
 #[test]
 fn an_unknown_edge_style_is_refused() {
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].style = Some(at(name("bold"), "edge[0].style"));
+    parts.edges[0].look.style = Some(at(name("bold"), "edge[0].style"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }
 
@@ -377,9 +377,9 @@ fn a_line_round_the_outside_keeps_the_margin() {
             "port",
         ));
         if at_from {
-            parts.edges[0].from_port = asked;
+            parts.edges[0].from_end.port = asked;
         } else {
-            parts.edges[0].to_port = asked;
+            parts.edges[0].to_end.port = asked;
         }
         let placed = place(parts);
         let canvas = placed.scene().canvas;
@@ -433,9 +433,9 @@ fn a_stem_of_two_colours_is_neutral() {
     let stems = |second: &str| {
         let mut parts = with(&[". a .", "b . c"], boxes("abc"), &[("a", "b"), ("a", "c")]);
         for (edge, color) in parts.edges.iter_mut().zip(["blue", second]) {
-            edge.trunk = Some(at(name("t"), "trunk"));
-            edge.color = Some(at(name(color), "color"));
-            edge.from_port = Some(at(
+            edge.routing.trunk = Some(at(name("t"), "trunk"));
+            edge.look.color = Some(at(name(color), "color"));
+            edge.from_end.port = Some(at(
                 Port {
                     side: Side::S,
                     at: PortAt::Auto,

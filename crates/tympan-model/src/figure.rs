@@ -34,7 +34,10 @@ pub use boxes::{
     RankHint, SlotRow, SlotsCard, Surface,
 };
 pub use decor::{CalloutDecl, Decor, KeyCard, KeyDecl, ZoneDecl};
-pub use edges::{EdgeDecl, Fraction, JoinStyle, Lane, Port, PortAt, RouteStyle, Side};
+pub use edges::{
+    EdgeDecl, EdgeEnd, EdgeLabels, EdgeLook, EdgeRouting, Fraction, JoinStyle, Lane, Port, PortAt,
+    RouteStyle, Side,
+};
 pub use frames::Frames;
 pub use grid::{Area, Areas, AreasError, Grid, TrackSpec};
 pub use sections::{FigureStyle, Header, Imports, Settings, SourceFile};

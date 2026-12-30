@@ -107,9 +107,9 @@ fn crossing_ink(
             continue;
         };
         let asked = if end.target {
-            &plan.decl.to_port
+            &plan.decl.to_end.port
         } else {
-            &plan.decl.from_port
+            &plan.decl.from_end.port
         };
         let explicit = plan.met.is_some()
             || asked

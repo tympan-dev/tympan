@@ -61,7 +61,7 @@ pub(crate) fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
 
 /// The colour of an edge as drawn.
 pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRole {
-    if let Some(name) = &decl.color
+    if let Some(name) = &decl.look.color
         && let Some(&role) = kit.palette.colors.get(&name.value)
     {
         return role;
@@ -83,7 +83,7 @@ pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRo
 }
 
 fn edge_style_matches(decl: &EdgeDecl, wanted: &str) -> bool {
-    match &decl.style {
+    match &decl.look.style {
         None => matches!(wanted, "solid" | "default"),
         Some(name) if wanted == "solid" => matches!(name.value.as_str(), "default" | "solid"),
         Some(name) => name.value.as_str() == wanted,

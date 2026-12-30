@@ -57,8 +57,8 @@ impl Routed<'_, '_> {
             port.as_ref().is_none_or(|p| p.value.side == side)
         };
         let level = |row: Option<i64>, side: Side| row.is_none() || sideways(side);
-        fits(&self.decl.from_port, w.leave)
-            && fits(&self.decl.to_port, w.enter)
+        fits(&self.decl.from_end.port, w.leave)
+            && fits(&self.decl.to_end.port, w.enter)
             && level(self.rows[0], w.leave)
             && level(self.rows[1], w.enter)
     }
@@ -76,7 +76,8 @@ pub(super) struct Ways {
 /// The trunk a row that refers to one row would run in.
 fn to_row(edge: &EdgeDecl) -> Option<Trunk> {
     let none = edge
-        .to_head
+        .to_end
+        .head
         .as_ref()
         .is_some_and(|h| h.value == Some(HeadKind::One));
     let row = edge.row(true).filter(|_| edge.by_row)?;
@@ -94,7 +95,7 @@ impl<'a, 'm> Survey<'a, 'm> {
             }
         }
         let mut straight: BTreeSet<(&Name, u8)> = BTreeSet::new();
-        for edge in edges.iter().filter(|e| e.via.is_none()) {
+        for edge in edges.iter().filter(|e| e.routing.via.is_none()) {
             if let Some((_, a, b)) = common(measured, edge)
                 && let (Some(side), None) | (None, Some(side)) = facing(a, b)
             {
@@ -121,7 +122,7 @@ impl<'a, 'm> Survey<'a, 'm> {
 
     /// The line this edge leaves or arrives as.
     pub(super) fn trunk(&self, decl: &EdgeDecl, fork_of: Option<&Fork>) -> Option<Trunk> {
-        match (&decl.trunk, fork_of) {
+        match (&decl.routing.trunk, fork_of) {
             (Some(t), _) => Some(Trunk::Named(t.value.clone())),
             (None, Some(fork)) => Some(Trunk::Fork(fork.from.clone(), fork.row.clone())),
             (None, None) => to_row(decl).filter(|t| self.joined.get(t).is_some_and(|&n| n > 1)),
@@ -149,7 +150,7 @@ impl<'a, 'm> Survey<'a, 'm> {
         let routed = !ways.is_empty();
         let tried: Vec<(Side, Side)> = ways.iter().map(|w| (w.leave, w.enter)).collect();
         ways.retain(|w| {
-            if decl.via.is_some() {
+            if decl.routing.via.is_some() {
                 true
             } else if from == to && !at_rows {
                 allows_loop(measured, from, *w)
@@ -160,7 +161,7 @@ impl<'a, 'm> Survey<'a, 'm> {
         let shut = routed && ways.is_empty();
         let had_loop_shut = from == to
             && !at_rows
-            && decl.via.is_none()
+            && decl.routing.via.is_none()
             && !routed
             && tympan_model::outline::BoxShape::Cloud == outline::shape_of(measured, from);
         let tried = if had_loop_shut {
@@ -184,9 +185,9 @@ impl<'a, 'm> Survey<'a, 'm> {
     fn candidates(&mut self, edge: &Routed<'_, 'm>) -> Vec<Way> {
         let decl = edge.decl;
         let (a, b) = edge.outer;
-        let lane = decl.lane.as_ref().map(|l| l.value);
+        let lane = decl.routing.lane.as_ref().map(|l| l.value);
         let same = decl.from.value == decl.to.value;
-        if decl.via.is_some() {
+        if decl.routing.via.is_some() {
             // The sides follow from where the boxes are; see `steer`.
             vec![Way {
                 shape: Shape::Via,
@@ -321,7 +322,7 @@ impl<'a, 'm> Survey<'a, 'm> {
         }
         ways.extend(detour_ways(a, b));
         // A trunk leaves one side as one line, so it turns in the gap, not at a corner.
-        if decl.trunk.is_some() {
+        if decl.routing.trunk.is_some() {
             ways.sort_by_key(|w| w.shape == Shape::Elbow);
         }
         ways.into_iter().filter(|w| edge.asked(w)).collect()

@@ -164,18 +164,21 @@ fn check_edges(edges: &[EdgeDecl], boxes: &Boxes<'_>, errors: &mut Vec<FigureErr
 
 /// Whether an end of `edge` names a row that its box has in neither its table nor its slots.
 fn names_a_missing_row(edge: &EdgeDecl, boxes: &Boxes<'_>) -> bool {
-    [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)]
-        .into_iter()
-        .filter_map(|(end, row)| Some((end, row.as_ref()?)))
-        .any(|(end, row)| {
-            boxes.named(&end.value).is_some_and(|decl| {
-                let in_table = decl
-                    .table
-                    .as_ref()
-                    .and_then(|t| t.row(&row.value))
-                    .is_some();
-                let in_slots = decl.slots.as_ref().is_some_and(|s| s.has_slot(&row.value));
-                !in_table && !in_slots
-            })
+    [
+        (&edge.from, &edge.from_end.row),
+        (&edge.to, &edge.to_end.row),
+    ]
+    .into_iter()
+    .filter_map(|(end, row)| Some((end, row.as_ref()?)))
+    .any(|(end, row)| {
+        boxes.named(&end.value).is_some_and(|decl| {
+            let in_table = decl
+                .table
+                .as_ref()
+                .and_then(|t| t.row(&row.value))
+                .is_some();
+            let in_slots = decl.slots.as_ref().is_some_and(|s| s.has_slot(&row.value));
+            !in_table && !in_slots
         })
+    })
 }
