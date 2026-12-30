@@ -12,8 +12,6 @@ use super::{BETWEEN_ROWS, HEADING, x_label};
 use crate::place::colors::role;
 use crate::place::frame::{baseline, within_box};
 use crate::place::geometry::{U, down, mix};
-use crate::place::groups::{level_group, series_group};
-use crate::place::look::{DENSE, END_DOT, FINE_LINE, GAP_DOT, LEVEL, LEVEL_DASH, LINE};
 use crate::place::naming::Plot;
 use crate::place::sheet::{At, Set, Sheet};
 use crate::place::span;
@@ -270,7 +268,7 @@ pub(super) fn value_axis(
         let mut set = sheet
             .set(label, note, &chart.name.path, chart.span)
             .map_err(one)?;
-        sheet.stacked(&mut set, label, note);
+        set.even(sheet.measure, label, note);
         let what = ItemRef::Chart(name.clone(), ChartPart::PanelYTick(n, t));
         let y = at.saturating_add(set.line.ink.y0.saturating_abs() >> 1);
         let right = panel.x0.saturating_sub(10 * U);
@@ -376,118 +374,4 @@ pub(super) fn x_title(
     let y = top.saturating_add(baseline(&set, note));
     let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
     sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
-}
-
-/// Reference lines, then each panel's series.
-pub(super) fn data(
-    job: &Job<'_>,
-    sheet: &mut Sheet<'_>,
-    panels: &[Panel],
-    scales: &Scales,
-) -> Result<(), Vec<Diagnostic>> {
-    let &Job { chart, .. } = job;
-    let stroke_width = if scales.points.len() > DENSE {
-        FINE_LINE
-    } else {
-        LINE
-    };
-    for (n, (panel, series)) in panels.iter().zip(&chart.series).enumerate() {
-        reference_lines(job, sheet, panel, scales)?;
-        series_line(sheet, (n, panel, series), scales, stroke_width);
-    }
-    Ok(())
-}
-
-pub(super) fn reference_lines(
-    job: &Job<'_>,
-    sheet: &mut Sheet<'_>,
-    panel: &Panel,
-    scales: &Scales,
-) -> Result<(), Vec<Diagnostic>> {
-    let &Job {
-        figure, chart, kit, ..
-    } = job;
-    let place_y = |panel: &Panel, v: i128| scales.y(panel, v);
-    let one = |d: Diagnostic| vec![d];
-    for (l, level) in chart.lines.iter().enumerate() {
-        let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
-        let y = place_y(panel, level.y.value.parts());
-        sheet.draw(OpKind::Rule {
-            from: Point { x: panel.x0, y },
-            to: Point { x: panel.x1, y },
-            width: LEVEL,
-            color: color.line,
-            group: level_group(chart, l),
-            dash: Some(LEVEL_DASH),
-        });
-    }
-    Ok(())
-}
-
-/// One series in its panel: its runs, and dots at its gaps and its end.
-pub(super) fn series_line(
-    sheet: &mut Sheet<'_>,
-    (n, panel, series): (usize, &Panel, &Series),
-    scales: &Scales,
-    stroke_width: i32,
-) {
-    let points = &scales.points;
-    let place_x = |panel: &Panel, v: i128| scales.x(panel, v);
-    let place_y = |panel: &Panel, v: i128| scales.y(panel, v);
-    let mut runs: Vec<Vec<Point>> = vec![Vec::new()];
-    for (at, v) in points.iter().zip(&series.values) {
-        match v {
-            Some(v) => {
-                let point = Point {
-                    x: place_x(panel, *at),
-                    y: place_y(panel, v.parts()),
-                };
-                if let Some(run) = runs.last_mut() {
-                    run.push(point);
-                }
-            }
-            None => runs.push(Vec::new()),
-        }
-    }
-    runs.retain(|r| !r.is_empty());
-    let (color, group) = (panel.color.line, series_group(n));
-    for run in &runs {
-        if run.len() > 1 {
-            sheet.draw(OpKind::Line {
-                points: run.clone(),
-                width: stroke_width,
-                color,
-                group,
-            });
-        }
-    }
-    let gaps = runs.len();
-    for (r, run) in runs.iter().enumerate() {
-        let mut marked = Vec::new();
-        if r > 0 {
-            marked.extend(run.first().copied());
-        }
-        if r.saturating_add(1) < gaps {
-            marked.extend(run.last().copied());
-        }
-        marked.dedup();
-        for centre in marked {
-            sheet.draw(OpKind::Dot {
-                centre,
-                radius: GAP_DOT,
-                color,
-                group,
-            });
-        }
-    }
-    if series.end_label
-        && let Some(&centre) = runs.last().and_then(|r| r.last())
-    {
-        sheet.draw(OpKind::Dot {
-            centre,
-            radius: END_DOT,
-            color,
-            group,
-        });
-    }
 }

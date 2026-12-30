@@ -16,7 +16,7 @@ use super::model::{AIR, Failed, Laid, Lane, Looks, Side};
 use super::plan::Job;
 use super::words::{block, block_right_ink};
 use crate::place::frame::{baseline, line_box};
-use crate::place::geometry::{U, down};
+use crate::place::geometry::{U, down, stretches};
 use crate::place::sheet::{At, Sheet};
 
 /// The bar or diamond of each item, as it was pushed: its number, its item, its rectangle, the
@@ -358,7 +358,7 @@ pub(super) fn gridlines(
         }
         let across = taken.iter().filter(|r| r.x0 < x && x < r.x1);
         let spans = across.map(|r| (r.y0, r.y1)).collect();
-        for (from, to) in Sheet::open(top, bottom, spans) {
+        for (from, to) in stretches(top, bottom, spans) {
             sheet.rule((x, from), (x, to), grid);
         }
     }
@@ -366,7 +366,7 @@ pub(super) fn gridlines(
         let y = down(lane.top).saturating_add(U >> 1);
         let across = taken.iter().filter(|r| r.y0 < y && y < r.y1);
         let spans = across.map(|r| (r.x0, r.x1)).collect();
-        for (from, to) in Sheet::open(left, end, spans) {
+        for (from, to) in stretches(left, end, spans) {
             sheet.rule((from, y), (to, y), grid);
         }
     }

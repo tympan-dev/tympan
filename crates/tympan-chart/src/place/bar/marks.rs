@@ -26,7 +26,7 @@ pub(super) fn marks(named: &Named<'_>, sheet: &mut Sheet<'_>, marked: Vec<MarkTe
         values_at,
         ..
     } = named.piles;
-    let line = up(named.job.note.line_height);
+    let line = up(named.job.styles.note.line_height);
     let clearance = kit.spacing.clearance;
     let (value_ends, canvas, plot) = (&named.value_ends, named.canvas, named.plot);
     // Marked bars: a name past the value, further off with a leader where something is there.

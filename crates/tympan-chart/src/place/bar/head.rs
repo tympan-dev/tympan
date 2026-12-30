@@ -8,7 +8,7 @@ use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::text::literal;
 
 use super::KEY;
-use super::job::{Job, Naming};
+use super::job::{Counts, Extent, Job, Naming, Styles};
 use super::texts::{Texts, set_text, wrapped};
 use crate::place::frame::{baseline, line_box};
 use crate::place::geometry::{U, down, up};
@@ -42,7 +42,7 @@ pub(super) fn head(
         turn,
         left,
         right,
-        ref note,
+        styles: Styles { ref note, .. },
         ref name,
         ..
     } = job;
@@ -132,9 +132,8 @@ pub(super) fn value_axis(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<ValueAxis, 
     let &Job {
         chart,
         plan,
-        low,
-        high,
-        ref note,
+        extent: Extent { low, high, .. },
+        styles: Styles { ref note, .. },
         ..
     } = job;
     // Room at the sides.
@@ -168,7 +167,7 @@ pub(super) fn value_axis(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<ValueAxis, 
                 text.clone()
             };
             let mut written = set_text(job, sheet, &shown, note)?;
-            sheet.stacked(&mut written, &shown, note);
+            written.even(sheet.measure, &shown, note);
             ticks.push((tick, written));
             axis.push(text);
         }
@@ -204,12 +203,12 @@ pub(super) fn categories(
         figure,
         chart,
         turn,
-        count,
+        counts: Counts { count, .. },
         left,
         width,
         right,
         ref name,
-        ref note,
+        styles: Styles { ref note, .. },
         ..
     } = job;
     // The category axis's labels.

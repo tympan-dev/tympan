@@ -4,7 +4,7 @@ use tympan_model::diag::Diagnostic;
 use tympan_model::id::{ChartPart, ItemRef};
 
 use super::head::{Categories, Head};
-use super::job::{Job, Naming};
+use super::job::{Counts, Extent, Job, Naming, Styles};
 use super::texts::Words;
 use super::{GAP, THICK, THICK_GROUPED};
 use crate::place::frame::baseline;
@@ -74,13 +74,18 @@ pub(super) fn lying(
         chart,
         plan,
         stack,
-        count,
-        beside,
-        inners,
+        counts:
+            Counts {
+                count,
+                beside,
+                inners,
+                ..
+            },
         left,
         right,
-        negative,
-        positive,
+        extent: Extent {
+            negative, positive, ..
+        },
         ..
     } = job;
     let &Room {
@@ -94,7 +99,7 @@ pub(super) fn lying(
     let lines_of = categories.lines;
     let levels = &words.levels;
     let mut plot_top = head.plot_top;
-    let line = up(job.note.line_height);
+    let line = up(job.styles.note.line_height);
     let value_room = value_room(job, words);
     let after_names = if named && !stack && plan.naming != Naming::Key {
         words.name_width.saturating_add(GAP)
@@ -181,12 +186,13 @@ pub(super) fn standing(
         chart,
         plan,
         stack,
-        count,
+        counts: Counts { count, .. },
         left,
         right,
-        positive,
-        hangs,
-        ref strong,
+        extent: Extent {
+            positive, hangs, ..
+        },
+        styles: Styles { ref strong, .. },
         ..
     } = job;
     let &Room {
@@ -200,7 +206,7 @@ pub(super) fn standing(
     let lines_of = categories.lines;
     let title_room = head.title_room;
     let mut plot_top = head.plot_top;
-    let line = up(job.note.line_height);
+    let line = up(job.styles.note.line_height);
     let column = right_column(job, words);
     let mut x0 = left;
     if plan.axis {
@@ -279,7 +285,7 @@ pub(super) fn title_under(job: &Job<'_>, sheet: &mut Sheet<'_>, head: &mut Head,
         .frame_bottom
         .saturating_sub(head.title_room)
         .saturating_add(2 * U)
-        .saturating_add(baseline(&written, &job.note));
+        .saturating_add(baseline(&written, &job.styles.note));
     let what = ItemRef::Chart(job.name.clone(), ChartPart::XTitle);
     sheet.label(written, At::Centre, middle, y, job.kit.muted, Some(0), what);
 }

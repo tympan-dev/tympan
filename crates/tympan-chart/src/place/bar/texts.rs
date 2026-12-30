@@ -7,7 +7,7 @@ use tympan_model::kit::{ColorRole, TextStyle};
 use tympan_model::text::{literal, outside_math};
 
 use super::data::{fills, sums, total_of};
-use super::job::{Job, Naming};
+use super::job::{Job, Naming, Styles};
 use crate::place::colors::role;
 use crate::place::sheet::{Set, Sheet};
 use crate::place::words::{places, series_name, styled, with_level, worded};
@@ -81,9 +81,13 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
         kit,
         plan,
         width,
-        ref note,
-        ref edge,
-        ref strong,
+        styles:
+            Styles {
+                ref note,
+                ref edge,
+                ref strong,
+                ..
+            },
         ..
     } = job;
     let one = |d: Diagnostic| vec![d];

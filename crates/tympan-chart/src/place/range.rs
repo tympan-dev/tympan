@@ -4,7 +4,7 @@
 //! [charts RFC, "Area"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#area
 
 use crate::place::area;
-use crate::place::geometry::{U, down, grown, mix};
+use crate::place::geometry::{U, down, grown, mix, stretches};
 use crate::place::groups::GRID;
 use crate::place::look::FINE_LINE;
 use crate::place::sheet::obstacles::Obstacles;
@@ -294,7 +294,7 @@ pub(super) fn give_way(sheet: &mut Sheet<'_>, base: i32, air: i32) {
             && name.y0 < from.y
             && from.y < name.y1
         {
-            for (start, end) in Sheet::open(from.x, to.x, vec![taken]) {
+            for (start, end) in stretches(from.x, to.x, vec![taken]) {
                 ops.push(Op {
                     item: op.item,
                     parts: false,

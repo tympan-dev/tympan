@@ -11,7 +11,8 @@ use tympan_model::kit::{ColorRole, Kit};
 use tympan_model::placed::Placed;
 use tympan_model::text::Measure;
 
-use self::draw::{Axes, Scales, data, frames, panels_in_rows, tints, x_title};
+use self::data::data;
+use self::draw::{Axes, Scales, frames, panels_in_rows, tints, x_title};
 use self::layout::{Job, columns_of_plots, outer, rows_of_plots, y_labels};
 use self::names::{Plots, gridlines_again, marks, shared_names};
 use crate::place::colors::{no_colour, role};
@@ -22,6 +23,7 @@ use crate::place::words::with_x_unit;
 use crate::scale;
 use crate::scale::Tick;
 
+mod data;
 mod draw;
 mod grid;
 mod layout;

@@ -63,7 +63,7 @@ pub(super) fn y_labels(
         let mut set = sheet
             .set(&written, note, &chart.name.path, chart.span)
             .map_err(one)?;
-        sheet.stacked(&mut set, &written, note);
+        set.even(sheet.measure, &written, note);
         y_width = y_width.max(set.width());
         y_labels.push((tick, set));
     }

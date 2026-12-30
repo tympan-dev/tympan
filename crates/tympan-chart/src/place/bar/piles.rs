@@ -8,7 +8,7 @@ use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef};
 
 use super::head::ValueAxis;
-use super::job::{Job, Turn, corners};
+use super::job::{Counts, Job, Styles, Turn, corners};
 use super::layout::Layout;
 use super::names::centred;
 use super::texts::Words;
@@ -86,15 +86,15 @@ pub(super) fn piles(
     layout: &Layout,
 ) -> Result<Piles, Vec<Diagnostic>> {
     let &Job {
-        figure,
-        chart,
         turn,
         stack,
-        count,
-        beside,
-        inner,
-        inners,
-        ref name,
+        counts:
+            Counts {
+                count,
+                beside,
+                inners,
+                ..
+            },
         ..
     } = job;
     let &Layout {
@@ -104,8 +104,6 @@ pub(super) fn piles(
         v_end,
         ..
     } = layout;
-    let (low_end, high_end) = (axis.low, axis.high);
-    let bars = &words.bars;
     // Each category's room, and the bars in it.
     let pitch = down(
         c_end
@@ -113,6 +111,66 @@ pub(super) fn piles(
             .checked_div(count)
             .unwrap_or(0),
     );
+    let thick = thickness(job, layout, pitch)?;
+    let group = beside.saturating_mul(thick).saturating_add(inners);
+    let (low_end, high_end) = (axis.low, axis.high);
+    let lead = down(pitch.saturating_sub(group) >> 1);
+    let length = v_end.saturating_sub(v_start).abs();
+    let of_zero = scale::along(0, low_end, high_end, length).unwrap_or(0);
+    let zero = if turn.across {
+        v_start.saturating_add(of_zero)
+    } else {
+        v_end.saturating_sub(of_zero)
+    };
+    let values_at = Scale {
+        low: low_end,
+        high: high_end,
+        zero: down(zero.saturating_add(U >> 1)),
+        length,
+        upward: !turn.across,
+    };
+    let zero = values_at.zero;
+
+    let room = Room {
+        first: c_start.saturating_add(lead),
+        pitch,
+        thick,
+    };
+    let mut all = bars(job, &words.bars, &values_at, room);
+    if stack {
+        part_piles(&mut all);
+    }
+    let shapes: Vec<Rect> = all
+        .iter()
+        .map(|b| turn.rect(b.c0, b.c1, b.near, b.far))
+        .collect();
+    Ok(Piles {
+        all,
+        shapes,
+        values_at,
+        pitch,
+        thick,
+        zero,
+    })
+}
+
+/// How thick a bar is in categories `pitch` apart, or G002 where the bars do not fit.
+fn thickness(job: &Job<'_>, layout: &Layout, pitch: i32) -> Result<i32, Vec<Diagnostic>> {
+    let &Job {
+        figure,
+        chart,
+        turn,
+        counts:
+            Counts {
+                count,
+                beside,
+                inners,
+                ..
+            },
+        ref name,
+        ..
+    } = job;
+    let &Layout { v_start, v_end, .. } = layout;
     let widest = if turn.across {
         if beside > 1 { THICK_GROUPED } else { THICK }
     } else if beside > 1 {
@@ -145,28 +203,36 @@ pub(super) fn piles(
             .push(figure.subject(None, &chart.name.path, chart.name.span));
         return Err(vec![diagnostic]);
     }
-    let group = beside.saturating_mul(thick).saturating_add(inners);
-    let lead = down(pitch.saturating_sub(group) >> 1);
-    let length = v_end.saturating_sub(v_start).abs();
-    let of_zero = scale::along(0, low_end, high_end, length).unwrap_or(0);
-    let zero = if turn.across {
-        v_start.saturating_add(of_zero)
-    } else {
-        v_end.saturating_sub(of_zero)
-    };
-    let values_at = Scale {
-        low: low_end,
-        high: high_end,
-        zero: down(zero.saturating_add(U >> 1)),
-        length,
-        upward: !turn.across,
-    };
-    let zero = values_at.zero;
+    Ok(thick)
+}
 
-    let mut all: Vec<Bar> = Vec::with_capacity(bars.len());
+/// Where the bars of a category stand along it.
+#[derive(Clone, Copy)]
+struct Room {
+    /// The near edge of the first category's first bar.
+    first: i32,
+    pitch: i32,
+    thick: i32,
+}
+
+/// A bar for each value of `which`, from zero, or on the pile below it in a stack.
+fn bars(job: &Job<'_>, which: &[(usize, usize)], values_at: &Scale, room: Room) -> Vec<Bar> {
+    let &Job {
+        chart,
+        stack,
+        counts: Counts { inner, .. },
+        ..
+    } = job;
+    let Room {
+        first,
+        pitch,
+        thick,
+    } = room;
+    let zero = values_at.zero;
+    let mut all: Vec<Bar> = Vec::with_capacity(which.len());
     let mut piles = (0_i128, 0_i128);
     let mut last_row = usize::MAX;
-    for &(n, row) in bars {
+    for &(n, row) in which {
         let Some(value) = chart
             .series
             .get(n)
@@ -179,9 +245,7 @@ pub(super) fn piles(
             last_row = row;
         }
         let at = i32::try_from(row).unwrap_or(0);
-        let start = c_start
-            .saturating_add(at.saturating_mul(pitch))
-            .saturating_add(lead);
+        let start = first.saturating_add(at.saturating_mul(pitch));
         let slot = if stack {
             0
         } else {
@@ -221,31 +285,21 @@ pub(super) fn piles(
             far,
         });
     }
-    // A hairline of paper parts the pieces of a pile. It is taken from the drawing of the
-    // piece further out, so that every end stays where its exact sum puts it.
-    if stack {
-        let mut sides: BTreeSet<(usize, bool)> = BTreeSet::new();
-        for bar in &mut all {
-            let further = !sides.insert((bar.row, bar.value.parts() < 0));
-            let long = bar.far.saturating_sub(bar.near).saturating_abs();
-            if further && long > 3 * U {
-                let way = if bar.far < bar.near { -2 * U } else { 2 * U };
-                bar.near = bar.near.saturating_add(way);
-            }
+    all
+}
+
+/// A hairline of paper parts the pieces of a pile. It is taken from the drawing of the piece
+/// further out, so that every end stays where its exact sum puts it.
+fn part_piles(all: &mut [Bar]) {
+    let mut sides: BTreeSet<(usize, bool)> = BTreeSet::new();
+    for bar in all {
+        let further = !sides.insert((bar.row, bar.value.parts() < 0));
+        let long = bar.far.saturating_sub(bar.near).saturating_abs();
+        if further && long > 3 * U {
+            let way = if bar.far < bar.near { -2 * U } else { 2 * U };
+            bar.near = bar.near.saturating_add(way);
         }
     }
-    let shapes: Vec<Rect> = all
-        .iter()
-        .map(|b| turn.rect(b.c0, b.c1, b.near, b.far))
-        .collect();
-    Ok(Piles {
-        all,
-        shapes,
-        values_at,
-        pitch,
-        thick,
-        zero,
-    })
 }
 
 /// Where the lines across the plot stop, and where the one the bars stand on lies.
@@ -258,7 +312,7 @@ pub(super) struct Across {
 impl Across {
     pub(super) fn of(job: &Job<'_>, piles: &Piles, layout: &Layout) -> Across {
         let upward = piles.values_at.upward;
-        let (positive, zero) = (job.positive, piles.zero);
+        let (positive, zero) = (job.extent.positive, piles.zero);
         let half = U >> 1;
         // Lines stop a unit short of the plot's ends, so that their ink stays in the chart.
         let ends = (
@@ -302,7 +356,7 @@ pub(super) fn spans(
         kit,
         turn,
         right,
-        ref strong,
+        styles: Styles { ref strong, .. },
         ..
     } = job;
     let &Layout {
@@ -373,8 +427,7 @@ pub(super) fn paint(
         chart,
         kit,
         turn,
-        base,
-        ref hues,
+        styles: Styles { base, ref hues, .. },
         ..
     } = job;
     let Piles {
@@ -428,8 +481,8 @@ pub(super) fn key_squares(
     keys: &[(i32, i32)],
     painted: &mut Vec<(usize, usize)>,
 ) {
-    let line = up(job.note.line_height);
-    let hues = &job.hues;
+    let line = up(job.styles.note.line_height);
+    let hues = &job.styles.hues;
     // Keys.
     for (n, (&(x, y), color)) in keys.iter().zip(hues).enumerate() {
         let middle = y.saturating_add(line >> 1);
@@ -452,7 +505,7 @@ pub(super) fn repaint(job: &Job<'_>, sheet: &mut Sheet<'_>, painted: Vec<(usize,
     for (at, series) in painted {
         if let Some(op) = sheet.ops.get_mut(at)
             && let OpKind::Polygon { fill, .. } = &mut op.kind
-            && let Some(color) = job.hues.get(series)
+            && let Some(color) = job.styles.hues.get(series)
         {
             *fill = color.solid;
         }

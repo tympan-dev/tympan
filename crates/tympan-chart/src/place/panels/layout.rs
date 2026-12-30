@@ -259,7 +259,7 @@ pub(super) fn y_labels(
         let mut set = sheet
             .set(label, note, &chart.name.path, chart.span)
             .map_err(one)?;
-        sheet.stacked(&mut set, label, note);
+        set.even(sheet.measure, label, note);
         y_width = y_width.max(set.width());
     }
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);

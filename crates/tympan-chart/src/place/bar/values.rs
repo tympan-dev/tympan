@@ -4,7 +4,7 @@ use tympan_model::geom::Rect;
 use tympan_model::id::{ChartPart, ItemRef};
 
 use super::GAP;
-use super::job::{Job, Missed};
+use super::job::{Counts, Job, Missed, Styles};
 use super::names::centred;
 use super::piles::{Bar, Piles, Scale};
 use crate::place::geometry::{U, grown, overlap};
@@ -132,9 +132,8 @@ pub(super) fn value(
         kit,
         turn,
         stack,
-        beside,
-        inner,
-        ref hues,
+        counts: Counts { beside, inner, .. },
+        styles: Styles { ref hues, .. },
         ref name,
         ..
     } = ground.job;

@@ -2,7 +2,7 @@
 
 use tympan_model::id::{ChartPart, ItemRef};
 
-use super::job::Job;
+use super::job::{Extent, Job, Styles};
 use super::layout::Layout;
 use super::piles::{Across, Piles, Scale};
 use super::texts::Texts;
@@ -34,10 +34,11 @@ pub(super) fn categories_named(
     let &Job {
         kit,
         turn,
-        positive,
-        hangs,
+        extent: Extent {
+            positive, hangs, ..
+        },
         left,
-        ref note,
+        styles: Styles { ref note, .. },
         ref name,
         ..
     } = job;
@@ -93,7 +94,7 @@ pub(super) fn ticks_named(
     let &Job {
         kit,
         turn,
-        ref note,
+        styles: Styles { ref note, .. },
         ref name,
         ..
     } = job;
@@ -127,7 +128,10 @@ pub(super) fn gridlines(
     across: &Across,
 ) {
     let &Job {
-        chart, turn, grid, ..
+        chart,
+        turn,
+        styles: Styles { grid, .. },
+        ..
     } = job;
     let (ends, foot_line) = (across.ends, across.foot);
     let half = U >> 1;

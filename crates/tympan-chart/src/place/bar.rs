@@ -117,7 +117,7 @@ fn drawn(
         figure,
         (&chart.name.value, chart.subtitle.as_ref()),
         kit,
-        &job.note,
+        &job.styles.note,
     )?;
     let left = job.left;
 
@@ -129,7 +129,7 @@ fn drawn(
     let categories = categories(&job, &sheet, tick_width)?;
 
     // The names of spans: in rows over standing bars, in a column beside lying ones.
-    let span_names = span::names(&sheet, figure, chart, kit, &job.strong)?;
+    let span_names = span::names(&sheet, figure, chart, kit, &job.styles.strong)?;
     let span_column = span_names.iter().map(|n| n.set.width()).max().unwrap_or(0);
     let room = Room {
         words: &words,

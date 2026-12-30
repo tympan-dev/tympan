@@ -22,7 +22,7 @@ use tympan_model::timeline::Timeline;
 
 use super::words::{block, role_of, units};
 use crate::place::frame::line_box;
-use crate::place::geometry::{U, mix, up};
+use crate::place::geometry::{U, mix, stretches, up};
 use crate::place::look::{LEVEL, LEVEL_DASH, QUIET};
 use crate::place::sheet::{At, Set, Sheet};
 
@@ -265,7 +265,7 @@ impl Marks {
             });
             let across = taken.iter().filter(|r| r.x0 < line.x && line.x < r.x1);
             let spans = across.map(|r| (r.y0, r.y1)).collect();
-            for (a, b) in Sheet::open(from, bottom, spans) {
+            for (a, b) in stretches(from, bottom, spans) {
                 sheet.draw(OpKind::Rule {
                     from: Point { x: line.x, y: a },
                     to: Point { x: line.x, y: b },

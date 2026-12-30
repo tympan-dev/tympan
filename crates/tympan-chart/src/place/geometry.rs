@@ -60,3 +60,18 @@ pub(super) fn mix(from: Rgb8, to: Rgb8, percent: u32) -> Rgb8 {
         b: channel(from.b, to.b),
     }
 }
+
+/// The stretches of `from..to` that no label stands in, `taken` being their spans.
+pub(super) fn stretches(from: i32, to: i32, mut taken: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+    taken.sort_unstable();
+    let mut open = Vec::new();
+    let mut at = from;
+    for (start, end) in taken.into_iter().chain([(to, to)]) {
+        let stop = start.min(to);
+        if stop.saturating_sub(at) >= 6 * U {
+            open.push((at, stop));
+        }
+        at = at.max(end);
+    }
+    open
+}

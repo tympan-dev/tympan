@@ -79,6 +79,39 @@ pub(super) struct Missed {
     pub(super) name: bool,
 }
 
+/// How many there are of what stands along the categories.
+pub(super) struct Counts {
+    /// How many categories and series there are, and how many bars stand beside each other.
+    pub(super) count: i32,
+    pub(super) series: i32,
+    pub(super) beside: i32,
+    /// The room between the bars of one group, and all of it in a group.
+    pub(super) inner: i32,
+    pub(super) inners: i32,
+}
+
+/// The text styles and colours of one drawing.
+pub(super) struct Styles {
+    pub(super) note: TextStyle,
+    pub(super) edge: TextStyle,
+    pub(super) strong: TextStyle,
+    /// The colours of the gridlines and of the line the bars stand on.
+    pub(super) grid: Rgb8,
+    pub(super) base: Rgb8,
+    pub(super) hues: Vec<ColorRole>,
+}
+
+/// What the values span, and which way they run.
+pub(super) struct Extent {
+    /// The ends of the values, zero included.
+    pub(super) low: i128,
+    pub(super) high: i128,
+    pub(super) negative: bool,
+    pub(super) positive: bool,
+    /// A value or total hangs under the lowest bar.
+    pub(super) hangs: bool,
+}
+
 /// What every step of one drawing reads.
 pub(super) struct Job<'a> {
     pub(super) figure: &'a Figure,
@@ -87,31 +120,13 @@ pub(super) struct Job<'a> {
     pub(super) plan: Plan,
     pub(super) turn: Turn,
     pub(super) stack: bool,
-    /// How many categories and series there are, and how many bars stand beside each other.
-    pub(super) count: i32,
-    pub(super) series: i32,
-    pub(super) beside: i32,
-    /// The room between the bars of one group, and all of it in a group.
-    pub(super) inner: i32,
-    pub(super) inners: i32,
+    pub(super) counts: Counts,
     pub(super) name: Name,
-    pub(super) note: TextStyle,
-    pub(super) edge: TextStyle,
-    pub(super) strong: TextStyle,
-    /// The colours of the gridlines and of the line the bars stand on.
-    pub(super) grid: Rgb8,
-    pub(super) base: Rgb8,
-    pub(super) hues: Vec<ColorRole>,
+    pub(super) styles: Styles,
     pub(super) left: i32,
     pub(super) width: i32,
     pub(super) right: i32,
-    /// What the values span, zero included.
-    pub(super) low: i128,
-    pub(super) high: i128,
-    pub(super) negative: bool,
-    pub(super) positive: bool,
-    /// A value or total hangs under the lowest bar.
-    pub(super) hangs: bool,
+    pub(super) extent: Extent,
 }
 
 impl<'a> Job<'a> {
@@ -167,26 +182,32 @@ impl<'a> Job<'a> {
             plan,
             turn,
             stack,
-            count,
-            series,
-            beside,
-            inner,
-            inners,
+            counts: Counts {
+                count,
+                series,
+                beside,
+                inner,
+                inners,
+            },
             name: chart.name.value.clone(),
-            note,
-            edge,
-            strong,
-            grid,
-            base,
-            hues,
+            styles: Styles {
+                note,
+                edge,
+                strong,
+                grid,
+                base,
+                hues,
+            },
             left,
             width,
             right,
-            low,
-            high,
-            negative,
-            positive,
-            hangs,
+            extent: Extent {
+                low,
+                high,
+                negative,
+                positive,
+                hangs,
+            },
         })
     }
 
@@ -203,6 +224,6 @@ impl<'a> Job<'a> {
 
     /// Whether the series need naming.
     pub(super) fn named(&self) -> bool {
-        self.series > 1
+        self.counts.series > 1
     }
 }

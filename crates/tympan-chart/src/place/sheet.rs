@@ -4,7 +4,6 @@
 pub(super) mod obstacles;
 
 use tympan_kernel::{Item, Role, Scene};
-use tympan_model::chart::Chart;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::figure::Figure;
@@ -15,13 +14,10 @@ use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 use tympan_model::text::{Line, Measure, capitals, whole};
 
-use crate::leaders;
-use crate::place::geometry::{EASE, U, down, grown, overlap};
+use crate::place::geometry::{EASE, U, down, grown, overlap, stretches};
 use crate::place::groups::GRID;
-use crate::place::scatter;
 use crate::place::sheet::obstacles::Obstacles;
 use crate::stroke;
-use crate::stroke::Stroke;
 
 /// A shaped label, its baseline's start not yet chosen.
 pub(super) struct Set {
@@ -34,6 +30,14 @@ pub(super) struct Set {
 impl Set {
     pub(super) fn width(&self) -> i32 {
         self.line.advance
+    }
+
+    /// Sets the number `text` again, with figures that line up with its column's.
+    pub(super) fn even(&mut self, measure: &dyn Measure, text: &str, style: &TextStyle) {
+        // The same words were shaped just now, so this cannot fail.
+        if let Ok(line) = measure.shape_figures(text, style) {
+            self.line = line;
+        }
     }
 }
 
@@ -101,14 +105,6 @@ impl Sheet<'_> {
             .map_err(|error| error.diagnostic(self.figure, None, path, span, text))?;
         let cap = capitals(self.measure, style);
         Ok(lines.into_iter().map(|line| Set { line, cap }).collect())
-    }
-
-    /// Sets `set`, the number `text`, with figures that line up with its column's.
-    pub(super) fn stacked(&self, set: &mut Set, text: &str, style: &TextStyle) {
-        // The same words were shaped just now, so this cannot fail.
-        if let Ok(line) = self.measure.shape_figures(text, style) {
-            set.line = line;
-        }
     }
 
     /// Places a label with its baseline at `y`, as an item inside `parent`.
@@ -195,45 +191,6 @@ impl Sheet<'_> {
         })
     }
 
-    /// The leader from `point` to a name whose ink is `block`, if the name is far enough off
-    /// to need one: from beside the point to `gap` short of the nearest side of the block.
-    pub(super) fn leader(point: Point, block: Rect, gap: i32) -> Option<(Point, Point)> {
-        let to = Point {
-            x: point
-                .x
-                .max(block.x0.saturating_sub(gap))
-                .min(block.x1.saturating_add(gap)),
-            y: point
-                .y
-                .max(block.y0.saturating_sub(gap))
-                .min(block.y1.saturating_add(gap)),
-        };
-        let (dx, dy) = (to.x.saturating_sub(point.x), to.y.saturating_sub(point.y));
-        if dx.saturating_abs().max(dy.saturating_abs()) <= 16 * U {
-            return None;
-        }
-        let from = Point {
-            x: point.x.saturating_add(dx.clamp(-5 * U, 5 * U)),
-            y: point.y.saturating_add(dy.clamp(-5 * U, 5 * U)),
-        };
-        Some((from, to))
-    }
-
-    /// Whether a leader covers no label and runs over no point and no other leader.
-    pub(super) fn may_lead(&self, chart: &Chart, from: Point, to: Point, group: usize) -> bool {
-        let stroke = Stroke {
-            a: from,
-            b: to,
-            half: U >> 1,
-            parent: None,
-            group,
-        };
-        let crossed = scatter::crossed(chart);
-        let mut labels = self.items.iter().filter(|i| i.role == Role::Label);
-        !labels.any(|i| stroke::meets(stroke, i.rect))
-            && !leaders::hits(&self.ops, (from, to), group, crossed)
-    }
-
     pub(super) fn draw(&mut self, kind: OpKind) {
         // Every line and point belongs to the chart's box, item 0.
         self.ops.push(Op {
@@ -264,21 +221,6 @@ impl Sheet<'_> {
         self.ops.splice(first..first, between);
     }
 
-    /// The stretches of `from..to` that no label stands in, `taken` being their spans.
-    pub(super) fn open(from: i32, to: i32, mut taken: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
-        taken.sort_unstable();
-        let mut open = Vec::new();
-        let mut at = from;
-        for (start, end) in taken.into_iter().chain([(to, to)]) {
-            let stop = start.min(to);
-            if stop.saturating_sub(at) >= 6 * U {
-                open.push((at, stop));
-            }
-            at = at.max(end);
-        }
-        open
-    }
-
     /// Level lines at `heights` from `x0` to `x1`, broken where a label is within `air`, not yet
     /// drawn.
     pub(super) fn broken(
@@ -306,7 +248,7 @@ impl Sheet<'_> {
                     )
                 })
                 .collect();
-            for (from, to) in Sheet::open(x0, x1, taken) {
+            for (from, to) in stretches(x0, x1, taken) {
                 self.rule((from, y), (to, y), color);
             }
         }
@@ -329,7 +271,7 @@ impl Sheet<'_> {
                 (rect.y0.saturating_sub(4 * U), rect.y1.saturating_add(4 * U))
             })
             .collect();
-        for (from, to) in Sheet::open(y0, y1, taken) {
+        for (from, to) in stretches(y0, y1, taken) {
             self.rule((x, from), (x, to), color);
         }
         self.ops.split_off(drawn)

@@ -7,7 +7,7 @@ use tympan_model::chart::{Chart, Kind, Number};
 use tympan_model::geom::{Point, Rect};
 
 use super::range::Run;
-use crate::place::geometry::{U, down};
+use crate::place::geometry::{U, down, stretches};
 use crate::place::sheet::obstacles::Obstacles;
 use crate::place::sheet::{At, Set, Sheet, Spot};
 
@@ -99,7 +99,7 @@ pub(super) fn open(top: &[Point], y: i32, (x0, x1): (i32, i32)) -> Vec<(i32, i32
             (false, false) => {}
         }
     }
-    Sheet::open(x0, x1, taken)
+    stretches(x0, x1, taken)
 }
 
 /// Where a layer's name stands: of the places with most air, the first from the left, in the

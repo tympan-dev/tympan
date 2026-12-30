@@ -6,7 +6,7 @@ use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::Rgb8;
 
-use super::job::{Job, Missed, Naming};
+use super::job::{Job, Missed, Naming, Styles};
 use super::layout::{Layout, right_names};
 use super::piles::{Bar, Piles, Scale};
 use super::texts::LevelText;
@@ -162,11 +162,11 @@ pub(super) fn names_in_keys(
 ) {
     let &Job {
         kit,
-        ref hues,
+        styles: Styles { ref hues, .. },
         ref name,
         ..
     } = job;
-    let line = up(job.note.line_height);
+    let line = up(job.styles.note.line_height);
     for ((n, written), &(x, y)) in names.into_iter().flatten().enumerate().zip(keys) {
         let color = hues.get(n).map_or(kit.ink, |c| c.text);
         let x = x.saturating_add(KEY).saturating_add(6 * U);
@@ -188,7 +188,7 @@ pub(super) fn names_beside(
     let &Job {
         chart,
         kit,
-        ref hues,
+        styles: Styles { ref hues, .. },
         ref name,
         ..
     } = named.job;
@@ -265,8 +265,11 @@ pub(super) fn names_on_bars(
         kit,
         turn,
         stack,
-        ref strong,
-        ref hues,
+        styles: Styles {
+            ref strong,
+            ref hues,
+            ..
+        },
         ref name,
         ..
     } = named.job;
@@ -276,7 +279,7 @@ pub(super) fn names_on_bars(
         zero,
         ..
     } = named.piles;
-    let line = up(named.job.note.line_height);
+    let line = up(named.job.styles.note.line_height);
     let (value_ends, plot) = (&named.value_ends, named.plot);
     let lines = Obstacles::of(&sheet.ops, named.canvas.x1);
     // Each name's bar of the first group, with where its value ends.
@@ -386,7 +389,7 @@ pub(super) fn level_names(named: &Named<'_>, sheet: &mut Sheet<'_>, mut levels: 
         v_end,
         ..
     } = named.layout;
-    let line = up(named.job.note.line_height);
+    let line = up(named.job.styles.note.line_height);
     let plan = named.job.plan;
     let named = named.job.named();
     // Names of lines and bands left: at the right of standing bars, over lying ones.

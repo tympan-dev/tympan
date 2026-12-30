@@ -3,6 +3,7 @@
 pub(super) mod spread;
 pub(super) mod surroundings;
 
+use tympan_kernel::Role;
 use tympan_model::chart::{Chart, Mark, Number, Series};
 use tympan_model::diag::Diagnostic;
 use tympan_model::drawing::OpKind;
@@ -12,6 +13,7 @@ use tympan_model::kit::{ColorRole, Kit, Rgb8};
 use tympan_model::span::Located;
 use tympan_model::text::{literal, outside_math};
 
+use crate::leaders;
 use crate::place::frame::{tabular, too_wide};
 use crate::place::geometry::{U, mark_air};
 use crate::place::groups::mark_group;
@@ -21,6 +23,8 @@ use crate::place::sheet::obstacles::Obstacles;
 use crate::place::sheet::{At, Set, Sheet, Spot};
 use crate::place::stack;
 use crate::place::words::{along_x, places, worded};
+use crate::stroke;
+use crate::stroke::Stroke;
 
 /// Whether the edge of a span's tint, at one of `edges`, runs through `block`.
 pub(super) fn crossed(edges: &[i32], block: Rect) -> bool {
@@ -232,9 +236,9 @@ pub(super) fn name_mark(
             y1: block.y1.saturating_add(by.y),
         });
         let lead = (may_have_leader || by.is_some())
-            .then(|| Sheet::leader(at, block, mark_air(plot.canvas)))
+            .then(|| leader(at, block, mark_air(plot.canvas)))
             .flatten();
-        if lead.is_some_and(|(from, to)| !sheet.may_lead(chart, from, to, group)) {
+        if lead.is_some_and(|(from, to)| !may_lead(sheet, chart, from, to, group)) {
             continue;
         }
         // Among places otherwise equal, beside the point or away from it, one that no
@@ -270,8 +274,8 @@ pub(super) fn name_mark(
             .find_map(|y| {
                 let block = block(&spots(side, x, y))?;
                 let gap = mark_air(plot.canvas);
-                let moved = lead.and_then(|_| Sheet::leader(at, block, gap));
-                let may = moved.is_none_or(|(from, to)| sheet.may_lead(chart, from, to, group));
+                let moved = lead.and_then(|_| leader(at, block, gap));
+                let may = moved.is_none_or(|(from, to)| may_lead(sheet, chart, from, to, group));
                 (may && surroundings.against(block, moved) <= least.0).then_some((y, moved))
             });
         if let Some(eased) = eased {
@@ -360,4 +364,43 @@ pub(super) fn level_rows(band: Option<(i32, i32)>, line: i32) -> Vec<i32> {
         ],
         None => vec![line.saturating_sub(9 * U), line.saturating_add(20 * U)],
     }
+}
+
+/// The leader from `point` to a name whose ink is `block`, if the name is far enough off
+/// to need one: from beside the point to `gap` short of the nearest side of the block.
+fn leader(point: Point, block: Rect, gap: i32) -> Option<(Point, Point)> {
+    let to = Point {
+        x: point
+            .x
+            .max(block.x0.saturating_sub(gap))
+            .min(block.x1.saturating_add(gap)),
+        y: point
+            .y
+            .max(block.y0.saturating_sub(gap))
+            .min(block.y1.saturating_add(gap)),
+    };
+    let (dx, dy) = (to.x.saturating_sub(point.x), to.y.saturating_sub(point.y));
+    if dx.saturating_abs().max(dy.saturating_abs()) <= 16 * U {
+        return None;
+    }
+    let from = Point {
+        x: point.x.saturating_add(dx.clamp(-5 * U, 5 * U)),
+        y: point.y.saturating_add(dy.clamp(-5 * U, 5 * U)),
+    };
+    Some((from, to))
+}
+
+/// Whether a leader covers no label and runs over no point and no other leader.
+fn may_lead(sheet: &Sheet<'_>, chart: &Chart, from: Point, to: Point, group: usize) -> bool {
+    let stroke = Stroke {
+        a: from,
+        b: to,
+        half: U >> 1,
+        parent: None,
+        group,
+    };
+    let crossed = scatter::crossed(chart);
+    let mut labels = sheet.items.iter().filter(|i| i.role == Role::Label);
+    !labels.any(|i| stroke::meets(stroke, i.rect))
+        && !leaders::hits(&sheet.ops, (from, to), group, crossed)
 }
