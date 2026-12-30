@@ -19,7 +19,7 @@ use tympan_engine::{
     arrange, fix, report, run_against_with, run_with,
 };
 
-use crate::command;
+use crate::guide;
 
 const DEFAULT_PROTOCOL: &str = "2024-11-05";
 
@@ -164,7 +164,7 @@ fn call_guide(id: Value, args: Option<&serde_json::Map<String, Value>>) -> Value
         .and_then(|a| a.get("topic"))
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty());
-    match command::guide_text(topic) {
+    match guide::text(topic) {
         Ok(text) => rpc_ok(
             id,
             json!({

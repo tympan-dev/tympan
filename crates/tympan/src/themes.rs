@@ -9,20 +9,13 @@ use tympan_engine::embed::{embed, embed_frames};
 use tympan_engine::{Artifact, Code, Format as ArtifactFormat, KitFiles, failure};
 
 use crate::args::{Job, Output};
-use crate::command::{Printed, printed, status, wanted};
+use crate::command::{Printed, over_the_source, printed, status, unwritten, wanted};
 use crate::files::{self, DirData};
 
 /// The file of one theme.
 fn named(out: &Path, theme: &str) -> PathBuf {
     let extension = out.extension().unwrap_or_default().to_string_lossy();
     out.with_extension(format!("{theme}.{extension}"))
-}
-
-fn over_the_source(out: &Path) -> String {
-    format!(
-        "The output '{}' is the figure itself; nothing is written over a source.",
-        out.display()
-    )
 }
 
 /// Draws the figure in each theme of the job; all pass, or nothing is written.
@@ -74,13 +67,8 @@ pub fn carry_out(
         }
         let written: Vec<_> = files.iter().map(|(_, out, b)| (out.clone(), *b)).collect();
         if let Err((out, error)) = files::write_together(&written) {
-            return fail(
-                Code::S018,
-                format!(
-                    "The output '{}' could not be written: {error}.",
-                    out.display()
-                ),
-            );
+            let (code, message) = unwritten(&out, &error);
+            return fail(code, message);
         }
         for (image, out, _) in files {
             if let Some(size) = image.size {

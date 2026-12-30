@@ -78,6 +78,7 @@ pub struct MdCounts {
 }
 
 /// The report.
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct MdReport {
     schema: &'static str,

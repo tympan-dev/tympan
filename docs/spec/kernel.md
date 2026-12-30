@@ -26,7 +26,7 @@ changes only when the facts change.
 Each claim is recorded in [`proofs/claims.json`](../../proofs/claims.json) with status
 `proved`: Lean theorems (under `proofs/Proofs/`, namespace `Tympan.Kernel`) over the
 Charon/Aeneas translation of the shipped function, only Lean's three standard axioms, and
-in-Lean kernel perturbation calibration (`proofs/Calibrate.lean`, Tauten 2.1 `v2.1.0`) confirming
+in-Lean kernel perturbation calibration (`proofs/Calibrate.lean`, Tauten 2.2 `v2.2.0`) confirming
 every theorem breaks under semantic perturbation. A rectangle's points are those of the
 half-open `[x0, x1) x [y0, y1)`.
 
@@ -319,7 +319,7 @@ pipeline (what the theorems are conditional on) is in the
 [architecture RFC](../rfcs/2026-12-23-architecture.md).
 
 A claim moves from "planned" to "proved" in this file only when `scripts/proofs` (running
-`cargo-tauten proofs` over `proofs/gate.sh` in `ghcr.io/tauten-dev/tauten-lean:v2.1.0`) has
+`cargo-tauten proofs` over `proofs/gate.sh` in `ghcr.io/tauten-dev/tauten-lean:v2.2.0`) has
 recorded it in `proofs/claims.json`: the Lean theorem builds over the Charon/Aeneas translation
 of the shipped function, the axiom audit passes, and in-Lean calibration (`proofs/Calibrate.lean`)
 passes with zero failures.

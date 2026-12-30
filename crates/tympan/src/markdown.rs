@@ -190,14 +190,14 @@ impl<'a> Page<'a> {
         figures: &mut Vec<MdFigure>,
     ) -> Result<(), String> {
         let unreadable = |e: io::Error| format!("The Markdown file could not be read: {e}.");
-        let real = fs::canonicalize(self.path).map_err(unreadable)?;
+        let real = files::real(self.path).map_err(unreadable)?;
         let metadata = fs::metadata(&real).map_err(unreadable)?;
         if !metadata.is_file() || metadata.len() > MOST {
             return Err("A Markdown file is a plain file of at most 32 MiB.".to_owned());
         }
-        let text = String::from_utf8(fs::read(&real).map_err(unreadable)?)
-            .map_err(|e| format!("The Markdown file is not valid UTF-8: {e}."))?;
         let directory = real.parent().unwrap_or(Path::new("/"));
+        let text = String::from_utf8(files::read_whole(&real).map_err(unreadable)?)
+            .map_err(|e| format!("The Markdown file is not valid UTF-8: {e}."))?;
         let root = directory
             .ancestors()
             .find(|dir| dir.join(".git").exists())
@@ -216,7 +216,7 @@ impl<'a> Page<'a> {
         if !blocks.is_empty() {
             let new = markdown::splice(&text, &blocks);
             let unwritten = |e: io::Error| format!("The Markdown file could not be written: {e}.");
-            if fs::read(&real).map_err(unreadable)? != text.as_bytes() {
+            if files::read_whole(&real).map_err(unreadable)? != text.as_bytes() {
                 return Err("The Markdown file changed during the run; run it again.".to_owned());
             }
             files::write_atomic(&real, new.as_bytes())
@@ -235,7 +235,7 @@ impl<'a> Page<'a> {
                      or URL characters."
                 ));
             }
-            let real = fs::canonicalize(directory.join(written))
+            let real = files::real(&directory.join(written))
                 .map_err(|e| format!("'{written}' cannot be read: {e}."))?;
             if real.starts_with(root) {
                 Ok(real)

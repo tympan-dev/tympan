@@ -2,7 +2,9 @@
 
 use std::any::Any;
 use std::ffi::OsString;
+use std::io;
 use std::panic::{UnwindSafe, catch_unwind};
+use std::path::Path;
 
 use tympan_engine::{
     ArrangeConfig, Artifact, Bare, Before, Class, Code, FixOptions, Format as ArtifactFormat,
@@ -13,31 +15,12 @@ use tympan_engine::{
 use crate::args::{self, ArrangeJob, Command, FixJob, Format, Job, Output};
 use crate::files::{self, DirData, DirKit};
 use crate::human;
-use crate::{kit, markdown, themes};
-
-/// The authoring guide, carried in the binary so that it is there wherever Tympan is.
-const GUIDE: &str = include_str!("../../../docs/guide.md");
+use crate::{guide, kit, markdown, themes};
 
 const SCHEMAS: [(&str, &str); 3] = [
     ("figure", include_str!("../../../schema/figure-v1.json")),
     ("kit", include_str!("../../../schema/kit-v1.json")),
     ("plan", include_str!("../../../schema/plan-v1-draft.json")),
-];
-
-/// The guide's further parts, each read by name.
-const TOPICS: [(&str, &str); 9] = [
-    ("charts", include_str!("../../../docs/guide/charts.md")),
-    ("frames", include_str!("../../../docs/guide/frames.md")),
-    ("kit", include_str!("../../../docs/guide/kit.md")),
-    ("math", include_str!("../../../docs/guide/math.md")),
-    ("plan", include_str!("../../../docs/guide/plan.md")),
-    ("recipes", include_str!("../../../docs/guide/recipes.md")),
-    ("sequence", include_str!("../../../docs/guide/sequence.md")),
-    (
-        "timelines",
-        include_str!("../../../docs/guide/timelines.md"),
-    ),
-    ("trees", include_str!("../../../docs/guide/trees.md")),
 ];
 
 /// What goes to standard output, and the exit status.
@@ -77,7 +60,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
             "tympan {VERSION}{}\n",
             env!("TYMPAN_COMMIT_SUFFIX")
         )),
-        Ok(Command::Guide(topic)) => guide(topic.as_deref()),
+        Ok(Command::Guide(topic)) => print_guide(topic.as_deref()),
         Ok(Command::KitCheck(job)) => kit::check(&job),
         Ok(Command::Schema(format)) => schema(&format),
         Ok(Command::Explain(code)) => explain(&code),
@@ -111,23 +94,8 @@ fn schema(format: &str) -> Printed {
     )
 }
 
-/// Looks up the built-in guide text or a named topic (`tympan guide [TOPIC]`).
-pub(crate) fn guide_text(topic: Option<&str>) -> Result<&'static str, String> {
-    let Some(topic) = topic else {
-        return Ok(GUIDE);
-    };
-    if let Some((_, part)) = TOPICS.iter().find(|(name, _)| *name == topic) {
-        return Ok(part);
-    }
-    let names: Vec<&str> = TOPICS.iter().map(|(name, _)| *name).collect();
-    Err(format!(
-        "There is no topic '{topic}' in the guide. Topics: {}.",
-        names.join(", ")
-    ))
-}
-
-fn guide(topic: Option<&str>) -> Printed {
-    match guide_text(topic) {
+fn print_guide(topic: Option<&str>) -> Printed {
+    match guide::text(topic) {
         Ok(content) => text(content.to_owned()),
         Err(message) => refused("", Code::S019, message),
     }
@@ -224,6 +192,65 @@ pub fn wanted(output: Output, bare: bool, selectable_text: bool, upscale: bool) 
     }
 }
 
+/// Why a run cannot begin.
+pub type Refusal = (Code, String);
+
+fn read_figure(figure: &Path) -> Result<Vec<u8>, Refusal> {
+    files::read_source(figure).map_err(|error| {
+        (
+            Code::S018,
+            format!("The figure could not be read: {error}."),
+        )
+    })
+}
+
+fn open_kit(kit: Option<&Path>) -> Result<Option<DirKit>, Refusal> {
+    let Some(dir) = kit else {
+        return Ok(None);
+    };
+    match DirKit::open(dir.to_owned()) {
+        Some(kit) => Ok(Some(kit)),
+        None => Err((
+            Code::S019,
+            format!("'{}' is not a kit directory.", dir.display()),
+        )),
+    }
+}
+
+/// The refusal of an output that could not be written.
+pub fn unwritten(out: &Path, error: &io::Error) -> Refusal {
+    let out = out.display();
+    (
+        Code::S018,
+        format!("The output '{out}' could not be written: {error}."),
+    )
+}
+
+pub fn over_the_source(out: &Path) -> String {
+    let out = out.display();
+    format!("The output '{out}' is the figure itself; nothing is written over a source.")
+}
+
+/// The report of a command that rewrites a figure. As text, with what `after`, the source of a
+/// dry run, would change.
+fn rewritten(
+    name: &str,
+    before: &[u8],
+    after: Option<&str>,
+    report: &Report,
+    format: Format,
+    deny_warnings: bool,
+) -> Printed {
+    let mut printed = printed(report, format, deny_warnings);
+    if format == Format::Text
+        && let (Ok(before), Some(after)) = (std::str::from_utf8(before), after)
+    {
+        let diff = human::unified_diff(name, before, after);
+        printed.out.extend_from_slice(diff.as_bytes());
+    }
+    printed
+}
+
 fn carry_out(job: &Job) -> Printed {
     let name = job.figure.to_string_lossy();
     let fail = |code: Code, message: String| {
@@ -233,37 +260,18 @@ fn carry_out(job: &Job) -> Printed {
             job.deny_warnings,
         )
     };
-    let source = match files::read_source(&job.figure) {
+    let source = match read_figure(&job.figure) {
         Ok(source) => source,
-        Err(error) => {
-            return fail(
-                Code::S018,
-                format!("The figure could not be read: {error}."),
-            );
-        }
+        Err((code, message)) => return fail(code, message),
     };
     if let Some(out) = &job.out
         && files::same_file(&job.figure, out)
     {
-        return fail(
-            Code::S019,
-            format!(
-                "The output '{}' is the figure itself; nothing is written over a source.",
-                out.display()
-            ),
-        );
+        return fail(Code::S019, over_the_source(out));
     }
-    let kit = match &job.kit {
-        Some(dir) => match DirKit::open(dir.clone()) {
-            Some(kit) => Some(kit),
-            None => {
-                return fail(
-                    Code::S019,
-                    format!("'{}' is not a kit directory.", dir.display()),
-                );
-            }
-        },
-        None => None,
+    let kit = match open_kit(job.kit.as_deref()) {
+        Ok(kit) => kit,
+        Err((code, message)) => return fail(code, message),
     };
     let options = Options {
         theme: &job.theme,
@@ -287,7 +295,7 @@ fn carry_out(job: &Job) -> Printed {
             let earlier = files::read_earlier(path).map_err(|error| error.to_string());
             // The earlier version reads its data and its kit beside itself. Standard input is
             // in no folder, so it reads them beside the figure.
-            let beside = if path == std::path::Path::new("-") {
+            let beside = if path == Path::new("-") {
                 DirData::of(&job.figure)
             } else {
                 DirData::of(path)
@@ -319,22 +327,11 @@ fn carry_out(job: &Job) -> Printed {
             .iter()
             .find(|(out, _)| files::same_file(&job.figure, out))
         {
-            return fail(
-                Code::S019,
-                format!(
-                    "The output '{}' is the figure itself; nothing is written over a source.",
-                    out.display()
-                ),
-            );
+            return fail(Code::S019, over_the_source(out));
         }
         if let Err((out, error)) = files::write_together(&files) {
-            return fail(
-                Code::S018,
-                format!(
-                    "The output '{}' could not be written: {error}.",
-                    out.display()
-                ),
-            );
+            let (code, message) = unwritten(&out, &error);
+            return fail(code, message);
         }
         let format = match job.output {
             Output::Png { .. } => Some(ArtifactFormat::Png),
@@ -370,26 +367,13 @@ fn carry_out_arrange(job: &ArrangeJob) -> Printed {
             job.deny_warnings,
         )
     };
-    let source = match files::read_source(&job.figure) {
+    let source = match read_figure(&job.figure) {
         Ok(source) => source,
-        Err(error) => {
-            return fail(
-                Code::S018,
-                format!("The figure could not be read: {error}."),
-            );
-        }
+        Err((code, message)) => return fail(code, message),
     };
-    let kit = match &job.kit {
-        Some(dir) => match DirKit::open(dir.clone()) {
-            Some(kit) => Some(kit),
-            None => {
-                return fail(
-                    Code::S019,
-                    format!("'{}' is not a kit directory.", dir.display()),
-                );
-            }
-        },
-        None => None,
+    let kit = match open_kit(job.kit.as_deref()) {
+        Ok(kit) => kit,
+        Err((code, message)) => return fail(code, message),
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
     let data = DirData::of(&job.figure);
@@ -414,31 +398,19 @@ fn carry_out_arrange(job: &ArrangeJob) -> Printed {
     {
         let dest = job.out.as_deref().unwrap_or(&job.figure);
         if let Err(error) = files::write_atomic(dest, arranged_text.as_bytes()) {
-            return fail(
-                Code::S018,
-                format!(
-                    "The output '{}' could not be written: {error}.",
-                    dest.display()
-                ),
-            );
+            let (code, message) = unwritten(dest, &error);
+            return fail(code, message);
         }
     }
-    match job.format {
-        Format::Json => printed(&arranged.report, Format::Json, job.deny_warnings),
-        Format::Text => {
-            let mut out = human::render(&arranged.report);
-            if job.dry_run
-                && let (Ok(before), Some(after)) =
-                    (std::str::from_utf8(&source), arranged.source.as_deref())
-            {
-                out.push_str(&human::unified_diff(&name, before, after));
-            }
-            Printed {
-                out: out.into_bytes(),
-                status: status(&arranged.report, job.deny_warnings),
-            }
-        }
-    }
+    let after = arranged.source.as_deref().filter(|_| job.dry_run);
+    rewritten(
+        &name,
+        &source,
+        after,
+        &arranged.report,
+        job.format,
+        job.deny_warnings,
+    )
 }
 
 fn carry_out_fix(job: &FixJob) -> Printed {
@@ -450,26 +422,13 @@ fn carry_out_fix(job: &FixJob) -> Printed {
             job.deny_warnings,
         )
     };
-    let source = match files::read_source(&job.figure) {
+    let source = match read_figure(&job.figure) {
         Ok(source) => source,
-        Err(error) => {
-            return fail(
-                Code::S018,
-                format!("The figure could not be read: {error}."),
-            );
-        }
+        Err((code, message)) => return fail(code, message),
     };
-    let kit = match &job.kit {
-        Some(dir) => match DirKit::open(dir.clone()) {
-            Some(kit) => Some(kit),
-            None => {
-                return fail(
-                    Code::S019,
-                    format!("'{}' is not a kit directory.", dir.display()),
-                );
-            }
-        },
-        None => None,
+    let kit = match open_kit(job.kit.as_deref()) {
+        Ok(kit) => kit,
+        Err((code, message)) => return fail(code, message),
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
     let data = DirData::of(&job.figure);
@@ -494,31 +453,19 @@ fn carry_out_fix(job: &FixJob) -> Printed {
     {
         let dest = job.out.as_deref().unwrap_or(&job.figure);
         if let Err(error) = files::write_atomic(dest, fixed_text.as_bytes()) {
-            return fail(
-                Code::S018,
-                format!(
-                    "The output '{}' could not be written: {error}.",
-                    dest.display()
-                ),
-            );
+            let (code, message) = unwritten(dest, &error);
+            return fail(code, message);
         }
     }
-    match job.format {
-        Format::Json => printed(&fixed.report, Format::Json, job.deny_warnings),
-        Format::Text => {
-            let mut out = human::render(&fixed.report);
-            if job.dry_run
-                && let (Ok(before), Some(after)) =
-                    (std::str::from_utf8(&source), fixed.source.as_deref())
-            {
-                out.push_str(&human::unified_diff(&name, before, after));
-            }
-            Printed {
-                out: out.into_bytes(),
-                status: status(&fixed.report, job.deny_warnings),
-            }
-        }
-    }
+    let after = fixed.source.as_deref().filter(|_| job.dry_run);
+    rewritten(
+        &name,
+        &source,
+        after,
+        &fixed.report,
+        job.format,
+        job.deny_warnings,
+    )
 }
 
 #[cfg(test)]

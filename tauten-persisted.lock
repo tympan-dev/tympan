@@ -1,6 +1,4981 @@
 {
   "format_version": 1,
   "shapes": {
+    "tympan_engine::mdreport::MdReport": {
+      "sha256": "e3e2b9eeff92224ab57a0e63933ac1d2765e82e4fcf00db0dcd7aee678406357",
+      "covered_adts": {
+        "tympan_engine::mdreport::MdCounts": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MdCounts",
+              "fields": [
+                {
+                  "name": "error",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warning",
+                  "ty": "usize"
+                },
+                {
+                  "name": "excused",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_engine::mdreport::MdFigure": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MdFigure",
+              "fields": [
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "source",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "markup",
+                  "ty": "mdreport::State",
+                  "adt_paths": [
+                    "tympan_engine::mdreport::State"
+                  ]
+                },
+                {
+                  "name": "images",
+                  "ty": "std::vec::Vec<mdreport::MdImage>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_engine::mdreport::MdImage"
+                  ]
+                },
+                {
+                  "name": "report",
+                  "ty": "std::option::Option<tympan_model::diag::Report>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Report"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_engine::mdreport::MdFile": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MdFile",
+              "fields": [
+                {
+                  "name": "file",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "diagnostics",
+                  "ty": "std::vec::Vec<tympan_model::diag::Diagnostic>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Diagnostic"
+                  ]
+                },
+                {
+                  "name": "figures",
+                  "ty": "std::vec::Vec<mdreport::MdFigure>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_engine::mdreport::MdFigure"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_engine::mdreport::MdImage": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MdImage",
+              "fields": [
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "theme",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "state",
+                  "ty": "mdreport::State",
+                  "adt_paths": [
+                    "tympan_engine::mdreport::State"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_engine::mdreport::MdReport": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MdReport",
+              "fields": [
+                {
+                  "name": "schema",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "tympan",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "command",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                },
+                {
+                  "name": "counts",
+                  "ty": "mdreport::MdCounts",
+                  "adt_paths": [
+                    "tympan_engine::mdreport::MdCounts"
+                  ]
+                },
+                {
+                  "name": "files",
+                  "ty": "std::vec::Vec<mdreport::MdFile>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_engine::mdreport::MdFile"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_engine::mdreport::State": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Current",
+              "fields": []
+            },
+            {
+              "name": "Written",
+              "fields": []
+            },
+            {
+              "name": "Stale",
+              "fields": []
+            },
+            {
+              "name": "Missing",
+              "fields": []
+            },
+            {
+              "name": "Foreign",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::Artifact": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Artifact",
+              "fields": [
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "format",
+                  "ty": "diag::Format",
+                  "adt_paths": [
+                    "tympan_model::diag::Format"
+                  ]
+                },
+                {
+                  "name": "width",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "height",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "shown",
+                  "ty": "std::option::Option<diag::Shown>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Shown"
+                  ]
+                },
+                {
+                  "name": "clamped_from",
+                  "ty": "std::option::Option<u32>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "left_out",
+                  "ty": "std::option::Option<diag::LeftOut>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::LeftOut"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::AxisChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AxisChange",
+              "fields": [
+                {
+                  "name": "before",
+                  "ty": "diag::AxisEnds",
+                  "adt_paths": [
+                    "tympan_model::diag::AxisEnds"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "diag::AxisEnds",
+                  "adt_paths": [
+                    "tympan_model::diag::AxisEnds"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::AxisEnds": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AxisEnds",
+              "fields": [
+                {
+                  "name": "from",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "to",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "count",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Bounds": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Bounds",
+              "fields": [
+                {
+                  "name": "x",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "y",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "width",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "height",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::CellSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "CellSummary",
+              "fields": [
+                {
+                  "name": "rows",
+                  "ty": "usize"
+                },
+                {
+                  "name": "columns",
+                  "ty": "usize"
+                },
+                {
+                  "name": "total",
+                  "ty": "usize"
+                },
+                {
+                  "name": "filled",
+                  "ty": "usize"
+                },
+                {
+                  "name": "empty",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ChangeOp": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Set",
+              "fields": []
+            },
+            {
+              "name": "Add",
+              "fields": []
+            },
+            {
+              "name": "Remove",
+              "fields": []
+            },
+            {
+              "name": "Move",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::ChangedRoute": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ChangedRoute",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "from",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "to",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "named",
+                  "ty": "bool"
+                },
+                {
+                  "name": "change",
+                  "ty": "diag::RouteChange",
+                  "adt_paths": [
+                    "tympan_model::diag::RouteChange"
+                  ]
+                },
+                {
+                  "name": "notes",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "before",
+                  "ty": "std::vec::Vec<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "std::vec::Vec<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Changes": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Changes",
+              "fields": [
+                {
+                  "name": "before",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "same",
+                  "ty": "bool"
+                },
+                {
+                  "name": "source",
+                  "ty": "std::vec::Vec<diag::SourceChange>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::SourceChange"
+                  ]
+                },
+                {
+                  "name": "canvas",
+                  "ty": "std::option::Option<diag::Resize>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Resize"
+                  ]
+                },
+                {
+                  "name": "added",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "removed",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "moved",
+                  "ty": "std::vec::Vec<diag::Moved>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Moved"
+                  ]
+                },
+                {
+                  "name": "resized",
+                  "ty": "std::vec::Vec<diag::Resized>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Resized"
+                  ]
+                },
+                {
+                  "name": "routes",
+                  "ty": "std::vec::Vec<diag::ChangedRoute>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ChangedRoute"
+                  ]
+                },
+                {
+                  "name": "chart",
+                  "ty": "std::option::Option<diag::ChartChanges>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::ChartChanges"
+                  ]
+                },
+                {
+                  "name": "charts",
+                  "ty": "std::collections::BTreeMap<std::string::String, diag::ChartChanges>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String",
+                    "tympan_model::diag::ChartChanges"
+                  ]
+                },
+                {
+                  "name": "timeline",
+                  "ty": "std::option::Option<diag::TimelineChanges>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::TimelineChanges"
+                  ]
+                },
+                {
+                  "name": "unmoved",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ChartChanges": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ChartChanges",
+              "fields": [
+                {
+                  "name": "rows_added",
+                  "ty": "usize"
+                },
+                {
+                  "name": "rows_removed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "series_added",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "series_removed",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "values",
+                  "ty": "std::vec::Vec<diag::SeriesChange>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::SeriesChange"
+                  ]
+                },
+                {
+                  "name": "series_same",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "x",
+                  "ty": "std::option::Option<diag::AxisChange>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::AxisChange"
+                  ]
+                },
+                {
+                  "name": "y",
+                  "ty": "std::option::Option<diag::AxisChange>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::AxisChange"
+                  ]
+                },
+                {
+                  "name": "marks",
+                  "ty": "std::vec::Vec<diag::MarkChange>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::MarkChange"
+                  ]
+                },
+                {
+                  "name": "shared_files",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ChartReading": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ChartReading",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "series",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "x",
+                  "ty": "std::option::Option<[std::string::String; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "y",
+                  "ty": "std::option::Option<[std::string::String; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ChartSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ChartSummary",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "rows",
+                  "ty": "usize"
+                },
+                {
+                  "name": "series",
+                  "ty": "std::vec::Vec<diag::SeriesSummary>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::SeriesSummary"
+                  ]
+                },
+                {
+                  "name": "named_at_right",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "cells",
+                  "ty": "std::option::Option<diag::CellSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::CellSummary"
+                  ]
+                },
+                {
+                  "name": "domain",
+                  "ty": "std::option::Option<[std::string::String; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "steps",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "tested_only",
+                  "ty": "std::vec::Vec<diag::Code>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Code"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Class": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Allow",
+              "fields": []
+            },
+            {
+              "name": "Geometry",
+              "fields": []
+            },
+            {
+              "name": "Internal",
+              "fields": []
+            },
+            {
+              "name": "Kit",
+              "fields": []
+            },
+            {
+              "name": "Markdown",
+              "fields": []
+            },
+            {
+              "name": "Source",
+              "fields": []
+            },
+            {
+              "name": "Text",
+              "fields": []
+            },
+            {
+              "name": "Taste",
+              "fields": []
+            },
+            {
+              "name": "Export",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::Code": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Code",
+              "fields": [
+                {
+                  "name": "class",
+                  "ty": "diag::Class",
+                  "adt_paths": [
+                    "tympan_model::diag::Class"
+                  ]
+                },
+                {
+                  "name": "number",
+                  "ty": "u16"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ColorMove": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ColorMove",
+              "fields": [
+                {
+                  "name": "name",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "written",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "drawn",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "theme",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Comparison": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "NotAsked",
+              "fields": []
+            },
+            {
+              "name": "Impossible",
+              "fields": []
+            },
+            {
+              "name": "Made",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::boxed::Box<diag::Changes>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "tympan_model::diag::Changes"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::CompassSide": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "N",
+              "fields": []
+            },
+            {
+              "name": "E",
+              "fields": []
+            },
+            {
+              "name": "S",
+              "fields": []
+            },
+            {
+              "name": "W",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::Contrast": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Contrast",
+              "fields": [
+                {
+                  "name": "theme",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text_on_fill",
+                  "ty": "std::option::Option<diag::Nearest>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Nearest"
+                  ]
+                },
+                {
+                  "name": "text_on_paper",
+                  "ty": "std::option::Option<diag::Nearest>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Nearest"
+                  ]
+                },
+                {
+                  "name": "paper_on_solid",
+                  "ty": "std::option::Option<diag::Nearest>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Nearest"
+                  ]
+                },
+                {
+                  "name": "lines",
+                  "ty": "std::option::Option<diag::Nearest>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Nearest"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Counts": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Counts",
+              "fields": [
+                {
+                  "name": "error",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warning",
+                  "ty": "usize"
+                },
+                {
+                  "name": "excused",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Diagnostic": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Diagnostic",
+              "fields": [
+                {
+                  "name": "code",
+                  "ty": "diag::Code",
+                  "adt_paths": [
+                    "tympan_model::diag::Code"
+                  ]
+                },
+                {
+                  "name": "slug",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "blocks",
+                  "ty": "bool"
+                },
+                {
+                  "name": "message",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "subjects",
+                  "ty": "std::vec::Vec<diag::Subject>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Subject"
+                  ]
+                },
+                {
+                  "name": "measurements",
+                  "ty": "diag::Measurements",
+                  "adt_paths": [
+                    "tympan_model::diag::Measurements"
+                  ]
+                },
+                {
+                  "name": "cause",
+                  "ty": "std::option::Option<usize>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "fixes",
+                  "ty": "std::vec::Vec<diag::Fix>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Fix"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::DiagramReading": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "DiagramReading",
+              "fields": [
+                {
+                  "name": "rows",
+                  "ty": "std::vec::Vec<std::vec::Vec<std::string::String>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "groups",
+                  "ty": "std::vec::Vec<diag::ReadingGroup>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ReadingGroup"
+                  ]
+                },
+                {
+                  "name": "lines",
+                  "ty": "std::vec::Vec<diag::ReadingLine>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ReadingLine"
+                  ]
+                },
+                {
+                  "name": "flow",
+                  "ty": "std::option::Option<diag::ReadingFlow>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::ReadingFlow"
+                  ]
+                },
+                {
+                  "name": "crossings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "alone",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "labels",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "spans",
+                  "ty": "std::collections::BTreeMap<std::string::String, usize>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "under",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "charts",
+                  "ty": "std::collections::BTreeMap<std::string::String, diag::ChartReading>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String",
+                    "tympan_model::diag::ChartReading"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Edit": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Edit",
+              "fields": [
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "op",
+                  "ty": "diag::EditOp",
+                  "adt_paths": [
+                    "tympan_model::diag::EditOp"
+                  ]
+                },
+                {
+                  "name": "old",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "value",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "span",
+                  "ty": "span::Span",
+                  "adt_paths": [
+                    "tympan_model::span::Span"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "file",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::EditOp": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Set",
+              "fields": []
+            },
+            {
+              "name": "Add",
+              "fields": []
+            },
+            {
+              "name": "Remove",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::Excuse": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Excuse",
+              "fields": [
+                {
+                  "name": "index",
+                  "ty": "usize"
+                },
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reason",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Excused": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Excused",
+              "fields": [
+                {
+                  "name": "finding",
+                  "ty": "diag::Diagnostic",
+                  "adt_paths": [
+                    "tympan_model::diag::Diagnostic"
+                  ]
+                },
+                {
+                  "name": "allow",
+                  "ty": "diag::Excuse",
+                  "adt_paths": [
+                    "tympan_model::diag::Excuse"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Fix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Fix",
+              "fields": [
+                {
+                  "name": "title",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<diag::Edit>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Edit"
+                  ]
+                },
+                {
+                  "name": "tried",
+                  "ty": "bool"
+                },
+                {
+                  "name": "result",
+                  "ty": "diag::FixResult",
+                  "adt_paths": [
+                    "tympan_model::diag::FixResult"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::FixResult": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FixResult",
+              "fields": [
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "canvas",
+                  "ty": "std::option::Option<diag::Size>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Size"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::FlowDirection": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Right",
+              "fields": []
+            },
+            {
+              "name": "Down",
+              "fields": []
+            },
+            {
+              "name": "Left",
+              "fields": []
+            },
+            {
+              "name": "Up",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::Format": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Svg",
+              "fields": []
+            },
+            {
+              "name": "Png",
+              "fields": []
+            },
+            {
+              "name": "Gif",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::FrameSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FrameSummary",
+              "fields": [
+                {
+                  "name": "frame",
+                  "ty": "u8"
+                },
+                {
+                  "name": "new",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Geometry": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Geometry",
+              "fields": [
+                {
+                  "name": "items",
+                  "ty": "std::vec::Vec<diag::PlacedItem>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::PlacedItem"
+                  ]
+                },
+                {
+                  "name": "routes",
+                  "ty": "std::vec::Vec<diag::PlacedRoute>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::PlacedRoute"
+                  ]
+                },
+                {
+                  "name": "grids",
+                  "ty": "std::vec::Vec<diag::PlacedGrid>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::PlacedGrid"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::JudgedSize": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "JudgedSize",
+              "fields": [
+                {
+                  "name": "width_px",
+                  "ty": "u32"
+                },
+                {
+                  "name": "scale",
+                  "ty": "u32"
+                },
+                {
+                  "name": "theme",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::KitInfo": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "KitInfo",
+              "fields": [
+                {
+                  "name": "name",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "theme",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "digest",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::LeftOut": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LeftOut",
+              "fields": [
+                {
+                  "name": "paper",
+                  "ty": "diag::NoPaper",
+                  "adt_paths": [
+                    "tympan_model::diag::NoPaper"
+                  ]
+                },
+                {
+                  "name": "theme_paper",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Location": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Location",
+              "fields": [
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "column",
+                  "ty": "usize"
+                },
+                {
+                  "name": "span",
+                  "ty": "span::Span",
+                  "adt_paths": [
+                    "tympan_model::span::Span"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::MarkChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MarkChange",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "before",
+                  "ty": "diag::ValuePoint",
+                  "adt_paths": [
+                    "tympan_model::diag::ValuePoint"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "diag::ValuePoint",
+                  "adt_paths": [
+                    "tympan_model::diag::ValuePoint"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Measurements": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Measurements",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::vec::Vec<(&'static str, diag::Units)>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Moved": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Moved",
+              "fields": [
+                {
+                  "name": "dx",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "dy",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "named",
+                  "ty": "bool"
+                },
+                {
+                  "name": "ids",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Nearest": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Nearest",
+              "fields": [
+                {
+                  "name": "ratio",
+                  "ty": "diag::Ratio",
+                  "adt_paths": [
+                    "tympan_model::diag::Ratio"
+                  ]
+                },
+                {
+                  "name": "needs",
+                  "ty": "diag::Ratio",
+                  "adt_paths": [
+                    "tympan_model::diag::Ratio"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::NoPaper": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "None",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::PlacedBorder": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PlacedBorder",
+              "fields": [
+                {
+                  "name": "stroke",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "dash",
+                  "ty": "std::option::Option<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::PlacedGrid": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PlacedGrid",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "columns",
+                  "ty": "std::vec::Vec<diag::Units>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "column_gaps",
+                  "ty": "std::vec::Vec<diag::Units>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "rows",
+                  "ty": "std::vec::Vec<diag::Units>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "row_gaps",
+                  "ty": "std::vec::Vec<diag::Units>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::PlacedItem": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PlacedItem",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "role",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "rect",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "slot",
+                  "ty": "std::option::Option<diag::Bounds>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "border",
+                  "ty": "std::option::Option<diag::PlacedBorder>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::PlacedBorder"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::PlacedRoute": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "PlacedRoute",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "points",
+                  "ty": "std::vec::Vec<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "stem",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Ratio": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Ratio",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Reading": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Diagram",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "diag::DiagramReading",
+                  "adt_paths": [
+                    "tympan_model::diag::DiagramReading"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Sequence",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "diag::SequenceReading",
+                  "adt_paths": [
+                    "tympan_model::diag::SequenceReading"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Chart",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "diag::ChartReading",
+                  "adt_paths": [
+                    "tympan_model::diag::ChartReading"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Timeline",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "diag::TimelineReading",
+                  "adt_paths": [
+                    "tympan_model::diag::TimelineReading"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ReadingFlow": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ReadingFlow",
+              "fields": [
+                {
+                  "name": "most",
+                  "ty": "diag::FlowDirection",
+                  "adt_paths": [
+                    "tympan_model::diag::FlowDirection"
+                  ]
+                },
+                {
+                  "name": "with",
+                  "ty": "usize"
+                },
+                {
+                  "name": "against",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ReadingGroup": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ReadingGroup",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "children",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ReadingLine": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ReadingLine",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "from",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "to",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "label",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "leaves",
+                  "ty": "diag::CompassSide",
+                  "adt_paths": [
+                    "tympan_model::diag::CompassSide"
+                  ]
+                },
+                {
+                  "name": "enters",
+                  "ty": "diag::CompassSide",
+                  "adt_paths": [
+                    "tympan_model::diag::CompassSide"
+                  ]
+                },
+                {
+                  "name": "legs",
+                  "ty": "usize"
+                },
+                {
+                  "name": "way",
+                  "ty": "diag::RouteWay",
+                  "adt_paths": [
+                    "tympan_model::diag::RouteWay"
+                  ]
+                },
+                {
+                  "name": "direction",
+                  "ty": "std::option::Option<diag::FlowDirection>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::FlowDirection"
+                  ]
+                },
+                {
+                  "name": "heads",
+                  "ty": "[std::string::String; 2]",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "stem",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Report": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Report",
+              "fields": [
+                {
+                  "name": "schema",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "tympan",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                },
+                {
+                  "name": "sound",
+                  "ty": "bool"
+                },
+                {
+                  "name": "clean",
+                  "ty": "bool"
+                },
+                {
+                  "name": "figure",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kit",
+                  "ty": "std::option::Option<diag::KitInfo>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::KitInfo"
+                  ]
+                },
+                {
+                  "name": "canvas",
+                  "ty": "std::option::Option<diag::Size>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Size"
+                  ]
+                },
+                {
+                  "name": "counts",
+                  "ty": "diag::Counts",
+                  "adt_paths": [
+                    "tympan_model::diag::Counts"
+                  ]
+                },
+                {
+                  "name": "diagnostics",
+                  "ty": "std::vec::Vec<diag::Diagnostic>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Diagnostic"
+                  ]
+                },
+                {
+                  "name": "excused",
+                  "ty": "std::vec::Vec<diag::Excused>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Excused"
+                  ]
+                },
+                {
+                  "name": "artifacts",
+                  "ty": "std::vec::Vec<diag::Artifact>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Artifact"
+                  ]
+                },
+                {
+                  "name": "reading",
+                  "ty": "std::option::Option<diag::Reading>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Reading"
+                  ]
+                },
+                {
+                  "name": "judged",
+                  "ty": "std::vec::Vec<diag::JudgedSize>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::JudgedSize"
+                  ]
+                },
+                {
+                  "name": "geometry",
+                  "ty": "std::option::Option<diag::Geometry>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Geometry"
+                  ]
+                },
+                {
+                  "name": "charts",
+                  "ty": "std::option::Option<std::vec::Vec<diag::ChartSummary>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ChartSummary"
+                  ]
+                },
+                {
+                  "name": "sequence",
+                  "ty": "std::option::Option<diag::SequenceSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::SequenceSummary"
+                  ]
+                },
+                {
+                  "name": "frames",
+                  "ty": "std::option::Option<std::vec::Vec<diag::FrameSummary>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag::FrameSummary"
+                  ]
+                },
+                {
+                  "name": "colors",
+                  "ty": "std::vec::Vec<diag::ColorMove>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ColorMove"
+                  ]
+                },
+                {
+                  "name": "contrast",
+                  "ty": "std::vec::Vec<diag::Contrast>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Contrast"
+                  ]
+                },
+                {
+                  "name": "changes",
+                  "ty": "diag::Comparison",
+                  "adt_paths": [
+                    "tympan_model::diag::Comparison"
+                  ]
+                },
+                {
+                  "name": "fix",
+                  "ty": "diag_fix::FixOutcome",
+                  "adt_paths": [
+                    "tympan_model::diag_fix::FixOutcome"
+                  ]
+                },
+                {
+                  "name": "arranged",
+                  "ty": "std::option::Option<diag_fix::ArrangedSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag_fix::ArrangedSummary"
+                  ]
+                },
+                {
+                  "name": "texts",
+                  "ty": "std::option::Option<std::vec::Vec<texts::TextEntry>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::texts::TextEntry"
+                  ]
+                },
+                {
+                  "name": "plan",
+                  "ty": "std::option::Option<std::option::Option<std::boxed::Box<plan::Plan>>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "std::option::Option",
+                    "tympan_model::plan::Plan"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Resize": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Resize",
+              "fields": [
+                {
+                  "name": "before",
+                  "ty": "diag::Size",
+                  "adt_paths": [
+                    "tympan_model::diag::Size"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "diag::Size",
+                  "adt_paths": [
+                    "tympan_model::diag::Size"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Resized": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Resized",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "named",
+                  "ty": "bool"
+                },
+                {
+                  "name": "before",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::RouteChange": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Rerouted",
+              "fields": []
+            },
+            {
+              "name": "Reshaped",
+              "fields": []
+            },
+            {
+              "name": "Crossing",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::RouteWay": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Straight",
+              "fields": []
+            },
+            {
+              "name": "OneBend",
+              "fields": []
+            },
+            {
+              "name": "Above",
+              "fields": []
+            },
+            {
+              "name": "Below",
+              "fields": []
+            },
+            {
+              "name": "Left",
+              "fields": []
+            },
+            {
+              "name": "Right",
+              "fields": []
+            },
+            {
+              "name": "Loop",
+              "fields": []
+            },
+            {
+              "name": "Legs",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::SequenceReading": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SequenceReading",
+              "fields": [
+                {
+                  "name": "lifelines",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "labels",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "messages",
+                  "ty": "usize"
+                },
+                {
+                  "name": "frames",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::SequenceSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SequenceSummary",
+              "fields": [
+                {
+                  "name": "participants",
+                  "ty": "usize"
+                },
+                {
+                  "name": "steps",
+                  "ty": "usize"
+                },
+                {
+                  "name": "tested_only",
+                  "ty": "std::vec::Vec<diag::Code>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Code"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::SeriesChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SeriesChange",
+              "fields": [
+                {
+                  "name": "column",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "added",
+                  "ty": "usize"
+                },
+                {
+                  "name": "removed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "changed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "largest",
+                  "ty": "std::option::Option<diag::ValueChange>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::ValueChange"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::SeriesSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SeriesSummary",
+              "fields": [
+                {
+                  "name": "column",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "drawn",
+                  "ty": "usize"
+                },
+                {
+                  "name": "missing",
+                  "ty": "usize"
+                },
+                {
+                  "name": "missing_at_end",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Shown": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Shown",
+              "fields": [
+                {
+                  "name": "type_px",
+                  "ty": "std::collections::BTreeMap<diag::TypeKind, diag::Units>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "tympan_model::diag::TypeKind",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "border_px",
+                  "ty": "std::option::Option<diag::Units>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "route_px",
+                  "ty": "std::option::Option<diag::Units>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Size": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Size",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "height",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::SourceChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SourceChange",
+              "fields": [
+                {
+                  "name": "op",
+                  "ty": "diag::ChangeOp",
+                  "adt_paths": [
+                    "tympan_model::diag::ChangeOp"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "old",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "new",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::Subject": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Subject",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "file",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "location",
+                  "ty": "std::option::Option<diag::Location>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Location"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::TimelineChanges": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TimelineChanges",
+              "fields": [
+                {
+                  "name": "items_added",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "items_removed",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "items",
+                  "ty": "std::vec::Vec<diag::TimelineItemChange>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::TimelineItemChange"
+                  ]
+                },
+                {
+                  "name": "matched_by_label",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "x",
+                  "ty": "std::option::Option<diag::AxisChange>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::AxisChange"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::TimelineDateChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TimelineDateChange",
+              "fields": [
+                {
+                  "name": "field",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "before",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::TimelineItemChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TimelineItemChange",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "by_label",
+                  "ty": "bool"
+                },
+                {
+                  "name": "dates",
+                  "ty": "std::vec::Vec<diag::TimelineDateChange>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::TimelineDateChange"
+                  ]
+                },
+                {
+                  "name": "lane",
+                  "ty": "std::option::Option<[std::string::String; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "row",
+                  "ty": "std::option::Option<[usize; 2]>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::TimelineReading": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TimelineReading",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "lanes",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "items",
+                  "ty": "usize"
+                },
+                {
+                  "name": "arrows",
+                  "ty": "usize"
+                },
+                {
+                  "name": "x",
+                  "ty": "std::option::Option<[std::string::String; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::TypeKind": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Title",
+              "fields": []
+            },
+            {
+              "name": "Heading",
+              "fields": []
+            },
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Edge",
+              "fields": []
+            },
+            {
+              "name": "Chart",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::diag::Units": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Units",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "i32"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ValueChange": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ValueChange",
+              "fields": [
+                {
+                  "name": "x",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "before",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "after",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ValuePoint": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ValuePoint",
+              "fields": [
+                {
+                  "name": "x",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "value",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::AppliedFix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AppliedFix",
+              "fields": [
+                {
+                  "name": "code",
+                  "ty": "diag::Code",
+                  "adt_paths": [
+                    "tympan_model::diag::Code"
+                  ]
+                },
+                {
+                  "name": "title",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<diag::Edit>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Edit"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::ArrangedFinalist": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ArrangedFinalist",
+              "fields": [
+                {
+                  "name": "rank",
+                  "ty": "usize"
+                },
+                {
+                  "name": "sound",
+                  "ty": "bool"
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warnings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "crossings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "canvas_area",
+                  "ty": "std::option::Option<u64>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::ArrangedSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ArrangedSummary",
+              "fields": [
+                {
+                  "name": "scored",
+                  "ty": "usize"
+                },
+                {
+                  "name": "checked",
+                  "ty": "usize"
+                },
+                {
+                  "name": "written",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "finalists",
+                  "ty": "std::vec::Vec<diag_fix::ArrangedFinalist>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag_fix::ArrangedFinalist"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::FixOutcome": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FixOutcome",
+              "fields": [
+                {
+                  "name": "applied",
+                  "ty": "std::option::Option<std::vec::Vec<diag_fix::AppliedFix>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag_fix::AppliedFix"
+                  ]
+                },
+                {
+                  "name": "not_kept",
+                  "ty": "std::option::Option<std::vec::Vec<diag_fix::NotKeptFix>>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::option::Option",
+                    "std::vec::Vec",
+                    "tympan_model::diag_fix::NotKeptFix"
+                  ]
+                },
+                {
+                  "name": "fixed_source",
+                  "ty": "std::option::Option<std::option::Option<std::string::String>>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag_fix::NotKeptFix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "NotKeptFix",
+              "fields": [
+                {
+                  "name": "code",
+                  "ty": "diag::Code",
+                  "adt_paths": [
+                    "tympan_model::diag::Code"
+                  ]
+                },
+                {
+                  "name": "title",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "edits",
+                  "ty": "std::vec::Vec<diag::Edit>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Edit"
+                  ]
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warnings",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Allowed": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Allowed",
+              "fields": [
+                {
+                  "name": "rule",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "ids",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "reason",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Border": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Border",
+              "fields": [
+                {
+                  "name": "color",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "width",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "dash",
+                  "ty": "std::option::Option<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "solid_to",
+                  "ty": "std::option::Option<diag::Units>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::ChartStep": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ChartStep",
+              "fields": [
+                {
+                  "name": "step",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reveal",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "parent",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kind",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "place",
+                  "ty": "plan::Place",
+                  "adt_paths": [
+                    "tympan_model::plan::Place"
+                  ]
+                },
+                {
+                  "name": "command",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "svg",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Checked": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Checked",
+              "fields": [
+                {
+                  "name": "clearance",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "line_gap",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "allowed",
+                  "ty": "std::vec::Vec<plan::Allowed>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Allowed"
+                  ]
+                },
+                {
+                  "name": "crossings",
+                  "ty": "std::vec::Vec<plan::Crossing>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Crossing"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Crossing": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Crossing",
+              "fields": [
+                {
+                  "name": "ids",
+                  "ty": "[std::string::String; 2]",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "at",
+                  "ty": "std::vec::Vec<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::End": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "End",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "row",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "side",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "at",
+                  "ty": "plan::Share",
+                  "adt_paths": [
+                    "tympan_model::plan::Share"
+                  ]
+                },
+                {
+                  "name": "fraction",
+                  "ty": "[u32; 2]"
+                },
+                {
+                  "name": "point",
+                  "ty": "[diag::Units; 2]",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "head",
+                  "ty": "std::option::Option<plan::Head>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::Head"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Frame": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Frame",
+              "fields": [
+                {
+                  "name": "step",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reveal",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "parent",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "shape",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "place",
+                  "ty": "plan::Place",
+                  "adt_paths": [
+                    "tympan_model::plan::Place"
+                  ]
+                },
+                {
+                  "name": "radius",
+                  "ty": "std::option::Option<diag::Units>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "color",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "fill",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "border",
+                  "ty": "std::option::Option<plan::Border>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::Border"
+                  ]
+                },
+                {
+                  "name": "heading",
+                  "ty": "std::option::Option<&'static str>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "svg",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::vec::Vec<plan::Text>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Text"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Halves": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Halves",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "i32"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Head": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Head",
+              "fields": [
+                {
+                  "name": "kind",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "color",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "bounds",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "line_to",
+                  "ty": "[diag::Units; 2]",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Line": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Line",
+              "fields": [
+                {
+                  "name": "step",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reveal",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "positional",
+                  "ty": "bool"
+                },
+                {
+                  "name": "from",
+                  "ty": "std::option::Option<plan::End>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::End"
+                  ]
+                },
+                {
+                  "name": "to",
+                  "ty": "std::option::Option<plan::End>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::End"
+                  ]
+                },
+                {
+                  "name": "points",
+                  "ty": "std::vec::Vec<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "legs",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "corner",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "color",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "stroke",
+                  "ty": "plan::Pen",
+                  "adt_paths": [
+                    "tympan_model::plan::Pen"
+                  ]
+                },
+                {
+                  "name": "shared",
+                  "ty": "std::vec::Vec<plan::Shared>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Shared"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::vec::Vec<plan::Text>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Text"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::MustKnow": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "MustKnow",
+              "fields": [
+                {
+                  "name": "draw",
+                  "ty": "std::collections::BTreeSet<&'static str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeSet"
+                  ]
+                },
+                {
+                  "name": "shape",
+                  "ty": "std::collections::BTreeSet<&'static str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeSet"
+                  ]
+                },
+                {
+                  "name": "head",
+                  "ty": "std::collections::BTreeSet<&'static str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeSet"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::OnLine": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "OnLine",
+              "fields": [
+                {
+                  "name": "leg",
+                  "ty": "usize"
+                },
+                {
+                  "name": "share",
+                  "ty": "plan::Share",
+                  "adt_paths": [
+                    "tympan_model::plan::Share"
+                  ]
+                },
+                {
+                  "name": "point",
+                  "ty": "[plan::Halves; 2]",
+                  "adt_paths": [
+                    "tympan_model::plan::Halves"
+                  ]
+                },
+                {
+                  "name": "offset",
+                  "ty": "[plan::Halves; 2]",
+                  "adt_paths": [
+                    "tympan_model::plan::Halves"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Paper": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Paper",
+              "fields": [
+                {
+                  "name": "width",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "height",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "paper",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Pen": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Pen",
+              "fields": [
+                {
+                  "name": "color",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "width",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "dash",
+                  "ty": "std::option::Option<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Picture": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Picture",
+              "fields": [
+                {
+                  "name": "step",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reveal",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "parent",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "name",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "place",
+                  "ty": "plan::Place",
+                  "adt_paths": [
+                    "tympan_model::plan::Place"
+                  ]
+                },
+                {
+                  "name": "svg",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Place": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Place",
+              "fields": [
+                {
+                  "name": "rect",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "center",
+                  "ty": "[plan::Halves; 2]",
+                  "adt_paths": [
+                    "tympan_model::plan::Halves"
+                  ]
+                },
+                {
+                  "name": "in_parent",
+                  "ty": "std::option::Option<plan::Within>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::Within"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Plan": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Plan",
+              "fields": [
+                {
+                  "name": "schema",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "tympan",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "figure",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kit",
+                  "ty": "diag::KitInfo",
+                  "adt_paths": [
+                    "tympan_model::diag::KitInfo"
+                  ]
+                },
+                {
+                  "name": "title",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "alt",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "canvas",
+                  "ty": "plan::Paper",
+                  "adt_paths": [
+                    "tympan_model::plan::Paper"
+                  ]
+                },
+                {
+                  "name": "must_know",
+                  "ty": "plan::MustKnow",
+                  "adt_paths": [
+                    "tympan_model::plan::MustKnow"
+                  ]
+                },
+                {
+                  "name": "types",
+                  "ty": "std::collections::BTreeMap<std::string::String, plan::Type>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String",
+                    "tympan_model::plan::Type"
+                  ]
+                },
+                {
+                  "name": "checked",
+                  "ty": "plan::Checked",
+                  "adt_paths": [
+                    "tympan_model::plan::Checked"
+                  ]
+                },
+                {
+                  "name": "steps",
+                  "ty": "std::vec::Vec<plan::Step>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Step"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Share": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Share",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "i32"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Shared": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Shared",
+              "fields": [
+                {
+                  "name": "end",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "with",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "until",
+                  "ty": "std::option::Option<[diag::Units; 2]>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "color",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Step": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Text",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "plan::Words",
+                  "adt_paths": [
+                    "tympan_model::plan::Words"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Container",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "plan::Frame",
+                  "adt_paths": [
+                    "tympan_model::plan::Frame"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Box",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "plan::Frame",
+                  "adt_paths": [
+                    "tympan_model::plan::Frame"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Table",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::boxed::Box<plan::Table>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "tympan_model::plan::Table"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Symbol",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "plan::Picture",
+                  "adt_paths": [
+                    "tympan_model::plan::Picture"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Chart",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "plan::ChartStep",
+                  "adt_paths": [
+                    "tympan_model::plan::ChartStep"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Line",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::boxed::Box<plan::Line>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::boxed::Box",
+                    "tympan_model::plan::Line"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Table": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Table",
+              "fields": [
+                {
+                  "name": "step",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reveal",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "parent",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "place",
+                  "ty": "plan::Place",
+                  "adt_paths": [
+                    "tympan_model::plan::Place"
+                  ]
+                },
+                {
+                  "name": "radius",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "color",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "fill",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "border",
+                  "ty": "std::option::Option<plan::Border>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::Border"
+                  ]
+                },
+                {
+                  "name": "head",
+                  "ty": "plan::TableHead",
+                  "adt_paths": [
+                    "tympan_model::plan::TableHead"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::vec::Vec<plan::Text>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Text"
+                  ]
+                },
+                {
+                  "name": "rows",
+                  "ty": "std::vec::Vec<plan::TableRow>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::TableRow"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::TableHead": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TableHead",
+              "fields": [
+                {
+                  "name": "rect",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "radius",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "fill",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::TableRow": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TableRow",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "row",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "rect",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "keys",
+                  "ty": "std::vec::Vec<&'static str>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::vec::Vec<plan::Text>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Text"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Text": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Text",
+              "fields": [
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "role",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "kind",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "written",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "color",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "align",
+                  "ty": "&'static str"
+                },
+                {
+                  "name": "room",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "ink",
+                  "ty": "diag::Bounds",
+                  "adt_paths": [
+                    "tympan_model::diag::Bounds"
+                  ]
+                },
+                {
+                  "name": "lines",
+                  "ty": "std::vec::Vec<plan::TextLine>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::TextLine"
+                  ]
+                },
+                {
+                  "name": "svg",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "on",
+                  "ty": "std::option::Option<plan::OnLine>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::plan::OnLine"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::TextLine": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TextLine",
+              "fields": [
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "x",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "baseline",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Type": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Type",
+              "fields": [
+                {
+                  "name": "family",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "font_sha256",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "size",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "weight",
+                  "ty": "u16"
+                },
+                {
+                  "name": "optical_size",
+                  "ty": "std::option::Option<diag::Units>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "line_height",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "tracking",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "uppercase",
+                  "ty": "bool"
+                },
+                {
+                  "name": "features",
+                  "ty": "std::collections::BTreeMap<std::string::String, u32>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Within": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Within",
+              "fields": [
+                {
+                  "name": "x",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "y",
+                  "ty": "diag::Units",
+                  "adt_paths": [
+                    "tympan_model::diag::Units"
+                  ]
+                },
+                {
+                  "name": "center",
+                  "ty": "[plan::Halves; 2]",
+                  "adt_paths": [
+                    "tympan_model::plan::Halves"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::plan::Words": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Words",
+              "fields": [
+                {
+                  "name": "step",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reveal",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::vec::Vec<plan::Text>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::plan::Text"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::span::Span": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Span",
+              "fields": [
+                {
+                  "name": "start",
+                  "ty": "usize"
+                },
+                {
+                  "name": "end",
+                  "ty": "usize"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::texts::BoxTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Footer",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::CalloutTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::ChartTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Axis",
+              "fields": []
+            },
+            {
+              "name": "Unit",
+              "fields": []
+            },
+            {
+              "name": "Series",
+              "fields": []
+            },
+            {
+              "name": "Category",
+              "fields": []
+            },
+            {
+              "name": "Line",
+              "fields": []
+            },
+            {
+              "name": "Band",
+              "fields": []
+            },
+            {
+              "name": "Span",
+              "fields": []
+            },
+            {
+              "name": "Range",
+              "fields": []
+            },
+            {
+              "name": "Mark",
+              "fields": []
+            },
+            {
+              "name": "MarkNote",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::EdgeTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "FromLabel",
+              "fields": []
+            },
+            {
+              "name": "ToLabel",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::FigureTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Title",
+              "fields": []
+            },
+            {
+              "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Alt",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::KeyTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Title",
+              "fields": []
+            },
+            {
+              "name": "Label",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::SequenceTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Message",
+              "fields": []
+            },
+            {
+              "name": "Group",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Gap",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::SlotTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Meta",
+              "fields": []
+            },
+            {
+              "name": "Ellipsis",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::TableTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Row",
+              "fields": []
+            },
+            {
+              "name": "Type",
+              "fields": []
+            },
+            {
+              "name": "Ellipsis",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::TextEntry": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "TextEntry",
+              "fields": [
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "role",
+                  "ty": "texts::TextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::TextRole"
+                  ]
+                },
+                {
+                  "name": "subject",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "line",
+                  "ty": "usize"
+                },
+                {
+                  "name": "column",
+                  "ty": "usize"
+                },
+                {
+                  "name": "span",
+                  "ty": "span::Span",
+                  "adt_paths": [
+                    "tympan_model::span::Span"
+                  ]
+                },
+                {
+                  "name": "fallback",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::texts::TextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Figure",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::FigureTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::FigureTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Box",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::BoxTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::BoxTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Slot",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::SlotTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::SlotTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Table",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::TableTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::TableTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Edge",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::EdgeTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::EdgeTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Zone",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::ZoneTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::ZoneTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Callout",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::CalloutTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::CalloutTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Key",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::KeyTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::KeyTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Sequence",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::SequenceTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::SequenceTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Timeline",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::TimelineTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::TimelineTextRole"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Chart",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "texts::ChartTextRole",
+                  "adt_paths": [
+                    "tympan_model::texts::ChartTextRole"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::texts::TimelineTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Lane",
+              "fields": []
+            },
+            {
+              "name": "Item",
+              "fields": []
+            },
+            {
+              "name": "Line",
+              "fields": []
+            },
+            {
+              "name": "Band",
+              "fields": []
+            }
+          ]
+        },
+        "tympan_model::texts::ZoneTextRole": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Label",
+              "fields": []
+            },
+            {
+              "name": "Note",
+              "fields": []
+            },
+            {
+              "name": "Footer",
+              "fields": []
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::boxed::Box",
+        "std::collections::BTreeMap",
+        "std::collections::BTreeSet",
+        "std::option::Option",
+        "std::string::String",
+        "std::vec::Vec"
+      ]
+    },
     "tympan_model::diag::Report": {
       "sha256": "0f518b992b285a1f8c874e4a72c802258069c0c85daa4406226d7a7ce66b8f24",
       "covered_adts": {
