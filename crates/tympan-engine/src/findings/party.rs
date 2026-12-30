@@ -161,7 +161,7 @@ impl Party {
             }
             ItemRef::BoxNote(id) => {
                 if let Some(decl) = run.box_decl(id) {
-                    let note = decl.note.as_ref().or(decl.footer.as_ref())?;
+                    let note = decl.note.as_ref().or(decl.inside.footer.as_ref())?;
                     let name = format!("the note {} of box '{id}'", quoted(&note.value));
                     let mut party = new(name, &note.path, note.span);
                     box_override(&mut party, decl, Cause::Obstacle);
@@ -188,7 +188,9 @@ impl Party {
             }
             ItemRef::Row(id, row, part) => {
                 let decl = run.box_decl(id)?;
-                if let Some((said, at)) = decl.table.as_ref().and_then(|t| t.word(row, *part)) {
+                if let Some((said, at)) =
+                    decl.inside.table.as_ref().and_then(|t| t.word(row, *part))
+                {
                     let name = match part {
                         RowPart::Name => format!("the row {} of box '{id}'", quoted(said)),
                         RowPart::Kind => {
@@ -283,7 +285,7 @@ impl Party {
 
     /// The party of a box as its symbol.
     pub(super) fn into_symbol(mut self, run: &Run, id: &Name) -> Party {
-        if let Some(symbol) = run.box_decl(id).and_then(|decl| decl.symbol.as_ref()) {
+        if let Some(symbol) = run.box_decl(id).and_then(|decl| decl.look.symbol.as_ref()) {
             self.name = format!("the symbol of box '{id}'");
             self.path.clone_from(&symbol.path);
             self.span = symbol.span;
@@ -307,7 +309,7 @@ impl Party {
             Some((holder, a, *b))
         });
         let Some((holder, a, b)) = held else { return };
-        let container = holder.and_then(|name| run.box_decl(name)?.container.as_ref());
+        let container = holder.and_then(|name| run.box_decl(name)?.inside.container.as_ref());
         let grid = container.map_or(&run.figure.grid, |c| &c.grid);
         let areas = grid.areas.value.areas();
         let area = |name: &Name| areas.iter().find(|area| &area.name == name);
@@ -348,7 +350,7 @@ impl Party {
         let ItemRef::Box(name) = &self.item else {
             return;
         };
-        let container = run.box_decl(name).and_then(|d| d.container.as_ref());
+        let container = run.box_decl(name).and_then(|d| d.inside.container.as_ref());
         if let Some(padding) = container.and_then(|c| c.grid.padding.as_ref()) {
             let added = format!("padding on '{name}'");
             match &mut self.set_here {
@@ -366,7 +368,10 @@ impl Party {
         let decl = run.box_decl(id)?;
         let item = ItemRef::Box(id.clone());
         let mut party = Party::of(run, &item, Cause::Obstacle)?;
-        let sizes = [(x, "width", &decl.width), (y, "height", &decl.height)];
+        let sizes = [
+            (x, "width", &decl.geometry.width),
+            (y, "height", &decl.geometry.height),
+        ];
         for (faulted, key, size) in sizes {
             if faulted && let Some(size) = size {
                 party.at(size, format!("{key} = {} on '{id}'", number(size.value)));

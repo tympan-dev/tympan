@@ -79,14 +79,14 @@ pub(super) fn measured_box<'a>(
         found,
     )?;
 
-    let table = match &decl.table {
+    let table = match &decl.inside.table {
         Some(table) => {
             let of = (decl, table);
             Some(SetTable::new(figure, kit, of, &caption, measure, found)?)
         }
         None => None,
     };
-    let slots = match &decl.slots {
+    let slots = match &decl.inside.slots {
         Some(s) => Some(SetSlots::new(
             figure,
             kit,
@@ -203,7 +203,7 @@ fn chart_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<MeasuredB
 /// and hold no grid.
 fn shape_suits(lookup: &mut Lookup<'_, '_>, decl: &BoxDecl, style: &BoxStyle) -> bool {
     let words = style.shape == BoxShape::Text;
-    if let Some(name) = &decl.style
+    if let Some(name) = &decl.look.style
         && decl.asks_words()
         && !words
     {
@@ -220,10 +220,14 @@ fn shape_suits(lookup: &mut Lookup<'_, '_>, decl: &BoxDecl, style: &BoxStyle) ->
     }
     // A style may be named by `style` too, where the source cannot tell what it is.
     let taken = [
-        ("border", decl.border.as_ref().map(|b| (&b.path, b.span))),
+        (
+            "border",
+            decl.look.border.as_ref().map(|b| (&b.path, b.span)),
+        ),
         (
             "areas",
-            decl.container
+            decl.inside
+                .container
                 .as_ref()
                 .map(|c| (&c.grid.areas.path, c.grid.areas.span)),
         ),
@@ -253,7 +257,7 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
     // not explicitly override stroke thickness (#424).
     if roles.border.is_none_or(|b| b.stroke.is_none())
         && style.shape != BoxShape::Text
-        && let Some(role) = decl.role.as_ref().map(|r| r.value)
+        && let Some(role) = decl.look.role.as_ref().map(|r| r.value)
     {
         let rs = match role {
             BoxRole::Primary => kit.boxes.roles.primary,
@@ -269,7 +273,7 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
         if decl.label.value.trim().is_empty() && decl.note.is_none() {
             style.padding = Insets::default();
         }
-    } else if decl.kind == BoxContentKind::Ellipsis {
+    } else if decl.inside.kind == BoxContentKind::Ellipsis {
         style.stroke = 0;
         style.shape = BoxShape::Text;
         style.padding = Insets {
@@ -280,7 +284,7 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
         };
     }
     // Custom parametric shape padding from imported pack (#427, #233).
-    if let Some(sh_name) = &decl.custom_shape
+    if let Some(sh_name) = &decl.look.custom_shape
         && let Some(tmpl) = figure.imports.shapes.get(&sh_name.value)
     {
         let pad = shape_pack::base_padding(tmpl);
@@ -294,7 +298,7 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
     add_accent_padding(&mut style, decl);
     // Multi-copy stepped stack (`copies = 2..4`) reserves room inside bottom-right so all echo
     // frames remain strictly inside `frame.rect` (#426).
-    if let Some(c) = decl.copies.as_ref().map(|c| c.value)
+    if let Some(c) = decl.look.copies.as_ref().map(|c| c.value)
         && c >= 2
     {
         let step = i32::from(c.saturating_sub(1)).saturating_mul(4 * SUBUNITS_PER_UNIT);
@@ -306,18 +310,23 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
 
 /// Which side the lines of a box's caption are flush with.
 fn flush(decl: &BoxDecl, words: bool) -> Flush {
-    let container = decl.container.is_some();
-    match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
+    let container = decl.inside.container.is_some();
+    match decl
+        .inside
+        .container
+        .as_ref()
+        .and_then(|c| c.heading.as_ref())
+    {
         // Beside a symbol, two texts centred on each other would leave it a ragged edge.
         _ if !container
-            && decl.symbol.is_some()
+            && decl.look.symbol.is_some()
             && !(words && overrides::alignment(decl).0 == Some(Align::End))
             && !decl.label.value.is_empty()
             && decl.note.as_ref().is_some_and(|n| !n.value.is_empty()) =>
         {
             Flush::Left
         }
-        _ if decl.table.is_some() => Flush::Left,
+        _ if decl.inside.table.is_some() => Flush::Left,
         // Words alone are flush with the side they are placed at.
         _ if words => match overrides::alignment(decl).0 {
             Some(Align::Start) => Flush::Left,
@@ -360,10 +369,13 @@ fn symbol_room<'a>(decl: &BoxDecl, style: &BoxStyle, symbol: Option<&'a Symbol>)
 
 /// Directional accent stripe reserves 6u on its side for rectangular boxes (`#426`, `#441`).
 fn add_accent_padding(style: &mut BoxStyle, decl: &BoxDecl) {
-    if decl.custom_shape.is_some() || style.shape != BoxShape::Rectangle || decl.table.is_some() {
+    if decl.look.custom_shape.is_some()
+        || style.shape != BoxShape::Rectangle
+        || decl.inside.table.is_some()
+    {
         return;
     }
-    let Some(side) = decl.accent.as_ref().map(|a| a.value) else {
+    let Some(side) = decl.look.accent.as_ref().map(|a| a.value) else {
         return;
     };
     let extra = 6 * SUBUNITS_PER_UNIT;

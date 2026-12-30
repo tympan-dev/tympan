@@ -151,7 +151,7 @@ fn the_figure_may_name_the_leg_and_nudge_the_label() {
 #[test]
 fn a_label_in_a_container_names_it_as_its_parent() {
     let mut outer = leaf("g", "ab");
-    outer.container = Some(Container {
+    outer.inside.container = Some(Container {
         grid: grid(&["a b"]),
         heading: None,
     });

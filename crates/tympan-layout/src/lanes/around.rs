@@ -139,7 +139,7 @@ impl<'m> Around<'m> {
             let container = measured
                 .boxes
                 .get(name)
-                .is_some_and(|b| b.decl.container.is_some());
+                .is_some_and(|b| b.decl.inside.container.is_some());
             if container {
                 around.walls.extend([
                     ((x0, y0), (x1, y0)),

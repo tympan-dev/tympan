@@ -143,7 +143,7 @@ fn a_self_loop_takes_the_top_right_corner() {
 #[test]
 fn a_lane_inside_a_container_stays_inside_it() {
     let mut outer = leaf("g", "ab");
-    outer.container = Some(Container {
+    outer.inside.container = Some(Container {
         grid: grid(&["a b c"]),
         heading: None,
     });
@@ -205,7 +205,7 @@ fn a_self_loop_takes_a_corner_no_straight_line_uses() {
 #[test]
 fn a_line_keeps_the_kit_clearance_from_a_heading_it_passes() {
     let mut office = leaf("o", "wwwwwwwwww");
-    office.container = Some(Container {
+    office.inside.container = Some(Container {
         grid: grid(&["a"]),
         heading: None,
     });

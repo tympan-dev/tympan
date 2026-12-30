@@ -30,8 +30,8 @@ mod structure;
 
 pub use allows::{AllowDecl, AllowedRule, Allows, WarningAllow};
 pub use boxes::{
-    Align, AlignWith, Alignment, BoxContentKind, BoxDecl, BoxRole, Container, Heading, HeadingMode,
-    RankHint, SlotRow, SlotsCard, Surface,
+    Align, AlignWith, Alignment, Arranging, BoxContentKind, BoxDecl, BoxGeometry, BoxInside,
+    BoxLook, BoxRole, Container, Heading, HeadingMode, RankHint, SlotRow, SlotsCard, Surface,
 };
 pub use decor::{CalloutDecl, Decor, KeyCard, KeyDecl, ZoneDecl};
 pub use edges::{

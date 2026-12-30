@@ -55,10 +55,10 @@ pub(super) fn replaceable_offsets(
     };
     let mut found = Vec::new();
     for decl in &figure.boxes {
-        let Some(off) = &decl.offset else {
+        let Some(off) = &decl.geometry.offset else {
             continue;
         };
-        if decl.align_with.is_some() {
+        if decl.geometry.align_with.is_some() {
             continue;
         }
         let Some(&centre) = standing.centres.get(&decl.name.value) else {
@@ -151,7 +151,7 @@ impl<'a> Standing<'a> {
         let matches = |other: &Name| {
             let other_nudged = figure
                 .box_named(other)
-                .and_then(|b| b.offset.as_ref())
+                .and_then(|b| b.geometry.offset.as_ref())
                 .is_some_and(|o| {
                     if want_x {
                         o.value.x != 0

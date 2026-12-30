@@ -120,15 +120,15 @@ impl<'a> Sites<'a> {
                 continue;
             }
             let name = &decl.name.value;
-            let (default_role, default_style) = if decl.container.is_some() {
+            let (default_role, default_style) = if decl.inside.container.is_some() {
                 ("group", &kit.typography.text.group)
-            } else if decl.table.is_some() {
+            } else if decl.inside.table.is_some() {
                 ("box", &kit.boxes.table.head_text)
             } else {
                 ("box", &kit.typography.text.label)
             };
             let (role, style) = self.named(
-                decl.text.as_ref().map(|t| t.value.as_str()),
+                decl.look.text.as_ref().map(|t| t.value.as_str()),
                 default_role,
                 default_style,
             );
@@ -310,13 +310,13 @@ fn push_surface_v2_labels<'a>(figure: &'a Figure, kit: &'a Kit, out: &mut Vec<La
     for decl in &figure.boxes {
         let name = &decl.name.value;
         add(
-            decl.footer.as_ref(),
+            decl.inside.footer.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             "note",
             &kit.typography.text.note,
             Written::Value,
         );
-        if let Some(slots) = &decl.slots {
+        if let Some(slots) = &decl.inside.slots {
             for row in &slots.rows {
                 match &row.value {
                     SlotRow::Item { label, meta, .. } => {

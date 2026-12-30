@@ -30,7 +30,7 @@ pub(crate) fn shape(
     };
     let value = name.value.as_str();
     if custom_shapes.contains_key(&name.value) {
-        decl.custom_shape = Some(name);
+        decl.look.custom_shape = Some(name);
         return;
     }
     if BoxShape::from_name(value).is_none() {
@@ -45,15 +45,15 @@ pub(crate) fn shape(
                 names.join(", ")
             )
         });
-    } else if decl.style.is_some()
+    } else if decl.look.style.is_some()
         || (table.get("areas").is_some() && value == BoxShape::Text.name())
     {
         field.error(sink, Code::S013, || {
             "`shape` is for a box that is no container and names no `style`.".to_owned()
         });
     } else if value != BoxShape::Rectangle.name() {
-        decl.style = Some(name);
-        decl.by_shape = true;
+        decl.look.style = Some(name);
+        decl.look.by_shape = true;
     }
 }
 

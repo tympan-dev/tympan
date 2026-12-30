@@ -235,7 +235,7 @@ pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::d
         ),
         ItemRef::Chart(..) | ItemRef::Sequence => return None,
         ItemRef::Row(name, row, part) => {
-            let table = figure.box_named(name)?.table.as_ref()?;
+            let table = figure.box_named(name)?.inside.table.as_ref()?;
             let (_, at) = table.word(row, *part)?;
             (at.path.clone(), at.span)
         }

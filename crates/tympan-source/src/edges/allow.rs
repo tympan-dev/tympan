@@ -65,7 +65,7 @@ pub(crate) fn by_position(text: &str) -> Option<(usize, &str)> {
 fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
     let (owner, _) = text.split_once('.')?;
     let decl = boxes.iter().find(|b| b.name.value.as_str() == owner)?;
-    let lines = &decl.table.as_ref()?.lines;
+    let lines = &decl.inside.table.as_ref()?.lines;
     lines
         .iter()
         .flat_map(|line| {

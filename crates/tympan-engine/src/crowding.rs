@@ -63,7 +63,7 @@ fn words(figure: &Figure, item: &ItemRef) -> Option<ItemRef> {
     let heading = |name: &Name| {
         figure
             .box_named(name)
-            .is_some_and(|b| b.container.is_some())
+            .is_some_and(|b| b.inside.container.is_some())
             .then(|| ItemRef::BoxLabel(name.clone()))
     };
     match item {

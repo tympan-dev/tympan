@@ -43,7 +43,7 @@ fn with(rows: &[&str], boxes: Vec<BoxDecl>, edges: &[(&str, &str)]) -> FigurePar
 
 fn container(id: &str, rows: &[&str]) -> BoxDecl {
     let mut decl = leaf(id, "ab");
-    decl.container = Some(Container {
+    decl.inside.container = Some(Container {
         grid: grid(rows),
         heading: None,
     });
@@ -224,7 +224,7 @@ fn the_two_halves_of_a_fork_turn_on_one_line() {
 fn ports_move_to_make_a_line_straight() {
     // The store is taller than its neighbour; the lines still run level.
     let mut tall = leaf("a", "ab");
-    tall.min_height = Some(at(120 * U, "min_height"));
+    tall.geometry.min_height = Some(at(120 * U, "min_height"));
     let placed = place(with(
         &["a b", "a c"],
         vec![tall, leaf("b", "ab"), leaf("c", "ab")],
@@ -267,7 +267,7 @@ fn an_edge_between_boxes_in_sibling_containers_crosses_both_borders() {
 fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
     let run = |mode: Option<EdgeColor>| {
         let mut blue = leaf("b", "ab");
-        blue.color = Some(at(name("blue"), "color"));
+        blue.look.color = Some(at(name("blue"), "color"));
         let mut parts = with(
             &["a b c"],
             vec![leaf("a", "ab"), blue, leaf("c", "ab")],
@@ -411,7 +411,7 @@ fn a_square_box_keeps_its_lines_off_its_corners() {
         style.radius = 0;
     }
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.boxes[1].offset = Some(at(Point { x: 0, y: 46 * U }, "offset"));
+    parts.boxes[1].geometry.offset = Some(at(Point { x: 0, y: 46 * U }, "offset"));
     let kit = Kit::new(kit).expect("a kit");
     let placed = layout(&figure(parts), &kit, &Fake).expect("placed");
     let ends = placed

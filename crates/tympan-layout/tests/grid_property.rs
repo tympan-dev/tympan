@@ -122,16 +122,16 @@ impl Build {
             decl.note = Some(at(self.rng.text(2, 24), "note"));
         }
         if self.rng.chance(20) {
-            decl.symbol = Some(at(name("store"), "symbol"));
+            decl.look.symbol = Some(at(name("store"), "symbol"));
         }
         if self.rng.chance(30) {
-            decl.color = Some(at(name("blue"), "color"));
+            decl.look.color = Some(at(name("blue"), "color"));
         }
         if self.rng.chance(10) {
-            decl.min_width = Some(at(self.rng.length(200), "min_width"));
+            decl.geometry.min_width = Some(at(self.rng.length(200), "min_width"));
         }
         if self.rng.chance(10) {
-            decl.min_height = Some(at(self.rng.length(150), "min_height"));
+            decl.geometry.min_height = Some(at(self.rng.length(150), "min_height"));
         }
         let index = self.boxes.len();
         self.boxes.push(decl);
@@ -146,7 +146,7 @@ impl Build {
                 Heading::S,
                 Heading::Se,
             ][usize::try_from(self.rng.below(6)).expect("small")];
-            self.boxes[index].container = Some(Container {
+            self.boxes[index].inside.container = Some(Container {
                 grid,
                 heading: Some(at(heading, "heading")),
             });

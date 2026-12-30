@@ -13,8 +13,8 @@ mod charts;
 
 use tympan_model::diag::{Location, Report};
 use tympan_model::figure::{
-    BoxContentKind, BoxDecl, CalloutDecl, Decor, EdgeDecl, EdgeLabels, Figure, FigureParts, Header,
-    KeyCard, KeyDecl, SlotRow, SlotsCard, SourceFile, ZoneDecl,
+    BoxContentKind, BoxDecl, BoxInside, CalloutDecl, Decor, EdgeDecl, EdgeLabels, Figure,
+    FigureParts, Header, KeyCard, KeyDecl, SlotRow, SlotsCard, SourceFile, ZoneDecl,
 };
 use tympan_model::id::ItemRef;
 use tympan_model::sequence::{Message, Sequence, Step, StepKind};
@@ -164,35 +164,20 @@ fn collect_box(ctx: &mut Collector<'_>, decl: &BoxDecl) {
         name,
         label,
         note,
-        symbol: _,
-        color: _,
-        style: _,
-        by_shape: _,
-        border: _,
-        role: _,
-        surface: _,
-        accent: _,
-        heading_mode: _,
-        footer,
-        copies: _,
-        kind,
-        slots,
-        custom_shape: _,
-        text: _,
-        container: _,
-        table,
-        width: _,
-        height: _,
-        min_width: _,
-        min_height: _,
-        align: _,
-        align_with: _,
-        offset: _,
+        look: _,
+        geometry: _,
+        arranging: _,
+        inside:
+            BoxInside {
+                container: _,
+                table,
+                slots,
+                kind,
+                heading_mode: _,
+                footer,
+            },
         reveal: _,
         wrap: _,
-        rank: _,
-        holds: _,
-        holds_span: _,
         is_chart,
         is_key,
     } = decl;

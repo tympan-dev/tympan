@@ -37,7 +37,7 @@ pub(super) fn lane(lane: Lane) -> String {
 /// The override of a box that bears on `cause`, applied to `party`.
 pub(super) fn box_override(party: &mut Party, decl: &BoxDecl, cause: Cause) {
     let id = &decl.name.value;
-    if let Some(offset) = &decl.offset {
+    if let Some(offset) = &decl.geometry.offset {
         party.at(
             offset,
             format!("offset = {} on '{id}'", point(offset.value)),
@@ -48,10 +48,10 @@ pub(super) fn box_override(party: &mut Party, decl: &BoxDecl, cause: Cause) {
         return;
     };
     let sizes = [
-        (x, "width", &decl.width),
-        (x, "min_width", &decl.min_width),
-        (y, "height", &decl.height),
-        (y, "min_height", &decl.min_height),
+        (x, "width", &decl.geometry.width),
+        (x, "min_width", &decl.geometry.min_width),
+        (y, "height", &decl.geometry.height),
+        (y, "min_height", &decl.geometry.min_height),
     ];
     for (faulted, key, size) in sizes {
         if faulted && let Some(size) = size {

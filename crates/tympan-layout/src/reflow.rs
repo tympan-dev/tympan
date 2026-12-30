@@ -100,23 +100,24 @@ pub(crate) fn wrapped<'a>(
 pub(crate) fn stretches_x(b: &MeasuredBox<'_>) -> bool {
     let (ax, _) = overrides::alignment(b.decl);
     b.style.shape.stretches()
-        && b.decl.width.is_none()
+        && b.decl.geometry.width.is_none()
         && match ax {
             Some(Align::Stretch) => true,
-            None => b.decl.container.is_some(),
+            None => b.decl.inside.container.is_some(),
             Some(Align::Start | Align::Center | Align::End) => false,
         }
 }
 
 fn label_text_style<'a>(kit: &'a Kit, decl: &BoxDecl) -> &'a TextStyle {
-    let default_text = if decl.container.is_some() {
+    let default_text = if decl.inside.container.is_some() {
         &kit.typography.text.group
-    } else if decl.table.is_some() {
+    } else if decl.inside.table.is_some() {
         &kit.boxes.table.head_text
     } else {
         &kit.typography.text.label
     };
-    decl.text
+    decl.look
+        .text
         .as_ref()
         .and_then(|name| kit.text_style(name.value.as_str()))
         .unwrap_or(default_text)

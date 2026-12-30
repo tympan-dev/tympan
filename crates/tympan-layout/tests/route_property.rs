@@ -71,13 +71,13 @@ impl Build {
                     decl.note = Some(at("note".to_owned(), "note"));
                 }
                 if self.rng.chance(10) {
-                    decl.min_height = Some(at(self.rng.units(40, 120), "min_height"));
+                    decl.geometry.min_height = Some(at(self.rng.units(40, 120), "min_height"));
                 }
                 let index = self.boxes.len();
                 self.boxes.push(decl);
                 if depth > 0 && self.boxes.len() < 14 && self.rng.chance(20) {
                     let grid = self.grid(depth - 1);
-                    self.boxes[index].container = Some(Container {
+                    self.boxes[index].inside.container = Some(Container {
                         grid,
                         heading: None,
                     });
@@ -110,12 +110,12 @@ fn a_kit(rng: &mut Rng) -> Kit {
 /// The grid each box is in, by name, and its area there.
 fn places(figure: &Figure) -> BTreeMap<Name, (Option<Name>, Area)> {
     let mut places = BTreeMap::new();
-    let grids = std::iter::once((None, &figure.grid)).chain(
-        figure
-            .boxes
-            .iter()
-            .filter_map(|b| Some((Some(b.name.value.clone()), &b.container.as_ref()?.grid))),
-    );
+    let grids = std::iter::once((None, &figure.grid)).chain(figure.boxes.iter().filter_map(|b| {
+        Some((
+            Some(b.name.value.clone()),
+            &b.inside.container.as_ref()?.grid,
+        ))
+    }));
     for (container, grid) in grids {
         for area in grid.areas.value.areas() {
             places.insert(area.name.clone(), (container.clone(), area.clone()));

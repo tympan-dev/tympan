@@ -138,7 +138,7 @@ impl<'a> Model<'a> {
         }
         let needs_center = is_coupled || (across && is_active_container);
         let placed = CellBox::new(axis, b, size, (cell_start, cell_end), needs_center);
-        let rep = if b.decl.container.is_none() {
+        let rep = if b.decl.inside.container.is_none() {
             placed.leaf(self)
         } else {
             let inner_vars = self.grid_vars.remove(&Some(&area.name));

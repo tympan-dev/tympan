@@ -94,10 +94,10 @@ impl<'m, 'a> CellBox<'m, 'a> {
         needs_center: bool,
     ) -> Self {
         let across = axis.across;
-        let is_container = b.decl.container.is_some();
+        let is_container = b.decl.inside.container.is_some();
         let (across_align, down_align) = overrides::alignment(b.decl);
         let axis_align = if across { across_align } else { down_align };
-        let has_align_with = b.decl.align_with.as_ref().is_some_and(|aw| {
+        let has_align_with = b.decl.geometry.align_with.as_ref().is_some_and(|aw| {
             if across {
                 aw.x.is_some()
             } else {
@@ -106,9 +106,9 @@ impl<'m, 'a> CellBox<'m, 'a> {
         });
         let own = !b.style.shape.stretches();
         let fixed_dim = if across {
-            b.decl.width.is_some()
+            b.decl.geometry.width.is_some()
         } else {
-            b.decl.height.is_some()
+            b.decl.geometry.height.is_some()
         };
         let stretch = !own
             && !fixed_dim
@@ -174,7 +174,12 @@ impl<'m, 'a> CellBox<'m, 'a> {
         let (pad_before, pad_after, min_own, inner_natural) = if across {
             let pb = add(inner.inset.left, inner.lanes.left);
             let pa = add(inner.inset.right, inner.lanes.right);
-            let min_w = b.decl.min_width.as_ref().map_or(0, |l| i64::from(l.value));
+            let min_w = b
+                .decl
+                .geometry
+                .min_width
+                .as_ref()
+                .map_or(0, |l| i64::from(l.value));
             let own = add(head_w, inner.inset.across())
                 .max(i64::from(least_box.0))
                 .max(min_w);
@@ -190,7 +195,12 @@ impl<'m, 'a> CellBox<'m, 'a> {
                 inner.inset.bottom,
                 add(if below { band } else { 0 }, inner.lanes.bottom),
             );
-            let min_h = b.decl.min_height.as_ref().map_or(0, |l| i64::from(l.value));
+            let min_h = b
+                .decl
+                .geometry
+                .min_height
+                .as_ref()
+                .map_or(0, |l| i64::from(l.value));
             let own = add(band, inner.inset.down())
                 .max(i64::from(least_box.1))
                 .max(min_h);

@@ -104,14 +104,14 @@ impl Lettering<'_, '_> {
             )),
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
-                let usual = if decl.table.is_some() {
+                let usual = if decl.inside.table.is_some() {
                     TABLE_HEAD
-                } else if decl.container.is_some() {
+                } else if decl.inside.container.is_some() {
                     "group"
                 } else {
                     "box"
                 };
-                let kind = decl.text.as_ref().map_or(usual, |t| t.value.as_str());
+                let kind = decl.look.text.as_ref().map_or(usual, |t| t.value.as_str());
                 Some((&decl.label.value, kind, Some(of(name)?)))
             }
             ItemRef::BoxNote(name) => {
@@ -119,7 +119,7 @@ impl Lettering<'_, '_> {
                 Some((&note.value, "note", Some(of(name)?)))
             }
             ItemRef::Row(name, line, part) => {
-                let table = self.plan.figure.box_named(name)?.table.as_ref()?;
+                let table = self.plan.figure.box_named(name)?.inside.table.as_ref()?;
                 let kind = match (table.line(line)?, part) {
                     (TableLine::Row(_), RowPart::Name) => TABLE_NAME,
                     (TableLine::Row(_), RowPart::Keys) => TABLE_KEY,
@@ -164,18 +164,20 @@ impl Lettering<'_, '_> {
     ) -> Option<(&'static str, &'static str, Option<OnLine>)> {
         let of_box = |name: &Name| {
             let decl = self.plan.figure.box_named(name)?;
-            let across = decl.align.as_ref().map(|a| a.value.x);
+            let across = decl.geometry.align.as_ref().map(|a| a.value.x);
             let noted = decl.note.as_ref().is_some_and(|n| !n.value.is_empty());
-            Some(match &decl.container {
+            Some(match &decl.inside.container {
                 Some(container) => match container.heading.as_ref().map(|h| h.value) {
                     Some(Heading::N | Heading::S) => "center",
                     Some(Heading::Ne | Heading::Se) => "end",
                     Some(Heading::Nw | Heading::Sw) | None => "start",
                 },
-                None if decl.table.is_some() => "start",
+                None if decl.inside.table.is_some() => "start",
                 None if self.plan.only_words(decl) && across == Some(Align::End) => "end",
                 None if self.plan.only_words(decl) && across == Some(Align::Start) => "start",
-                None if decl.symbol.is_some() && noted && !decl.label.value.is_empty() => "start",
+                None if decl.look.symbol.is_some() && noted && !decl.label.value.is_empty() => {
+                    "start"
+                }
                 None => "center",
             })
         };
@@ -190,13 +192,13 @@ impl Lettering<'_, '_> {
             ItemRef::Figure => Some(("title", "start", None)),
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
-                let heading = decl.container.is_some() || decl.table.is_some();
+                let heading = decl.inside.container.is_some() || decl.inside.table.is_some();
                 let role = if heading { "heading" } else { "label" };
                 Some((role, of_box(name)?, None))
             }
             ItemRef::BoxNote(name) => Some(("note", of_box(name)?, None)),
             ItemRef::Row(name, line, part) => {
-                let table = self.plan.figure.box_named(name)?.table.as_ref()?;
+                let table = self.plan.figure.box_named(name)?.inside.table.as_ref()?;
                 let role = match (table.line(line)?, part) {
                     (TableLine::Rest(_), _) => "rest",
                     (TableLine::Row(_), RowPart::Name) => "name",

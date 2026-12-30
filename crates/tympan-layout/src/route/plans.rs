@@ -98,7 +98,8 @@ pub(super) fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<Col
             // A container's quiet style colour is for its border, so only one the figure names
             // counts.
             Some(measured.boxes.get(end).map_or(kit.palette.neutral, |b| {
-                let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
+                let own = b.decl.look.color.is_some()
+                    || (b.decl.inside.container.is_none() && b.coloured);
                 if own { b.color } else { kit.palette.neutral }
             }))
         }

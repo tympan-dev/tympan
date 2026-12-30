@@ -118,13 +118,13 @@ fn plain(subject: &Subject) -> Vec<&Name> {
     let formula = |text: &str| math && text.contains('$');
     let boxes = subject.figure.boxes.iter();
     boxes
-        .filter(|b| b.container.is_none() && b.symbol.is_none() && b.offset.is_none())
+        .filter(|b| b.inside.container.is_none() && b.look.symbol.is_none() && b.geometry.offset.is_none())
         .filter(|b| {
-            b.table.is_none()
-                && b.slots.is_none()
-                && b.text.is_none()
+            b.inside.table.is_none()
+                && b.inside.slots.is_none()
+                && b.look.text.is_none()
                 && !b.is_key
-                && b.kind != tympan_model::figure::BoxContentKind::Ellipsis
+                && b.inside.kind != tympan_model::figure::BoxContentKind::Ellipsis
         })
         .filter(|b| !formula(&b.label.value))
         .filter(|b| !b.note.as_ref().is_some_and(|note| formula(&note.value)))
@@ -187,13 +187,13 @@ fn flush_text_starts_with_its_ink_on_the_edge() {
             titles += 1;
         }
         for b in &figure.boxes {
-            let Some(container) = &b.container else {
+            let Some(container) = &b.inside.container else {
                 continue;
             };
             let at = container.heading.as_ref().map(|h| h.value);
             let left = matches!(at, None | Some(Heading::Nw | Heading::Sw));
             let found = rect(&subject, &ItemRef::BoxLabel(b.name.value.clone()));
-            if let (true, None, Some((ink, slot))) = (left, &b.symbol, found) {
+            if let (true, None, Some((ink, slot))) = (left, &b.look.symbol, found) {
                 assert_eq!(ink.x0, slot.x0, "{name}: the heading of {}", b.name.value);
                 headings += 1;
             }

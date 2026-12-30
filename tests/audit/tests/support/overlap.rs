@@ -434,7 +434,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 // round corners at the top are the frame's, a square strip is lower, and the
                 // border again is a ring, read without its radius.
                 let table = subject.figure.box_named(name);
-                if table.is_some_and(|b| b.table.is_some())
+                if table.is_some_and(|b| b.inside.table.is_some())
                     && let Some(first) = parts.boxes.iter().find(|b| b.name == name)
                     && first.rect.holds(*rect, TOUCH)
                     && (rect.y0 - first.rect.y0 >= first.radius - TOUCH
@@ -845,7 +845,7 @@ fn boxes(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
 
 fn of_container(subject: &Subject, name: &Name) -> &'static str {
     match subject.figure.box_named(name) {
-        Some(b) if b.container.is_some() => "container ",
+        Some(b) if b.inside.container.is_some() => "container ",
         _ => "",
     }
 }

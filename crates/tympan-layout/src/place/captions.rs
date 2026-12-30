@@ -22,7 +22,7 @@ fn wrap_limit(
 ) -> Option<i32> {
     let (figure, kit) = (inputs.figure, inputs.kit);
     let words = style.shape == BoxShape::Text;
-    let box_wraps = decl.table.is_none()
+    let box_wraps = decl.inside.table.is_none()
         && decl
             .wrap
             .as_ref()
@@ -30,17 +30,18 @@ fn wrap_limit(
     if !box_wraps {
         return None;
     }
-    let fixed_room = decl.width.as_ref().map(|w| {
+    let fixed_room = decl.geometry.width.as_ref().map(|w| {
         let box_width = floor_whole(i64::from(w.value).max(0));
         let inset = Sides::new(style.padding, style.stroke).across();
         to_i32(sub(box_width, add(inset, add(symbol.width, symbol.gap))).max(0))
     });
     let footnote = words
         && decl
+            .look
             .text
             .as_ref()
             .is_some_and(|t| t.value.as_str() == "note")
-        && decl.width.is_none()
+        && decl.geometry.width.is_none()
         && kit.typography.text.note.wrap_width.is_some();
     let base = if footnote {
         Some(TEXT_NOTE_WRAP_WIDTH)
@@ -95,12 +96,12 @@ pub(super) fn captions(
             return None;
         }
     };
-    let footer = match &decl.footer {
+    let footer = match &decl.inside.footer {
         Some(f) if !f.value.trim().is_empty() => {
             match Caption::shape(
                 Some((f.value.as_str(), &kit.typography.text.note)),
                 None,
-                if decl.container.is_some() {
+                if decl.inside.container.is_some() {
                     Flush::Left
                 } else {
                     Flush::Center

@@ -395,7 +395,11 @@ fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -
 
 /// Whether any box is nudged.
 fn nudged(measured: &Measured<'_>) -> bool {
-    measured.figure.boxes.iter().any(|b| b.offset.is_some())
+    measured
+        .figure
+        .boxes
+        .iter()
+        .any(|b| b.geometry.offset.is_some())
 }
 
 /// The answer when edges have no route. If nudged boxes overlap or leave their place, that

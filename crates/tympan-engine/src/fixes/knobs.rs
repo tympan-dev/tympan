@@ -109,10 +109,10 @@ pub(super) fn knobs(figure: &Figure) -> Vec<Knob> {
     for decl in &figure.boxes {
         let owner = Owner::Box(decl.name.value.clone());
         let sizes = [
-            (&decl.width, true),
-            (&decl.height, false),
-            (&decl.min_width, true),
-            (&decl.min_height, false),
+            (&decl.geometry.width, true),
+            (&decl.geometry.height, false),
+            (&decl.geometry.min_width, true),
+            (&decl.geometry.min_height, false),
         ];
         for (size, x) in sizes {
             knob(&mut out, size.as_ref(), &owner, |&value| Kind::Size {
@@ -120,9 +120,13 @@ pub(super) fn knobs(figure: &Figure) -> Vec<Knob> {
                 value,
             });
         }
-        knob(&mut out, decl.offset.as_ref(), &owner, |&p| Kind::Nudge(p));
-        knob(&mut out, decl.align.as_ref(), &owner, |_| Kind::Place);
-        if let Some(container) = &decl.container {
+        knob(&mut out, decl.geometry.offset.as_ref(), &owner, |&p| {
+            Kind::Nudge(p)
+        });
+        knob(&mut out, decl.geometry.align.as_ref(), &owner, |_| {
+            Kind::Place
+        });
+        if let Some(container) = &decl.inside.container {
             grid_knobs(&mut out, &container.grid, Some(&decl.name.value));
             knob(&mut out, container.heading.as_ref(), &owner, |_| {
                 Kind::Place

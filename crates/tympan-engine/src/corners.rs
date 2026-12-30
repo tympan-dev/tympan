@@ -80,13 +80,13 @@ fn said(
             let decl = figure.box_named(name);
             let own = decl
                 .filter(|_| own_content)
-                .and_then(|b| b.container.as_ref())
+                .and_then(|b| b.inside.container.as_ref())
                 .and_then(|c| c.grid.padding.as_ref());
-            let style = decl.and_then(|b| match &b.style {
+            let style = decl.and_then(|b| match &b.look.style {
                 Some(name) => kit.box_style(name.value.as_str()),
                 None => Some(&kit.boxes.container),
             });
-            let border = decl.and_then(|b| kit.border(b.border.as_ref()?.value.as_str()));
+            let border = decl.and_then(|b| kit.border(b.look.border.as_ref()?.value.as_str()));
             let least = own.zip(style).and_then(|(padding, style)| {
                 let stroke = border.and_then(|b| b.stroke).unwrap_or(style.stroke);
                 padding.value.past_corner(style.radius, stroke)

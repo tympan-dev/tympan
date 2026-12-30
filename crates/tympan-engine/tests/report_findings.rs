@@ -132,18 +132,18 @@ fn edge(n: usize, from: &str, to: &str) -> EdgeDecl {
 
 fn figure() -> Figure {
     let mut validate = decl("validate", "Validate incoming readings");
-    validate.width = Some(at(u(90), "90", 0, "box.validate.width"));
+    validate.geometry.width = Some(at(u(90), "90", 0, "box.validate.width"));
     let mut forecasts = decl("forecasts", "Forecasts");
-    forecasts.container = Some(Container {
+    forecasts.inside.container = Some(Container {
         grid: grid(&[&["hourly"]], "\"hourly\""),
         heading: None,
     });
     let mut hourly = decl("hourly", "Hourly");
     let six = Point { x: u(6), y: 0 };
-    hourly.offset = Some(at(six, "[6, 0]", 0, "box.hourly.offset"));
+    hourly.geometry.offset = Some(at(six, "[6, 0]", 0, "box.hourly.offset"));
     let mut quarantine = decl("quarantine", "Quarantine");
     let up = Point { x: 0, y: u(-20) };
-    quarantine.offset = Some(at(up, "[0, -20]", 0, "box.quarantine.offset"));
+    quarantine.geometry.offset = Some(at(up, "[0, -20]", 0, "box.quarantine.offset"));
 
     let mut readings = edge(0, "stations", "ingest");
     readings.labels.main = Some(at("readings".into(), "\"readings\"", 0, "edge[0].label"));

@@ -309,7 +309,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     check_grid(figure, &figure.grid, None, placed, &box_rects, &mut found);
     for decl in &figure.boxes {
-        if let Some(container) = &decl.container {
+        if let Some(container) = &decl.inside.container {
             check_grid(
                 figure,
                 &container.grid,

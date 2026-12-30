@@ -74,11 +74,11 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
         );
         push_loc(
             out,
-            decl.footer.as_ref(),
+            decl.inside.footer.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             true,
         );
-        if let Some(slots) = &decl.slots {
+        if let Some(slots) = &decl.inside.slots {
             for row in &slots.rows {
                 match &row.value {
                     SlotRow::Item { label, meta, .. } => {

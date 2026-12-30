@@ -23,10 +23,11 @@ use crate::fixes::{self, Pipeline};
 
 /// The shape of a box as drawn.
 pub(crate) fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
-    if decl.container.is_some() || decl.table.is_some() {
+    if decl.inside.container.is_some() || decl.inside.table.is_some() {
         return BoxShape::Rectangle;
     }
-    decl.style
+    decl.look
+        .style
         .as_ref()
         .and_then(|name| kit.box_style(name.value.as_str()))
         .map_or(BoxShape::Rectangle, |style| style.shape)
@@ -35,26 +36,27 @@ pub(crate) fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
 /// The colour of a box as drawn, and whether it has its own colour (rather than a container's
 /// quiet default panel tint).
 pub(crate) fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
-    if let Some(name) = &decl.color
+    if let Some(name) = &decl.look.color
         && let Some(&role) = kit.palette.colors.get(&name.value)
     {
         return (role, true);
     }
     let style = decl
+        .look
         .style
         .as_ref()
         .and_then(|name| kit.box_style(name.value.as_str()))
         .unwrap_or_else(|| {
-            if decl.container.is_some() {
+            if decl.inside.container.is_some() {
                 &kit.boxes.container
-            } else if decl.table.is_some() {
+            } else if decl.inside.table.is_some() {
                 kit.table_box()
             } else {
                 &kit.boxes.plain
             }
         });
     match style.color {
-        Some(role) => (role, decl.container.is_none()),
+        Some(role) => (role, decl.inside.container.is_none()),
         None => (kit.palette.neutral, false),
     }
 }
@@ -109,7 +111,10 @@ fn matches_edge(figure: &Figure, kit: &Kit, key: &KeyDecl, edge: &EdgeDecl) -> b
 }
 
 fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
-    if decl.is_chart || decl.is_key || decl.kind == tympan_model::figure::BoxContentKind::Ellipsis {
+    if decl.is_chart
+        || decl.is_key
+        || decl.inside.kind == tympan_model::figure::BoxContentKind::Ellipsis
+    {
         return false;
     }
     let shape = box_shape(kit, decl);
@@ -122,17 +127,17 @@ fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
         return false;
     }
     if let Some(wanted) = &key.border
-        && decl.border.as_ref().map(|b| b.value.as_str()) != Some(wanted.value.as_str())
+        && decl.look.border.as_ref().map(|b| b.value.as_str()) != Some(wanted.value.as_str())
     {
         return false;
     }
     if let Some(wanted) = &key.role
-        && decl.role.as_ref().map(|r| r.value) != Some(wanted.value)
+        && decl.look.role.as_ref().map(|r| r.value) != Some(wanted.value)
     {
         return false;
     }
     if let Some(wanted) = &key.surface
-        && decl.surface.as_ref().map(|s| s.value) != Some(wanted.value)
+        && decl.look.surface.as_ref().map(|s| s.value) != Some(wanted.value)
     {
         return false;
     }

@@ -63,14 +63,14 @@ impl Shapes<'_, '_> {
     ) -> Option<()> {
         let decl = self.plan.figure.box_named(name)?;
         let (parent, place) = self.plan.within(name, rect)?;
-        let color = self.plan.color(decl.color.as_ref(), |role| {
+        let color = self.plan.color(decl.look.color.as_ref(), |role| {
             fill.is_none_or(|fill| fill == role.fill)
                 && stroke
                     .is_none_or(|stroke| stroke.color == role.line || stroke.color == role.border)
         });
         let said =
             !decl.label.value.is_empty() || decl.note.as_ref().is_some_and(|n| !n.value.is_empty());
-        let heading = decl.container.as_ref().filter(|_| said).map(|c| {
+        let heading = decl.inside.container.as_ref().filter(|_| said).map(|c| {
             c.heading
                 .as_ref()
                 .map_or(Heading::default(), |heading| heading.value)
@@ -93,7 +93,7 @@ impl Shapes<'_, '_> {
         self.plan
             .boxes
             .insert(name.clone(), (self.plan.steps.len(), rect));
-        self.plan.steps.push(if decl.container.is_some() {
+        self.plan.steps.push(if decl.inside.container.is_some() {
             Step::Container(frame)
         } else {
             Step::Box(frame)
@@ -184,7 +184,7 @@ impl Shapes<'_, '_> {
             parent,
             place,
             radius: Units(paper.radius),
-            color: self.plan.color(decl.color.as_ref(), |role| {
+            color: self.plan.color(decl.look.color.as_ref(), |role| {
                 role.solid == solid
                     && stroke.is_none_or(|stroke| {
                         stroke.color == role.line || stroke.color == role.border
@@ -209,7 +209,7 @@ impl Shapes<'_, '_> {
 
     /// The rows of the table at `rect`, without their words.
     fn rows(&self, name: &Name, rect: Rect) -> Option<Vec<TableRow>> {
-        let table = self.plan.figure.box_named(name)?.table.as_ref()?;
+        let table = self.plan.figure.box_named(name)?.inside.table.as_ref()?;
         let row = |line: &TableLine| {
             let known = line.name().value.clone();
             let item = ItemRef::Row(name.clone(), known.clone(), RowPart::Name);

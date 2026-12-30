@@ -198,8 +198,27 @@ pub struct BoxDecl {
     pub label: Located<String>,
     /// A second, quieter text.
     pub note: Option<Located<String>>,
-    /// A kit symbol.
-    pub symbol: Option<Located<Name>>,
+    /// The kit styles and colours it is drawn with.
+    pub look: BoxLook,
+    /// Its stated size and place.
+    pub geometry: BoxGeometry,
+    /// What it asks of `tympan arrange`.
+    pub arranging: Arranging,
+    /// What it holds besides its label and note.
+    pub inside: BoxInside,
+    /// The first frame the box is in, as written.
+    pub reveal: Option<Located<u8>>,
+    /// Whether this box's label and note wrap automatically; overrides `[figure].wrap`.
+    pub wrap: Option<Located<bool>>,
+    /// True when this box holds an embedded `[chart.<id>]` rather than `[box.<id>]`.
+    pub is_chart: bool,
+    /// True when this synthetic box marks the `key` legend card placed in `areas`.
+    pub is_key: bool,
+}
+
+/// What a box chooses of its look.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct BoxLook {
     /// A kit colour role.
     pub color: Option<Located<Name>>,
     /// A kit box style.
@@ -214,24 +233,19 @@ pub struct BoxDecl {
     pub surface: Option<Located<Surface>>,
     /// Optional directional chromatic accent bar (`n`, `e`, `s`, `w`).
     pub accent: Option<Located<Side>>,
-    /// Container heading mode (`inset`, `banner`, `badge`).
-    pub heading_mode: Option<Located<HeadingMode>>,
-    /// Optional bottom footer text inside a container.
-    pub footer: Option<Located<String>>,
-    /// Stacked card multiplicity echoes (`2..=4`).
-    pub copies: Option<Located<u8>>,
-    /// Special content kind (`normal` or `ellipsis`).
-    pub kind: BoxContentKind,
-    /// Unified compartment/slot card (`slots = '''...'''`).
-    pub slots: Option<SlotsCard>,
     /// Optional custom parametric shape name from a kit or imported pack.
     pub custom_shape: Option<Located<Name>>,
+    /// A kit symbol.
+    pub symbol: Option<Located<Name>>,
     /// A kit text role for the label.
     pub text: Option<Located<Name>>,
-    /// Present exactly when the box has `areas`.
-    pub container: Option<Container>,
-    /// The rows of a box with `table`, which is no container.
-    pub table: Option<Table>,
+    /// Stacked card multiplicity echoes (`2..=4`).
+    pub copies: Option<Located<u8>>,
+}
+
+/// The size and place a box states.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct BoxGeometry {
     /// Fixed width.
     pub width: Option<Located<i32>>,
     /// Fixed height.
@@ -246,20 +260,34 @@ pub struct BoxDecl {
     pub align_with: Option<AlignWith>,
     /// Displacement from the aligned position.
     pub offset: Option<Located<Point>>,
-    /// The first frame the box is in, as written.
-    pub reveal: Option<Located<u8>>,
-    /// Whether this box's label and note wrap automatically; overrides `[figure].wrap`.
-    pub wrap: Option<Located<bool>>,
+}
+
+/// What a box of an unarranged figure says to `tympan arrange`.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Arranging {
     /// Optional rank hint (`first` or `last`) for `tympan arrange` (`#42`).
     pub rank: Option<Located<RankHint>>,
     /// Optional declared children for an unarranged container (`holds = [...]`, `#42`).
     pub holds: Vec<Located<Name>>,
     /// Source span of the `holds = [...]` entry, when present.
     pub holds_span: Option<Span>,
-    /// True when this box holds an embedded `[chart.<id>]` rather than `[box.<id>]`.
-    pub is_chart: bool,
-    /// True when this synthetic box marks the `key` legend card placed in `areas`.
-    pub is_key: bool,
+}
+
+/// What a box holds, and how a container's heading and footer are set.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct BoxInside {
+    /// Present exactly when the box has `areas`.
+    pub container: Option<Container>,
+    /// The rows of a box with `table`, which is no container.
+    pub table: Option<Table>,
+    /// Unified compartment/slot card (`slots = '''...'''`).
+    pub slots: Option<SlotsCard>,
+    /// Special content kind (`normal` or `ellipsis`).
+    pub kind: BoxContentKind,
+    /// Container heading mode (`inset`, `banner`, `badge`).
+    pub heading_mode: Option<Located<HeadingMode>>,
+    /// Optional bottom footer text inside a container.
+    pub footer: Option<Located<String>>,
 }
 
 impl BoxDecl {
@@ -270,35 +298,12 @@ impl BoxDecl {
             name,
             label,
             note: None,
-            symbol: None,
-            color: None,
-            style: None,
-            by_shape: false,
-            border: None,
-            role: None,
-            surface: None,
-            accent: None,
-            heading_mode: None,
-            footer: None,
-            copies: None,
-            kind: BoxContentKind::Normal,
-            slots: None,
-            custom_shape: None,
-            text: None,
-            container: None,
-            table: None,
-            width: None,
-            height: None,
-            min_width: None,
-            min_height: None,
-            align: None,
-            align_with: None,
-            offset: None,
+            look: BoxLook::default(),
+            geometry: BoxGeometry::default(),
+            arranging: Arranging::default(),
+            inside: BoxInside::default(),
             reveal: None,
             wrap: None,
-            rank: None,
-            holds: Vec::new(),
-            holds_span: None,
             is_chart: false,
             is_key: false,
         }
@@ -308,8 +313,9 @@ impl BoxDecl {
     /// container).
     #[must_use]
     pub fn is_borderless_group(&self) -> bool {
-        self.container.is_some()
+        self.inside.container.is_some()
             && self
+                .look
                 .surface
                 .as_ref()
                 .is_some_and(|s| s.value == Surface::None)
@@ -318,7 +324,7 @@ impl BoxDecl {
     /// Whether it says `shape = "text"`: words without a box.
     #[must_use]
     pub fn asks_words(&self) -> bool {
-        let name = self.style.as_ref().filter(|_| self.by_shape);
+        let name = self.look.style.as_ref().filter(|_| self.look.by_shape);
         name.is_some_and(|name| name.value.as_str() == BoxShape::Text.name())
     }
 }

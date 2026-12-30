@@ -43,13 +43,13 @@ pub(crate) fn mix_rgb(from: Rgb8, to: Rgb8, percent: u8) -> Rgb8 {
 
 /// Tightest APCA `|L^c|` required for text painted directly inside `decl`.
 fn required_box_text_lc(kit: &Kit, decl: &BoxDecl) -> u32 {
-    let label_style = if decl.container.is_some() {
+    let label_style = if decl.inside.container.is_some() {
         &kit.typography.text.group
     } else {
         &kit.typography.text.label
     };
     let mut need = apca_threshold(label_style.size, label_style.weight);
-    if decl.note.is_some() || decl.footer.is_some() || decl.slots.is_some() {
+    if decl.note.is_some() || decl.inside.footer.is_some() || decl.inside.slots.is_some() {
         need = need.max(apca_threshold(
             kit.typography.text.note.size,
             kit.typography.text.note.weight,
@@ -75,7 +75,7 @@ pub(crate) fn box_paint(
         Some(_) => kit.palette.panel_depths[2],
         None => base,
     };
-    let surface = decl.surface.as_ref().map(|s| s.value);
+    let surface = decl.look.surface.as_ref().map(|s| s.value);
     let mut muted_text = false;
     let mut is_solid = false;
     if let Some(sf) = surface {
@@ -99,7 +99,7 @@ pub(crate) fn box_paint(
             }
         }
     }
-    let role = decl.role.as_ref().map(|r| r.value);
+    let role = decl.look.role.as_ref().map(|r| r.value);
     if let Some(role) = role {
         let rs = match role {
             BoxRole::Primary => kit.boxes.roles.primary,

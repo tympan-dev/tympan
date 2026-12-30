@@ -22,14 +22,16 @@ pub(crate) fn placed(align: Option<Align>) -> bool {
 
 /// The alignment across and down, where the author gave one.
 pub(crate) fn alignment(decl: &BoxDecl) -> (Option<Align>, Option<Align>) {
-    decl.align
+    decl.geometry
+        .align
         .as_ref()
         .map_or((None, None), |a| (Some(a.value.x), Some(a.value.y)))
 }
 
 /// The displacement of a box from its aligned place.
 pub(crate) fn offset(decl: &BoxDecl) -> (i64, i64) {
-    decl.offset
+    decl.geometry
+        .offset
         .as_ref()
         .map_or((0, 0), |o| (i64::from(o.value.x), i64::from(o.value.y)))
 }
@@ -92,14 +94,17 @@ pub(crate) fn set_on(figure: &Figure, edge: &EdgeDecl) -> String {
         let Some(decl) = figure.box_named(name) else {
             continue;
         };
-        if let Some(o) = &decl.offset {
+        if let Some(o) = &decl.geometry.offset {
             set.push(format!(
                 "offset = [{}, {}] on '{name}'",
                 written(i64::from(o.value.x)),
                 written(i64::from(o.value.y))
             ));
         }
-        for (key, size) in [("width", &decl.width), ("height", &decl.height)] {
+        for (key, size) in [
+            ("width", &decl.geometry.width),
+            ("height", &decl.geometry.height),
+        ] {
             if let Some(size) = size {
                 set.push(format!(
                     "{key} = {} on '{name}'",
@@ -107,7 +112,7 @@ pub(crate) fn set_on(figure: &Figure, edge: &EdgeDecl) -> String {
                 ));
             }
         }
-        if decl.align.is_some() {
+        if decl.geometry.align.is_some() {
             set.push(format!("align on '{name}'"));
         }
     }

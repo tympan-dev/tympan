@@ -137,7 +137,7 @@ pub(super) fn cells(figure: &Figure) -> BTreeMap<Name, (Option<Name>, [usize; 4]
     };
     grid(None, &figure.grid);
     for decl in &figure.boxes {
-        if let Some(container) = &decl.container {
+        if let Some(container) = &decl.inside.container {
             grid(Some(&decl.name.value), &container.grid);
         }
     }

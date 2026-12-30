@@ -290,12 +290,12 @@ fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
     if b.is_chart {
         return true;
     }
-    if let Some(color) = &b.color {
+    if let Some(color) = &b.look.color {
         return color.value.as_str() == GRIDLINES;
     }
-    let style_color = if let Some(style) = &b.style {
+    let style_color = if let Some(style) = &b.look.style {
         kit.box_style(style.value.as_str()).and_then(|s| s.color)
-    } else if b.container.is_some() {
+    } else if b.inside.container.is_some() {
         kit.boxes.container.color
     } else {
         kit.boxes.plain.color

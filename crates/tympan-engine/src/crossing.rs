@@ -129,7 +129,7 @@ fn swaps(figure: &Figure, source: &str, ends: &[&Name]) -> Vec<Candidate> {
         figure
             .boxes
             .iter()
-            .filter_map(|b| Some(&b.container.as_ref()?.grid)),
+            .filter_map(|b| Some(&b.inside.container.as_ref()?.grid)),
     );
     let mut found = Vec::new();
     for grid in grids {

@@ -34,7 +34,7 @@ fn rest(said: &str) -> TableLine {
 
 fn tabled(id: &str, lines: Vec<TableLine>) -> BoxDecl {
     let mut decl = leaf(id, id);
-    decl.table = Some(Table { lines });
+    decl.inside.table = Some(Table { lines });
     decl
 }
 
@@ -97,7 +97,7 @@ fn a_table(rng: &mut Rng, id: &str) -> BoxDecl {
     decl.label = at(rng.word(30), "label");
     if rng.below(4) == 0 {
         let wide = i32::try_from(rng.below(400)).expect("small") * U + 128;
-        decl.min_width = Some(at(wide, "min_width"));
+        decl.geometry.min_width = Some(at(wide, "min_width"));
     }
     decl
 }
@@ -125,7 +125,7 @@ fn every_word_stands_in_its_cell_on_whole_units() {
             let border = outer(&placed, id);
             let style = kit().boxes.table.clone();
             let mut top = border.y0 + style.head + style.inset;
-            let lines = &decl.table.as_ref().expect("a table").lines;
+            let lines = &decl.inside.table.as_ref().expect("a table").lines;
             let mut columns: [Vec<(i32, i32)>; 3] = Default::default();
             for line in lines {
                 let parts = [RowPart::Name, RowPart::Kind, RowPart::Keys];
@@ -247,7 +247,7 @@ fn a_table_keeps_its_own_height() {
 fn a_stretched_table_has_its_keys_at_the_right() {
     let lines = || vec![row("a", "aaa", true, false)];
     let mut wide = tabled("t", lines());
-    wide.min_width = Some(at(400 * U, "min_width"));
+    wide.geometry.min_width = Some(at(400 * U, "min_width"));
     let placed = placed(&["t"], vec![wide]);
     let r = outer(&placed, "t");
     assert_eq!(r.x1 - r.x0, 400 * U);
@@ -264,9 +264,9 @@ fn a_stated_size_that_is_too_small_is_refused() {
         let mut decl = tabled("t", vec![row("aaaaaaaa", "aaaaaaaa", false, false)]);
         let size = Some(at(40 * U, "size"));
         if tall {
-            decl.height = size;
+            decl.geometry.height = size;
         } else {
-            decl.width = size;
+            decl.geometry.width = size;
         }
         let figure = figure(parts(&["t"], vec![decl]));
         let codes: Vec<Code> = match layout(&figure, &kit(), &Fake) {

@@ -130,14 +130,14 @@ fn place_in_cell(
     let last = first.saturating_add(span).saturating_sub(1);
     let lo = tracks.get(first).map_or(0, |t| i64::from(t.start));
     let hi = tracks.get(last).map_or(lo, |t| i64::from(t.end));
-    let is_container = b.decl.container.is_some();
+    let is_container = b.decl.inside.container.is_some();
     let (ax, ay) = overrides::alignment(b.decl);
     let align = if across { ax } else { ay };
     let own = !b.style.shape.stretches();
     let fixed_dim = if across {
-        b.decl.width.is_some()
+        b.decl.geometry.width.is_some()
     } else {
-        b.decl.height.is_some()
+        b.decl.geometry.height.is_some()
     };
     let stretch = !own
         && !fixed_dim

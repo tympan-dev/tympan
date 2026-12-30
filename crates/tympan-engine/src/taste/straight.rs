@@ -49,7 +49,7 @@ pub(super) fn align_with_edits(
     x_target: Option<&Name>,
     y_target: Option<&Name>,
 ) -> Option<(String, Vec<Edit>)> {
-    let existing = decl.align_with.as_ref();
+    let existing = decl.geometry.align_with.as_ref();
     let final_x = x_target.or_else(|| existing.and_then(|a| a.x.as_ref()).map(|l| &l.value));
     let final_y = y_target.or_else(|| existing.and_then(|a| a.y.as_ref()).map(|l| &l.value));
     let mut parts = Vec::new();
@@ -65,10 +65,10 @@ pub(super) fn align_with_edits(
     let value = format!("{{ {} }}", parts.join(", "));
     let name = decl.name.value.as_str();
     let mut edits = Vec::new();
-    if let Some(off) = &decl.offset {
+    if let Some(off) = &decl.geometry.offset {
         edits.push(unassign(source, &off.path, off.span)?);
     }
-    if let Some(al) = &decl.align {
+    if let Some(al) = &decl.geometry.align {
         let written = source.get(al.span.start()..al.span.end()).unwrap_or("");
         let scalar = !written.trim_start().starts_with('[');
         let both_center = al.value.x == Align::Center && al.value.y == Align::Center;

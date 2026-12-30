@@ -158,7 +158,7 @@ fn head<'a>(
     found: &mut Vec<Diagnostic>,
 ) -> Option<Head<'a>> {
     let name = &decl.name.value;
-    let style = match &decl.style {
+    let style = match &decl.look.style {
         Some(given) => {
             let style = kit.box_style(given.value.as_str());
             if style.is_none() {
@@ -169,7 +169,7 @@ fn head<'a>(
         }
         None => &kit.boxes.plain,
     };
-    let stated = match &decl.color {
+    let stated = match &decl.look.color {
         Some(given) => {
             let color = kit.palette.colors.get(&given.value).copied();
             if color.is_none() {
@@ -180,7 +180,7 @@ fn head<'a>(
         }
         None => style.color,
     };
-    let symbol = match &decl.symbol {
+    let symbol = match &decl.look.symbol {
         Some(given) => {
             let symbol = kit.symbols.get(&given.value);
             if symbol.is_none() {

@@ -24,7 +24,12 @@ pub(crate) fn extract_hierarchy(unarranged: &UnarrangedFigure) -> Vec<ContainerP
     let rank_of: BTreeMap<Name, RankHint> = parts
         .boxes
         .iter()
-        .filter_map(|b| b.rank.as_ref().map(|r| (b.name.value.clone(), r.value)))
+        .filter_map(|b| {
+            b.arranging
+                .rank
+                .as_ref()
+                .map(|r| (b.name.value.clone(), r.value))
+        })
         .collect();
 
     let lifted = lift(parts, &hierarchy.parent_of);
@@ -76,7 +81,7 @@ impl Hierarchy {
         for decl in &parts.boxes {
             let mut kids = Vec::new();
             let mut seen = BTreeSet::new();
-            if let Some(container) = &decl.container {
+            if let Some(container) = &decl.inside.container {
                 prior_of.insert(decl.name.value.clone(), container.grid.areas.value.clone());
                 for area in container.grid.areas.value.areas() {
                     if seen.insert(area.name.clone()) {
@@ -84,7 +89,7 @@ impl Hierarchy {
                     }
                 }
             }
-            for held in &decl.holds {
+            for held in &decl.arranging.holds {
                 if seen.insert(held.value.clone()) {
                     kids.push(held.value.clone());
                 }
@@ -153,14 +158,14 @@ impl Hierarchy {
 fn slot_index(parts: &FigureParts) -> BTreeMap<(Name, String), usize> {
     let mut slot_index: BTreeMap<(Name, String), usize> = BTreeMap::new();
     for decl in &parts.boxes {
-        if let Some(slots) = &decl.slots {
+        if let Some(slots) = &decl.inside.slots {
             for (r, row) in slots.rows.iter().enumerate() {
                 if let tympan_model::figure::SlotRow::Item { id: Some(id), .. } = &row.value {
                     slot_index.insert((decl.name.value.clone(), id.as_str().to_owned()), r);
                 }
             }
         }
-        if let Some(table) = &decl.table {
+        if let Some(table) = &decl.inside.table {
             for (r, row) in table.rows().enumerate() {
                 slot_index.insert((decl.name.value.clone(), row.name.value.clone()), r);
             }

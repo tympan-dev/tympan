@@ -195,7 +195,7 @@ impl SetSlots {
         let body_bottom = add(y, 6 * U);
         let total_h = up_whole(add(body_bottom, foot_height));
         let raw_w = up_whole(add(max_w, add(ROW_PAD_X, ROW_PAD_X)));
-        let total_w = decl.width.as_ref().map_or_else(
+        let total_w = decl.geometry.width.as_ref().map_or_else(
             || crate::harmonize::snap_slots_width(raw_w, total_h, &kit.boxes.plain.widths),
             |_| raw_w,
         );

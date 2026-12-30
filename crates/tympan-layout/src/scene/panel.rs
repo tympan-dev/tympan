@@ -35,10 +35,13 @@ pub(super) fn draw(
 ) -> Rgb8 {
     let (b, frame, index) = drawn;
     let name = &b.decl.name.value;
-    let depth = (b.decl.container.is_some() && b.decl.color.is_none() && b.decl.style.is_none())
-        .then(|| container_depth(measured.figure, name));
+    let depth = (b.decl.inside.container.is_some()
+        && b.decl.look.color.is_none()
+        && b.decl.look.style.is_none())
+    .then(|| container_depth(measured.figure, name));
     let is_panel = depth.is_some()
         || b.decl
+            .look
             .color
             .as_ref()
             .is_some_and(|c| c.value.as_str() == "panel");
@@ -47,6 +50,7 @@ pub(super) fn draw(
     let muted_text = paint.muted_text;
     let filled = !b
         .decl
+        .look
         .surface
         .as_ref()
         .is_some_and(|s| s.value == Surface::None);
@@ -85,9 +89,9 @@ fn chrome(
     let (b, frame, index) = drawn;
     let accent_rect = frames(measured, drawn, painted_color, filled, out);
     // Container heading chrome (`Banner` full-width header strip or `Badge` pill).
-    if b.decl.container.is_some()
+    if b.decl.inside.container.is_some()
         && let Some(band) = frame.band
-        && let Some(mode) = b.decl.heading_mode.as_ref().map(|m| m.value)
+        && let Some(mode) = b.decl.inside.heading_mode.as_ref().map(|m| m.value)
     {
         crate::chrome::container_heading_chrome(
             index,
@@ -102,9 +106,9 @@ fn chrome(
             &mut out.ops,
         );
     }
-    if b.decl.custom_shape.is_none()
+    if b.decl.look.custom_shape.is_none()
         && b.style.shape == BoxShape::Rectangle
-        && let Some(side) = b.decl.accent.as_ref().map(|a| a.value)
+        && let Some(side) = b.decl.look.accent.as_ref().map(|a| a.value)
     {
         out.ops.push(draw::accent_bar(
             index,
@@ -125,13 +129,13 @@ fn frames(
     filled: bool,
     out: &mut Out,
 ) -> Rect {
-    if let Some(sh_name) = &b.decl.custom_shape
+    if let Some(sh_name) = &b.decl.look.custom_shape
         && let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value)
         && let Some(op) =
             draw::custom_shape(index, frame.rect, tmpl, &b.style, painted_color, filled)
     {
         out.ops.push(op);
-    } else if let Some(copies) = b.decl.copies.as_ref().map(|c| c.value)
+    } else if let Some(copies) = b.decl.look.copies.as_ref().map(|c| c.value)
         && copies >= 2
     {
         return stack((b, frame, index), copies, painted_color, out);
@@ -211,12 +215,12 @@ fn footer(
     let fy1 = sub(i64::from(frame.rect.y1), inset.bottom.min(10 * 1024)).min(i64::from(inner.y1));
     let fy0 = sub(fy1, up_whole(foot.height)).max(i64::from(inner.y0));
     let fslot = rect(fx0, fy0, fx1, fy1);
-    let anchor = if b.decl.container.is_some() {
+    let anchor = if b.decl.inside.container.is_some() {
         add(fx0, foot.left)
     } else {
         add(half(add(fx0, fx1)), sub(foot.left, half(foot.width)))
     };
-    let edge = if b.decl.container.is_some() {
+    let edge = if b.decl.inside.container.is_some() {
         Some(Side::Left(fx0))
     } else {
         None

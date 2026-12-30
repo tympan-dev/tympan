@@ -168,7 +168,7 @@ pub(super) fn offset(
     by: Move,
 ) -> Option<(String, Edit)> {
     let decl = figure.box_named(name)?;
-    let stated = decl.offset.as_ref();
+    let stated = decl.geometry.offset.as_ref();
     let was = stated.map_or((0, 0), |o| (o.value.x, o.value.y));
     let value = by.point(was);
     let edit = assign(

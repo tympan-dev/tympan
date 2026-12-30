@@ -118,14 +118,14 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
         if decl.is_chart {
             continue;
         }
-        let default = if decl.container.is_some() {
+        let default = if decl.inside.container.is_some() {
             &kit.typography.text.group
-        } else if decl.table.is_some() {
+        } else if decl.inside.table.is_some() {
             &kit.boxes.table.head_text
         } else {
             &kit.typography.text.label
         };
-        let style = named(decl.text.as_ref().map(|t| t.value.as_str()), default);
+        let style = named(decl.look.text.as_ref().map(|t| t.value.as_str()), default);
         if decl.label.span != decl.name.span {
             let written = Written::Value(&decl.label.value);
             add(&decl.label.path, decl.label.span, written, style);

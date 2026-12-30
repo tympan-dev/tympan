@@ -63,7 +63,12 @@ fn the_example_of_the_rfc() {
         Some(Lane::Below)
     );
     let forecasts = f.box_named(&name("forecasts")).expect("declared");
-    let inner = &forecasts.container.as_ref().expect("a container").grid;
+    let inner = &forecasts
+        .inside
+        .container
+        .as_ref()
+        .expect("a container")
+        .grid;
     assert_eq!(inner.areas.path, "box.forecasts.areas");
     assert_eq!(inner.areas.value.cell(1, 1), Some(&name("map")));
     assert_eq!(f.parent_of(&name("map")), Some(&name("forecasts")));
@@ -224,21 +229,24 @@ reason = "meant"
 
     let a = f.box_named(&name("a")).expect("a");
     assert_eq!(a.label.value, "A\nsecond");
-    assert_eq!(a.width.as_ref().map(|w| w.value), Some(32 * 1024));
-    assert_eq!(a.min_height.as_ref().map(|w| w.value), Some(40 * 1024));
+    assert_eq!(a.geometry.width.as_ref().map(|w| w.value), Some(32 * 1024));
     assert_eq!(
-        a.align.as_ref().map(|a| a.value),
+        a.geometry.min_height.as_ref().map(|w| w.value),
+        Some(40 * 1024)
+    );
+    assert_eq!(
+        a.geometry.align.as_ref().map(|a| a.value),
         Some(Alignment {
             x: Align::Start,
             y: Align::Stretch
         })
     );
     assert_eq!(
-        a.offset.as_ref().map(|a| a.value),
+        a.geometry.offset.as_ref().map(|a| a.value),
         Some(Point { x: -3584, y: 256 })
     );
     let b = f.box_named(&name("b")).expect("b");
-    let container = b.container.as_ref().expect("a container");
+    let container = b.inside.container.as_ref().expect("a container");
     assert_eq!(
         container.heading.as_ref().map(|h| h.value),
         Some(Heading::Se)
@@ -304,7 +312,7 @@ fn the_gallery_figures_are_expressible_without_waypoints() {
                 .iter()
                 .all(|e| e.routing.via.is_none() && e.labels.offset.is_none())
         );
-        assert!(f.boxes.iter().all(|b| b.offset.is_none()));
+        assert!(f.boxes.iter().all(|b| b.geometry.offset.is_none()));
     }
 }
 

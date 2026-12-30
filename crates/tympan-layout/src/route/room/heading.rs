@@ -54,7 +54,7 @@ pub(super) fn heading_blocks(
         let heading_pos = measured
             .boxes
             .get(*holder)
-            .and_then(|b| b.decl.container.as_ref())
+            .and_then(|b| b.decl.inside.container.as_ref())
             .and_then(|c| c.heading.as_ref())
             .map(|h| h.value);
         if matches!(heading_pos, Some(Heading::N | Heading::S)) {

@@ -99,7 +99,7 @@ fn a_row_that_refers_states_an_edge_with_its_crows_feet() {
         assert!(edge.by_row);
         let ends = "loan.m>member.id".to_owned();
         assert_eq!(said(edge), (ends, Some(tail), Some(head)), "{rows}");
-        let table = figure.boxes[0].table.as_ref().expect("a table");
+        let table = figure.boxes[0].inside.table.as_ref().expect("a table");
         assert_eq!(table.row("m").expect("the row").keys(), keys, "{rows}");
         // Each part is found in the file where it stands.
         let of = |span: tympan_model::span::Span| &source[span.start()..span.end()];

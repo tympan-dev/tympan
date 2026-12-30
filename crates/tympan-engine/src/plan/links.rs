@@ -82,12 +82,12 @@ impl Links<'_, '_> {
                     .plan
                     .figure
                     .box_named(&decl.to.value)
-                    .and_then(|b| b.color.as_ref()),
+                    .and_then(|b| b.look.color.as_ref()),
                 EdgeColor::Source => self
                     .plan
                     .figure
                     .box_named(&decl.from.value)
-                    .and_then(|b| b.color.as_ref()),
+                    .and_then(|b| b.look.color.as_ref()),
             }
         });
         let line = Line {

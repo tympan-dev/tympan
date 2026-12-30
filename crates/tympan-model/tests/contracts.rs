@@ -38,7 +38,7 @@ fn areas(rows: &str) -> Located<Areas> {
 
 fn a_box(id: &str, inside: Option<&str>) -> BoxDecl {
     let mut decl = BoxDecl::new(at(name(id)), at(id.to_owned()));
-    decl.container = inside.map(|rows| Container {
+    decl.inside.container = inside.map(|rows| Container {
         grid: Grid::new(areas(rows)),
         heading: None,
     });

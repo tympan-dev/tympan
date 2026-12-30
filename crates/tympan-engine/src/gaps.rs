@@ -115,7 +115,7 @@ fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Vec<Unev
 pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
     let mut grids: Vec<(Option<&Name>, &Grid)> = vec![(None, &figure.grid)];
     grids.extend(figure.boxes.iter().filter_map(|b| {
-        let container = b.container.as_ref()?;
+        let container = b.inside.container.as_ref()?;
         Some((Some(&b.name.value), &container.grid))
     }));
     let mut found = Vec::new();

@@ -110,7 +110,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     let mut leaf_rects: Vec<Rect> = figure
         .boxes
         .iter()
-        .filter(|decl| decl.container.is_none() && !decl.asks_words())
+        .filter(|decl| decl.inside.container.is_none() && !decl.asks_words())
         .filter_map(|decl| box_rects.get(&decl.name.value).copied())
         .collect();
     // Include placed legend entries in occupied visual mass (#424).

@@ -248,8 +248,8 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
         );
     }
     decl.note = table.string(sink, "note");
-    decl.symbol = table.optional_name(sink, "symbol");
-    decl.color = table.color_key(sink, "color");
+    decl.look.symbol = table.optional_name(sink, "symbol");
+    decl.look.color = table.color_key(sink, "color");
     decl.wrap = table.boolean(sink, "wrap");
     boxes::shape(sink, &table, &mut decl, &std::collections::BTreeMap::new());
     if decl.asks_words()

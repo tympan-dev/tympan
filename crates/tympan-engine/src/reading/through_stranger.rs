@@ -90,7 +90,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
         .boxes
         .iter()
         .enumerate()
-        .filter(|(_, decl)| decl.container.is_some())
+        .filter(|(_, decl)| decl.inside.container.is_some())
         .filter_map(|(i, decl)| Some((i, *box_rects.get(&decl.name.value)?)))
         .collect();
     if containers.is_empty() {

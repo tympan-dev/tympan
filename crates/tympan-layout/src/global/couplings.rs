@@ -95,7 +95,7 @@ fn aligned_by_name<'a>(
     let mut align_withs = Vec::new();
     let mut explicitly_aligned: BTreeSet<&'a Name> = BTreeSet::new();
     for decl in &measured.figure.boxes {
-        let Some(aw) = &decl.align_with else {
+        let Some(aw) = &decl.geometry.align_with else {
             continue;
         };
         let target_loc = if across { &aw.x } else { &aw.y };
@@ -216,8 +216,8 @@ fn uf_root<'a>(parent: &BTreeMap<&'a Name, &'a Name>, mut x: &'a Name) -> &'a Na
 
 fn free_for_row_join(measured: &Measured<'_>, name: &Name) -> bool {
     measured.boxes.get(name).is_some_and(|b| {
-        b.decl.container.is_none()
-            && b.decl.offset.is_none()
+        b.decl.inside.container.is_none()
+            && b.decl.geometry.offset.is_none()
             && !overrides::placed(overrides::alignment(b.decl).1)
     })
 }

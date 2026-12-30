@@ -66,7 +66,7 @@ impl SetSlots {
             .push(draw::frame(index, outer, &b.style, painted_color));
 
         let inner = within_border(outer, b.style.stroke);
-        let accent_side = b.decl.accent.as_ref().map(|a| a.value);
+        let accent_side = b.decl.look.accent.as_ref().map(|a| a.value);
         let left_inset = if accent_side == Some(tympan_model::figure::Side::W) {
             ROW_PAD_X + 4 * U
         } else {
@@ -87,7 +87,7 @@ impl SetSlots {
         if self.head_height > 0 {
             let head_y1 = add(top, self.head_height).min(i64::from(inner.y1));
             let is_banner = matches!(
-                b.decl.heading_mode.as_ref().map(|m| m.value),
+                b.decl.inside.heading_mode.as_ref().map(|m| m.value),
                 Some(HeadingMode::Banner)
             );
             let head_bg = if is_banner {

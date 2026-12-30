@@ -29,12 +29,12 @@ pub(super) fn extent_on(r: Rect, across: bool) -> (i64, i64) {
 
 /// Whether `b` is allowed to shift for automatic straight-edge or fork springs on `across`.
 pub(super) fn movable_for_spring(b: &MeasuredBox<'_>, across: bool) -> bool {
-    if b.decl.offset.is_some() {
+    if b.decl.geometry.offset.is_some() {
         return false;
     }
     let (ax, ay) = overrides::alignment(b.decl);
     let align = if across { ax } else { ay };
-    if b.decl.container.is_some() {
+    if b.decl.inside.container.is_some() {
         !matches!(align, Some(Align::Start | Align::End))
     } else {
         !overrides::placed(align)

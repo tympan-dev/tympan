@@ -15,10 +15,10 @@ pub(super) fn unplannable(figure: &Figure) -> Option<Diagnostic> {
             .iter()
             .any(|e| e.routing.style.is_some() || e.routing.join.is_some())
         || figure.boxes.iter().any(|b| {
-            b.slots.is_some()
-                || b.custom_shape.is_some()
+            b.inside.slots.is_some()
+                || b.look.custom_shape.is_some()
                 || b.is_key
-                || b.kind == tympan_model::figure::BoxContentKind::Ellipsis
+                || b.inside.kind == tympan_model::figure::BoxContentKind::Ellipsis
         })
     {
         return Some(refusal(

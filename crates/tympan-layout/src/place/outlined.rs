@@ -14,12 +14,12 @@ impl Sizer<'_, '_> {
     /// A cloud keeps its proportion: what the author fixes or raises of one side takes the other
     /// with it, and words too long for the widest cloud are refused.
     pub(super) fn clouded(&mut self, b: &MeasuredBox<'_>, content: (i64, i64), size: Size) -> Size {
-        let fixed = (&b.decl.width, &b.decl.height);
+        let fixed = (&b.decl.geometry.width, &b.decl.geometry.height);
         let (width, tall) = match fixed {
             (None, None) => {
                 // The least height that is not wider than a cloud gets.
                 let flat = up_whole(size.height.max(cloud::size(content).1).max(
-                    if b.decl.min_width.is_some() {
+                    if b.decl.geometry.min_width.is_some() {
                         cloud::tall_for_widest(size.width)
                     } else {
                         0
@@ -96,7 +96,7 @@ impl Sizer<'_, '_> {
         if shape == BoxShape::Cloud {
             return self.clouded(b, content, size);
         }
-        let fixed = (&b.decl.width, &b.decl.height);
+        let fixed = (&b.decl.geometry.width, &b.decl.geometry.height);
         let mut size = size;
         if shape == BoxShape::Circle {
             let across = size.width.max(size.height);

@@ -32,7 +32,7 @@ pub(super) fn level_columns<'n>(
         let shape = b.style.shape;
         if matches!(shape, BoxShape::Diamond | BoxShape::Oval)
             && (area.columns, area.rows) == (1, 1)
-            && b.decl.container.is_none()
+            && b.decl.inside.container.is_none()
         {
             let column = columns.entry((area.column, shape.name())).or_default();
             column.push(&area.name);
@@ -42,7 +42,7 @@ pub(super) fn level_columns<'n>(
         let (chosen, members): (Vec<_>, Vec<_>) = names
             .iter()
             .filter_map(|&name| Some((name, measured.boxes.get(name)?, *sizes.get(name)?)))
-            .partition(|m: &Member<'_, '_, '_>| m.1.decl.height.is_some());
+            .partition(|m: &Member<'_, '_, '_>| m.1.decl.geometry.height.is_some());
         let widest = members.iter().map(|m| m.2.width).max().unwrap_or(0);
         let cap = add(widest, widest >> 2);
         let height = common_height(&chosen, &members, cap);
@@ -50,7 +50,7 @@ pub(super) fn level_columns<'n>(
             let words = content(b);
             let holds = |wide| b.style.shape.holds((wide, height), words);
             let limit = across(b, size, height, cap);
-            let width = match b.decl.width {
+            let width = match b.decl.geometry.width {
                 Some(_) => size.width,
                 None => least_from(size.width, limit.max(size.width), holds),
             };
@@ -61,7 +61,7 @@ pub(super) fn level_columns<'n>(
 
 /// The widest a box of a column may be at the height `tall`.
 fn across(b: &MeasuredBox<'_>, size: Size, tall: i64, cap: i64) -> i64 {
-    match b.decl.width {
+    match b.decl.geometry.width {
         Some(_) => size.width,
         None if b.style.shape == BoxShape::Diamond => {
             // Equal column heights never make a diamond wider than 2.2 to 1 (11/5).
@@ -74,13 +74,20 @@ fn across(b: &MeasuredBox<'_>, size: Size, tall: i64, cap: i64) -> i64 {
 
 fn diamond_fits(b: &MeasuredBox<'_>, wide: i64, tall: i64) -> bool {
     b.style.shape != BoxShape::Diamond
-        || b.decl.width.is_some()
+        || b.decl.geometry.width.is_some()
         || wide.saturating_mul(5) <= tall.saturating_mul(11)
 }
 
 fn common_height(chosen: &[Member<'_, '_, '_>], members: &[Member<'_, '_, '_>], cap: i64) -> i64 {
-    let asked =
-        |b: &MeasuredBox<'_>| even_up(b.decl.min_height.as_ref().map_or(0, |l| i64::from(l.value)));
+    let asked = |b: &MeasuredBox<'_>| {
+        even_up(
+            b.decl
+                .geometry
+                .min_height
+                .as_ref()
+                .map_or(0, |l| i64::from(l.value)),
+        )
+    };
     // The one height chosen among them, if it does for all the others.
     let stated = chosen
         .first()

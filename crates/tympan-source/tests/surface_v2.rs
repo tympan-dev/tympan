@@ -130,13 +130,13 @@ label = "Storage"
         .find(|b| b.name.value.as_str() == "client")
         .expect("client");
     assert_eq!(
-        client.surface.as_ref().map(|s| s.value),
+        client.look.surface.as_ref().map(|s| s.value),
         Some(Surface::Card)
     );
-    assert_eq!(client.accent.as_ref().map(|s| s.value), Some(Side::W));
-    assert_eq!(client.copies.as_ref().map(|c| c.value), Some(2));
+    assert_eq!(client.look.accent.as_ref().map(|s| s.value), Some(Side::W));
+    assert_eq!(client.look.copies.as_ref().map(|c| c.value), Some(2));
     assert_eq!(
-        client.custom_shape.as_ref().map(|s| s.value.as_str()),
+        client.look.custom_shape.as_ref().map(|s| s.value.as_str()),
         Some("parallelogram")
     );
 
@@ -147,14 +147,14 @@ label = "Storage"
         .find(|b| b.name.value.as_str() == "sub")
         .expect("sub");
     assert_eq!(
-        sub.heading_mode.as_ref().map(|m| m.value),
+        sub.inside.heading_mode.as_ref().map(|m| m.value),
         Some(HeadingMode::Banner)
     );
     assert_eq!(
-        sub.footer.as_ref().map(|f| f.value.as_str()),
+        sub.inside.footer.as_ref().map(|f| f.value.as_str()),
         Some("SLA < 120ms")
     );
-    let slots = sub.slots.as_ref().expect("slots");
+    let slots = sub.inside.slots.as_ref().expect("slots");
     assert_eq!(slots.rows.len(), 4);
 
     // Check `dots` ellipsis box.
@@ -163,7 +163,7 @@ label = "Storage"
         .iter()
         .find(|b| b.name.value.as_str() == "dots")
         .expect("dots");
-    assert_eq!(dots.kind, BoxContentKind::Ellipsis);
+    assert_eq!(dots.inside.kind, BoxContentKind::Ellipsis);
 
     // Check synthesized grid-placed `key` box and `[key]` card settings.
     assert!(fig.decor.key_card.in_grid);

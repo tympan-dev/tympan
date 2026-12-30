@@ -20,7 +20,8 @@ const UNIT: i32 = 1024;
 
 /// The shape of a box: that of its style. A container is a rectangle.
 fn shape_of(kit: &Kit, decl: &BoxDecl) -> BoxShape {
-    decl.style
+    decl.look
+        .style
         .as_ref()
         .and_then(|name| kit.box_style(name.value.as_str()))
         .map_or(BoxShape::Rectangle, |style: &BoxStyle| style.shape)

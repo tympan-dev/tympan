@@ -136,7 +136,7 @@ fn grids_outside_in(figure: &Figure) -> Vec<(Option<&Name>, &Grid)> {
     while let Some(&(_, grid)) = grids.get(next) {
         for area in grid.areas.value.areas() {
             if let Some(decl) = figure.box_named(&area.name)
-                && let Some(inner) = &decl.container
+                && let Some(inner) = &decl.inside.container
             {
                 grids.push((Some(&decl.name.value), &inner.grid));
             }
@@ -153,7 +153,8 @@ fn too_many_items(figure: &Figure) -> Option<Diagnostic> {
         n.saturating_add(2)
             .saturating_add(usize::from(b.note.is_some()))
             .saturating_add(
-                b.table
+                b.inside
+                    .table
                     .as_ref()
                     .map_or(0, |t| t.lines.len().saturating_mul(3)),
             )

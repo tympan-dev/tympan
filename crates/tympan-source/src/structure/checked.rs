@@ -251,7 +251,7 @@ fn depth(sink: &mut Sink, figure: &Figure) {
         // Only the first box too deep on each branch: its children follow from it.
         if above == MAX_DEPTH {
             let name = decl.name.value.as_str();
-            if decl.container.is_none() {
+            if decl.inside.container.is_none() {
                 continue;
             }
             sink.error(
@@ -307,7 +307,7 @@ fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
             None => Some(&figure.grid),
             Some(name) => figure
                 .box_named(name)
-                .and_then(|d| d.container.as_ref())
+                .and_then(|d| d.inside.container.as_ref())
                 .map(|c| &c.grid),
         };
         let Some(grid) = grid else { continue };

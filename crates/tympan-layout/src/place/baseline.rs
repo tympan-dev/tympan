@@ -167,20 +167,20 @@ pub(crate) fn header(measured: &Measured<'_>, margin: Sides) -> Header {
 fn in_cell(b: &MeasuredBox<'_>, size: Size, area: &Area, placed: &Tracks, headroom: i64) -> Rect {
     let (left, right) = cell(&placed.columns, area.column, area.columns);
     let (top, bottom) = cell(&placed.rows, area.row, area.rows);
-    let container = b.decl.container.is_some();
+    let container = b.decl.inside.container.is_some();
     let (across, down) = overrides::alignment(b.decl);
     // Leaf boxes keep their own width (centring in their cell) unless `align =
     // "stretch"` asks; containers stretch across their column and row span by default.
     let own = !b.style.shape.stretches();
     let stretch_x = !own
-        && b.decl.width.is_none()
+        && b.decl.geometry.width.is_none()
         && match across {
             Some(Align::Stretch) => true,
             None => container,
             Some(Align::Start | Align::Center | Align::End) => false,
         };
     let stretch_y = !own
-        && b.decl.height.is_none()
+        && b.decl.geometry.height.is_none()
         && match down {
             Some(Align::Stretch) => true,
             None => container,

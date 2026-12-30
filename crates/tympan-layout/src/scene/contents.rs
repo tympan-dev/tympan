@@ -67,7 +67,7 @@ fn room(b: &MeasuredBox<'_>, frame: &Frame) -> Option<(i64, i64, i64, i64)> {
 
     let (x0, y0) = (i64::from(outer.x0), i64::from(outer.y0));
     let (x1, y1) = (i64::from(outer.x1), i64::from(outer.y1));
-    let (x0, y0, x1, y1) = match (&b.decl.container, frame.band) {
+    let (x0, y0, x1, y1) = match (&b.decl.inside.container, frame.band) {
         (Some(_), Some(band)) => (
             i64::from(band.x0),
             i64::from(band.y0),
@@ -101,13 +101,13 @@ fn standing(b: &MeasuredBox<'_>, (x0, y0, x1, y1): (i64, i64, i64, i64)) -> Stan
     // A box's content is centred on its own middle, which a fixed size may put outside the
     // clamped area.
     let group_left = match caption.flush {
-        Flush::Left | Flush::Right if b.decl.container.is_some() || words => {
+        Flush::Left | Flush::Right if b.decl.inside.container.is_some() || words => {
             caption.flush.start(left, right, group)
         }
         Flush::Left | Flush::Right | Flush::Center => sub(centre_x, half(group)),
     };
     // A heading keeps to the outer side of its band, unless its symbol is the taller.
-    let centred = b.decl.container.is_none() || b.symbol_height > caption.height;
+    let centred = b.decl.inside.container.is_none() || b.symbol_height > caption.height;
     // The room the caption reserves is centred as a whole; its text, by its capitals.
     let room_top = if centred {
         sub(centre_y, half(caption.height))
@@ -162,7 +162,7 @@ fn draw_symbol(
         sub(group_left, i64::from(symbol.bounds.x0)),
         sub(y, i64::from(symbol.bounds.y0)),
     );
-    let item = if b.decl.container.is_some() {
+    let item = if b.decl.inside.container.is_some() {
         let room = symbol_ink(b, symbol, (outer, painted), standing);
         let item = Item {
             role: Role::Label,
@@ -247,7 +247,7 @@ fn words(
     let anchor = add(text_left, caption.left);
     // A heading set flush left, with no symbol before it, starts with its ink on the edge;
     // so do words without a box, and set flush right they end with it there.
-    let flush_left = (b.decl.container.is_some() || words) && caption.flush == Flush::Left;
+    let flush_left = (b.decl.inside.container.is_some() || words) && caption.flush == Flush::Left;
     let edge = if flush_left && b.symbol.is_none() {
         Some(Side::Left(text_left))
     } else if words && caption.flush == Flush::Right {
@@ -263,7 +263,7 @@ fn words(
     };
     // A box's text has the whole of its inside. A heading takes no more than it needs, so
     // that routes may pass beside it.
-    let (slot_left, slot_right) = if b.decl.container.is_some() {
+    let (slot_left, slot_right) = if b.decl.inside.container.is_some() {
         (
             text_left.clamp(left, right),
             add(text_left, caption.width).clamp(left, right),
@@ -312,11 +312,11 @@ fn colors(measured: &Measured<'_>, b: &MeasuredBox<'_>, ink: Ink) -> (Rgb8, Rgb8
         muted_text,
         note_color,
     } = ink;
-    let color = if muted_text || (b.decl.container.is_some() && !b.coloured) {
+    let color = if muted_text || (b.decl.inside.container.is_some() && !b.coloured) {
         measured.kit.palette.muted
     } else if words && !b.coloured {
         // The quieter role is as quiet as a note.
-        let role = b.decl.text.as_ref().map(|text| text.value.as_str());
+        let role = b.decl.look.text.as_ref().map(|text| text.value.as_str());
         if role == Some("note") {
             measured.kit.palette.muted
         } else {
@@ -357,7 +357,7 @@ fn symbol_outside(
             needed(dy)
         ),
     );
-    if let Some(symbol) = &b.decl.symbol {
+    if let Some(symbol) = &b.decl.look.symbol {
         let item = ItemRef::Box(name.clone());
         diagnostic.subjects.push(
             measured

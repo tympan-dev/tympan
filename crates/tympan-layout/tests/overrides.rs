@@ -95,7 +95,7 @@ fn half_a_unit_moves_one_box_by_512_and_nothing_else() {
     let plain = place(six(|_| {}));
     let nudged = place(six(|parts| {
         change_box(parts, "b", |b| {
-            b.offset = Some(at(Point { x: 512, y: 0 }, "box.b.offset"));
+            b.geometry.offset = Some(at(Point { x: 512, y: 0 }, "box.b.offset"));
         });
     }));
     assert_eq!(findings(&nudged), []);
@@ -137,11 +137,11 @@ fn a_nudged_label_moves_alone() {
 fn a_nudged_container_takes_its_children() {
     let made = |offset: Option<Point>| {
         let mut outer = leaf("o", "");
-        outer.container = Some(Container {
+        outer.inside.container = Some(Container {
             grid: grid(&["a b"]),
             heading: None,
         });
-        outer.offset = offset.map(|o| at(o, "box.o.offset"));
+        outer.geometry.offset = offset.map(|o| at(o, "box.o.offset"));
         place(parts(
             &["o c"],
             vec![outer, leaf("a", "ab"), leaf("b", "ab"), leaf("c", "ab")],
@@ -163,7 +163,7 @@ fn align_places_a_box_in_its_cell_at_its_own_size() {
             at(TrackSpec::Fit, "rows[1]"),
         ]);
         change_box(&mut parts, "a", |a| {
-            a.align = Some(at(Alignment { x, y }, "box.a.align"));
+            a.geometry.align = Some(at(Alignment { x, y }, "box.a.align"));
         });
         place(parts)
     };
