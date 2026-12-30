@@ -522,7 +522,9 @@ fn solve_axis<'a>(
             solver.add_equality(p_ref.0, v, floor_whole(shift));
             v
         };
-        solver.add_center_spring(p_var, child_vars, W_FORK);
+        solver
+            .objective
+            .add_center_spring(p_var, child_vars, W_FORK);
     }
 
     // 6. Soft cross-container and intra-grid straight-edge springs.
@@ -533,7 +535,7 @@ fn solve_axis<'a>(
         let end_a = edge_attach_ref(measured, sizes, c.from, ra, c.from_row, across);
         let end_b = edge_attach_ref(measured, sizes, c.to, rb, c.to_row, across);
         if let (Some((va, oa)), Some((vb, ob))) = (end_a, end_b) {
-            solver.add_spring(va, vb, sub(oa, ob), W_EDGE);
+            solver.objective.add_spring(va, vb, sub(oa, ob), W_EDGE);
         }
     }
 
@@ -564,7 +566,9 @@ fn solve_axis<'a>(
                 solver.add_equality(c_var, v, c_off);
                 v
             };
-            solver.add_center_spring(target, vec![lo, hi], W_CELL_CENTER);
+            solver
+                .objective
+                .add_center_spring(target, vec![lo, hi], W_CELL_CENTER);
         }
     }
 
@@ -856,14 +860,14 @@ fn add_track_constraints(
             solver.add_equality(s, e, fixed_sz);
         } else {
             solver.add_separation(s, e, base_size);
-            solver.add_spring(s, e, base_size, W_TRACK_GROW);
+            solver.objective.add_spring(s, e, base_size, W_TRACK_GROW);
         }
         if let (Some(&next_s), Some(&min_g)) = (starts.get(i.saturating_add(1)), min_gaps.get(i)) {
             if fixed_gaps.get(i).copied().unwrap_or(false) {
                 solver.add_equality(e, next_s, min_g);
             } else {
                 solver.add_separation(e, next_s, min_g);
-                solver.add_spring(e, next_s, min_g, W_GAP);
+                solver.objective.add_spring(e, next_s, min_g, W_GAP);
             }
         }
     }
@@ -1026,7 +1030,9 @@ fn define_flex_center(solver: &mut Solver, start: Var, end: Var) -> Var {
     let center = solver.add_var();
     solver.add_separation(start, center, 0);
     solver.add_separation(center, end, 0);
-    solver.add_center_spring(center, vec![start, end], W_CENTER_DEF);
+    solver
+        .objective
+        .add_center_spring(center, vec![start, end], W_CENTER_DEF);
     center
 }
 
@@ -1108,7 +1114,9 @@ fn add_container_constraints<'a>(
         notes.insert(c_min, note_box(name));
         let center = needs_center.then(|| define_flex_center(solver, start, end));
         if !stretch {
-            solver.add_spring(start, end, natural_needed.max(min_own), W_CONTAINER);
+            solver
+                .objective
+                .add_spring(start, end, natural_needed.max(min_own), W_CONTAINER);
         }
         BoxRep::Flex { start, end, center }
     };
@@ -1146,14 +1154,16 @@ fn add_container_constraints<'a>(
                         solver.add_equality(c_var, mid, pad_shift);
                         mid
                     };
-                    solver.add_center_spring(
+                    solver.objective.add_center_spring(
                         target_mid,
                         vec![inner_first, inner_last],
                         W_INNER_CENTER,
                     );
                 }
             } else {
-                solver.add_spring(rep.start(), inner_first, pad_before, W_INNER_TOP);
+                solver
+                    .objective
+                    .add_spring(rep.start(), inner_first, pad_before, W_INNER_TOP);
             }
         }
     }
