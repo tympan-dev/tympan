@@ -11,6 +11,13 @@ on Linux x86_64 only.
   that of `tympan.report/v1`, and file access outside startup is counted and may only shrink. What
   Tympan draws and reports is unchanged.
 
+### Fixed
+
+- **A subtitle takes its room (`#447`):** The canvas of a figure with a `subtitle` was sized without
+  it, so the bottom margin was lost with an `ok` report, and a subtitle wider than the boxes failed
+  with `G001`. Figures with a subtitle become higher by its height.
+- **Negative fractions in a pack shape (`#448`):** `slot` and `aspect` read `-0.5` as `0.5`.
+
 ## [0.11.1]
 
 ### Fixed

@@ -19,7 +19,7 @@ use tympan_model::id::Name;
 use crate::block::{add, rect, sub, up_whole};
 use crate::fork::{self, Fork};
 use crate::grid::Demand;
-use crate::place::{Arrangement, Measured, Sides, Size, SizedGrid, too_large};
+use crate::place::{Arrangement, Header, Measured, Sides, Size, SizedGrid, header, too_large};
 
 mod apply;
 mod axis;
@@ -73,12 +73,10 @@ struct AxisResult<'a> {
     boxes: BTreeMap<&'a Name, (i64, i64)>,
 }
 
-/// The room round the root grid: the margin and the title above it.
+/// The room round the root grid: the margin, and the title and subtitle above it.
 struct Surround {
     margin: Sides,
-    title_width: i64,
-    title_height: i64,
-    title_band: i64,
+    header: Header,
 }
 
 /// Places every grid and box globally using [`Solver`] on X and Y, then applies explicit `offset`s
@@ -96,7 +94,7 @@ pub(crate) fn place(
         return Err(refuse());
     };
     let around = surround(measured);
-    let (margin, title_band) = (around.margin, around.title_band);
+    let (margin, title_band) = (around.margin, around.header.band);
     let (pad, lanes) = (root.inset, root.lanes);
     let root_x0 = add(margin.left, add(pad.left, lanes.left));
     let root_y0 = add(add(margin.top, title_band), add(pad.top, lanes.top));
@@ -131,51 +129,29 @@ pub(crate) fn place(
         root_y0,
     )?;
 
-    let mut arrangement = canvas(measured, root, &around, (&x_sol, &y_sol)).ok_or_else(refuse)?;
+    let mut arrangement = canvas(root, &around, (&x_sol, &y_sol)).ok_or_else(refuse)?;
     apply::walk(measured, sized, (&x_sol, &y_sol), nudged, &mut arrangement);
     Ok(arrangement)
 }
 
 fn surround(measured: &Measured<'_>) -> Surround {
-    let spacing = measured.kit.spacing;
-    let margin = Sides::new(spacing.margin, 0);
-    let (title_width, title_height) = measured
-        .title
-        .as_ref()
-        .filter(|t| !t.is_empty())
-        .map_or((0, 0), |t| (t.width, up_whole(t.height)));
-    let title_band = if title_height == 0 {
-        0
-    } else {
-        add(
-            sub(title_height, measured.title_lift),
-            up_whole(i64::from(spacing.title_gap).max(0)),
-        )
-    };
+    let margin = Sides::new(measured.kit.spacing.margin, 0);
     Surround {
         margin,
-        title_width,
-        title_height,
-        title_band,
+        header: header(measured, margin),
     }
 }
 
 /// An empty arrangement on a canvas that holds the solved root grid, or `None` when that is
 /// larger than any canvas.
 fn canvas(
-    measured: &Measured<'_>,
     root: &SizedGrid,
     around: &Surround,
     (x_sol, y_sol): (&AxisResult<'_>, &AxisResult<'_>),
 ) -> Option<Arrangement> {
     let limit = i64::from(CANVAS_LIMIT);
     let over = |w: i64, h: i64| w > limit || h > limit;
-    let &Surround {
-        margin,
-        title_width,
-        title_height,
-        title_band,
-    } = around;
+    let Surround { margin, header } = around;
     let (pad, lanes) = (root.inset, root.lanes);
     let root_cols = x_sol.grids.get(&None).map(Vec::as_slice).unwrap_or(&[]);
     let root_rows = y_sol.grids.get(&None).map(Vec::as_slice).unwrap_or(&[]);
@@ -194,8 +170,8 @@ fn canvas(
 
     let across = add(add(root_w, lanes.across()), pad.across());
     let down = add(add(root_h, lanes.down()), pad.down());
-    let width = up_whole(add(across.max(title_width), margin.across()));
-    let height = add(add(title_band, down), margin.down());
+    let width = up_whole(add(across.max(header.width), margin.across()));
+    let height = add(add(header.band, down), margin.down());
     if over(width, height) {
         return None;
     }
@@ -210,10 +186,6 @@ fn canvas(
         canvas: rect(0, 0, width, height),
         boxes: BTreeMap::new(),
         grids: BTreeMap::new(),
-        title: if title_height == 0 {
-            0
-        } else {
-            add(margin.top, sub(title_height, measured.title_lift))
-        },
+        title: header.title,
     })
 }

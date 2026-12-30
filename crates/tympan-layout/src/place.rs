@@ -33,6 +33,8 @@ mod say;
 mod sizing;
 mod tracks;
 
+pub(crate) use baseline::{Header, header};
+
 pub(crate) use boxed::{KeySwatch, MeasuredBox, MeasuredCallout, MeasuredKey, MeasuredZone};
 pub(crate) use heading::{heading_strip, occupied};
 pub(crate) use measure::text_fault;

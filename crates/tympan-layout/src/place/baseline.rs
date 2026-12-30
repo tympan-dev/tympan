@@ -19,12 +19,12 @@ use crate::grid::Tracks;
 use crate::overrides;
 
 /// The room the title and subtitle take above the grid.
-struct Header {
-    width: i64,
+pub(crate) struct Header {
+    pub(crate) width: i64,
     /// Down to the grid's own padding, the gap under the title included.
-    band: i64,
+    pub(crate) band: i64,
     /// How far down the title reaches; zero without one.
-    title: i64,
+    pub(crate) title: i64,
 }
 
 impl Measured<'_> {
@@ -122,7 +122,8 @@ impl Measured<'_> {
     }
 }
 
-fn header(measured: &Measured<'_>, margin: Sides) -> Header {
+/// The one place where the header is measured: every placement takes it from here.
+pub(crate) fn header(measured: &Measured<'_>, margin: Sides) -> Header {
     let spacing = measured.kit.spacing;
     let (title_width, title_height) = measured
         .title
