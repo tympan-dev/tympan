@@ -167,6 +167,23 @@ fn said(of: Version<'_, '_>) -> String {
     format!("{entries:?}")
 }
 
+/// Whether two elements are the same one, by the test of the round.
+fn alike(
+    kind: &str,
+    round: i32,
+    (was, is): (Version<'_, '_>, Version<'_, '_>),
+    place: bool,
+) -> bool {
+    let identity = |of: Version<'_, '_>| {
+        known_by(kind, of).map(|(key, v)| format!("{key}={}", meaning(key, v.get_ref())))
+    };
+    match round {
+        0 => said(was) == said(is),
+        1 => identity(was) == identity(is),
+        _ => kind != "series" && place,
+    }
+}
+
 /// The elements of one of a chart's lists. A series is the one of the same column. A line,
 /// band or mark is the one that says the same, else the one of the same label, else of the same
 /// place in the list.
@@ -177,22 +194,17 @@ pub(super) fn elements(
     new: Vec<Version<'_, '_>>,
     found: &mut Vec<SourceChange>,
 ) {
-    let identity = |of: Version<'_, '_>| {
-        known_by(kind, of).map(|(key, v)| format!("{key}={}", meaning(key, v.get_ref())))
-    };
     let mut pairs: Vec<Option<usize>> = vec![None; new.len()];
     let mut free: BTreeSet<usize> = (0..old.len()).collect();
+    // By what they say, then by what they are known by, then by their place.
     for round in 0..3 {
         for (j, (&is, pair)) in new.iter().zip(&mut pairs).enumerate() {
             if pair.is_some() {
                 continue;
             }
             let like = |&i: &usize| {
-                old.get(i).is_some_and(|&was| match round {
-                    0 => said(was) == said(is),
-                    1 => identity(was) == identity(is),
-                    _ => kind != "series" && i == j,
-                })
+                old.get(i)
+                    .is_some_and(|&was| alike(kind, round, (was, is), i == j))
             };
             if let Some(i) = free.iter().copied().find(like) {
                 free.remove(&i);
