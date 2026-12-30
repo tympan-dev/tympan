@@ -22,6 +22,7 @@ pub(super) fn tints(
     kit: &Kit,
 ) -> Result<Vec<Rgb8>, Vec<Diagnostic>> {
     chart
+        .overlays
         .spans
         .iter()
         .map(|span| {
@@ -48,19 +49,20 @@ pub(super) fn names(
 ) -> Result<Vec<Name>, Vec<Diagnostic>> {
     let one = |d: Diagnostic| vec![d];
     let wide = |n: usize| {
-        chart.spans.get(n).map_or(0, |s| {
+        chart.overlays.spans.get(n).map_or(0, |s| {
             let (from, to) = s.x.value;
             to.saturating_sub(from)
         })
     };
     let text = |n: usize| {
-        let label = chart.spans.get(n).and_then(|s| s.label.as_ref());
+        let label = chart.overlays.spans.get(n).and_then(|s| s.label.as_ref());
         label.map(|l| l.value.as_str())
     };
     let mut all = Vec::new();
-    for (n, span) in chart.spans.iter().enumerate() {
+    for (n, span) in chart.overlays.spans.iter().enumerate() {
         let Some(label) = &span.label else { continue };
-        let same = (0..chart.spans.len()).filter(|&m| text(m) == Some(label.value.as_str()));
+        let same =
+            (0..chart.overlays.spans.len()).filter(|&m| text(m) == Some(label.value.as_str()));
         // The first of the widest: the others share its tint and need no name of their own.
         let widest = same.reduce(|a, b| if wide(b) > wide(a) { b } else { a });
         if widest != Some(n) {
@@ -102,7 +104,11 @@ pub(super) fn rows(
     for name in names {
         let width = name.set.width();
         if width > room {
-            let label = chart.spans.get(name.span).and_then(|s| s.label.as_ref());
+            let label = chart
+                .overlays
+                .spans
+                .get(name.span)
+                .and_then(|s| s.label.as_ref());
             let (path, span) = label.map_or((chart.name.path.as_str(), chart.span), |l| {
                 (l.path.as_str(), l.span)
             });
@@ -150,7 +156,7 @@ pub(super) fn label(
         let y = top
             .saturating_add(row.saturating_mul(line))
             .saturating_add(lift(&name.set));
-        let at = chart.bands.len().saturating_add(name.span);
+        let at = chart.overlays.bands.len().saturating_add(name.span);
         let what = ItemRef::Chart(chart.name.value.clone(), ChartPart::Band(at));
         sheet.label(name.set, At::Left, left, y, name.color, Some(0), what);
     }

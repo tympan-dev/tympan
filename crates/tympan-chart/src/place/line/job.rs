@@ -62,7 +62,7 @@ impl<'a> Job<'a> {
             base,
             name: chart.name.value.clone(),
             stacked: stack::is(chart),
-            across_chart: up(chart.size.as_ref().map_or(SIZE, |s| s.value).0),
+            across_chart: up(chart.layout.size.as_ref().map_or(SIZE, |s| s.value).0),
         }
     }
 }
@@ -94,7 +94,7 @@ pub(super) fn head(
     } = job;
     let one = |d: Diagnostic| vec![d];
     let margin = kit.spacing.margin;
-    let (width, height) = chart.size.as_ref().map_or(SIZE, |s| s.value);
+    let (width, height) = chart.layout.size.as_ref().map_or(SIZE, |s| s.value);
     let (width, height) = (up(width), up(height));
     let left = margin.left;
     let (top, title_width) = titles(
@@ -114,7 +114,12 @@ pub(super) fn head(
         y0: box_top,
         x1: left.saturating_add(width),
         // The keys take no height from a plot whose size nobody stated.
-        y1: if chart.size.is_none() { head } else { top }.saturating_add(height),
+        y1: if chart.layout.size.is_none() {
+            head
+        } else {
+            top
+        }
+        .saturating_add(height),
     };
     let canvas = Rect {
         x0: 0,
@@ -131,7 +136,7 @@ pub(super) fn head(
     }
 
     let y = range(figure, chart, need, 6, steps_that_fit(chart))?;
-    let points = scale::points(&chart.x);
+    let points = scale::points(&chart.x.values);
     let head_of_chart = Head {
         hues,
         frame,

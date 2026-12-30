@@ -14,7 +14,9 @@ use self::waffle::whole_usize;
 use crate::chart::{Data, column, data, flag, number, size, y_values};
 use crate::read::Table;
 use crate::sink::{Sink, quote};
-use tympan_model::chart::{Bars, Chart, DataFiles, HeatmapSpec, Kind, Number, ValueAxis};
+use tympan_model::chart::{
+    Bars, Chart, DataFiles, HeatmapSpec, Kind, Layout, Number, Overlays, ValueAxis, XAxis,
+};
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
 use tympan_model::span::Located;
@@ -179,22 +181,21 @@ pub(crate) fn heatmap(
         subtitle,
         kind: Kind::Heatmap,
         bars: Bars::default(),
-        x: x_column_data,
-        x_log: false,
+        x: XAxis {
+            values: x_column_data,
+            log: false,
+            column: x_name,
+            title: None,
+            unit: None,
+        },
         names: None,
-        x_column: x_name,
-        x_title: None,
-        x_unit: None,
         y: ValueAxis::default(),
         series: Vec::new(),
-        lines: Vec::new(),
-        bands: Vec::new(),
-        spans: Vec::new(),
-        ranges: Vec::new(),
-        marks: Vec::new(),
-        panels: false,
-        columns: None,
-        size,
+        overlays: Overlays::default(),
+        layout: Layout {
+            size,
+            ..Layout::default()
+        },
         heatmap: Some(spec),
         waffle: None,
     })

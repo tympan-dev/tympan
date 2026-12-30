@@ -953,7 +953,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         .map(|s| s.values.iter().flatten().count())
         .sum();
     if matches!(chart.kind, Kind::Bar) {
-        let tinted = chart.bands.len() + chart.spans.len();
+        let tinted = chart.overlays.bands.len() + chart.overlays.spans.len();
         of_bars(name, subject, tinted, values, faults);
         return;
     }
@@ -1053,7 +1053,7 @@ fn of_points(name: &str, subject: &Subject, values: usize, faults: &mut Vec<Stri
     }
     // From left to right the points rise and fall as the rows do, by x.
     let chart = subject.figure.chart().expect("a chart");
-    let x = tympan_chart::scale::points(&chart.x);
+    let x = tympan_chart::scale::points(&chart.x.values);
     let mut rows: Vec<(i128, i128)> = Vec::new();
     for series in &chart.series {
         let held = series.values.iter().zip(&x);

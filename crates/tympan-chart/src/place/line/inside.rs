@@ -140,7 +140,7 @@ pub(super) fn ranges_named(
     let ranges = &inside.under.ranges;
     let (plot, canvas) = (&inside.plot, inside.plot.canvas);
     let clearance = kit.spacing.clearance;
-    let first_range = chart.bands.len();
+    let first_range = chart.overlays.bands.len();
     let one = |d: Diagnostic| vec![d];
     for level in names {
         let n = level.key.1.saturating_sub(first_range);

@@ -124,8 +124,8 @@ pub(super) fn hidden(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<D
                  they differ.",
                 chart.name.value,
                 above.join(" and "),
-                scale::moment(&chart.x, from),
-                scale::moment(&chart.x, to),
+                scale::moment(&chart.x.values, from),
+                scale::moment(&chart.x.values, to),
             ),
         );
         diagnostic

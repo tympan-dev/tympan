@@ -66,7 +66,7 @@ pub(super) fn left_out(
         .filter_map(|n| items.get(n))
         .collect();
     let part = |part| ItemRef::Chart(chart.name.value.clone(), part);
-    let XColumn::Names(categories) = &chart.x else {
+    let XColumn::Names(categories) = &chart.x.values else {
         return None;
     };
     let category = |row: usize| categories.get(row).map_or("", String::as_str);

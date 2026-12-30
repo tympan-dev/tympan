@@ -9,13 +9,14 @@ use crate::place::look::SIZE;
 /// still about three wide to two high.
 pub(super) fn grid(chart: &Chart) -> (usize, usize) {
     let count = chart.series.len().max(1);
-    if let Some(columns) = &chart.columns {
+    if let Some(columns) = &chart.layout.columns {
         let columns = columns.value.clamp(1, count);
         return (columns, count.div_ceil(columns));
     }
     for rows in 1..=count {
         let columns = count.div_ceil(rows);
         let (width, height) = chart
+            .layout
             .size
             .as_ref()
             .map_or((SIZE.0, tall_for(rows)), |s| s.value);
@@ -37,7 +38,7 @@ pub(super) fn tall_for(rows: usize) -> i32 {
 /// The size, in sub-units, of a chart box that states none.
 #[must_use]
 pub fn default_size(chart: &Chart) -> (i32, i32) {
-    if chart.panels {
+    if chart.layout.panels {
         (SIZE.0, tall_for(grid(chart).1))
     } else {
         SIZE

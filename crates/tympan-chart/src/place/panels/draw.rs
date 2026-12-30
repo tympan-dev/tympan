@@ -134,7 +134,7 @@ pub(super) fn tints(
     let one = |d: Diagnostic| vec![d];
     let tints = span::tints(figure, chart, kit)?;
     for panel in panels.iter_mut() {
-        for (span, &fill) in chart.spans.iter().zip(&tints) {
+        for (span, &fill) in chart.overlays.spans.iter().zip(&tints) {
             let (from, to) = span.x.value;
             let (near, far) = (place_x(panel, from), place_x(panel, to));
             let (x0, x1) = (panel.x0, panel.x1);
@@ -154,7 +154,7 @@ pub(super) fn tints(
         }
     }
     for panel in panels.iter_mut() {
-        for band in &chart.bands {
+        for band in &chart.overlays.bands {
             let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
             let (from, to) = band.y.value;
             let (top, foot) = (place_y(panel, to.parts()), place_y(panel, from.parts()));

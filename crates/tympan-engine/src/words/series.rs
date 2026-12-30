@@ -122,10 +122,10 @@ pub(super) fn chart_reading_for(chart: &Chart, axis: &[String]) -> ChartReading 
             })
             .collect()
     };
-    let x = if chart.x.is_empty() {
+    let x = if chart.x.values.is_empty() {
         None
     } else {
-        let points = scale::points(&chart.x);
+        let points = scale::points(&chart.x.values);
         let least = points
             .iter()
             .enumerate()
@@ -137,8 +137,8 @@ pub(super) fn chart_reading_for(chart: &Chart, axis: &[String]) -> ChartReading 
             .max_by_key(|(_, at)| **at)
             .map_or(0, |(row, _)| row);
         Some([
-            scale::moment(&chart.x, least),
-            scale::moment(&chart.x, most),
+            scale::moment(&chart.x.values, least),
+            scale::moment(&chart.x.values, most),
         ])
     };
     let y = axis

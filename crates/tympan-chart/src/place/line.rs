@@ -161,7 +161,7 @@ pub(super) fn drawn(
         },
     };
     layers_named(&inside, &mut sheet, &head.hues, names.in_layers, &mut short);
-    let first_range = chart.bands.len();
+    let first_range = chart.overlays.bands.len();
     let (between, within): (Vec<_>, Vec<_>) = names
         .inside
         .into_iter()

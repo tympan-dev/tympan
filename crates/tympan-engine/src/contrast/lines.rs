@@ -321,7 +321,7 @@ fn is_panel_chart_drawn(figure: &Figure, chart_name: &Name, drawn: Drawn) -> boo
             .is_some_and(|c| c.value.as_str() == GRIDLINES),
         Drawn::Line(n) => figure
             .chart_named(chart_name)
-            .and_then(|c| c.lines.get(n))
+            .and_then(|c| c.overlays.lines.get(n))
             .and_then(|l| l.color.as_ref())
             .or_else(|| {
                 figure

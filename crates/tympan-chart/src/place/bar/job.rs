@@ -151,14 +151,16 @@ impl<'a> Job<'a> {
         };
         let stack = chart.bars.stack;
         let hues = colors(figure, chart, kit).map_err(one)?;
-        let count = i32::try_from(chart.x.len()).unwrap_or(i32::MAX).max(1);
+        let count = i32::try_from(chart.x.values.len())
+            .unwrap_or(i32::MAX)
+            .max(1);
         let series = i32::try_from(chart.series.len()).unwrap_or(1).max(1);
         let beside = if stack { 1 } else { series };
         let inner = if beside > 1 { INNER } else { 0 };
         let inners = beside.saturating_sub(1).saturating_mul(inner);
 
         let left = margin.left;
-        let width = up(chart.size.as_ref().map_or(SIZE.0, |s| s.value.0));
+        let width = up(chart.layout.size.as_ref().map_or(SIZE.0, |s| s.value.0));
         let right = left.saturating_add(width);
         let (low, high) = span(chart);
         let negative = low < 0;
@@ -167,7 +169,7 @@ impl<'a> Job<'a> {
         let hangs = chart.bars.values
             && negative
             && (!chart.bars.stack
-                || (0..chart.x.len()).any(|row| {
+                || (0..chart.x.values.len()).any(|row| {
                     let mut pile = chart
                         .series
                         .iter()

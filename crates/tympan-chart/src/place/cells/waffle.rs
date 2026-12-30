@@ -51,7 +51,7 @@ pub(super) fn place(
     // Checked swatch legend below the waffle grid.
     let entries = legend(&opened, chart, spec, (kit, &hues), (total, filled))?;
     let key_y0 = up(grid_y1.saturating_add(16 * U));
-    let max_key_x = match &chart.size {
+    let max_key_x = match &chart.layout.size {
         Some(s) => left.saturating_add(up(s.value.0)),
         None => grid_x1.max(left.saturating_add(560 * U)),
     };
@@ -74,7 +74,7 @@ pub(super) fn place(
 
 /// The side of a cell: the grid fits `size` where one is stated, and stays readable.
 fn cell_size(chart: &Chart, note: &TextStyle, (cols_i, rows_i): (i32, i32), gap: i32) -> i32 {
-    match &chart.size {
+    match &chart.layout.size {
         Some(stated) => {
             let (w, h) = (up(stated.value.0), up(stated.value.1));
             let key_reserve = up(note.line_height).saturating_add(24 * U);

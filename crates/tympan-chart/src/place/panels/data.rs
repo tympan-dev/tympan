@@ -42,7 +42,7 @@ fn reference_lines(
     } = job;
     let place_y = |panel: &Panel, v: i128| scales.y(panel, v);
     let one = |d: Diagnostic| vec![d];
-    for (l, level) in chart.lines.iter().enumerate() {
+    for (l, level) in chart.overlays.lines.iter().enumerate() {
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let y = place_y(panel, level.y.value.parts());
         sheet.draw(OpKind::Rule {

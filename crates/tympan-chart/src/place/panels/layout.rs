@@ -86,6 +86,7 @@ pub(super) fn outer(job: &Job<'_>, sheet: &mut Sheet<'_>) -> Result<Outer, Vec<D
         edge: None,
     });
     let (width, height) = chart
+        .layout
         .size
         .as_ref()
         .map_or_else(|| default_size(chart), |s| s.value);
@@ -169,7 +170,7 @@ pub(super) fn rows_of_plots(
         sheet.label(set, At::Left, frame.x0, y, kit.muted, Some(0), what);
         first_top = first_top.saturating_add(up(deep).saturating_add(8 * U));
     }
-    let titled = match &chart.x_title {
+    let titled = match &chart.x.title {
         Some(title) => Some(
             sheet
                 .set(&title.value, note, &title.path, title.span)
@@ -184,7 +185,7 @@ pub(super) fn rows_of_plots(
     let about = width.checked_div(i32::try_from(columns).unwrap_or(1).max(1));
     let about = about.unwrap_or(width).checked_div(56 * U).unwrap_or(1);
     let about = usize::try_from(about).unwrap_or(1).saturating_add(1);
-    let dated = scale::x_ticks(&chart.x, about)
+    let dated = scale::x_ticks(&chart.x.values, about)
         .iter()
         .any(|t| t.period.is_some());
     let below = if dated { 46 * U } else { 28 * U };
@@ -316,7 +317,7 @@ pub(super) fn columns_of_plots(
         let most = usize::try_from(wide.checked_div(widest).unwrap_or(1))
             .unwrap_or(1)
             .saturating_add(1);
-        ticks = scale::x_ticks(&chart.x, most);
+        ticks = scale::x_ticks(&chart.x.values, most);
         for (t, tick) in ticks.iter().enumerate() {
             let at = scale::along(tick.at, first, last, wide).unwrap_or(0);
             let written = x_label(chart, &ticks, t);

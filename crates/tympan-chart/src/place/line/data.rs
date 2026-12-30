@@ -103,7 +103,7 @@ pub(super) fn reference_lines(
     let place_y = |v: i128| plane.y(v);
     let one = |d: Diagnostic| vec![d];
     let mut levels = Vec::new();
-    for (n, level) in chart.lines.iter().enumerate() {
+    for (n, level) in chart.overlays.lines.iter().enumerate() {
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let y = place_y(level.y.value.parts());
         if stacked {

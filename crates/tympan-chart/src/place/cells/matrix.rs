@@ -218,7 +218,7 @@ fn cell_size(
         val_max_w,
         ..
     } = words;
-    match &chart.size {
+    match &chart.layout.size {
         Some(stated) => {
             let (w, h) = (up(stated.value.0), up(stated.value.1));
             let avail_w = w

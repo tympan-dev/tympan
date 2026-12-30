@@ -345,8 +345,8 @@ fn taste(source: &str, into: &mut Taste) {
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let at = |p: tympan_model::geom::Point| (i64::from(p.x), i64::from(p.y));
     // Marks follow the series and the reference lines among the groups.
-    let marks = 1 + chart.series.len() + chart.lines.len();
-    let marks = marks..marks + chart.marks.len();
+    let marks = 1 + chart.series.len() + chart.overlays.lines.len();
+    let marks = marks..marks + chart.overlays.marks.len();
     let mut leaders = Vec::new();
     let mut data = Vec::new();
     let mut rules = Vec::new();

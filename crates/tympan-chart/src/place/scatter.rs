@@ -71,18 +71,18 @@ impl Axis {
         };
         if !is(chart) {
             return Axis {
-                ticks: scale::x_ticks(&chart.x, most),
+                ticks: scale::x_ticks(&chart.x.values, most),
                 ..plain
             };
         }
-        if !matches!(chart.x, XColumn::Numbers(_)) {
+        if !matches!(chart.x.values, XColumn::Numbers(_)) {
             return Axis {
                 inset: INSET,
-                ticks: scale::x_ticks(&chart.x, most),
+                ticks: scale::x_ticks(&chart.x.values, most),
                 ..plain
             };
         }
-        if chart.x_log {
+        if chart.x.log {
             let (low, high) = scale::log_ends(least, greatest);
             let at = scale::log_ticks(low, high);
             return Axis {
@@ -245,6 +245,7 @@ pub(crate) fn drawn(chart: &Chart, ops: &[Op]) -> Vec<Drawn> {
     let mut seen = BTreeSet::new();
     all.retain(|(_, group)| {
         let mark = chart
+            .overlays
             .marks
             .iter()
             .enumerate()
@@ -339,7 +340,12 @@ pub(super) fn cloud(
     (place_x, place_y, axis): (&impl Fn(i128) -> i32, &impl Fn(i128) -> i32, i32),
     colors: (&[ColorRole], Rgb8, Rgb8),
 ) -> Look {
-    let marked: BTreeSet<(usize, usize)> = chart.marks.iter().map(|m| (m.row, m.series)).collect();
+    let marked: BTreeSet<(usize, usize)> = chart
+        .overlays
+        .marks
+        .iter()
+        .map(|m| (m.row, m.series))
+        .collect();
     let mut all = Vec::new();
     for (n, series) in chart.series.iter().enumerate() {
         let rows = series.values.iter().zip(points).enumerate();

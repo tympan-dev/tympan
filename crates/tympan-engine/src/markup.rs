@@ -174,26 +174,26 @@ impl<'a> Sites<'a> {
     fn chart(&mut self, chart: &'a Chart) {
         let kit = self.kit;
         self.add(chart.subtitle.as_ref(), None, "note", &kit.text.note);
-        self.add(chart.x_title.as_ref(), None, "note", &kit.text.note);
-        self.add(chart.x_unit.as_ref(), None, "note", &kit.text.note);
+        self.add(chart.x.title.as_ref(), None, "note", &kit.text.note);
+        self.add(chart.x.unit.as_ref(), None, "note", &kit.text.note);
         self.add(chart.y.title.as_ref(), None, "note", &kit.text.note);
         self.add(chart.y.unit.as_ref(), None, "note", &kit.text.note);
         for series in &chart.series {
             self.add(series.label.as_ref(), None, "edge", &kit.text.edge);
         }
-        for level in &chart.lines {
+        for level in &chart.overlays.lines {
             self.add(level.label.as_ref(), None, "note", &kit.text.note);
         }
-        for band in &chart.bands {
+        for band in &chart.overlays.bands {
             self.add(band.label.as_ref(), None, "note", &kit.text.note);
         }
-        for span in &chart.spans {
+        for span in &chart.overlays.spans {
             self.add(span.label.as_ref(), None, "note", &kit.text.note);
         }
-        for range in &chart.ranges {
+        for range in &chart.overlays.ranges {
             self.add(range.label.as_ref(), None, "note", &kit.text.note);
         }
-        for mark in &chart.marks {
+        for mark in &chart.overlays.marks {
             self.add(Some(&mark.label), None, "edge", &kit.text.edge);
             self.add(mark.note.as_ref(), None, "note", &kit.text.note);
         }

@@ -82,13 +82,14 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
             .chain((chart.bars.stack && chart.kind != Kind::Line).then_some(Code::W019))
             .chain(
                 chart
+                    .overlays
                     .ranges
                     .iter()
                     .any(|r| r.inside.is_some())
                     .then_some(Code::W020),
             )
             .collect();
-            (None, Vec::new(), chart.x.len(), tested)
+            (None, Vec::new(), chart.x.values.len(), tested)
         }
     };
     ChartSummary {

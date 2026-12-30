@@ -47,7 +47,15 @@ pub(super) fn bars<'a>(
     });
     which
         .into_iter()
-        .zip(fills.skip(chart.bands.len().saturating_add(chart.spans.len())))
+        .zip(
+            fills.skip(
+                chart
+                    .overlays
+                    .bands
+                    .len()
+                    .saturating_add(chart.overlays.spans.len()),
+            ),
+        )
         .map(|(of, (rect, fill))| (of, rect, fill))
 }
 
@@ -104,7 +112,7 @@ pub(super) fn on_bars(
                      label, or give the chart a larger `size`.",
                     figure.report_id(what),
                     chart.name.value,
-                    scale::moment(&chart.x, *row),
+                    scale::moment(&chart.x.values, *row),
                 ),
             );
             diagnostic

@@ -101,7 +101,7 @@ pub(super) fn place(
 
     let (mut rows, y) = rows_of_plots(&job, &mut sheet, frame)?;
     let labels = y_labels(&job, &sheet, &y, frame)?;
-    let points = scale::points(&chart.x);
+    let points = scale::points(&chart.x.values);
     let at = (rows.columns, labels.left_edge);
     let across = columns_of_plots(&job, &sheet, frame, at, &points)?;
     let colors = hues(figure, chart, kit).map_err(|d| vec![d])?;

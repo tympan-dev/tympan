@@ -115,7 +115,7 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
         values.push(written);
     }
     let mut totals: Vec<Option<(Set, bool)>> = Vec::new();
-    for row in 0..chart.x.len() {
+    for row in 0..chart.x.values.len() {
         let (_, under) = sums(chart, row);
         let total = total_of(chart, row);
         totals.push(match total {
@@ -143,7 +143,7 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
     }
     let mut levels = Vec::new();
     let mut level_width = 0;
-    for (n, level) in chart.lines.iter().enumerate() {
+    for (n, level) in chart.overlays.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
         let value = worded(chart, level.y.value, places_of);
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
@@ -154,7 +154,7 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
         level_width = level_width.max(written.width());
         levels.push((level.y.value.parts(), written, color, ChartPart::Line(n)));
     }
-    for (n, band) in chart.bands.iter().enumerate() {
+    for (n, band) in chart.overlays.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (a, b) = band.y.value;
         let a_text = styled(a, places_of.max(a.places()));
@@ -170,7 +170,7 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
     }
     let mut marked = Vec::new();
     let mut mark_width = 0;
-    for (n, mark) in chart.marks.iter().enumerate() {
+    for (n, mark) in chart.overlays.marks.iter().enumerate() {
         let value = chart
             .series
             .get(mark.series)

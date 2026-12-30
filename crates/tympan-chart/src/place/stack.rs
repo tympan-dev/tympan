@@ -26,7 +26,7 @@ pub(crate) fn is(chart: &Chart) -> bool {
 
 /// The exact sum of each row.
 pub(super) fn totals(chart: &Chart) -> impl Iterator<Item = Number> + '_ {
-    (0..chart.x.len()).filter_map(|row| {
+    (0..chart.x.values.len()).filter_map(|row| {
         let of = |s: &tympan_model::chart::Series| s.values.get(row).copied().flatten();
         let parts = chart.series.iter().filter_map(of).map(Number::parts);
         Number::from_parts(parts.fold(0, i128::saturating_add))
