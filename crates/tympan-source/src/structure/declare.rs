@@ -24,8 +24,7 @@ pub(super) fn packs(
     top: &Top<'_, '_>,
     parts: &mut FigureParts,
 ) -> Pack {
-    let mut active_pack =
-        pack::parse_pack_table(sink, input.root.get_ref(), input.file, Span::default());
+    let mut active_pack = pack::parse_pack_table(sink, input.root.get_ref(), input.file);
     if let Some(fig_tbl) = top.section("figure").and_then(|n| n.value.as_table()) {
         let fig_table = Table::new(fig_tbl, "figure".to_owned(), None, Span::default());
         parts.imports = boxes::imports(sink, &fig_table);
