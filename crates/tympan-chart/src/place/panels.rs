@@ -3,7 +3,36 @@
 //!
 //! [charts RFC, "Small multiples"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#small-multiples
 
-use super::*;
+use std::collections::BTreeSet;
+use tympan_kernel::{Item, Role};
+use tympan_model::chart::{Chart, Mark, Number};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::drawing::{Op, OpKind};
+use tympan_model::figure::Figure;
+use tympan_model::geom::{Point, Rect};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::kit::{ColorRole, Kit, Rgb8};
+use tympan_model::placed::Placed;
+use tympan_model::text::Measure;
+
+use crate::place::colors::{no_colour, role};
+use crate::place::frame::{baseline, box_rect, line_box, tabular, titles, too_wide, within_box};
+use crate::place::geometry::{NOWHERE, U, down, mix, up};
+use crate::place::groups::{level_group, mark_group, series_group};
+use crate::place::line::Need;
+use crate::place::look::{
+    DENSE, END_DOT, FINE_LINE, GAP_DOT, HUES, LEVEL, LEVEL_DASH, LINE, QUIET, SIZE,
+};
+use crate::place::naming::{Marked, Plot, level_place, level_rows, name_mark};
+use crate::place::sheet::obstacles::Obstacles;
+use crate::place::sheet::{At, Set, Sheet, Spot, finished};
+use crate::place::span;
+use crate::place::words::{
+    end_value, series_name, styled, with_level, with_unit, with_x_unit, worded,
+};
+use crate::place::yaxis::range;
+use crate::scale;
+use crate::scale::Tick;
 
 /// Between two plots side by side, and between a row's plots and the next row's headings.
 const BETWEEN_COLUMNS: i32 = 22 * U;
@@ -694,21 +723,24 @@ pub(super) fn place(
                 place_y(panel, level.parts()),
             )
         };
-        let found = [super::mark_air(canvas.x1), super::EASE]
-            .into_iter()
-            .find_map(|ease| {
-                order.iter().find_map(|panel| {
-                    let plot = panel.plot(canvas.x1, across);
-                    level_place(
-                        &sheet,
-                        &lines,
-                        &set,
-                        &rows_in(panel),
-                        &plot,
-                        (clearance, ease),
-                    )
-                })
-            });
+        let found = [
+            crate::place::geometry::mark_air(canvas.x1),
+            crate::place::geometry::EASE,
+        ]
+        .into_iter()
+        .find_map(|ease| {
+            order.iter().find_map(|panel| {
+                let plot = panel.plot(canvas.x1, across);
+                level_place(
+                    &sheet,
+                    &lines,
+                    &set,
+                    &rows_in(panel),
+                    &plot,
+                    (clearance, ease),
+                )
+            })
+        });
         // With no free place it is written where it would first be, and refused there.
         let Some((side, x, y_at)) = found.or_else(|| {
             let panel = order.first()?;

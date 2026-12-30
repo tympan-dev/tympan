@@ -1,12 +1,14 @@
 //! Spans of the x axis: their tints and their names.
 
+use crate::place::colors::role;
+use crate::place::frame::{line_box, too_wide};
+use crate::place::geometry::{U, mix, up};
+use crate::place::sheet::{At, Set, Sheet};
 use tympan_model::chart::Chart;
 use tympan_model::diag::Diagnostic;
 use tympan_model::figure::Figure;
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::{Kit, Rgb8, TextStyle};
-
-use super::{At, Set, Sheet, U, line_box, mix, role, too_wide, up};
 
 /// How much of its hue a span's tint takes, as a band's does.
 const TINT: u32 = 14;

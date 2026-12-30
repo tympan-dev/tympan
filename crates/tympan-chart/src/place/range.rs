@@ -3,12 +3,16 @@
 //!
 //! [charts RFC, "Area"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#area
 
+use crate::place::area;
+use crate::place::geometry::{U, down, grown, mix};
+use crate::place::groups::GRID;
+use crate::place::look::FINE_LINE;
+use crate::place::sheet::obstacles::Obstacles;
+use crate::place::sheet::{At, Set, Sheet, Spot};
 use tympan_model::chart::Ranged;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{ColorRole, Rgb8};
-
-use super::{At, FINE_LINE, GRID, Obstacles, Set, Sheet, Spot, U, area, down, grown, mix};
 
 /// The fills of `steps` ranges inside one another, the widest first: even steps from the paper to
 /// the deepest tint that quiet text can be read on, which a range by itself has.

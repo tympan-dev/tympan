@@ -18,12 +18,17 @@ use tympan_model::kit::{Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::text::{Measure, literal, outside_math};
 
-use super::{
-    At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, box_rect,
-    colors, down, grown, level_group, line_box, mix, not_zero, outside, overlap, places, role,
-    series_group, series_name, span, spread, styled, tabular, titles, too_wide, up, with_level,
-    with_unit, worded,
-};
+use crate::place::colors::{colors, role};
+use crate::place::frame::{baseline, box_rect, line_box, tabular, titles, too_wide};
+use crate::place::geometry::{NOWHERE, U, down, grown, mix, overlap, up};
+use crate::place::groups::{level_group, series_group};
+use crate::place::look::{LEVEL, LEVEL_DASH, SIZE};
+use crate::place::naming::spread::spread;
+use crate::place::sheet::obstacles::Obstacles;
+use crate::place::sheet::{At, Set, Sheet, Spot};
+use crate::place::span;
+use crate::place::words::{places, series_name, styled, with_level, with_unit, worded};
+use crate::place::yaxis::{not_zero, outside};
 use crate::scale;
 use crate::stroke;
 
@@ -305,10 +310,13 @@ fn check(figure: &Figure, chart: &Chart) -> Result<(), Vec<Diagnostic>> {
     if let Some(found) = not_zero(figure, chart) {
         return Err(vec![found]);
     }
-    let found: Vec<Diagnostic> = [super::Side::From, super::Side::To]
-        .into_iter()
-        .filter_map(|side| outside(figure, chart, side))
-        .collect();
+    let found: Vec<Diagnostic> = [
+        crate::place::yaxis::Side::From,
+        crate::place::yaxis::Side::To,
+    ]
+    .into_iter()
+    .filter_map(|side| outside(figure, chart, side))
+    .collect();
     if !found.is_empty() {
         return Err(found);
     }
@@ -634,7 +642,7 @@ fn drawn(
             .and_then(|s| s.values.get(mark.row).copied().flatten());
         let Some(value) = value else { continue };
         let fill = |t: &str| {
-            let (x, y) = (super::along_x(chart, mark.row), word(value));
+            let (x, y) = (crate::place::words::along_x(chart, mark.row), word(value));
             let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
             if figure.math {
                 outside_math(t, |words| put(words, &literal(&x)))
@@ -758,7 +766,7 @@ fn drawn(
             from.is_some(),
             to.is_some(),
             6,
-            super::steps_that_fit(chart),
+            crate::place::yaxis::steps_that_fit(chart),
         );
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));
         high_end = to.unwrap_or_else(|| scale::up(high, step).saturating_mul(step));

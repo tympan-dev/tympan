@@ -7,8 +7,9 @@ use tympan_kernel::Role;
 use tympan_model::geom::{Point, Rect};
 use tympan_model::path::{Costs, Ends, Ground, between, corners};
 
-use super::super::{Sheet, U, up};
 use super::arrows::{CROSSED, End, IN, Shape, Way, head, meets, strip};
+use crate::place::geometry::{U, up};
+use crate::place::sheet::Sheet;
 
 /// The states one figure's searches may take up between them, in all its placements. An arrow past it has no way, and the
 /// figure is refused by name rather than searched for longer.

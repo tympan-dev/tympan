@@ -15,8 +15,11 @@ use tympan_model::kit::{ColorRole, Kit, TextStyle};
 use tympan_model::span::Located;
 use tympan_model::timeline::Timeline;
 
-use super::super::{At, LEVEL, LEVEL_DASH, QUIET, Set, Sheet, U, line_box, mix, up};
 use super::{block, role_of, units};
+use crate::place::frame::line_box;
+use crate::place::geometry::{U, mix, up};
+use crate::place::look::{LEVEL, LEVEL_DASH, QUIET};
+use crate::place::sheet::{At, Set, Sheet};
 use crate::stroke;
 
 /// How much of its hue a band's tint takes, as in any chart.

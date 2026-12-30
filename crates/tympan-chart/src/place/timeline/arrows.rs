@@ -3,6 +3,9 @@
 //! that none of them leaves clear is searched for ([`super::search`]) once every other has its
 //! form, so that a plain plan looks plain and the same plan gives the same arrows.
 
+use super::{Looks, search};
+use crate::place::geometry::{U, mix, up};
+use crate::place::sheet::Sheet;
 use tympan_kernel::{Edge, Item, Role};
 use tympan_model::contrast::{APCA_NON_TEXT, apca_lc};
 use tympan_model::diag::{Code, Diagnostic};
@@ -12,9 +15,6 @@ use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::{Kit, Rgb8};
 use tympan_model::timeline::Timeline;
-
-use super::super::{Sheet, U, mix, up};
-use super::{Looks, search};
 
 /// The paper an arrow keeps from a bar or words it passes.
 pub(super) const AIR: i32 = 3 * U;

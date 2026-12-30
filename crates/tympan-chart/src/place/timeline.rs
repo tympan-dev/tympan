@@ -9,6 +9,12 @@
 //!
 //! [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md#what-tympan-places
 
+use crate::place::colors::no_colour;
+use crate::place::frame::{baseline, boxed, line_box, tabular, titles};
+use crate::place::geometry::{NOWHERE, U, down, mix, up};
+use crate::place::look::SIZE;
+use crate::place::sheet::{At, Set, Sheet, origin};
+
 mod arrows;
 mod axis;
 mod marks;
@@ -30,10 +36,6 @@ use tympan_model::span::Span;
 use tympan_model::text::Measure;
 use tympan_model::timeline::{Extent, Timeline};
 
-use super::{
-    At, NOWHERE, SIZE, Set, Sheet, U, baseline, boxed, down, line_box, mix, no_colour, origin,
-    tabular, titles, up,
-};
 use crate::stroke;
 
 /// The paper left between a gridline and the words or the bar it stops at.

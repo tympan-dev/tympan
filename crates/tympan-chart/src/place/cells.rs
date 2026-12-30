@@ -23,11 +23,13 @@ use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::Measure;
 
-use super::{
-    At, HUES, NOWHERE, SIZE, Set, Sheet, Spot, U, baseline, box_rect, down, line_box, mix,
-    no_colour, styled, tabular, titles, up,
-};
 use crate::apart;
+use crate::place::colors::no_colour;
+use crate::place::frame::{baseline, box_rect, line_box, tabular, titles};
+use crate::place::geometry::{NOWHERE, U, down, mix, up};
+use crate::place::look::{HUES, SIZE};
+use crate::place::sheet::{At, Set, Sheet, Spot};
+use crate::place::words::styled;
 
 /// The least `OKLab` separation (in tenths of a hundredth) between neighbouring ramp steps.
 pub const MIN_STEP_APART: u32 = 80;

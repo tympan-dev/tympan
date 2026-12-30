@@ -7,7 +7,9 @@ use tympan_model::chart::{Chart, Kind, Number};
 use tympan_model::geom::{Point, Rect};
 
 use super::range::Run;
-use super::{At, Obstacles, Set, Sheet, Spot, U, down};
+use crate::place::geometry::{U, down};
+use crate::place::sheet::obstacles::Obstacles;
+use crate::place::sheet::{At, Set, Sheet, Spot};
 
 /// The hairline of paper that parts two layers.
 const SEAM: i32 = 2 * U;
