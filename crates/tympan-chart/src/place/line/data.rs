@@ -73,7 +73,7 @@ pub(super) fn data(
         }
     }
     let look = scatter::is(chart).then(|| {
-        let colors = (hues.as_slice(), kit.ink, kit.paper);
+        let colors = (hues.as_slice(), kit.palette.ink, kit.palette.paper);
         let places = (&place_x, &place_y, bottom);
         scatter::cloud(sheet, chart, points, places, colors)
     });
@@ -112,7 +112,7 @@ pub(super) fn reference_lines(
                 from: Point { x: x0, y },
                 to: Point { x: x1, y },
                 width: 2 * LEVEL,
-                color: kit.paper,
+                color: kit.palette.paper,
                 group: level_group(chart, n),
                 dash: None,
             });

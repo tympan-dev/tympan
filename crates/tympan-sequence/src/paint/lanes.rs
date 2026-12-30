@@ -149,8 +149,8 @@ impl Rails<'_, '_> {
                         bottom
                     },
                 };
-                let fill = color_of(&lanes.fills, run.who, self.sheet.kit.paper);
-                let line = color_of(&lanes.lines, run.who, self.sheet.kit.ink);
+                let fill = color_of(&lanes.fills, run.who, self.sheet.kit.palette.paper);
+                let line = color_of(&lanes.lines, run.who, self.sheet.kit.palette.ink);
                 let stroke = Stroke {
                     color: line,
                     width: 1024,

@@ -42,7 +42,7 @@ pub(super) fn key(round: u8, edge: &tympan_model::figure::EdgeDecl) -> Option<St
         0 => edge.id.as_ref().map(|id| id.value.to_string()),
         1 => Some(format!(
             "{ends}>{:?}",
-            edge.label.as_ref().map(|l| &l.value)
+            edge.labels.main.as_ref().map(|l| &l.value)
         )),
         _ => Some(ends),
     }
@@ -137,7 +137,7 @@ pub(super) fn cells(figure: &Figure) -> BTreeMap<Name, (Option<Name>, [usize; 4]
     };
     grid(None, &figure.grid);
     for decl in &figure.boxes {
-        if let Some(container) = &decl.container {
+        if let Some(container) = &decl.inside.container {
             grid(Some(&decl.name.value), &container.grid);
         }
     }

@@ -34,7 +34,7 @@ pub(super) fn lookup_role(
         Some(c) => (c.value.as_str(), c.path.as_str(), c.span),
         None => (default, fallback.0, fallback.1),
     };
-    let found = kit.colors.iter().find(|(n, _)| n.as_str() == name);
+    let found = kit.palette.colors.iter().find(|(n, _)| n.as_str() == name);
     found
         .map(|(_, role)| (name.to_owned(), *role))
         .ok_or_else(|| {
@@ -55,7 +55,8 @@ pub(crate) fn waffle_colors(
     kit: &Kit,
 ) -> Result<Vec<ColorRole>, Diagnostic> {
     let role = |name: &str| {
-        kit.colors
+        kit.palette
+            .colors
             .iter()
             .find(|(n, _)| n.as_str() == name)
             .map(|(_, role)| *role)
@@ -144,7 +145,7 @@ pub(super) fn diverging(
                  the {} theme have neighbouring colours {}.{} apart in OKLab (under {}.0); \
                  the maximum separable step count for this pair is {max_steps}.",
                 spec.steps.path,
-                kit.theme,
+                kit.identity.theme,
                 dist.div_euclid(10),
                 dist.rem_euclid(10),
                 MIN_STEP_APART.div_euclid(10),
@@ -184,7 +185,7 @@ pub(super) fn sequential(
                  neighbouring colours {}.{} apart in OKLab (under {}.0); the maximum \
                  separable step count for `{role_name}` is {max_steps}.",
                 spec.steps.path,
-                kit.theme,
+                kit.identity.theme,
                 dist.div_euclid(10),
                 dist.rem_euclid(10),
                 MIN_STEP_APART.div_euclid(10),

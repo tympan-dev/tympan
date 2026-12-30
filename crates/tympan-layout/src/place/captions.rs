@@ -22,7 +22,7 @@ fn wrap_limit(
 ) -> Option<i32> {
     let (figure, kit) = (inputs.figure, inputs.kit);
     let words = style.shape == BoxShape::Text;
-    let box_wraps = decl.table.is_none()
+    let box_wraps = decl.inside.table.is_none()
         && decl
             .wrap
             .as_ref()
@@ -30,18 +30,19 @@ fn wrap_limit(
     if !box_wraps {
         return None;
     }
-    let fixed_room = decl.width.as_ref().map(|w| {
+    let fixed_room = decl.geometry.width.as_ref().map(|w| {
         let box_width = floor_whole(i64::from(w.value).max(0));
         let inset = Sides::new(style.padding, style.stroke).across();
         to_i32(sub(box_width, add(inset, add(symbol.width, symbol.gap))).max(0))
     });
     let footnote = words
         && decl
+            .look
             .text
             .as_ref()
             .is_some_and(|t| t.value.as_str() == "note")
-        && decl.width.is_none()
-        && kit.text.note.wrap_width.is_some();
+        && decl.geometry.width.is_none()
+        && kit.typography.text.note.wrap_width.is_some();
     let base = if footnote {
         Some(TEXT_NOTE_WRAP_WIDTH)
     } else {
@@ -66,7 +67,7 @@ pub(super) fn captions(
     let measure_for = |role: Option<i32>| wrap_limit(inputs, decl, style, symbol, role);
     let label_text = wrapped(
         &decl.label.value,
-        figure.math,
+        figure.settings.math,
         measure_for(text.wrap_width),
         text,
         measure,
@@ -75,15 +76,15 @@ pub(super) fn captions(
     let note_text = decl.note.as_ref().map(|n| {
         wrapped(
             &n.value,
-            figure.math,
-            measure_for(kit.text.note.wrap_width),
-            &kit.text.note,
+            figure.settings.math,
+            measure_for(kit.typography.text.note.wrap_width),
+            &kit.typography.text.note,
             measure,
             wraps,
         )
     });
     let label = Some((label_text.as_ref(), text));
-    let note = note_text.as_deref().map(|n| (n, &kit.text.note));
+    let note = note_text.as_deref().map(|n| (n, &kit.typography.text.note));
     let caption = match Caption::shape(label, note, flush, measure) {
         Ok(caption) => caption,
         Err((in_note, error)) => {
@@ -95,12 +96,12 @@ pub(super) fn captions(
             return None;
         }
     };
-    let footer = match &decl.footer {
+    let footer = match &decl.inside.footer {
         Some(f) if !f.value.trim().is_empty() => {
             match Caption::shape(
-                Some((f.value.as_str(), &kit.text.note)),
+                Some((f.value.as_str(), &kit.typography.text.note)),
                 None,
-                if decl.container.is_some() {
+                if decl.inside.container.is_some() {
                     Flush::Left
                 } else {
                     Flush::Center

@@ -101,8 +101,8 @@ impl Marks {
         let color = |stated: Option<&Located<Name>>| match stated {
             Some(c) => role_of(figure, kit, &c.value, &c.path, c.span).map_err(|d| vec![d]),
             None => {
-                let quiet = Name::new(QUIET).and_then(|n| kit.colors.get(&n).copied());
-                Ok(quiet.unwrap_or(kit.neutral))
+                let quiet = Name::new(QUIET).and_then(|n| kit.palette.colors.get(&n).copied());
+                Ok(quiet.unwrap_or(kit.palette.neutral))
             }
         };
         let mut marks = Marks {
@@ -241,7 +241,7 @@ impl Marks {
             let at = |x, y| Point { x, y };
             sheet.draw(OpKind::Polygon {
                 points: vec![at(x0, top), at(x1, top), at(x1, bottom), at(x0, bottom)],
-                fill: mix(kit.paper, band.color.line, TINT),
+                fill: mix(kit.palette.paper, band.color.line, TINT),
             });
         }
     }

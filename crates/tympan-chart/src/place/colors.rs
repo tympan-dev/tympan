@@ -21,7 +21,8 @@ pub(super) fn colors(
     kit: &Kit,
 ) -> Result<Vec<ColorRole>, Diagnostic> {
     let role = |name: &str| {
-        kit.colors
+        kit.palette
+            .colors
             .iter()
             .find(|(n, _)| n.as_str() == name)
             .map(|(_, role)| *role)
@@ -74,7 +75,7 @@ pub(super) fn role(
     color: Option<&Located<Name>>,
 ) -> Result<ColorRole, Diagnostic> {
     let name = color.map_or(QUIET, |c| c.value.as_str());
-    let found = kit.colors.iter().find(|(n, _)| n.as_str() == name);
+    let found = kit.palette.colors.iter().find(|(n, _)| n.as_str() == name);
     found.map(|(_, role)| *role).ok_or_else(|| {
         let (path, span) = color.map_or((chart.name.path.as_str(), chart.span), |c| {
             (c.path.as_str(), c.span)

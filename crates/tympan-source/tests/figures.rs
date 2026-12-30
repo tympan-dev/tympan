@@ -22,7 +22,7 @@ fn names<'a>(names: impl IntoIterator<Item = &'a Name>) -> Vec<&'a str> {
 #[test]
 fn the_example_of_the_rfc() {
     let f = figure(READINGS);
-    assert_eq!(f.file, "figure.toml");
+    assert_eq!(f.source.name, "figure.toml");
     let areas = &f.grid.areas.value;
     assert_eq!((areas.columns(), areas.rows()), (5, 2));
     assert_eq!(areas.cell(2, 1), Some(&name("quarantine")));
@@ -58,16 +58,24 @@ fn the_example_of_the_rfc() {
             "archive>forecasts"
         ]
     );
-    assert_eq!(f.edges[4].lane.as_ref().map(|l| l.value), Some(Lane::Below));
+    assert_eq!(
+        f.edges[4].routing.lane.as_ref().map(|l| l.value),
+        Some(Lane::Below)
+    );
     let forecasts = f.box_named(&name("forecasts")).expect("declared");
-    let inner = &forecasts.container.as_ref().expect("a container").grid;
+    let inner = &forecasts
+        .inside
+        .container
+        .as_ref()
+        .expect("a container")
+        .grid;
     assert_eq!(inner.areas.path, "box.forecasts.areas");
     assert_eq!(inner.areas.value.cell(1, 1), Some(&name("map")));
     assert_eq!(f.parent_of(&name("map")), Some(&name("forecasts")));
     assert_eq!(f.parent_of(&name("archive")), None);
 
     // Every value points at the text that wrote it.
-    let label = &f.edges[0].label.as_ref().expect("a label");
+    let label = &f.edges[0].labels.main.as_ref().expect("a label");
     assert_eq!(label.path, "edge[0].label");
     assert_eq!(
         &READINGS[label.span.start()..label.span.end()],
@@ -89,7 +97,7 @@ fn a_box_without_a_label_says_its_id_in_words() {
     assert_eq!(gauge.label.path, "box.rain_gauge.label");
     assert_eq!(gauge.label.span, gauge.name.span);
     assert_eq!(f.boxes[1].label.value, "Log");
-    assert!(f.edges[0].label.is_none());
+    assert!(f.edges[0].labels.main.is_none());
 }
 
 #[test]
@@ -215,44 +223,50 @@ reason = "meant"
             left: h
         }
     );
-    let target = f.target.as_ref().expect("set");
+    let target = f.settings.target.as_ref().expect("set");
     let print = target.print.as_ref().expect("a printed page");
     assert_eq!((print.width_mm.value, print.min_pt.value), (123_392, 7168));
 
     let a = f.box_named(&name("a")).expect("a");
     assert_eq!(a.label.value, "A\nsecond");
-    assert_eq!(a.width.as_ref().map(|w| w.value), Some(32 * 1024));
-    assert_eq!(a.min_height.as_ref().map(|w| w.value), Some(40 * 1024));
+    assert_eq!(a.geometry.width.as_ref().map(|w| w.value), Some(32 * 1024));
     assert_eq!(
-        a.align.as_ref().map(|a| a.value),
+        a.geometry.min_height.as_ref().map(|w| w.value),
+        Some(40 * 1024)
+    );
+    assert_eq!(
+        a.geometry.align.as_ref().map(|a| a.value),
         Some(Alignment {
             x: Align::Start,
             y: Align::Stretch
         })
     );
     assert_eq!(
-        a.offset.as_ref().map(|a| a.value),
+        a.geometry.offset.as_ref().map(|a| a.value),
         Some(Point { x: -3584, y: 256 })
     );
     let b = f.box_named(&name("b")).expect("b");
-    let container = b.container.as_ref().expect("a container");
+    let container = b.inside.container.as_ref().expect("a container");
     assert_eq!(
         container.heading.as_ref().map(|h| h.value),
         Some(Heading::Se)
     );
 
     let edge = &f.edges[0];
-    let port = edge.from_port.as_ref().expect("set").value;
+    let port = edge.from_end.port.as_ref().expect("set").value;
     assert_eq!(port.side, Side::S);
     assert!(matches!(port.at, PortAt::Fraction(x) if (x.numerator(), x.denominator()) == (1, 3)));
-    let port = edge.to_port.as_ref().expect("set").value;
+    let port = edge.to_end.port.as_ref().expect("set").value;
     assert_eq!((port.side, port.at), (Side::N, PortAt::Offset(-12800)));
-    assert!(matches!(edge.lane.as_ref().map(|l| l.value), Some(Lane::Column(n)) if n.get() == 2));
-    assert_eq!(edge.via.as_ref().map(|v| v.value.len()), Some(3));
-    assert_eq!(edge.label_at.as_ref().map(|v| v.value.get()), Some(2));
+    assert!(
+        matches!(edge.routing.lane.as_ref().map(|l| l.value), Some(Lane::Column(n)) if n.get() == 2)
+    );
+    assert_eq!(edge.routing.via.as_ref().map(|v| v.value.len()), Some(3));
+    assert_eq!(edge.labels.at.as_ref().map(|v| v.value.get()), Some(2));
 
     let items: Vec<_> = f
         .allows
+        .geometry
         .iter()
         .flat_map(|a| [Some(&a.first), a.second.as_ref()])
         .flatten()
@@ -296,9 +310,9 @@ fn the_gallery_figures_are_expressible_without_waypoints() {
         assert!(
             f.edges
                 .iter()
-                .all(|e| e.via.is_none() && e.label_offset.is_none())
+                .all(|e| e.routing.via.is_none() && e.labels.offset.is_none())
         );
-        assert!(f.boxes.iter().all(|b| b.offset.is_none()));
+        assert!(f.boxes.iter().all(|b| b.geometry.offset.is_none()));
     }
 }
 
@@ -371,11 +385,14 @@ label = "go"
 wrap = false
 "#,
     );
-    assert_eq!(f.wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(f.settings.wrap.as_ref().map(|w| w.value), Some(false));
     assert!(!f.wraps());
     assert_eq!(f.boxes[0].wrap.as_ref().map(|w| w.value), Some(true));
     assert_eq!(f.boxes[1].wrap, None);
-    assert_eq!(f.edges[0].wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(
+        f.edges[0].labels.wrap.as_ref().map(|w| w.value),
+        Some(false)
+    );
 
     // Sequence figure & participant wrap flags.
     let seq = figure(
@@ -393,7 +410,7 @@ lifelines = ["a", "b"]
 steps = "a -> b: hello"
 "#,
     );
-    assert_eq!(seq.wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(seq.settings.wrap.as_ref().map(|w| w.value), Some(false));
     let participants = &seq.sequence().expect("sequence").participants;
     assert_eq!(participants[0].wrap.as_ref().map(|w| w.value), Some(true));
     assert_eq!(participants[1].wrap, None);
@@ -411,7 +428,7 @@ lanes = ["Shop"]
 spans = [{ lane = "Shop", label = "Prep", from = "2027-01-01", to = "2027-01-10" }]
 "#,
     );
-    assert_eq!(tl.wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(tl.settings.wrap.as_ref().map(|w| w.value), Some(false));
 
     // Wrong type for wrap is S004.
     for bad in [

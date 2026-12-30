@@ -24,7 +24,12 @@ pub(crate) fn extract_hierarchy(unarranged: &UnarrangedFigure) -> Vec<ContainerP
     let rank_of: BTreeMap<Name, RankHint> = parts
         .boxes
         .iter()
-        .filter_map(|b| b.rank.as_ref().map(|r| (b.name.value.clone(), r.value)))
+        .filter_map(|b| {
+            b.arranging
+                .rank
+                .as_ref()
+                .map(|r| (b.name.value.clone(), r.value))
+        })
         .collect();
 
     let lifted = lift(parts, &hierarchy.parent_of);
@@ -76,7 +81,7 @@ impl Hierarchy {
         for decl in &parts.boxes {
             let mut kids = Vec::new();
             let mut seen = BTreeSet::new();
-            if let Some(container) = &decl.container {
+            if let Some(container) = &decl.inside.container {
                 prior_of.insert(decl.name.value.clone(), container.grid.areas.value.clone());
                 for area in container.grid.areas.value.areas() {
                     if seen.insert(area.name.clone()) {
@@ -84,7 +89,7 @@ impl Hierarchy {
                     }
                 }
             }
-            for held in &decl.holds {
+            for held in &decl.arranging.holds {
                 if seen.insert(held.value.clone()) {
                     kids.push(held.value.clone());
                 }
@@ -153,14 +158,14 @@ impl Hierarchy {
 fn slot_index(parts: &FigureParts) -> BTreeMap<(Name, String), usize> {
     let mut slot_index: BTreeMap<(Name, String), usize> = BTreeMap::new();
     for decl in &parts.boxes {
-        if let Some(slots) = &decl.slots {
+        if let Some(slots) = &decl.inside.slots {
             for (r, row) in slots.rows.iter().enumerate() {
                 if let tympan_model::figure::SlotRow::Item { id: Some(id), .. } = &row.value {
                     slot_index.insert((decl.name.value.clone(), id.as_str().to_owned()), r);
                 }
             }
         }
-        if let Some(table) = &decl.table {
+        if let Some(table) = &decl.inside.table {
             for (r, row) in table.rows().enumerate() {
                 slot_index.insert((decl.name.value.clone(), row.name.value.clone()), r);
             }
@@ -183,13 +188,13 @@ fn lift(
         let chain_a = ancestor_chain(&edge.from.value, parent_of);
         let chain_b = ancestor_chain(&edge.to.value, parent_of);
         if let Some((owner, child_a, child_b)) = lowest_common_pair(&chain_a, &chain_b) {
-            let directed = !edge.quiet;
-            let from_slot = edge.from_row.as_ref().and_then(|r| {
+            let directed = !edge.look.quiet;
+            let from_slot = edge.from_end.row.as_ref().and_then(|r| {
                 slot_index
                     .get(&(edge.from.value.clone(), r.value.clone()))
                     .copied()
             });
-            let to_slot = edge.to_row.as_ref().and_then(|r| {
+            let to_slot = edge.to_end.row.as_ref().and_then(|r| {
                 slot_index
                     .get(&(edge.to.value.clone(), r.value.clone()))
                     .copied()
@@ -233,7 +238,7 @@ fn sibling_edges(children: &[Name], lifted: &[LiftedEdge]) -> Vec<SiblingEdge> {
 /// The `[zone.*]`s with two or more members among `children`.
 fn zone_groups(parts: &FigureParts, children: &[Name]) -> Vec<Vec<usize>> {
     let mut zone_groups = Vec::new();
-    for zone in &parts.zones {
+    for zone in &parts.decor.zones {
         let members: Vec<usize> = zone
             .over
             .iter()

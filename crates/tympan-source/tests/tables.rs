@@ -21,7 +21,7 @@ fn keyed(keys: &str) -> String {
 
 fn table(source: &str) -> Table {
     let figure = parse("figure.toml", source.as_bytes()).expect("a figure");
-    figure.boxes[0].table.clone().expect("a table")
+    figure.boxes[0].inside.table.clone().expect("a table")
 }
 
 fn errors(source: &str) -> Vec<Diagnostic> {

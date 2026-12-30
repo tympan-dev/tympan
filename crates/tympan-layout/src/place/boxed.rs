@@ -62,7 +62,7 @@ impl MeasuredBox<'_> {
         }
         let mut w = add(add(self.symbol_width, self.symbol_gap), self.caption.width);
         let mut h = self.caption.height.max(self.symbol_height);
-        if self.decl.container.is_none()
+        if self.decl.inside.container.is_none()
             && let Some(foot) = &self.footer
             && !foot.is_empty()
         {
@@ -82,7 +82,7 @@ impl MeasuredBox<'_> {
 
     /// Whether a container's heading is at its bottom edge.
     pub(crate) fn heading_below(&self) -> bool {
-        let container = self.decl.container.as_ref();
+        let container = self.decl.inside.container.as_ref();
         let heading = container.and_then(|c| c.heading.as_ref());
         matches!(
             heading.map(|h| h.value),

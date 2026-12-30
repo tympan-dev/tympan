@@ -75,7 +75,7 @@ pub(super) fn value_axis(
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
         let y = at.saturating_add(set.line.unfitted.y0.saturating_abs() >> 1);
         let right = x0.saturating_sub(10 * U);
-        sheet.label(set, At::Right, right, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Right, right, y, kit.palette.muted, Some(0), what);
     }
 }
 
@@ -112,7 +112,7 @@ pub(super) fn x_axis(
         let top = frame.y1.saturating_sub(under).saturating_add(2 * U);
         let y = top.saturating_add(baseline(&set, note));
         let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
-        sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Centre, middle, y, kit.palette.muted, Some(0), what);
     }
     for (n, tick) in ticks.iter().enumerate() {
         let at = place_x(tick.at);
@@ -131,7 +131,7 @@ pub(super) fn x_axis(
         let y = bottom.saturating_add(22 * U);
         // A label that would leave the box ends at its edge.
         let (side, x) = within_box(&set, at, frame);
-        sheet.label(set, side, x, y, kit.muted, Some(0), what);
+        sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
         if let Some(period) = &tick.period {
             let set = sheet
                 .set(period, strong, &chart.name.path, chart.span)
@@ -139,7 +139,7 @@ pub(super) fn x_axis(
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
             let y = bottom.saturating_add(40 * U);
             let (side, x) = within_box(&set, at, frame);
-            sheet.label(set, side, x, y, kit.ink, Some(0), what);
+            sheet.label(set, side, x, y, kit.palette.ink, Some(0), what);
         }
     }
 

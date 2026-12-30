@@ -131,14 +131,14 @@ impl Builder<'_> {
         Ok(Plan {
             schema: SCHEMA,
             tympan: version.to_owned(),
-            figure: self.figure.file.clone(),
+            figure: self.figure.source.name.clone(),
             kit: KitInfo {
-                name: self.kit.name.clone(),
-                theme: self.kit.theme.clone(),
-                digest: self.kit.digest.clone(),
+                name: self.kit.identity.name.clone(),
+                theme: self.kit.identity.theme.clone(),
+                digest: self.kit.identity.digest.clone(),
             },
-            title: written(self.figure.title.as_ref()),
-            alt: written(self.figure.alt.as_ref()),
+            title: written(self.figure.header.title.as_ref()),
+            alt: written(self.figure.header.alt.as_ref()),
             canvas: Paper {
                 width: Units(drawing.width),
                 height: Units(drawing.height),
@@ -179,7 +179,7 @@ impl Builder<'_> {
             return Shapes { plan: self }.chart_box(name, chart, item.rect, rest);
         }
         if let ItemRef::Box(name) = &what
-            && self.figure.box_named(name)?.table.is_some()
+            && self.figure.box_named(name)?.inside.table.is_some()
         {
             return Shapes { plan: self }.table(name, rest);
         }
@@ -277,7 +277,7 @@ impl Builder<'_> {
                 },
                 ItemRef::Key(n, KeyPart::Swatch),
             ) => {
-                let decl = self.figure.key.get(*n)?;
+                let decl = self.figure.decor.key.get(*n)?;
                 let line = Line {
                     step: self.next(),
                     reveal: None,
@@ -344,13 +344,13 @@ impl Builder<'_> {
         written: Option<&Located<Name>>,
         is: impl Fn(&ColorRole) -> bool,
     ) -> Option<String> {
-        let colors = &self.kit.colors;
+        let colors = &self.kit.palette.colors;
         let own = written.filter(|name| colors.get(&name.value).is_some_and(&is));
         if let Some(name) = own {
             return Some(name.value.to_string());
         }
         // The colour nobody asked for has no name, whatever else looks like it.
-        if is(&self.kit.neutral) {
+        if is(&self.kit.palette.neutral) {
             return None;
         }
         let same = colors.iter().find(|(_, role)| is(role));
@@ -369,7 +369,7 @@ impl Builder<'_> {
 
     /// Whether the kit draws nothing round a box's words.
     fn only_words(&self, decl: &BoxDecl) -> bool {
-        let style = decl.style.as_ref();
+        let style = decl.look.style.as_ref();
         style
             .and_then(|name| self.kit.box_style(name.value.as_str()))
             .is_some_and(|style| style.shape == BoxShape::Text)
@@ -396,7 +396,7 @@ impl Builder<'_> {
 
     fn symbol(&mut self, op: &Op, name: &Name, origin: Point) -> Option<()> {
         self.words(name)?;
-        let symbol = &self.figure.box_named(name)?.symbol.as_ref()?.value;
+        let symbol = &self.figure.box_named(name)?.look.symbol.as_ref()?.value;
         let bounds = self.kit.symbols.get(symbol)?.bounds;
         let rect = Rect {
             x0: origin.x.saturating_add(bounds.x0),

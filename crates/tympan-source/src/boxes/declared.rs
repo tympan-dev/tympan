@@ -59,7 +59,7 @@ fn align_with(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) -> Option<
             );
         }
     }
-    if let Some(offset) = &decl.offset {
+    if let Some(offset) = &decl.geometry.offset {
         let line = sink.line_of(offset.span);
         field.error(sink, Code::S013, || {
             format!(
@@ -68,7 +68,7 @@ fn align_with(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) -> Option<
             )
         });
     }
-    if let Some(align_loc) = &decl.align {
+    if let Some(align_loc) = &decl.geometry.align {
         let scalar = table
             .get("align")
             .is_some_and(|f| f.node.value.as_array().is_none());
@@ -162,12 +162,13 @@ pub(crate) fn declared(
     known_keys(sink, table);
     let mut decl = titled(sink, table, name);
     if let Some(field) = table.get("table") {
-        decl.table = tabled(sink, grids.source, table, &field, &decl);
+        decl.inside.table = tabled(sink, grids.source, table, &field, &decl);
     }
     if let Some(field) = table.get("slots") {
         if field.node.value.as_str().is_some() {
             let id = decl.name.value.as_str();
-            decl.slots = slots::parse_slots(sink, grids.source, field.node.span, id, &field.path);
+            decl.inside.slots =
+                slots::parse_slots(sink, grids.source, field.node.span, id, &field.path);
         } else {
             field.wrong_type(sink, "a string, one slot row per line");
         }
@@ -231,7 +232,7 @@ fn titled(sink: &mut Sink, table: &Table<'_, '_>, name: Name) -> BoxDecl {
         Located::new(text, table.span, table.path_of("label"))
     });
     let mut decl = BoxDecl::new(Located::new(name, table.span, table.path.clone()), label);
-    decl.kind = kind;
+    decl.inside.kind = kind;
     decl
 }
 
@@ -243,15 +244,15 @@ fn looks(
     custom_shapes: &BTreeMap<Name, ShapeTemplate>,
 ) {
     decl.note = table.string(sink, "note");
-    decl.symbol = table.optional_name(sink, "symbol");
-    decl.color = table.color_key(sink, "color");
-    decl.style = table.optional_name(sink, "style");
+    decl.look.symbol = table.optional_name(sink, "symbol");
+    decl.look.color = table.color_key(sink, "color");
+    decl.look.style = table.optional_name(sink, "style");
     shape(sink, table, decl, custom_shapes);
-    decl.border = table.optional_name(sink, "border");
-    decl.role = box_role(sink, table);
-    decl.surface = surface_word(sink, table, "surface");
-    decl.accent = side_word(sink, table, "accent");
-    decl.footer = table.string(sink, "footer");
+    decl.look.border = table.optional_name(sink, "border");
+    decl.look.role = box_role(sink, table);
+    decl.look.surface = surface_word(sink, table, "surface");
+    decl.look.accent = side_word(sink, table, "accent");
+    decl.inside.footer = table.string(sink, "footer");
     if let Some(field) = table.get("copies") {
         copies(sink, field, decl);
     }
@@ -264,7 +265,7 @@ fn copies(sink: &mut Sink, field: Field<'_, '_>, decl: &mut BoxDecl) {
     };
     match n.as_str().parse::<u8>() {
         Ok(c) if (2..=4).contains(&c) => {
-            decl.copies = Some(Located::new(c, field.node.span, field.path));
+            decl.look.copies = Some(Located::new(c, field.node.span, field.path));
         }
         _ => field.error(sink, Code::S013, || {
             format!("{} must be an integer from 2 to 4.", field.path)
@@ -277,7 +278,7 @@ fn only_words(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) {
     if decl.asks_words()
         && decl.label.value.trim().is_empty()
         && decl.note.as_ref().is_none_or(|n| n.value.trim().is_empty())
-        && decl.symbol.is_none()
+        && decl.look.symbol.is_none()
         && let Some(field) = table.get("label")
     {
         field.error(sink, Code::S013, || {
@@ -294,14 +295,14 @@ fn only_words(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) {
 }
 
 fn sizes(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
-    decl.text = table.optional_name(sink, "text");
-    decl.width = table.optional_length(sink, "width", Least::Above0);
-    decl.height = table.optional_length(sink, "height", Least::Above0);
-    decl.min_width = table.optional_length(sink, "min_width", Least::Zero);
-    decl.min_height = table.optional_length(sink, "min_height", Least::Zero);
+    decl.look.text = table.optional_name(sink, "text");
+    decl.geometry.width = table.optional_length(sink, "width", Least::Above0);
+    decl.geometry.height = table.optional_length(sink, "height", Least::Above0);
+    decl.geometry.min_width = table.optional_length(sink, "min_width", Least::Zero);
+    decl.geometry.min_height = table.optional_length(sink, "min_height", Least::Zero);
     for (size, least, key) in [
-        (&decl.width, &decl.min_width, "width"),
-        (&decl.height, &decl.min_height, "height"),
+        (&decl.geometry.width, &decl.geometry.min_width, "width"),
+        (&decl.geometry.height, &decl.geometry.min_height, "height"),
     ] {
         if let (Some(size), Some(least)) = (size, least)
             && size.value < least.value
@@ -316,19 +317,19 @@ fn sizes(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
 
 /// Where the box stands and when it appears.
 fn placing(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
-    decl.align = alignment(sink, table);
-    decl.offset = located_point(sink, table, "offset");
-    decl.align_with = align_with(sink, table, decl);
+    decl.geometry.align = alignment(sink, table);
+    decl.geometry.offset = located_point(sink, table, "offset");
+    decl.geometry.align_with = align_with(sink, table, decl);
     decl.reveal = table.get("reveal").and_then(|field| field.frame(sink));
     decl.wrap = table.boolean(sink, "wrap");
     if let Some(field) = table.get("rank") {
         let words = [("first", RankHint::First), ("last", RankHint::Last)];
         if let Some(val) = field.word(sink, &words) {
-            decl.rank = Some(Located::new(val, field.node.span, field.path));
+            decl.arranging.rank = Some(Located::new(val, field.node.span, field.path));
         }
     }
     if let Some(field) = table.get("holds") {
-        decl.holds_span = Some(field.node.span);
+        decl.arranging.holds_span = Some(field.node.span);
         holds(sink, &field, decl);
     }
 }
@@ -350,7 +351,9 @@ fn holds(sink: &mut Sink, field: &Field<'_, '_>, decl: &mut BoxDecl) {
             continue;
         };
         if seen_here.insert(child.clone()) {
-            decl.holds.push(Located::new(child, el.node.span, el.path));
+            decl.arranging
+                .holds
+                .push(Located::new(child, el.node.span, el.path));
         }
     }
 }
@@ -375,8 +378,8 @@ fn container(
     match &picture {
         Some(picture) => {
             let (hdg, mode) = heading_spec(sink, table);
-            decl.heading_mode = mode;
-            decl.container = Some(Container {
+            decl.inside.heading_mode = mode;
+            decl.inside.container = Some(Container {
                 grid: grid(sink, table, picture),
                 heading: hdg,
             });
@@ -387,12 +390,12 @@ fn container(
 }
 
 fn without_grid(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
-    if decl.slots.is_some() {
+    if decl.inside.slots.is_some() {
         let (_, mode) = heading_spec(sink, table);
-        decl.heading_mode = mode;
+        decl.inside.heading_mode = mode;
     }
     for key in GRID_KEYS.iter().chain(&["heading"]) {
-        if *key == "heading" && decl.slots.is_some() {
+        if *key == "heading" && decl.inside.slots.is_some() {
             continue;
         }
         if let Some(field) = table.get(key) {

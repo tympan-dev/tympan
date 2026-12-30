@@ -196,8 +196,12 @@ fn on_grid(subject: &Subject) -> Drawing {
 }
 
 fn fonts(subject: &Subject) -> Fonts {
-    let math = subject.kit.math.filter(|_| subject.figure.math);
-    Fonts::new(&subject.kit.fonts).with_math(math)
+    let math = subject
+        .kit
+        .typography
+        .math
+        .filter(|_| subject.figure.settings.math);
+    Fonts::new(&subject.kit.typography.fonts).with_math(math)
 }
 
 fn channels(c: Rgb8) -> [u8; 3] {

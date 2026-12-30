@@ -103,7 +103,7 @@ pub(super) fn finish(
         .filter(|&asked| artifact.is_some() && grid.is_some_and(|g| g.width_px < asked));
     let left_out = (!case.paper && artifact.is_some()).then(|| LeftOut {
         paper: NoPaper::None,
-        theme_paper: hex_color(case.kit.paper),
+        theme_paper: hex_color(case.kit.palette.paper),
     });
     let wants_plan = case.asked.options.want.plan();
     let mut drawn = None;
@@ -181,7 +181,11 @@ fn crowded(
 fn excuse(case: &Case, found: &mut Vec<Diagnostic>, excused: &mut Vec<Excused>) {
     let (figure, kit, asked) = (case.figure, case.kit, case.asked);
     let elsewhere = || {
-        let others = kit.themes.iter().filter(|t| **t != kit.theme);
+        let others = kit
+            .identity
+            .themes
+            .iter()
+            .filter(|t| **t != kit.identity.theme);
         let source = std::str::from_utf8(asked.source).unwrap_or_default();
         others
             .filter_map(|theme| kit_of(figure, asked.kit_files, asked.data, theme).ok())
@@ -232,7 +236,7 @@ fn narrower(case: &Case, asked: Option<i32>, found: &mut [Diagnostic]) {
                     &figure,
                     placed,
                     width.min(placed.drawing().width),
-                    kit.min_px,
+                    kit.typography.min_px,
                 )?;
                 Some(small.said(Code::W014, false))
             });

@@ -150,6 +150,7 @@ impl Want {
     pub(super) fn grid(self, figure: &Figure, placed: &Placed) -> Option<PngOptions> {
         let page = || {
             figure
+                .settings
                 .target
                 .as_ref()
                 .and_then(|t| t.screen.as_ref())

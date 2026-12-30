@@ -43,7 +43,7 @@ pub(super) fn open<'a>(
         table: ItemTable::default(),
         ops: Vec::new(),
     };
-    let note = tabular(&kit.text.note);
+    let note = tabular(&kit.typography.text.note);
     let name = chart.name.value.clone();
 
     // Item 0: chart container box.
@@ -196,17 +196,28 @@ pub(super) fn try_cell_value(
 
 /// Neutral border colour for empty outline-only cells.
 pub(super) fn empty_cell_border(kit: &Kit) -> Rgb8 {
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-    let line = panel.map_or(kit.muted, |(_, role)| role.line);
-    mix(kit.paper, line, 85)
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
+    let line = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+    mix(kit.palette.paper, line, 85)
 }
 
 /// Neutral fill and border for empty remainder waffle cells.
 pub(super) fn waffle_empty_style(kit: &Kit) -> (Rgb8, Rgb8) {
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
     match panel {
         Some((_, role)) => (role.fill, role.line),
-        None => (mix(kit.paper, kit.muted, 12), mix(kit.paper, kit.muted, 40)),
+        None => (
+            mix(kit.palette.paper, kit.palette.muted, 12),
+            mix(kit.palette.paper, kit.palette.muted, 40),
+        ),
     }
 }
 
@@ -219,7 +230,7 @@ pub(super) fn finish_cells(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {

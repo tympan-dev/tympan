@@ -116,7 +116,7 @@ pub(super) fn off(job: &Job<'_>, arrow: bool) -> i32 {
     if arrow && job.apart {
         look.gap.max(ARROW_ROOM)
     } else {
-        job.kit.edge.label_gap.min(look.gap)
+        job.kit.edges.default.label_gap.min(look.gap)
     }
 }
 
@@ -199,14 +199,17 @@ pub(super) fn measure_item(
     let start = ruler.start;
     let away = |gap: i32| {
         look.gap
-            .max(kit.edge.label_gap.saturating_mul(2))
+            .max(kit.edges.default.label_gap.saturating_mul(2))
             .max(gap.saturating_mul(2))
     };
     let one = |d: Diagnostic| Failed::from(vec![d]);
     let point = matches!(item.extent, Extent::Point { .. });
     let color = match &item.color {
         Some(c) => role_of(figure, kit, &c.value, &c.path, c.span).map_err(one)?,
-        None => colors.get(item.lane).copied().unwrap_or(kit.neutral),
+        None => colors
+            .get(item.lane)
+            .copied()
+            .unwrap_or(kit.palette.neutral),
     };
     let (x0, x1) = reach(job, ruler, item);
     let (sets, wide, inked, high, fits) = fit_label(

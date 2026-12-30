@@ -287,5 +287,13 @@ pub(super) fn title_under(job: &Job<'_>, sheet: &mut Sheet<'_>, head: &mut Head,
         .saturating_add(2 * U)
         .saturating_add(baseline(&written, &job.styles.note));
     let what = ItemRef::Chart(job.name.clone(), ChartPart::XTitle);
-    sheet.label(written, At::Centre, middle, y, job.kit.muted, Some(0), what);
+    sheet.label(
+        written,
+        At::Centre,
+        middle,
+        y,
+        job.kit.palette.muted,
+        Some(0),
+        what,
+    );
 }

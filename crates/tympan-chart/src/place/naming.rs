@@ -84,8 +84,8 @@ pub(super) fn name_mark(
     } = point;
     let figure = sheet.figure;
     let one = |d: Diagnostic| vec![d];
-    let note = tabular(&kit.text.note);
-    let mut strong = tabular(&kit.text.edge);
+    let note = tabular(&kit.typography.text.note);
+    let mut strong = tabular(&kit.typography.text.edge);
     strong.weight = 700;
     let name = chart.name.value.clone();
     let clearance = kit.spacing.clearance;
@@ -100,7 +100,7 @@ pub(super) fn name_mark(
             let put = words.replace("{x}", x).replace("{y}", &y);
             called.map_or(put.clone(), |name| put.replace("{name}", name))
         };
-        if figure.math {
+        if figure.settings.math {
             // Between dollars a brace is math's, and a category's dollar sign is money.
             let (x, called) = (literal(&x), called.map(literal));
             outside_math(text, |words| put(words, &x, called.as_deref()))
@@ -291,11 +291,11 @@ pub(super) fn name_mark(
         });
     }
     let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
-    sheet.label(label, side, x, y, kit.ink, Some(0), what);
+    sheet.label(label, side, x, y, kit.palette.ink, Some(0), what);
     if let Some(set) = second {
         let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
         let y = y.saturating_add(under);
-        sheet.label(set, side, x, y, kit.muted, Some(0), what);
+        sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
     }
     Ok(crowded)
 }

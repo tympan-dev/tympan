@@ -175,30 +175,31 @@ impl Block<'_> {
         let stmt_span = statement.span;
         let attrs = &statement.attrs;
         let mut decl = EdgeDecl::new(stmt_span, src.box_name.clone(), dst.box_name.clone());
-        decl.from_row.clone_from(&src.row);
-        decl.to_row.clone_from(&dst.row);
+        decl.from_end.row.clone_from(&src.row);
+        decl.to_end.row.clone_from(&dst.row);
         if labelled && let Some(lbl) = &statement.label {
-            decl.label = Some(lbl.clone());
+            decl.labels.main = Some(lbl.clone());
         }
         match op {
             Op::Arrow => {}
             Op::Tie => {
-                decl.to_head = Some(Located::new(None, stmt_span, path.to_owned()));
-                decl.quiet = true;
+                decl.to_end.head = Some(Located::new(None, stmt_span, path.to_owned()));
+                decl.look.quiet = true;
             }
             Op::Bidi => {
-                decl.from_head = Some(Located::new(
+                decl.from_end.head = Some(Located::new(
                     Some(HeadKind::Triangle),
                     stmt_span,
                     path.to_owned(),
                 ));
             }
             Op::CurveDashed => {
-                decl.route = Some(Located::new(RouteStyle::Curve, stmt_span, path.to_owned()));
+                decl.routing.style =
+                    Some(Located::new(RouteStyle::Curve, stmt_span, path.to_owned()));
                 if !attrs.styled()
                     && let Some(dashed) = Name::new("dashed")
                 {
-                    decl.style = Some(Located::new(dashed, stmt_span, path.to_owned()));
+                    decl.look.style = Some(Located::new(dashed, stmt_span, path.to_owned()));
                 }
             }
         }

@@ -93,10 +93,11 @@ impl Pen {
         let radius = i64::from(style.corner).max(0);
         let real = |style: &EdgeStyle| style.head.filter(|h| h.length > 0 && h.width > 0);
         let head = decl
-            .to_head
+            .to_end
+            .head
             .as_ref()
             .map_or_else(|| real(style).map(|_| HeadKind::Triangle), |h| h.value);
-        let tail = decl.from_head.as_ref().and_then(|h| h.value);
+        let tail = decl.from_end.head.as_ref().and_then(|h| h.value);
         let size = real(style)
             .or_else(|| real(fallback))
             .map_or((0, 0), |h| (i64::from(h.length), i64::from(h.width)));

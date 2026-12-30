@@ -43,12 +43,22 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
         out: Vec::new(),
         kit,
     };
-    found.add(figure.title.as_ref(), None, "title", &kit.text.title);
-    found.add(figure.subtitle.as_ref(), None, "note", &kit.text.note);
+    found.add(
+        figure.header.title.as_ref(),
+        None,
+        "title",
+        &kit.typography.text.title,
+    );
+    found.add(
+        figure.header.subtitle.as_ref(),
+        None,
+        "note",
+        &kit.typography.text.note,
+    );
     found.boxes(figure);
     found.edges(figure);
-    for key in &figure.key {
-        found.add(Some(&key.label), None, "note", &kit.text.note);
+    for key in &figure.decor.key {
+        found.add(Some(&key.label), None, "note", &kit.typography.text.note);
     }
     if let Some(timeline) = figure.timeline() {
         found.timeline(timeline);
@@ -110,15 +120,15 @@ impl<'a> Sites<'a> {
                 continue;
             }
             let name = &decl.name.value;
-            let (default_role, default_style) = if decl.container.is_some() {
-                ("group", &kit.text.group)
-            } else if decl.table.is_some() {
-                ("box", &kit.table.head_text)
+            let (default_role, default_style) = if decl.inside.container.is_some() {
+                ("group", &kit.typography.text.group)
+            } else if decl.inside.table.is_some() {
+                ("box", &kit.boxes.table.head_text)
             } else {
-                ("box", &kit.text.label)
+                ("box", &kit.typography.text.label)
             };
             let (role, style) = self.named(
-                decl.text.as_ref().map(|t| t.value.as_str()),
+                decl.look.text.as_ref().map(|t| t.value.as_str()),
                 default_role,
                 default_style,
             );
@@ -134,7 +144,7 @@ impl<'a> Sites<'a> {
                 decl.note.as_ref(),
                 Some(ItemRef::BoxNote(name.clone())),
                 "note",
-                &kit.text.note,
+                &kit.typography.text.note,
             );
         }
     }
@@ -143,63 +153,113 @@ impl<'a> Sites<'a> {
         let kit = self.kit;
         for edge in &figure.edges {
             let (role, style) = self.named(
-                edge.text.as_ref().map(|t| t.value.as_str()),
+                edge.labels.role.as_ref().map(|t| t.value.as_str()),
                 "edge",
-                &kit.text.edge,
+                &kit.typography.text.edge,
             );
-            self.add(edge.label.as_ref(), None, role, style);
-            self.add(edge.from_label.as_ref(), None, role, style);
-            self.add(edge.to_label.as_ref(), None, role, style);
+            self.add(edge.labels.main.as_ref(), None, role, style);
+            self.add(edge.labels.from.as_ref(), None, role, style);
+            self.add(edge.labels.to.as_ref(), None, role, style);
         }
     }
 
     fn timeline(&mut self, timeline: &'a Timeline) {
         let kit = self.kit;
-        self.add(timeline.subtitle.as_ref(), None, "note", &kit.text.note);
-        self.add(timeline.axis.title.as_ref(), None, "note", &kit.text.note);
+        self.add(
+            timeline.subtitle.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
+        self.add(
+            timeline.axis.title.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
         for lane in &timeline.lanes {
-            self.add(Some(&lane.name), None, "edge", &kit.text.edge);
+            self.add(Some(&lane.name), None, "edge", &kit.typography.text.edge);
         }
         for item in &timeline.items {
-            self.add(Some(&item.label), None, "edge", &kit.text.edge);
+            self.add(Some(&item.label), None, "edge", &kit.typography.text.edge);
         }
         for day in &timeline.lines {
-            self.add(day.label.as_ref(), None, "edge", &kit.text.edge);
+            self.add(day.label.as_ref(), None, "edge", &kit.typography.text.edge);
         }
         for band in &timeline.bands {
-            self.add(band.label.as_ref(), None, "edge", &kit.text.edge);
+            self.add(band.label.as_ref(), None, "edge", &kit.typography.text.edge);
         }
     }
 
     fn chart(&mut self, chart: &'a Chart) {
         let kit = self.kit;
-        self.add(chart.subtitle.as_ref(), None, "note", &kit.text.note);
-        self.add(chart.x.title.as_ref(), None, "note", &kit.text.note);
-        self.add(chart.x.unit.as_ref(), None, "note", &kit.text.note);
-        self.add(chart.y.title.as_ref(), None, "note", &kit.text.note);
-        self.add(chart.y.unit.as_ref(), None, "note", &kit.text.note);
+        self.add(
+            chart.subtitle.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
+        self.add(
+            chart.x.title.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
+        self.add(
+            chart.x.unit.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
+        self.add(
+            chart.y.title.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
+        self.add(
+            chart.y.unit.as_ref(),
+            None,
+            "note",
+            &kit.typography.text.note,
+        );
         for series in &chart.series {
-            self.add(series.label.as_ref(), None, "edge", &kit.text.edge);
+            self.add(
+                series.label.as_ref(),
+                None,
+                "edge",
+                &kit.typography.text.edge,
+            );
         }
         for level in &chart.overlays.lines {
-            self.add(level.label.as_ref(), None, "note", &kit.text.note);
+            self.add(
+                level.label.as_ref(),
+                None,
+                "note",
+                &kit.typography.text.note,
+            );
         }
         for band in &chart.overlays.bands {
-            self.add(band.label.as_ref(), None, "note", &kit.text.note);
+            self.add(band.label.as_ref(), None, "note", &kit.typography.text.note);
         }
         for span in &chart.overlays.spans {
-            self.add(span.label.as_ref(), None, "note", &kit.text.note);
+            self.add(span.label.as_ref(), None, "note", &kit.typography.text.note);
         }
         for range in &chart.overlays.ranges {
-            self.add(range.label.as_ref(), None, "note", &kit.text.note);
+            self.add(
+                range.label.as_ref(),
+                None,
+                "note",
+                &kit.typography.text.note,
+            );
         }
         for mark in &chart.overlays.marks {
-            self.add(Some(&mark.label), None, "edge", &kit.text.edge);
-            self.add(mark.note.as_ref(), None, "note", &kit.text.note);
+            self.add(Some(&mark.label), None, "edge", &kit.typography.text.edge);
+            self.add(mark.note.as_ref(), None, "note", &kit.typography.text.note);
         }
         if let Some(waffle) = &chart.waffle {
             for part in &waffle.parts {
-                self.add(Some(&part.label), None, "note", &kit.text.note);
+                self.add(Some(&part.label), None, "note", &kit.typography.text.note);
             }
         }
     }
@@ -221,7 +281,7 @@ impl<'a> Sites<'a> {
                 path: "sequence.steps",
                 item: Some(ItemRef::Step(idx)),
                 role: "edge",
-                style: &kit.text.edge,
+                style: &kit.typography.text.edge,
                 written: Written::Words,
             });
         }
@@ -250,73 +310,91 @@ fn push_surface_v2_labels<'a>(figure: &'a Figure, kit: &'a Kit, out: &mut Vec<La
     for decl in &figure.boxes {
         let name = &decl.name.value;
         add(
-            decl.footer.as_ref(),
+            decl.inside.footer.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             "note",
-            &kit.text.note,
+            &kit.typography.text.note,
             Written::Value,
         );
-        if let Some(slots) = &decl.slots {
+        if let Some(slots) = &decl.inside.slots {
             for row in &slots.rows {
                 match &row.value {
                     SlotRow::Item { label, meta, .. } => {
-                        add(Some(label), None, "box", &kit.text.label, Written::None);
-                        add(meta.as_ref(), None, "note", &kit.text.note, Written::None);
+                        add(
+                            Some(label),
+                            None,
+                            "box",
+                            &kit.typography.text.label,
+                            Written::None,
+                        );
+                        add(
+                            meta.as_ref(),
+                            None,
+                            "note",
+                            &kit.typography.text.note,
+                            Written::None,
+                        );
                     }
                     SlotRow::Ellipsis(text) => {
-                        add(Some(text), None, "note", &kit.text.note, Written::None);
+                        add(
+                            Some(text),
+                            None,
+                            "note",
+                            &kit.typography.text.note,
+                            Written::None,
+                        );
                     }
                     SlotRow::Divider => {}
                 }
             }
         }
     }
-    for zone in &figure.zones {
+    for zone in &figure.decor.zones {
         let name = &zone.name.value;
         add(
             zone.label.as_ref(),
             Some(ItemRef::BoxLabel(name.clone())),
             "group",
-            &kit.text.group,
+            &kit.typography.text.group,
             Written::Value,
         );
         add(
             zone.note.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             "note",
-            &kit.text.note,
+            &kit.typography.text.note,
             Written::Value,
         );
         add(
             zone.footer.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             "note",
-            &kit.text.note,
+            &kit.typography.text.note,
             Written::Value,
         );
     }
-    for callout in &figure.callouts {
+    for callout in &figure.decor.callouts {
         let name = &callout.name.value;
         add(
             Some(&callout.label),
             Some(ItemRef::BoxNote(name.clone())),
             "note",
-            &kit.text.note,
+            &kit.typography.text.note,
             Written::Value,
         );
         add(
             callout.note.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             "note",
-            &kit.text.note,
+            &kit.typography.text.note,
             Written::Value,
         );
     }
     add(
-        figure.key_card.title.as_ref(),
+        figure.decor.key_card.title.as_ref(),
         None,
         "group",
-        &kit.text.group,
+        &kit.typography.text.group,
         Written::Value,
     );
 }
@@ -359,9 +437,13 @@ fn replacement(source: &str, label: &Label<'_>, fixed: &str) -> Option<String> {
 pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>) {
     let mut found = Vec::new();
     let mut repairs = Vec::new();
-    let source = figure.lines.source();
+    let source = figure.source.lines.source();
     for label in labels(figure, kit) {
-        let faults = check_label(label.value, figure.math, label.style.italic.is_some());
+        let faults = check_label(
+            label.value,
+            figure.settings.math,
+            label.style.italic.is_some(),
+        );
         if faults.is_empty() {
             continue;
         }

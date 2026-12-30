@@ -58,7 +58,7 @@ fn too_large(figure: &Figure) -> Vec<Diagnostic> {
     diagnostic.subjects.push(Subject {
         id: None,
         path: None,
-        file: figure.file.clone(),
+        file: figure.source.name.clone(),
         location: None,
     });
     vec![diagnostic]
@@ -117,7 +117,7 @@ pub(crate) fn paint(
             title,
             At::Left(margin.left),
             top,
-            kit.ink,
+            kit.palette.ink,
             None,
             None,
             ItemRef::Figure,
@@ -157,8 +157,12 @@ pub(crate) fn paint(
     }
 
     // Sequence lifelines default to calm neutral `slate`; participant headers keep their own hue.
-    let lifeline_color = mix(kit.paper, kit.neutral.line, kit.sequence.lifeline);
-    let quiet = mix(kit.paper, kit.muted, FRAME_TINT);
+    let lifeline_color = mix(
+        kit.palette.paper,
+        kit.palette.neutral.line,
+        kit.sequence.lifeline,
+    );
+    let quiet = mix(kit.palette.paper, kit.palette.muted, FRAME_TINT);
     let mut steps = Steps {
         sheet: &mut sheet,
         laid: &laid,
@@ -210,7 +214,7 @@ pub(crate) fn paint(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let mut scene = Scene {

@@ -49,8 +49,8 @@ fn push_loc<'a>(
 /// Every text of the figure that may hold math.
 fn labels<'a>(figure: &'a Figure) -> Vec<Label<'a>> {
     let mut out = Vec::new();
-    push_loc(&mut out, figure.title.as_ref(), None, true);
-    push_loc(&mut out, figure.subtitle.as_ref(), None, true);
+    push_loc(&mut out, figure.header.title.as_ref(), None, true);
+    push_loc(&mut out, figure.header.subtitle.as_ref(), None, true);
     diagram_labels(figure, &mut out);
     chart_labels(figure, &mut out);
     sequence_and_timeline_labels(figure, &mut out);
@@ -74,11 +74,11 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
         );
         push_loc(
             out,
-            decl.footer.as_ref(),
+            decl.inside.footer.as_ref(),
             Some(ItemRef::BoxNote(name.clone())),
             true,
         );
-        if let Some(slots) = &decl.slots {
+        if let Some(slots) = &decl.inside.slots {
             for row in &slots.rows {
                 match &row.value {
                     SlotRow::Item { label, meta, .. } => {
@@ -92,11 +92,11 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
         }
     }
     for edge in &figure.edges {
-        push_loc(out, edge.label.as_ref(), None, true);
-        push_loc(out, edge.from_label.as_ref(), None, true);
-        push_loc(out, edge.to_label.as_ref(), None, true);
+        push_loc(out, edge.labels.main.as_ref(), None, true);
+        push_loc(out, edge.labels.from.as_ref(), None, true);
+        push_loc(out, edge.labels.to.as_ref(), None, true);
     }
-    for zone in &figure.zones {
+    for zone in &figure.decor.zones {
         let name = &zone.name.value;
         push_loc(
             out,
@@ -117,7 +117,7 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
             true,
         );
     }
-    for callout in &figure.callouts {
+    for callout in &figure.decor.callouts {
         let name = &callout.name.value;
         push_loc(
             out,
@@ -132,8 +132,8 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
             true,
         );
     }
-    push_loc(out, figure.key_card.title.as_ref(), None, true);
-    for key in &figure.key {
+    push_loc(out, figure.decor.key_card.title.as_ref(), None, true);
+    for key in &figure.decor.key {
         push_loc(out, Some(&key.label), None, true);
     }
 }
@@ -364,12 +364,12 @@ pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>
     let mut found = Vec::new();
     let mut repairs = Vec::new();
     let labels = labels(figure);
-    if figure.math && kit.math.is_none() {
+    if figure.settings.math && kit.typography.math.is_none() {
         let mut diagnostic = Diagnostic::new(
             Code::K008,
             format!(
                 "The figure says `math = true` and the kit `{}` has no math font.",
-                kit.name
+                kit.identity.name
             ),
         );
         diagnostic
@@ -378,7 +378,7 @@ pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>
         return (vec![diagnostic], repairs);
     }
     for label in labels {
-        let said = if figure.math {
+        let said = if figure.settings.math {
             read(label.value)
         } else if label.value.contains("$\\") {
             vec![(

@@ -33,7 +33,7 @@ fn said(outcome: &Outcome) -> Vec<String> {
 fn placed(body: &str) -> Placed {
     let figure = tympan_source::parse("f.toml", source(body).as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let timeline = figure.timeline().expect("a timeline");
     tympan_chart::place_timeline(&figure, timeline, &kit, &fonts).expect("placed")
 }
@@ -496,9 +496,13 @@ fn a_row_holds_the_words_beside_a_bar_as_well_as_the_bar() {
     let figure = tympan_source::parse("plan.toml", source.as_bytes()).expect("parses");
     let chart = figure.timeline().expect("a timeline");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let placed =
-        tympan_chart::place_timeline(&figure, chart, &kit, &tympan_text::Fonts::new(&kit.fonts))
-            .expect("placed");
+    let placed = tympan_chart::place_timeline(
+        &figure,
+        chart,
+        &kit,
+        &tympan_text::Fonts::new(&kit.typography.fonts),
+    )
+    .expect("placed");
     let [one, words] = parts(&placed, 0);
     let [two, _] = parts(&placed, 1);
     assert!(words[0] >= one[2], "outside its bar");
@@ -773,7 +777,7 @@ fn an_arrow_stands_against_the_paper_as_a_line_must() {
         let built_in = tympan_kit::builtin(theme).expect("a kit");
         let pale = tympan_kit::resolve(&Pale, theme).expect("a kit");
         let drawn = |kit: &tympan_model::kit::Kit| {
-            let fonts = tympan_text::Fonts::new(&kit.fonts);
+            let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
             let placed =
                 tympan_chart::place_timeline(&figure, timeline, kit, &fonts).expect("placed");
             let mut colors = placed.drawing().ops.iter().filter_map(|op| match &op.kind {
@@ -782,14 +786,14 @@ fn an_arrow_stands_against_the_paper_as_a_line_must() {
             });
             colors.next().expect("an arrow")
         };
-        let stands =
-            tympan_model::contrast::apca_lc(drawn(&built_in), built_in.paper).unsigned_abs();
+        let stands = tympan_model::contrast::apca_lc(drawn(&built_in), built_in.palette.paper)
+            .unsigned_abs();
         assert!(
             stands >= tympan_model::contrast::APCA_NON_TEXT,
             "{theme}: {stands}"
         );
         // Where no mix of a line with the paper stands, the line is drawn as the kit gives it.
-        assert_eq!(drawn(&pale), pale.neutral.line, "{theme}");
+        assert_eq!(drawn(&pale), pale.palette.neutral.line, "{theme}");
     }
 }
 
@@ -898,12 +902,12 @@ fn the_town_clock_short_bar_ties_its_outside_label_to_its_bar() {
     assert!(said(&outcome).is_empty(), "{:?}", said(&outcome));
     let figure = tympan_source::parse("clock.toml", fixture.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let timeline = figure.timeline().expect("a timeline");
     let placed = tympan_chart::place_timeline(&figure, timeline, &kit, &fonts).expect("placed");
     let [cast, words] = parts(&placed, 0);
     let [hang, _] = parts(&placed, 1);
-    let label_gap = kit.edge.label_gap;
+    let label_gap = kit.edges.default.label_gap;
     assert!(words[0] > cast[2], "still outside the 50-unit bar");
     assert!(
         words[0] - cast[2] <= label_gap,
@@ -918,7 +922,7 @@ fn the_town_clock_short_bar_ties_its_outside_label_to_its_bar() {
 #[test]
 fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_row() {
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let label_gap = kit.edge.label_gap;
+    let label_gap = kit.edges.default.label_gap;
     // On a 1..1000 numeric axis (~744 units), 1 unit is ~0.74 scene units, so we can place the
     // second bar ~7 units after the first bar's outside label: past timeline.gap (6) yet under
     // 2 * label_gap (8).
@@ -1047,7 +1051,7 @@ fn a_long_arrow_with_one_short_leg_keeps_round_corners_on_its_long_legs() {
     let fixture = include_str!("../../../gallery/showcase/boathouse.toml");
     let figure = tympan_source::parse("boathouse.toml", fixture.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let tl = figure.timeline().expect("timeline");
     let placed = tympan_chart::place_timeline(&figure, tl, &kit, &fonts).expect("placed");
     let mut saw_multi_corner = false;
@@ -1059,7 +1063,7 @@ fn a_long_arrow_with_one_short_leg_keeps_round_corners_on_its_long_legs() {
             ..
         } = &op.kind
         {
-            assert_eq!(*radius, kit.edge.corner);
+            assert_eq!(*radius, kit.edges.default.corner);
             let turns = tympan_model::drawing::bends(points, *radius, *width);
             if turns.iter().flatten().count() >= 2 {
                 saw_multi_corner = true;
@@ -1074,8 +1078,10 @@ fn a_long_arrow_with_one_short_leg_keeps_round_corners_on_its_long_legs() {
                     .x
                     .abs_diff(points[idx + 2].x)
                     .max(points[idx + 1].y.abs_diff(points[idx + 2].y));
-                if l1 >= (kit.edge.corner * 2) as u32 && l2 >= (kit.edge.corner * 2) as u32 {
-                    assert_eq!(bend.radius, kit.edge.corner);
+                if l1 >= (kit.edges.default.corner * 2) as u32
+                    && l2 >= (kit.edges.default.corner * 2) as u32
+                {
+                    assert_eq!(bend.radius, kit.edges.default.corner);
                 }
             }
         }

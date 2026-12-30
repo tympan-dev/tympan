@@ -53,7 +53,8 @@ fn hex(c: Rgb8) -> String {
 }
 
 fn role(kit: &Kit, name: &str) -> ColorRole {
-    *kit.colors
+    *kit.palette
+        .colors
         .get(&Name::new(name).expect("a name"))
         .unwrap_or_else(|| panic!("the kit has the colour role {name}"))
 }
@@ -70,19 +71,19 @@ const NEWER: [&str; 4] = ["red", "green", "pink", "cyan"];
 #[test]
 fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     let kit = light();
-    assert_eq!(kit.name, "tympan");
-    assert_eq!(kit.theme, "light");
-    assert!(kit.digest.starts_with("sha256:") && kit.digest.len() == 71);
+    assert_eq!(kit.identity.name, "tympan");
+    assert_eq!(kit.identity.theme, "light");
+    assert!(kit.identity.digest.starts_with("sha256:") && kit.identity.digest.len() == 71);
 
     // Fonts: sans, display, italic, mono, and math, each at its id; every text role names one.
-    assert_eq!(kit.fonts.len(), 5);
-    for (i, font) in kit.fonts.iter().enumerate() {
+    assert_eq!(kit.typography.fonts.len(), 5);
+    for (i, font) in kit.typography.fonts.iter().enumerate() {
         assert_eq!(font.id, FontId(i));
         assert!(font.bytes.len() > 100_000);
     }
     for name in ["title", "box", "note", "group", "edge"] {
         let style = kit.text_style(name).expect(name);
-        assert!(style.font.0 < kit.fonts.len(), "{name}");
+        assert!(style.font.0 < kit.typography.fonts.len(), "{name}");
         assert!(style.size > 0 && style.line_height >= style.size, "{name}");
         // Issue #87 rule: bold weight differs from the role's weight by at least 100.
         let bold = if style.weight >= 600 { 750 } else { 700 };
@@ -97,7 +98,7 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     for name in HUES.iter().chain(&["slate"]) {
         role(&kit, name);
     }
-    assert_eq!(kit.neutral, role(&kit, "slate"));
+    assert_eq!(kit.palette.neutral, role(&kit, "slate"));
     assert_eq!(kit.box_style("plain").expect("plain").color, None);
     assert_eq!(
         kit.box_style("container").expect("container").color,
@@ -107,7 +108,7 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     for name in ["dashed", "dotted"] {
         let style = kit.edge_style(name).expect(name);
         assert!(
-            style.dash.is_some() && style.stroke == kit.edge.stroke,
+            style.dash.is_some() && style.stroke == kit.edges.default.stroke,
             "{name}"
         );
     }
@@ -131,31 +132,31 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
 #[test]
 fn the_builtin_kit_has_the_geometry_it_states() {
     let kit = light();
-    assert_eq!(kit.plain.stroke, 3 * U / 2);
-    assert_eq!(kit.plain.radius, 8 * U);
+    assert_eq!(kit.boxes.plain.stroke, 3 * U / 2);
+    assert_eq!(kit.boxes.plain.radius, 8 * U);
     assert_eq!(
-        (kit.plain.padding.top, kit.plain.padding.right),
+        (kit.boxes.plain.padding.top, kit.boxes.plain.padding.right),
         (10 * U, 14 * U)
     );
     assert_eq!(
-        (kit.plain.padding.bottom, kit.plain.padding.left),
+        (kit.boxes.plain.padding.bottom, kit.boxes.plain.padding.left),
         (10 * U, 14 * U)
     );
-    assert_eq!(kit.container.heading_gap, 10 * U);
-    assert_eq!(kit.edge.stroke, 3 * U / 2);
+    assert_eq!(kit.boxes.container.heading_gap, 10 * U);
+    assert_eq!(kit.edges.default.stroke, 3 * U / 2);
     // The head is 5 strokes long and 4 wide.
     assert_eq!(
-        kit.edge.head,
+        kit.edges.default.head,
         Some(ArrowHead {
             length: 15 * U / 2,
             width: 6 * U
         })
     );
-    assert_eq!(kit.text.note.tracking, U / 8);
-    assert_eq!(kit.text.title.tracking, -U / 4);
-    assert!(kit.text.group.uppercase && !kit.text.label.uppercase);
-    assert_eq!(kit.text.label.optical_size, Some(14 * U));
-    assert_eq!(kit.text.title.optical_size, Some(20 * U));
+    assert_eq!(kit.typography.text.note.tracking, U / 8);
+    assert_eq!(kit.typography.text.title.tracking, -U / 4);
+    assert!(kit.typography.text.group.uppercase && !kit.typography.text.label.uppercase);
+    assert_eq!(kit.typography.text.label.optical_size, Some(14 * U));
+    assert_eq!(kit.typography.text.title.optical_size, Some(20 * U));
     assert_eq!(kit.spacing.margin.left, 20 * U);
 }
 
@@ -164,15 +165,15 @@ fn structural_rules_are_half_or_whole_units_so_they_are_whole_pixels_at_2x() {
     let kit = light();
     // Strokes land on exact whole pixels at 2x (1.0 -> 2px, 1.5 -> 3px, 2.5 -> 5px).
     for (name, value) in [
-        ("box.plain.stroke", kit.plain.stroke),
-        ("box.container.stroke", kit.container.stroke),
-        ("edge.default.stroke", kit.edge.stroke),
+        ("box.plain.stroke", kit.boxes.plain.stroke),
+        ("box.container.stroke", kit.boxes.container.stroke),
+        ("edge.default.stroke", kit.edges.default.stroke),
     ] {
         assert_eq!(value % (U / 2), 0, "{name}");
     }
     for (name, value) in [
-        ("edge.default.corner", kit.edge.corner),
-        ("box.plain.radius", kit.plain.radius),
+        ("edge.default.corner", kit.edges.default.corner),
+        ("box.plain.radius", kit.boxes.plain.radius),
         ("spacing.lane_pitch", kit.spacing.lane_pitch),
         ("spacing.clearance", kit.spacing.clearance),
     ] {
@@ -184,10 +185,11 @@ fn structural_rules_are_half_or_whole_units_so_they_are_whole_pixels_at_2x() {
 #[test]
 fn the_light_theme_compiles_to_these_bytes() {
     let kit = light();
-    assert_eq!(hex(kit.paper), "#FFFFFF");
-    assert_eq!(hex(kit.ink), "#171E35");
-    assert_eq!(hex(kit.muted), "#2B3343");
+    assert_eq!(hex(kit.palette.paper), "#FFFFFF");
+    assert_eq!(hex(kit.palette.ink), "#171E35");
+    assert_eq!(hex(kit.palette.muted), "#2B3343");
     let got: Vec<String> = kit
+        .palette
         .colors
         .iter()
         .map(|(name, c)| format!("{name} {} {} {}", hex(c.fill), hex(c.line), hex(c.text)))
@@ -252,14 +254,27 @@ fn the_contrast_formula_is_the_wcag_one() {
 fn text_pairs(kit: &Kit) -> Vec<(String, f64)> {
     let panel = role(kit, "panel").fill;
     let mut out = vec![
-        ("ink on paper".to_owned(), contrast(kit.ink, kit.paper)),
-        ("muted on paper".to_owned(), contrast(kit.muted, kit.paper)),
+        (
+            "ink on paper".to_owned(),
+            contrast(kit.palette.ink, kit.palette.paper),
+        ),
+        (
+            "muted on paper".to_owned(),
+            contrast(kit.palette.muted, kit.palette.paper),
+        ),
     ];
-    for (name, c) in &kit.colors {
-        for (on, under) in [("its fill", c.fill), ("paper", kit.paper), ("panel", panel)] {
+    for (name, c) in &kit.palette.colors {
+        for (on, under) in [
+            ("its fill", c.fill),
+            ("paper", kit.palette.paper),
+            ("panel", panel),
+        ] {
             out.push((format!("{name} text on {on}"), contrast(c.text, under)));
         }
-        out.push((format!("muted on {name}"), contrast(kit.muted, c.fill)));
+        out.push((
+            format!("muted on {name}"),
+            contrast(kit.palette.muted, c.fill),
+        ));
     }
     out
 }
@@ -271,13 +286,22 @@ fn every_text_passes_wcag_aa_in_both_themes() {
     for theme in ["light", "dark"] {
         let kit = builtin(theme).expect(theme);
         let pairs = text_pairs(&kit);
-        assert_eq!(pairs.len(), 2 + 4 * kit.colors.len());
+        assert_eq!(pairs.len(), 2 + 4 * kit.palette.colors.len());
         for (what, ratio) in &pairs {
             assert!(*ratio >= 4.5, "{theme}: {what} is {ratio:.2}");
         }
         let panel = role(&kit, "panel").fill;
-        for (name, c) in kit.colors.iter().filter(|(n, _)| n.as_str() != "panel") {
-            for (on, under) in [("paper", kit.paper), ("its fill", c.fill), ("panel", panel)] {
+        for (name, c) in kit
+            .palette
+            .colors
+            .iter()
+            .filter(|(n, _)| n.as_str() != "panel")
+        {
+            for (on, under) in [
+                ("paper", kit.palette.paper),
+                ("its fill", c.fill),
+                ("panel", panel),
+            ] {
                 // Jade and orange as the light theme has always had them sit just under 3
                 // on their own tint; on paper, where routes run, every line holds.
                 let floor = if theme == "light" && on != "paper" {
@@ -309,12 +333,12 @@ fn the_dark_theme_is_comfortable_well_above_aa() {
         assert!(ratio >= floor, "{what} is {ratio:.2}");
     }
     // Not so stark that it glares.
-    assert!(contrast(kit.ink, kit.paper) < 18.0);
+    assert!(contrast(kit.palette.ink, kit.palette.paper) < 18.0);
     // Deep and slightly blue.
-    assert!(kit.paper.b > kit.paper.r + 8 && luminance(kit.paper) < 0.012);
+    assert!(kit.palette.paper.b > kit.palette.paper.r + 8 && luminance(kit.palette.paper) < 0.012);
     // Fills sit just above the paper.
-    for (name, c) in &kit.colors {
-        let step = contrast(c.fill, kit.paper);
+    for (name, c) in &kit.palette.colors {
+        let step = contrast(c.fill, kit.palette.paper);
         assert!(
             (1.05..1.4).contains(&step),
             "{name} fill is {step:.2} off the paper"
@@ -325,7 +349,7 @@ fn the_dark_theme_is_comfortable_well_above_aa() {
 #[test]
 fn a_hue_is_the_same_hue_in_both_themes() {
     let (light, dark) = (light(), builtin("dark").expect("dark"));
-    assert_eq!(light.colors.len(), dark.colors.len());
+    assert_eq!(light.palette.colors.len(), dark.palette.colors.len());
     // Which channel leads and which trails is the coarse shape of a hue.
     let order = |c: Rgb8| {
         let mut channels = [(c.r, 'r'), (c.g, 'g'), (c.b, 'b')];
@@ -343,13 +367,14 @@ fn a_hue_is_the_same_hue_in_both_themes() {
 fn the_dark_theme_compiles_to_these_bytes() {
     let kit = builtin("dark").expect("dark");
     let got: Vec<String> = kit
+        .palette
         .colors
         .iter()
         .map(|(name, c)| format!("{name} {} {} {}", hex(c.fill), hex(c.line), hex(c.text)))
         .collect();
-    assert_eq!(hex(kit.paper), "#0E1322");
-    assert_eq!(hex(kit.ink), "#ECEEF7");
-    assert_eq!(hex(kit.muted), "#D9DFF1");
+    assert_eq!(hex(kit.palette.paper), "#0E1322");
+    assert_eq!(hex(kit.palette.ink), "#ECEEF7");
+    assert_eq!(hex(kit.palette.muted), "#D9DFF1");
     assert_eq!(
         got,
         [
@@ -445,7 +470,7 @@ fn solid_tones_hold_text_and_stay_apart() {
         let kit = builtin(theme).expect(theme);
         for (n, one) in HUES.iter().enumerate() {
             let a = role(&kit, one).solid;
-            let fg = tympan_model::contrast::solid_ink(kit.paper, kit.ink, a);
+            let fg = tympan_model::contrast::solid_ink(kit.palette.paper, kit.palette.ink, a);
             let read = contrast(fg, a);
             assert!(
                 read >= 4.5,
@@ -516,14 +541,18 @@ fn the_newer_hues_stay_apart_also_for_the_colour_blind() {
 fn type_is_calibrated_for_native_830_pixel_figures() {
     let kit = light();
     let px = |style: &TextStyle| f64::from(style.size) / f64::from(U);
-    assert_eq!(px(&kit.text.title), 20.0);
-    assert_eq!(px(&kit.text.label), 14.0);
-    assert_eq!(px(&kit.text.note), 12.0);
-    assert_eq!(px(&kit.text.edge), 12.0);
-    assert_eq!(px(&kit.text.group), 11.0);
-    assert!(kit.text.group.tracking >= U / 2);
+    assert_eq!(px(&kit.typography.text.title), 20.0);
+    assert_eq!(px(&kit.typography.text.label), 14.0);
+    assert_eq!(px(&kit.typography.text.note), 12.0);
+    assert_eq!(px(&kit.typography.text.edge), 12.0);
+    assert_eq!(px(&kit.typography.text.group), 11.0);
+    assert!(kit.typography.text.group.tracking >= U / 2);
     // Small text is cut for small sizes: an optical size at Inter's text floor (14).
-    for style in [&kit.text.label, &kit.text.note, &kit.text.edge] {
+    for style in [
+        &kit.typography.text.label,
+        &kit.typography.text.note,
+        &kit.typography.text.edge,
+    ] {
         assert_eq!(style.optical_size, Some(14 * U));
     }
 }
@@ -531,7 +560,7 @@ fn type_is_calibrated_for_native_830_pixel_figures() {
 #[test]
 fn resolving_twice_gives_the_same_kit() {
     assert_eq!(light(), light());
-    assert_eq!(light().digest, light().digest);
+    assert_eq!(light().identity.digest, light().identity.digest);
 }
 
 // ---------------------------------------------------------------- fixtures
@@ -539,17 +568,17 @@ fn resolving_twice_gives_the_same_kit() {
 #[test]
 fn the_small_kit_resolves() {
     let kit = resolve(&fixture("ok"), "light").expect("a valid kit");
-    assert_eq!(kit.name, "small");
-    assert_eq!(kit.fonts.len(), 1);
-    assert_eq!(kit.text.group.tracking, 896);
-    assert_eq!(kit.container.padding.left, 16 * U);
+    assert_eq!(kit.identity.name, "small");
+    assert_eq!(kit.typography.fonts.len(), 1);
+    assert_eq!(kit.typography.text.group.tracking, 896);
+    assert_eq!(kit.boxes.container.padding.left, 16 * U);
     // A role with all three tints given needs no base, and they are used as written.
     assert_eq!(hex(role(&kit, "panel").fill), "#F5F6FA");
     // A line has no rule in this theme, so it is the base.
     assert_eq!(hex(role(&kit, "slate").line), "#5F6B85");
     // Head sizes not given: six strokes long, five wide.
     assert_eq!(
-        kit.edge.head,
+        kit.edges.default.head,
         Some(ArrowHead {
             length: 12 * U,
             width: 10 * U
@@ -687,7 +716,7 @@ impl KitFiles for One {
 fn the_builtin_kit_gains_no_colour_role() {
     for theme in ["light", "dark"] {
         let kit = builtin(theme).expect(theme);
-        let names: Vec<&str> = kit.colors.keys().map(Name::as_str).collect();
+        let names: Vec<&str> = kit.palette.colors.keys().map(Name::as_str).collect();
         assert_eq!(
             names,
             [
@@ -706,9 +735,9 @@ fn a_kit_states_colours_by_one_value_and_takes_toml_1_1() {
     let brand = role(&kit, "brand");
     assert_eq!(hex(brand.line), "#B4530F");
     assert!(contrast(brand.text, brand.fill) >= 4.5);
-    assert!(contrast(kit.paper, brand.solid) >= 4.5);
+    assert!(contrast(kit.palette.paper, brand.solid) >= 4.5);
     let dark = resolve(&files, "dark").expect("in every theme");
-    assert!(contrast(role(&dark, "brand").line, dark.paper) >= 4.5);
+    assert!(contrast(role(&dark, "brand").line, dark.palette.paper) >= 4.5);
 }
 
 /// A kit with its own paper may ask more or less of a line.
@@ -756,21 +785,24 @@ fn a_kit_colour_may_not_take_a_name_or_a_table() {
 fn a_local_kit_extends_the_builtin_one() {
     let base = light();
     let kit = resolve(&fixture("extends"), "light").expect("a kit that extends tympan");
-    assert_eq!(kit.name, "house");
+    assert_eq!(kit.identity.name, "house");
     // What it changes, and nothing else of that role.
-    assert_eq!(kit.text.label.size, 18 * U);
-    assert_eq!(kit.text.label.weight, base.text.label.weight);
-    assert_eq!(kit.text.note, base.text.note);
+    assert_eq!(kit.typography.text.label.size, 18 * U);
+    assert_eq!(
+        kit.typography.text.label.weight,
+        base.typography.text.label.weight
+    );
+    assert_eq!(kit.typography.text.note, base.typography.text.note);
     // What it adds: a text role in a font of the built-in kit, and a colour derived by the
     // built-in theme's rules.
     let caption = kit.text_style("caption").expect("the new role");
-    assert_eq!(caption.font, base.text.title.font);
+    assert_eq!(caption.font, base.typography.text.title.font);
     let rose = role(&kit, "rose");
     assert_eq!(hex(rose.line), "#E0457B");
     assert!(contrast(rose.text, rose.fill) >= 4.5);
     // The fonts come from the built-in kit, and the digest tells the two kits apart.
-    assert_eq!(kit.fonts, base.fonts);
-    assert_ne!(kit.digest, base.digest);
+    assert_eq!(kit.typography.fonts, base.typography.fonts);
+    assert_ne!(kit.identity.digest, base.identity.digest);
     assert_eq!(Builtin.read("fonts/none.ttf"), None);
 }
 
@@ -840,7 +872,7 @@ fn written(rest: &str) -> Result<Kit, Vec<Diagnostic>> {
 /// The values docs/spec/kit.md lists as standard.
 #[test]
 fn a_kit_without_a_table_has_the_standard_one() {
-    let table = light().table.clone();
+    let table = light().boxes.table.clone();
     let lengths = [
         table.head,
         table.row,
@@ -858,7 +890,7 @@ fn a_kit_without_a_table_has_the_standard_one() {
         [34, 26, 6, 14, 18, 14, 16, 15, 14, 11].map(|v| v * U)
     );
     let wide = written("[spacing]\nlane_pitch = 26.5\n").expect("a kit");
-    assert_eq!(wide.table.row, 28 * U);
+    assert_eq!(wide.boxes.table.row, 28 * U);
 }
 
 /// Even one that states the standard values: an embedded figure is drawn again.
@@ -867,11 +899,14 @@ fn a_kit_that_states_a_table_has_another_digest() {
     let without = written("").expect("a kit");
     let standard = written("[table]\nrow = 26\n").expect("a kit");
     let taller = written("[table]\nrow = 30\nname_size = 16\n").expect("a kit");
-    assert_eq!(without.table, standard.table);
-    assert_eq!(taller.table.row, 30 * U);
-    assert_eq!(taller.table.name_text.size, 16 * U);
-    assert_eq!(taller.table.head, without.table.head);
-    assert!(without.digest != standard.digest && standard.digest != taller.digest);
+    assert_eq!(without.boxes.table, standard.boxes.table);
+    assert_eq!(taller.boxes.table.row, 30 * U);
+    assert_eq!(taller.boxes.table.name_text.size, 16 * U);
+    assert_eq!(taller.boxes.table.head, without.boxes.table.head);
+    assert!(
+        without.identity.digest != standard.identity.digest
+            && standard.identity.digest != taller.identity.digest
+    );
 }
 
 #[test]
@@ -912,10 +947,10 @@ fn a_kit_restates_a_border_and_adds_its_own() {
     assert_eq!(kit.border("thick").and_then(|b| b.stroke), Some(5 * U / 2));
     let names: Vec<&str> = kit.border_names().collect();
     assert_eq!(names, ["dashed", "dotted", "fine", "thick"]);
-    let on = own.on(&kit.plain);
+    let on = own.on(&kit.boxes.plain);
     assert_eq!(
         (on.stroke, on.dash, on.radius),
-        (U / 2, own.dash, kit.plain.radius)
+        (U / 2, own.dash, kit.boxes.plain.radius)
     );
 }
 
@@ -983,22 +1018,22 @@ fn k010_a_text_style_without_a_shape_over_the_builtin_one() {
 #[test]
 fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
     let base = light();
-    assert_eq!(base.text.title.wrap_width, Some(720 * U));
-    assert_eq!(base.text.label.wrap_width, Some(136 * U));
-    assert_eq!(base.text.note.wrap_width, Some(136 * U));
-    assert_eq!(base.text.edge.wrap_width, Some(108 * U));
-    assert_eq!(base.text.group.wrap_width, None);
+    assert_eq!(base.typography.text.title.wrap_width, Some(720 * U));
+    assert_eq!(base.typography.text.label.wrap_width, Some(136 * U));
+    assert_eq!(base.typography.text.note.wrap_width, Some(136 * U));
+    assert_eq!(base.typography.text.edge.wrap_width, Some(108 * U));
+    assert_eq!(base.typography.text.group.wrap_width, None);
 
     let kit = written(
         "[text.box]\nwrap_width = 168\n[text.edge]\nwrap_width = 136\n[text.title]\nwrap_width = 720\n",
     )
     .expect("valid wrap_width");
-    assert_eq!(kit.text.label.wrap_width, Some(168 * U));
-    assert_eq!(kit.text.edge.wrap_width, Some(136 * U));
-    assert_eq!(kit.text.title.wrap_width, Some(720 * U));
-    assert_eq!(kit.text.group.wrap_width, None);
+    assert_eq!(kit.typography.text.label.wrap_width, Some(168 * U));
+    assert_eq!(kit.typography.text.edge.wrap_width, Some(136 * U));
+    assert_eq!(kit.typography.text.title.wrap_width, Some(720 * U));
+    assert_eq!(kit.typography.text.group.wrap_width, None);
     // Table text styles do not inherit box wrap_width.
-    assert_eq!(kit.table.head_text.wrap_width, None);
+    assert_eq!(kit.boxes.table.head_text.wrap_width, None);
 
     for bad in [
         "wrap_width = 0",
@@ -1016,18 +1051,18 @@ fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
 fn box_widths_are_read_validated_and_optional() {
     let base = light();
     let scale = vec![84 * U, 112 * U, 144 * U, 180 * U, 224 * U, 272 * U];
-    assert_eq!(base.plain.widths, scale);
+    assert_eq!(base.boxes.plain.widths, scale);
     assert_eq!(base.box_style("cylinder").expect("cylinder").widths, scale);
     assert_eq!(base.box_style("document").expect("document").widths, scale);
     assert_eq!(base.box_style("diamond").expect("diamond").widths, vec![]);
-    assert_eq!(base.container.widths, vec![]);
+    assert_eq!(base.boxes.container.widths, vec![]);
     assert_eq!(base.table_box().widths, vec![]);
 
     // Empty list disables quantized widths; custom ascending even steps are stored in sub-units.
     let disabled = written("[box.plain]\nwidths = []\n").expect("empty widths");
-    assert_eq!(disabled.plain.widths, vec![]);
+    assert_eq!(disabled.boxes.plain.widths, vec![]);
     let custom = written("[box.plain]\nwidths = [80, 120, 180]\n").expect("custom widths");
-    assert_eq!(custom.plain.widths, vec![80 * U, 120 * U, 180 * U]);
+    assert_eq!(custom.boxes.plain.widths, vec![80 * U, 120 * U, 180 * U]);
 
     for bad in [
         "widths = 96",
@@ -1054,35 +1089,35 @@ fn box_widths_are_read_validated_and_optional() {
 #[test]
 fn fallbacks_mono_and_italic_on_text_roles_are_parsed_and_validated() {
     let base = light();
-    let sans = base.text.label.font;
-    let builtin_mono = base.text.label.mono.expect("builtin mono");
-    let builtin_italic = base.text.label.italic.expect("builtin italic");
+    let sans = base.typography.text.label.font;
+    let builtin_mono = base.typography.text.label.mono.expect("builtin mono");
+    let builtin_italic = base.typography.text.label.italic.expect("builtin italic");
     for name in ["title", "box", "note", "edge"] {
         let role = base.text_style(name).expect(name);
         assert_eq!(role.fallbacks, vec![sans], "{name}");
         assert_eq!(role.mono, Some(builtin_mono), "{name}");
         assert_eq!(role.italic, Some(builtin_italic), "{name}");
     }
-    assert_eq!(base.text.group.fallbacks, vec![sans]);
-    assert_eq!(base.text.group.mono, Some(builtin_mono));
-    assert_eq!(base.text.group.italic, Some(builtin_italic));
-    assert_eq!(base.table.type_text.font, builtin_mono);
+    assert_eq!(base.typography.text.group.fallbacks, vec![sans]);
+    assert_eq!(base.typography.text.group.mono, Some(builtin_mono));
+    assert_eq!(base.typography.text.group.italic, Some(builtin_italic));
+    assert_eq!(base.boxes.table.type_text.font, builtin_mono);
 
     let kit = written(
         "[text.box]\nfallbacks = [\"math\", \"display\"]\nmono = \"display\"\nitalic = \"display\"\n\
          [text.note]\nfallbacks = [\"math\"]\nmono = \"display\"\n",
     )
     .expect("valid fallbacks, mono, and italic");
-    let display = kit.text.title.font;
-    let math = kit.math.expect("builtin math").font;
-    assert_eq!(kit.text.label.fallbacks, vec![math, display]);
-    assert_eq!(kit.text.label.mono, Some(display));
-    assert_eq!(kit.text.label.italic, Some(display));
-    assert_eq!(kit.text.note.fallbacks, vec![math]);
-    assert_eq!(kit.text.note.mono, Some(display));
-    assert_eq!(kit.text.note.italic, Some(builtin_italic));
+    let display = kit.typography.text.title.font;
+    let math = kit.typography.math.expect("builtin math").font;
+    assert_eq!(kit.typography.text.label.fallbacks, vec![math, display]);
+    assert_eq!(kit.typography.text.label.mono, Some(display));
+    assert_eq!(kit.typography.text.label.italic, Some(display));
+    assert_eq!(kit.typography.text.note.fallbacks, vec![math]);
+    assert_eq!(kit.typography.text.note.mono, Some(display));
+    assert_eq!(kit.typography.text.note.italic, Some(builtin_italic));
     // Table type_text picks up note.mono when set.
-    assert_eq!(kit.table.type_text.font, display);
+    assert_eq!(kit.boxes.table.type_text.font, display);
 
     // Unknown font names produce K003.
     for (key, line) in [

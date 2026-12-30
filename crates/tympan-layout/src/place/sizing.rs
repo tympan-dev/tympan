@@ -40,7 +40,7 @@ impl<'a> Measured<'a> {
             for area in grid.areas.value.areas() {
                 // A container was sized when its own grid was.
                 if let Some(b) = self.boxes.get(&area.name)
-                    && b.decl.container.is_none()
+                    && b.decl.inside.container.is_none()
                 {
                     sizes.insert(&area.name, sizer.leaf(b, area));
                 }
@@ -75,11 +75,11 @@ impl<'a> Sizer<'_, 'a> {
         // The least box whose outline holds the words and what is kept clear.
         let content = content(b);
         let least = b.style.shape.size(content);
-        let width = if b.decl.width.is_none()
+        let width = if b.decl.geometry.width.is_none()
             && !(area.columns > 1 && stretches_x(b))
             && !b.decl.is_chart
             && !b.decl.is_key
-            && b.decl.kind != BoxContentKind::Ellipsis
+            && b.decl.inside.kind != BoxContentKind::Ellipsis
         {
             scaled_width(least.0, &b.style.widths)
         } else {
@@ -155,7 +155,15 @@ fn constrained(decl: &BoxDecl, natural: Size) -> Size {
         }
     };
     Size {
-        width: one(natural.width, &decl.min_width, &decl.width),
-        height: one(natural.height, &decl.min_height, &decl.height),
+        width: one(
+            natural.width,
+            &decl.geometry.min_width,
+            &decl.geometry.width,
+        ),
+        height: one(
+            natural.height,
+            &decl.geometry.min_height,
+            &decl.geometry.height,
+        ),
     }
 }

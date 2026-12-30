@@ -43,7 +43,7 @@ pub(super) fn draw(
     let width = kit.timeline.arrow;
     // Four fifths of a diagram's head, its width an even number of units so that the tip is
     // on the line's middle.
-    let (length, across) = kit.edge.head.map_or(HEAD, |h| (h.length, h.width));
+    let (length, across) = kit.edges.default.head.map_or(HEAD, |h| (h.length, h.width));
     let length = four_fifths(length);
     let across = four_fifths(across >> 1).saturating_mul(2);
     let shape = Shape {
@@ -52,7 +52,7 @@ pub(super) fn draw(
         across,
         air: AIR,
         last: length.saturating_add(CROSSED),
-        corner: kit.edge.corner,
+        corner: kit.edges.default.corner,
         plot,
         rules,
     };

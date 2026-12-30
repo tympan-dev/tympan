@@ -90,7 +90,7 @@ pub(crate) fn read(
     );
     let top = entries(root.get_ref());
     let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
-    parts.colors = structure::colors(&mut found.sink, section("colors"));
+    parts.style.colors = structure::colors(&mut found.sink, section("colors"));
     structure::plain_figure(&mut found.sink, &mut parts, section("figure"));
     let Some(table) = node.value.as_table() else {
         found
@@ -118,7 +118,7 @@ pub(crate) fn read(
     }
     let text = Text::of(source, written.node.span);
     let ids: Vec<&str> = names.iter().map(|n| n.value.as_str()).collect();
-    let lines = lines::read(&mut found, source, &text, &ids, parts.math);
+    let lines = lines::read(&mut found, source, &text, &ids, parts.settings.math);
     let (steps, bars) = balance::resolve(&mut found, &text, &ids, lines);
     let sequence = Sequence {
         participants,
@@ -248,8 +248,8 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
         );
     }
     decl.note = table.string(sink, "note");
-    decl.symbol = table.optional_name(sink, "symbol");
-    decl.color = table.color_key(sink, "color");
+    decl.look.symbol = table.optional_name(sink, "symbol");
+    decl.look.color = table.color_key(sink, "color");
     decl.wrap = table.boolean(sink, "wrap");
     boxes::shape(sink, &table, &mut decl, &std::collections::BTreeMap::new());
     if decl.asks_words()

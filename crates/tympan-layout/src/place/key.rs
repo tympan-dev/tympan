@@ -30,13 +30,13 @@ pub(super) fn measured_key(
     };
     let color = match &decl.color {
         Some(_) => lookup.color(decl.color.as_ref()).flatten(),
-        None => Some(kit.neutral),
+        None => Some(kit.palette.neutral),
     };
     let swatch = key_swatch(&mut lookup, decl);
     let resolved_color = worn(kit, decl, color?);
     let label_item = ItemRef::Key(index, KeyPart::Label);
     let caption = match Caption::shape(
-        Some((decl.label.value.as_str(), &kit.text.note)),
+        Some((decl.label.value.as_str(), &kit.typography.text.note)),
         None,
         Flush::Left,
         measure,
@@ -63,7 +63,7 @@ fn key_swatch(lookup: &mut Lookup<'_, '_>, decl: &KeyDecl) -> Option<KeySwatch> 
         return box_swatch(lookup, decl);
     };
     let edge_style = if name.value.as_str() == "solid" {
-        Some(&kit.edge)
+        Some(&kit.edges.default)
     } else {
         kit.edge_style(name.value.as_str()).or_else(|| {
             let names = std::iter::once("solid").chain(kit.edge_style_names());
@@ -82,9 +82,9 @@ fn box_swatch(lookup: &mut Lookup<'_, '_>, decl: &KeyDecl) -> Option<KeySwatch> 
     let kit = lookup.kit;
     let shape = decl.shape.as_ref().map_or(BoxShape::Rectangle, |s| s.value);
     let base = if shape == BoxShape::Rectangle {
-        &kit.plain
+        &kit.boxes.plain
     } else {
-        kit.box_style(shape.name()).unwrap_or(&kit.plain)
+        kit.box_style(shape.name()).unwrap_or(&kit.boxes.plain)
     };
     let border = match &decl.border {
         Some(name) => kit.border(name.value.as_str()).map(Some).or_else(|| {
@@ -101,8 +101,8 @@ fn box_swatch(lookup: &mut Lookup<'_, '_>, decl: &KeyDecl) -> Option<KeySwatch> 
             && let Some(role) = decl.role.as_ref().map(|r| r.value)
         {
             let rs = match role {
-                BoxRole::Primary => kit.role_styles.primary,
-                BoxRole::Quiet => kit.role_styles.quiet,
+                BoxRole::Primary => kit.boxes.roles.primary,
+                BoxRole::Quiet => kit.boxes.roles.quiet,
             };
             if let Some(stroke) = rs.stroke {
                 style.stroke = stroke;
@@ -121,8 +121,8 @@ fn worn(kit: &Kit, decl: &KeyDecl, color: ColorRole) -> ColorRole {
     }
     if let Some(role) = decl.role.as_ref().map(|r| r.value) {
         let rs = match role {
-            BoxRole::Primary => kit.role_styles.primary,
-            BoxRole::Quiet => kit.role_styles.quiet,
+            BoxRole::Primary => kit.boxes.roles.primary,
+            BoxRole::Quiet => kit.boxes.roles.quiet,
         };
         if rs.solid {
             resolved_color.fill = resolved_color.solid;
@@ -134,8 +134,11 @@ fn worn(kit: &Kit, decl: &KeyDecl, color: ColorRole) -> ColorRole {
                 rs.fill_shift.unsigned_abs(),
             );
         } else if rs.fill_shift < 0 {
-            resolved_color.fill =
-                draw::mix_rgb(resolved_color.fill, kit.paper, rs.fill_shift.unsigned_abs());
+            resolved_color.fill = draw::mix_rgb(
+                resolved_color.fill,
+                kit.palette.paper,
+                rs.fill_shift.unsigned_abs(),
+            );
         }
     }
     resolved_color

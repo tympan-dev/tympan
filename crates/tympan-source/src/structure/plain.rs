@@ -37,12 +37,12 @@ pub(crate) fn plain_figure(sink: &mut Sink, parts: &mut FigureParts, node: Optio
     table.known_keys(sink, &keys, |key, _| {
         (key == "areas").then(|| ": this figure has no grid; take `areas` out.".to_owned())
     });
-    parts.title = table.string(sink, "title");
-    parts.alt = table.string(sink, "alt");
-    parts.kit = table.string(sink, "kit");
-    parts.theme = table.string(sink, "theme");
-    parts.math = crate::chart::flag(sink, &table, "math").unwrap_or(false);
-    parts.wrap = table.boolean(sink, "wrap");
+    parts.header.title = table.string(sink, "title");
+    parts.header.alt = table.string(sink, "alt");
+    parts.style.kit = table.string(sink, "kit");
+    parts.style.theme = table.string(sink, "theme");
+    parts.settings.math = crate::chart::flag(sink, &table, "math").unwrap_or(false);
+    parts.settings.wrap = table.boolean(sink, "wrap");
     page(sink, parts, &table);
 }
 
@@ -54,7 +54,7 @@ fn page(sink: &mut Sink, parts: &mut FigureParts, table: &Table<'_, '_>) {
     match field.node.value.as_table() {
         Some(inner) => {
             let inner = Table::new(inner, field.path.clone(), None, field.node.span);
-            parts.target = boxes::target(sink, &inner);
+            parts.settings.target = boxes::target(sink, &inner);
         }
         None => field.wrong_type(sink, "a table [figure.target]"),
     }
@@ -80,7 +80,7 @@ pub(super) fn chart_figure(
     );
     let top = entries(root.get_ref());
     let stated = top.iter().find(|(k, _, _)| *k == "colors");
-    parts.colors = colors(&mut sink, stated.map(|(_, _, node)| *node));
+    parts.style.colors = colors(&mut sink, stated.map(|(_, _, node)| *node));
     match top.iter().find(|(k, _, _)| *k == "figure") {
         Some((_, _, figure)) => match figure.value.as_table() {
             Some(table) => {
@@ -91,12 +91,13 @@ pub(super) fn chart_figure(
                         ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
                     })
                 });
-                parts.title = table.string(&mut sink, "title");
-                parts.alt = table.string(&mut sink, "alt");
-                parts.kit = table.string(&mut sink, "kit");
-                parts.theme = table.string(&mut sink, "theme");
-                parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
-                parts.wrap = table.boolean(&mut sink, "wrap");
+                parts.header.title = table.string(&mut sink, "title");
+                parts.header.alt = table.string(&mut sink, "alt");
+                parts.style.kit = table.string(&mut sink, "kit");
+                parts.style.theme = table.string(&mut sink, "theme");
+                parts.settings.math =
+                    crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
+                parts.settings.wrap = table.boolean(&mut sink, "wrap");
                 page(&mut sink, &mut parts, &table);
             }
             None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
@@ -153,9 +154,9 @@ fn excused(
     }
     for (n, table, span) in tables {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), scatter);
+        let cannot = |code| cannot_be_accepted(code, parts.settings.target.as_ref(), scatter);
         let read = edges::allow(sink, &table, n, named, &cannot);
-        take(&mut parts.allows, &mut parts.warning_allows, read);
+        take(&mut parts.allows.geometry, &mut parts.allows.warnings, read);
     }
 }
 

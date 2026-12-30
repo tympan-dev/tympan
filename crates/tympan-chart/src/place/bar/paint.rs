@@ -167,14 +167,14 @@ pub(super) fn paint(
         let (a, b) = band.y.value;
         sheet.draw(OpKind::Polygon {
             points: corners(v_rect(values_at.at(a.parts()), values_at.at(b.parts()))),
-            fill: mix(kit.paper, color.line, 15),
+            fill: mix(kit.palette.paper, color.line, 15),
         });
     }
     // Bars and keys are painted in the vivid tone of their lines. A chart that writes a value
     // inside a bar repaints them all in the tone made to hold it.
     let mut painted: Vec<(usize, usize)> = Vec::with_capacity(all.len());
     for (bar, &shape) in all.iter().zip(shapes) {
-        let fill = hues.get(bar.series).map_or(kit.ink, |c| c.line);
+        let fill = hues.get(bar.series).map_or(kit.palette.ink, |c| c.line);
         painted.push((sheet.ops.len(), bar.series));
         sheet.draw(OpKind::Polygon {
             points: corners(shape),

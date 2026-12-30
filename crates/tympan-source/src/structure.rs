@@ -318,7 +318,7 @@ fn read_diagram(
         ],
         |_, _| None,
     );
-    parts.colors = colors(&mut sink, top.section("colors"));
+    parts.style.colors = colors(&mut sink, top.section("colors"));
     let active_pack = declare::packs(&mut sink, input, &top, &mut parts);
 
     let mut grids = Grids {

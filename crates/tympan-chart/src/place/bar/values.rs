@@ -170,15 +170,15 @@ pub(super) fn value(
                 && sheet.free(lines, std::slice::from_ref(spot), plot, 2 * U)
         });
     let (spot, color) = match outside_at {
-        Some(spot) => (Some(spot), kit.ink),
+        Some(spot) => (Some(spot), kit.palette.ink),
         None => {
             let inside = within_bar(ground, bar, &written);
             let fits = within(shape, inside.ink())
                 && sheet.free(lines, std::slice::from_ref(&inside), plot, U);
             let solid = hues
                 .get(bar.series)
-                .map_or(kit.neutral.solid, |color| color.solid);
-            let ink = tympan_model::contrast::solid_ink(kit.paper, kit.ink, solid);
+                .map_or(kit.palette.neutral.solid, |color| color.solid);
+            let ink = tympan_model::contrast::solid_ink(kit.palette.paper, kit.palette.ink, solid);
             done.inside |= fits;
             (fits.then_some(inside), ink)
         }
@@ -259,5 +259,5 @@ pub(super) fn pile_total(
     }
     let (at, x, y) = (spot.at, spot.x, spot.y);
     let what = ItemRef::Chart(name.clone(), ChartPart::Total(row));
-    sheet.label(written, at, x, y, kit.ink, Some(0), what);
+    sheet.label(written, at, x, y, kit.palette.ink, Some(0), what);
 }

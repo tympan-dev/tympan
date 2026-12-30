@@ -20,7 +20,7 @@ fn kit() -> Kit {
 
 fn container(id: &str, label: &str, rows: &[&str]) -> BoxDecl {
     let mut decl = leaf(id, label);
-    decl.container = Some(Container {
+    decl.inside.container = Some(Container {
         grid: grid(rows),
         heading: None,
     });
@@ -192,7 +192,7 @@ fn headings_take_their_six_places() {
     ];
     for (heading, band_top, x, (from, to)) in cases {
         let mut parts = nested();
-        if let Some(c) = &mut parts.boxes[1].container {
+        if let Some(c) = &mut parts.boxes[1].inside.container {
             c.heading = Some(at(heading, "box.g.heading"));
         }
         let arrangement =
@@ -278,7 +278,7 @@ fn label_and_note_are_one_block() {
 #[test]
 fn a_symbol_sits_beside_its_label() {
     let mut a = leaf("a", "abcd");
-    a.symbol = Some(at(name("store"), "box.a.symbol"));
+    a.look.symbol = Some(at(name("store"), "box.a.symbol"));
     let placed = place(parts(&["a"], vec![a]));
     // 32 of symbol, 9 of gap, 32 of text; 32 high.
     assert_eq!(boxed(&placed, "a"), units(24, 24, 136, 86));
@@ -292,9 +292,9 @@ fn a_symbol_sits_beside_its_label() {
 #[test]
 fn beside_a_symbol_the_label_and_note_are_flush_left() {
     let mut a = leaf("a", "abcdefgh");
-    a.symbol = Some(at(name("store"), "box.a.symbol"));
+    a.look.symbol = Some(at(name("store"), "box.a.symbol"));
     a.note = Some(at("ab".to_owned(), "box.a.note"));
-    a.width = Some(at(160 * U, "box.a.width"));
+    a.geometry.width = Some(at(160 * U, "box.a.width"));
     let placed = place(parts(&["a"], vec![a]));
     // 32 of symbol, 9 of gap and 64 of label: 105, centred in the box from 24 to 184.
     let note = ItemRef::BoxNote(name("a"));
@@ -307,8 +307,8 @@ fn beside_a_symbol_the_label_and_note_are_flush_left() {
 #[test]
 fn a_symbol_that_leaves_a_fixed_box_is_reported() {
     let mut a = leaf("a", "abcd");
-    a.symbol = Some(at(name("store"), "box.a.symbol"));
-    a.height = Some(at(20 * U, "box.a.height"));
+    a.look.symbol = Some(at(name("store"), "box.a.symbol"));
+    a.geometry.height = Some(at(20 * U, "box.a.height"));
     let found = refused(parts(&["a"], vec![a]));
     assert_eq!(codes(&found), [Code::G002]);
     assert_eq!(found[0].measurements.get("overflow_y"), Some(Units(6 * U)));
@@ -317,7 +317,7 @@ fn a_symbol_that_leaves_a_fixed_box_is_reported() {
 #[test]
 fn a_title_wider_than_the_grid_widens_the_canvas() {
     let mut parts = parts(&["a"], vec![leaf("a", "ab")]);
-    parts.title = Some(at("jbcdefghijklmnopxrsf".to_owned(), "figure.title"));
+    parts.header.title = Some(at("jbcdefghijklmnopxrsf".to_owned(), "figure.title"));
     let placed = place(parts);
     // 240 of advance, 3 of overhang left and 5 right. The line box starts 5 units up in the
     // margin, where the capitals of a title then begin 24 units down.
@@ -376,7 +376,7 @@ fn a_span_over_fixed_columns_that_are_too_small_is_g010() {
 #[test]
 fn a_label_longer_than_its_fixed_box_overflows_its_slot() {
     let mut a = leaf("a", "abcdefgh");
-    a.width = Some(at(40 * U, "box.a.width"));
+    a.geometry.width = Some(at(40 * U, "box.a.width"));
     let placed = place(parts(&["a"], vec![a]));
     assert_eq!(boxed(&placed, "a"), units(24, 24, 64, 76));
     let found = findings(&placed);
@@ -388,8 +388,8 @@ fn a_label_longer_than_its_fixed_box_overflows_its_slot() {
 #[test]
 fn unknown_roles_and_missing_glyphs() {
     let mut a = leaf("a", "a");
-    a.color = Some(at(name("puce"), "box.a.color"));
-    a.symbol = Some(at(name("anvil"), "box.a.symbol"));
+    a.look.color = Some(at(name("puce"), "box.a.color"));
+    a.look.symbol = Some(at(name("anvil"), "box.a.symbol"));
     let mut b = leaf("b", "b");
     b.note = Some(at("x☃".to_owned(), "box.b.note"));
     let found = refused(parts(&["a b"], vec![a, b]));
@@ -410,10 +410,10 @@ fn huge_content_is_a_diagnostic() {
         [Code::G001]
     );
     let mut wide = leaf("a", "a");
-    wide.width = Some(at(i32::MAX, "box.a.width"));
+    wide.geometry.width = Some(at(i32::MAX, "box.a.width"));
     assert_eq!(codes(&refused(parts(&["a"], vec![wide]))), [Code::G001]);
     let mut titled = parts(&["a"], vec![leaf("a", "a")]);
-    titled.title = Some(at(long, "figure.title"));
+    titled.header.title = Some(at(long, "figure.title"));
     assert_eq!(codes(&refused(titled)), [Code::G001]);
     let mut gapped = three();
     gapped.grid.column_gaps = Some(vec![at(TrackSpec::Fixed(i32::MAX), "figure.gap"); 2]);
@@ -473,7 +473,7 @@ fn a_fixed_gap_does_not_grow() {
 #[test]
 fn rows_beside_a_tall_box_line_up_with_it() {
     let mut tall = leaf("t", "ab");
-    tall.min_height = Some(at(200 * U, "min_height"));
+    tall.geometry.min_height = Some(at(200 * U, "min_height"));
     let beside = |fixed: bool| {
         let mut parts = parts(
             &["a t", "b t"],
@@ -504,7 +504,7 @@ fn leaf_boxes_keep_their_own_height_and_sibling_containers_stretch() {
     let mut noted = leaf("b", "ab");
     noted.note = Some(at("cd".to_owned(), "box.b.note"));
     let mut fixed = leaf("c", "ab");
-    fixed.height = Some(at(40 * U, "box.c.height"));
+    fixed.geometry.height = Some(at(40 * U, "box.c.height"));
     let placed = place(parts(
         &["a b c o p d", "a . . . . ."],
         vec![
@@ -562,7 +562,7 @@ fn every_baseline_is_on_a_whole_unit() {
         b.note = Some(at("note".to_owned(), "note"));
     }
     let mut titled = nested();
-    titled.title = Some(at("A title".to_owned(), "figure.title"));
+    titled.header.title = Some(at("A title".to_owned(), "figure.title"));
     for parts in [three(), noted, nested(), titled] {
         let placed = place(parts);
         let baselines = all_baselines(&placed);
@@ -617,7 +617,7 @@ fn text_whose_ink_fills_its_room_stands_where_the_room_is() {
     // A quarter of a unit lower, the room holds a baseline from 59.25 to 59.75 and none of
     // them is whole: the label stands where its room puts it, as it did before.
     let mut moved = tight();
-    moved.offset = Some(at(Point { x: 0, y: U / 4 }, "box.a.offset"));
+    moved.geometry.offset = Some(at(Point { x: 0, y: U / 4 }, "box.a.offset"));
     let placed = place(parts(&["a"], vec![moved]));
     assert_eq!(findings(&placed), []);
     assert_eq!(origins(&placed, &label("a")), [(43 * U, 59 * U + U / 4)]);
@@ -644,7 +644,7 @@ fn fifty_box_multi_container_global_placement_is_fast_and_exact() {
             for k in 0..2 {
                 let mut decl = leaf(&format!("b{c}_{r}_{k}"), &format!("Node {c}.{r}.{k}"));
                 if c == 4 && r == 2 && k == 1 {
-                    decl.align_with = Some(AlignWith {
+                    decl.geometry.align_with = Some(AlignWith {
                         span: tympan_model::span::Span::new(0, 1),
                         x: None,
                         y: Some(at(name("b0_2_0"), "box.b4_2_1.align_with.y")),

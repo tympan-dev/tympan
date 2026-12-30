@@ -23,7 +23,7 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
     let container = |name: &Name| {
         figure
             .box_named(name)
-            .is_some_and(|b| b.container.is_some())
+            .is_some_and(|b| b.inside.container.is_some())
     };
     let mut found: BTreeMap<TypeKind, i32> = BTreeMap::new();
     for op in &drawing.ops {

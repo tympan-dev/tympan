@@ -62,7 +62,7 @@ pub(super) fn paint(
 ) -> Vec<Edge> {
     let trunks = shared(ways);
     // Lighter than a line of a diagram: the bars are what is read, the arrows their order.
-    let color = legible(kit.paper, kit.neutral.line);
+    let color = legible(kit.palette.paper, kit.palette.neutral.line);
     let mut edges = Vec::new();
     for (n, way) in ways.iter().enumerate() {
         let (Some(&Some(a)), Some(&Some(b))) = (ends.get(way.from), ends.get(way.to)) else {
@@ -75,7 +75,7 @@ pub(super) fn paint(
             (n, number),
             way,
             (width, length, across),
-            (kit.edge.corner, color),
+            (kit.edges.default.corner, color),
         ) {
             continue;
         }

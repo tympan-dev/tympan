@@ -109,10 +109,10 @@ pub(super) fn knobs(figure: &Figure) -> Vec<Knob> {
     for decl in &figure.boxes {
         let owner = Owner::Box(decl.name.value.clone());
         let sizes = [
-            (&decl.width, true),
-            (&decl.height, false),
-            (&decl.min_width, true),
-            (&decl.min_height, false),
+            (&decl.geometry.width, true),
+            (&decl.geometry.height, false),
+            (&decl.geometry.min_width, true),
+            (&decl.geometry.min_height, false),
         ];
         for (size, x) in sizes {
             knob(&mut out, size.as_ref(), &owner, |&value| Kind::Size {
@@ -120,9 +120,13 @@ pub(super) fn knobs(figure: &Figure) -> Vec<Knob> {
                 value,
             });
         }
-        knob(&mut out, decl.offset.as_ref(), &owner, |&p| Kind::Nudge(p));
-        knob(&mut out, decl.align.as_ref(), &owner, |_| Kind::Place);
-        if let Some(container) = &decl.container {
+        knob(&mut out, decl.geometry.offset.as_ref(), &owner, |&p| {
+            Kind::Nudge(p)
+        });
+        knob(&mut out, decl.geometry.align.as_ref(), &owner, |_| {
+            Kind::Place
+        });
+        if let Some(container) = &decl.inside.container {
             grid_knobs(&mut out, &container.grid, Some(&decl.name.value));
             knob(&mut out, container.heading.as_ref(), &owner, |_| {
                 Kind::Place
@@ -132,32 +136,32 @@ pub(super) fn knobs(figure: &Figure) -> Vec<Knob> {
     for (n, edge) in figure.edges.iter().enumerate() {
         let owner = Owner::Edge(n);
         let push_once = |out: &mut Vec<Knob>, span: Span| out.iter().all(|k| k.span != span);
-        if let Some(p) = edge.from_port.as_ref()
+        if let Some(p) = edge.from_end.port.as_ref()
             && push_once(&mut out, p.span)
         {
             knob(&mut out, Some(p), &owner, |&p| Kind::Port(p));
         }
-        if let Some(p) = edge.to_port.as_ref()
+        if let Some(p) = edge.to_end.port.as_ref()
             && push_once(&mut out, p.span)
         {
             knob(&mut out, Some(p), &owner, |&p| Kind::Port(p));
         }
-        if let Some(l) = edge.lane.as_ref()
+        if let Some(l) = edge.routing.lane.as_ref()
             && push_once(&mut out, l.span)
         {
             knob(&mut out, Some(l), &owner, |&l| Kind::Lane(l));
         }
-        if let Some(via) = edge.via.as_ref()
+        if let Some(via) = edge.routing.via.as_ref()
             && push_once(&mut out, via.span)
         {
             knob(&mut out, Some(via), &owner, |v| Kind::Via(v.clone()));
         }
-        if let Some(label_at) = edge.label_at.as_ref()
+        if let Some(label_at) = edge.labels.at.as_ref()
             && push_once(&mut out, label_at.span)
         {
             knob(&mut out, Some(label_at), &owner, |n| Kind::LabelAt(n.get()));
         }
-        if let Some(label_offset) = edge.label_offset.as_ref()
+        if let Some(label_offset) = edge.labels.offset.as_ref()
             && push_once(&mut out, label_offset.span)
         {
             knob(&mut out, Some(label_offset), &owner, |&p| Kind::Nudge(p));
@@ -294,9 +298,9 @@ pub(super) fn centred(
             continue;
         };
         let port = if end == "from" {
-            edge.from_port.as_ref()
+            edge.from_end.port.as_ref()
         } else {
-            edge.to_port.as_ref()
+            edge.to_end.port.as_ref()
         };
         let path = format!("{table}.{end}_port");
         let last = edge_end(source, edge);

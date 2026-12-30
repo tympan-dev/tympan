@@ -89,21 +89,29 @@ impl Lettering<'_, '_> {
         let of = |name: &Name| self.plan.boxes.get(name).map(|&(step, _)| step);
         let edge = |n: usize| {
             let decl = self.plan.figure.edges.get(n)?;
-            let kind = decl.text.as_ref().map_or("edge", |t| t.value.as_str());
+            let kind = decl
+                .labels
+                .role
+                .as_ref()
+                .map_or("edge", |t| t.value.as_str());
             Some((decl, kind, *self.plan.lines.get(&n)?))
         };
         match what {
-            ItemRef::Figure => Some((&self.plan.figure.title.as_ref()?.value, "title", None)),
+            ItemRef::Figure => Some((
+                &self.plan.figure.header.title.as_ref()?.value,
+                "title",
+                None,
+            )),
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
-                let usual = if decl.table.is_some() {
+                let usual = if decl.inside.table.is_some() {
                     TABLE_HEAD
-                } else if decl.container.is_some() {
+                } else if decl.inside.container.is_some() {
                     "group"
                 } else {
                     "box"
                 };
-                let kind = decl.text.as_ref().map_or(usual, |t| t.value.as_str());
+                let kind = decl.look.text.as_ref().map_or(usual, |t| t.value.as_str());
                 Some((&decl.label.value, kind, Some(of(name)?)))
             }
             ItemRef::BoxNote(name) => {
@@ -111,7 +119,7 @@ impl Lettering<'_, '_> {
                 Some((&note.value, "note", Some(of(name)?)))
             }
             ItemRef::Row(name, line, part) => {
-                let table = self.plan.figure.box_named(name)?.table.as_ref()?;
+                let table = self.plan.figure.box_named(name)?.inside.table.as_ref()?;
                 let kind = match (table.line(line)?, part) {
                     (TableLine::Row(_), RowPart::Name) => TABLE_NAME,
                     (TableLine::Row(_), RowPart::Keys) => TABLE_KEY,
@@ -121,20 +129,22 @@ impl Lettering<'_, '_> {
             }
             ItemRef::EdgeLabel(n) => {
                 let (decl, kind, step) = edge(*n)?;
-                Some((&decl.label.as_ref()?.value, kind, Some(step)))
+                Some((&decl.labels.main.as_ref()?.value, kind, Some(step)))
             }
             ItemRef::EndLabel(n, to) => {
                 let (decl, kind, step) = edge(*n)?;
                 let label = if *to {
-                    &decl.to_label
+                    &decl.labels.to
                 } else {
-                    &decl.from_label
+                    &decl.labels.from
                 };
                 Some((&label.as_ref()?.value, kind, Some(step)))
             }
-            ItemRef::Key(n, KeyPart::Label) => {
-                Some((&self.plan.figure.key.get(*n)?.label.value, "note", None))
-            }
+            ItemRef::Key(n, KeyPart::Label) => Some((
+                &self.plan.figure.decor.key.get(*n)?.label.value,
+                "note",
+                None,
+            )),
             ItemRef::Box(_)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
@@ -154,18 +164,20 @@ impl Lettering<'_, '_> {
     ) -> Option<(&'static str, &'static str, Option<OnLine>)> {
         let of_box = |name: &Name| {
             let decl = self.plan.figure.box_named(name)?;
-            let across = decl.align.as_ref().map(|a| a.value.x);
+            let across = decl.geometry.align.as_ref().map(|a| a.value.x);
             let noted = decl.note.as_ref().is_some_and(|n| !n.value.is_empty());
-            Some(match &decl.container {
+            Some(match &decl.inside.container {
                 Some(container) => match container.heading.as_ref().map(|h| h.value) {
                     Some(Heading::N | Heading::S) => "center",
                     Some(Heading::Ne | Heading::Se) => "end",
                     Some(Heading::Nw | Heading::Sw) | None => "start",
                 },
-                None if decl.table.is_some() => "start",
+                None if decl.inside.table.is_some() => "start",
                 None if self.plan.only_words(decl) && across == Some(Align::End) => "end",
                 None if self.plan.only_words(decl) && across == Some(Align::Start) => "start",
-                None if decl.symbol.is_some() && noted && !decl.label.value.is_empty() => "start",
+                None if decl.look.symbol.is_some() && noted && !decl.label.value.is_empty() => {
+                    "start"
+                }
                 None => "center",
             })
         };
@@ -180,13 +192,13 @@ impl Lettering<'_, '_> {
             ItemRef::Figure => Some(("title", "start", None)),
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
-                let heading = decl.container.is_some() || decl.table.is_some();
+                let heading = decl.inside.container.is_some() || decl.inside.table.is_some();
                 let role = if heading { "heading" } else { "label" };
                 Some((role, of_box(name)?, None))
             }
             ItemRef::BoxNote(name) => Some(("note", of_box(name)?, None)),
             ItemRef::Row(name, line, part) => {
-                let table = self.plan.figure.box_named(name)?.table.as_ref()?;
+                let table = self.plan.figure.box_named(name)?.inside.table.as_ref()?;
                 let role = match (table.line(line)?, part) {
                     (TableLine::Rest(_), _) => "rest",
                     (TableLine::Row(_), RowPart::Name) => "name",
@@ -211,7 +223,7 @@ impl Lettering<'_, '_> {
 
     /// The kit style of one plan text role.
     fn style_of(&self, kind: &str) -> Option<&tympan_model::kit::TextStyle> {
-        let table = &self.plan.kit.table;
+        let table = &self.plan.kit.boxes.table;
         match kind {
             TABLE_HEAD => Some(&table.head_text),
             TABLE_NAME => Some(&table.name_text),
@@ -224,7 +236,7 @@ impl Lettering<'_, '_> {
     /// Whether a line was set with something other than its role's own plain cut (a formula,
     /// inline markup, or a fallback face).
     fn has_formula(&self, line: &Shaped, style: &tympan_model::kit::TextStyle) -> bool {
-        let math = self.plan.kit.math.map(|face| face.font);
+        let math = self.plan.kit.typography.math.map(|face| face.font);
         line.parts.len() != 1
             || line.parts.iter().any(|part| match part {
                 Part::Run { run, .. } => {
@@ -243,7 +255,7 @@ impl Lettering<'_, '_> {
             return Some(());
         }
         let style = self.style_of(kind)?;
-        let font = self.plan.kit.fonts.get(style.font.0)?;
+        let font = self.plan.kit.typography.fonts.get(style.font.0)?;
         let features = style.features.iter().map(|f| {
             let tag: String = f.tag().iter().map(|&b| char::from(b)).collect();
             (tag, f.value())

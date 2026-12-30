@@ -765,10 +765,14 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
     }
     let subject = Subject::new(source)?;
     let figure = &subject.figure;
-    if figure.chart().is_some() || figure.boxes.iter().any(|b| b.offset.is_some()) {
+    if figure.chart().is_some() || figure.boxes.iter().any(|b| b.geometry.offset.is_some()) {
         return None;
     }
-    let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+    let theme = figure
+        .style
+        .theme
+        .as_ref()
+        .map_or("light", |t| t.value.as_str());
     let kit = tympan_kit::builtin(theme).ok()?;
     let margin = kit.spacing.margin;
     let padding = figure.grid.padding.as_ref().map(|p| p.value);
@@ -782,7 +786,7 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
         figure
             .edges
             .get(edge)
-            .is_some_and(|e| e.label_offset.is_some() || e.via.is_some())
+            .is_some_and(|e| e.labels.offset.is_some() || e.routing.via.is_some())
     };
     let scene = subject.placed.scene();
     let found = scene

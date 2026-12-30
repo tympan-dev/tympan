@@ -127,7 +127,7 @@ pub(super) fn place(heat: &Heat<'_>, calendar: Calendar<'_>) -> Result<Placed, V
         (grid_x0, key_y0),
         max_key_x,
         &opened.note,
-        kit.muted,
+        kit.palette.muted,
     );
 
     opened.close(
@@ -258,7 +258,7 @@ fn month_names(
             At::Left,
             col_x,
             baseline,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::XTick(tick_idx)),
         );
@@ -296,7 +296,7 @@ fn weekday_names(
             At::Right,
             wd_right,
             by,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::YTick(n)),
         );

@@ -138,7 +138,7 @@ pub(super) fn unbundled(
         .iter()
         .filter(|d| routed.contains(&d.code()))
         .flat_map(|d| about(figure, d).1)
-        .filter_map(|n| figure.edges.get(n)?.trunk.as_ref())
+        .filter_map(|n| figure.edges.get(n)?.routing.trunk.as_ref())
         .map(|trunk| &trunk.value)
         .collect();
     if trunks.is_empty() {
@@ -146,7 +146,11 @@ pub(super) fn unbundled(
     }
     let mut edits = Vec::new();
     let mut seen_trunks = BTreeSet::new();
-    for trunk in figure.edges.iter().filter_map(|edge| edge.trunk.as_ref()) {
+    for trunk in figure
+        .edges
+        .iter()
+        .filter_map(|edge| edge.routing.trunk.as_ref())
+    {
         if trunks.contains(&trunk.value) && seen_trunks.insert(trunk.span) {
             let removal = trial.remove(&trunk.path, trunk.span);
             edits.push(removal.or_else(|| trial.remove_after(&trunk.path, trunk.span))?);

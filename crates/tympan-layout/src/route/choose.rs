@@ -131,7 +131,7 @@ fn choose(
         .figure
         .edges
         .iter()
-        .any(|e| e.label.is_some() || e.from_label.is_some() || e.to_label.is_some());
+        .any(|e| e.labels.main.is_some() || e.labels.from.is_some() || e.labels.to.is_some());
     for (plain, hugs) in [(false, false), (false, true), (true, true)] {
         for tight in [false, true] {
             if placed.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {

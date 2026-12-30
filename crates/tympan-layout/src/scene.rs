@@ -88,7 +88,7 @@ pub(crate) fn boxes<'a>(
         let parent = container.and_then(|name| indexes.get(name).copied());
         let ground = container
             .and_then(|name| painted_fills.get(name).copied())
-            .unwrap_or(measured.kit.paper);
+            .unwrap_or(measured.kit.palette.paper);
         for area in grid.areas.value.areas() {
             let (Some(b), Some(frame)) = (
                 measured.boxes.get(&area.name),
@@ -165,7 +165,7 @@ pub(crate) fn finish(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: measured.kit.paper,
+        background: measured.kit.palette.paper,
         ops: out.ops,
     };
     let placed = Placed::new(scene, out.table, drawing).map_err(|error| {
@@ -220,7 +220,14 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
             room: add(y, caption.label_top),
             edge: Some(Side::Left(x)),
         };
-        out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.ink);
+        out.text(
+            block,
+            spot,
+            slot,
+            None,
+            ItemRef::Figure,
+            measured.kit.palette.ink,
+        );
         y = add(add(y, up_whole(caption.height)), 4 * 1024);
     }
     if let Some(caption) = &measured.subtitle
@@ -234,6 +241,13 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
             room: add(y, caption.label_top),
             edge: Some(Side::Left(x)),
         };
-        out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.muted);
+        out.text(
+            block,
+            spot,
+            slot,
+            None,
+            ItemRef::Figure,
+            measured.kit.palette.muted,
+        );
     }
 }

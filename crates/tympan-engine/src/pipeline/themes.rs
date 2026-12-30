@@ -95,10 +95,15 @@ pub(super) fn review(
     // On a geometry failure we still need to know which themes have the fault. No
     // drawing is snapped and no contrast is reported until the selected scene is sound.
     if let Some(placed) = placed {
-        review.errors = review.inspect(figure, placed, kit, &kit.theme, want, found);
+        review.errors = review.inspect(figure, placed, kit, &kit.identity.theme, want, found);
     }
     let mut failures: Vec<(&str, Vec<Diagnostic>)> = Vec::new();
-    for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
+    for theme in kit
+        .identity
+        .themes
+        .iter()
+        .filter(|t| **t != kit.identity.theme)
+    {
         // Use the placement already needed for contrast. Colours are resolved in the drawing,
         // and even a colour role that exists in one theme can be missing in another.
         let other = match kit_of(figure, kit_files, data, theme) {
@@ -125,9 +130,9 @@ pub(super) fn review(
         failures.push((theme, errors));
     }
     if placed.is_none() {
-        merge(found, &kit.theme, failures);
+        merge(found, &kit.identity.theme, failures);
     } else {
-        merge(&mut review.errors, &kit.theme, failures);
+        merge(&mut review.errors, &kit.identity.theme, failures);
     }
     review
 }

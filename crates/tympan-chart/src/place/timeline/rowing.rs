@@ -39,7 +39,7 @@ pub(super) fn choose_rows(
             }
         }
     }
-    let head_len = kit.edge.head.map_or(6 * U, |h| h.length);
+    let head_len = kit.edges.default.head.map_or(6 * U, |h| h.length);
     let straight_need = up(head_len.saturating_mul(4).div_euclid(5));
     let metrics = rows::Metrics {
         straight_need,

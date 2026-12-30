@@ -8,17 +8,17 @@ pub(super) fn unplannable(figure: &Figure) -> Option<Diagnostic> {
     if figure.sequence().is_some() {
         return Some(refusal("a sequence is"));
     }
-    if !figure.zones.is_empty()
-        || !figure.callouts.is_empty()
+    if !figure.decor.zones.is_empty()
+        || !figure.decor.callouts.is_empty()
         || figure
             .edges
             .iter()
-            .any(|e| e.route.is_some() || e.join.is_some())
+            .any(|e| e.routing.style.is_some() || e.routing.join.is_some())
         || figure.boxes.iter().any(|b| {
-            b.slots.is_some()
-                || b.custom_shape.is_some()
+            b.inside.slots.is_some()
+                || b.look.custom_shape.is_some()
                 || b.is_key
-                || b.kind == tympan_model::figure::BoxContentKind::Ellipsis
+                || b.inside.kind == tympan_model::figure::BoxContentKind::Ellipsis
         })
     {
         return Some(refusal(

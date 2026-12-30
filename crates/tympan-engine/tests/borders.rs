@@ -212,7 +212,7 @@ fn a_dashed_table_is_solid_round_its_head_when_the_drawing_is_moved() {
     assert!(outcome.report.ok(), "{report}");
     let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("a figure");
     let kit = tympan_kit::builtin("light").expect("the kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
     let mut seen = 0;
     for op in &placed.drawing().ops {
@@ -225,7 +225,7 @@ fn a_dashed_table_is_solid_round_its_head_when_the_drawing_is_moved() {
             continue;
         };
         assert!(rect.y0 > kit.spacing.margin.top, "nothing was moved");
-        assert_eq!(dash.solid_to, Some(rect.y0 + kit.table.head));
+        assert_eq!(dash.solid_to, Some(rect.y0 + kit.boxes.table.head));
         seen += 1;
     }
     assert_eq!(seen, 2);

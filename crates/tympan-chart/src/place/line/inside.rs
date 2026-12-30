@@ -59,8 +59,9 @@ pub(super) fn layers_named(
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
         let fill = layer_hues
             .get(n)
-            .map_or(kit.neutral.solid, |color| color.solid);
-        let text_color = tympan_model::contrast::solid_ink(kit.paper, kit.ink, fill);
+            .map_or(kit.palette.neutral.solid, |color| color.solid);
+        let text_color =
+            tympan_model::contrast::solid_ink(kit.palette.paper, kit.palette.ink, fill);
         sheet.label(set, At::Left, x, y, text_color, Some(0), what);
     }
 }
@@ -196,7 +197,7 @@ pub(super) fn minor_gridlines(
             .into_iter()
             .map(|v| down(place_y(v)).saturating_add(U >> 1))
             .collect();
-        let light = mix(kit.paper, panel, 30);
+        let light = mix(kit.palette.paper, panel, 30);
         sheet.between((x0, x1), &heights, light, mark_air(canvas));
     }
 }

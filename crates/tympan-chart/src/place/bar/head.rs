@@ -88,7 +88,7 @@ pub(super) fn head(
         let y = top.saturating_add(baseline(&written, note));
         let deep = line_box(&written, note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
-        sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
+        sheet.label(written, At::Left, left, y, kit.palette.muted, Some(0), what);
         plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
     }
     // The title of the category axis heads the names of lying bars and stands under those of
@@ -103,7 +103,7 @@ pub(super) fn head(
         if turn.across {
             let y = plot_top.saturating_add(baseline(&written, note));
             let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
-            sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
+            sheet.label(written, At::Left, left, y, kit.palette.muted, Some(0), what);
             plot_top = plot_top.saturating_add(deep);
         } else {
             title_room = deep;
@@ -232,7 +232,7 @@ pub(super) fn categories(
     };
     for category in categories {
         // A category is data: in a figure with math its dollar sign is still one.
-        let category = if figure.math {
+        let category = if figure.settings.math {
             Cow::Owned(literal(category))
         } else {
             Cow::Borrowed(category.as_str())

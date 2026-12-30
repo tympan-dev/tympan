@@ -289,7 +289,7 @@ end
                 .expect("parse sequence");
         let sequence = figure.sequence().expect("sequence figure");
         let kit = tympan_kit::builtin("light").expect("builtin light kit");
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
         let placed = tympan_sequence::place(&figure, sequence, &kit, &fonts).expect("place");
         let drawing = placed.drawing();
         let bars: Vec<_> = drawing

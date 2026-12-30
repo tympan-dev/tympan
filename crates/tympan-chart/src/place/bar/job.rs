@@ -138,14 +138,18 @@ impl<'a> Job<'a> {
     ) -> Result<Job<'a>, Vec<Diagnostic>> {
         let one = |d: Diagnostic| vec![d];
         let margin = kit.spacing.margin;
-        let note = tabular(&kit.text.note);
-        let edge = kit.text.edge.clone();
+        let note = tabular(&kit.typography.text.note);
+        let edge = kit.typography.text.edge.clone();
         let mut strong = edge.clone();
         strong.weight = 700;
-        let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-        let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-        let grid = mix(kit.paper, panel, 55);
-        let base = mix(kit.paper, kit.muted, 60);
+        let panel = kit
+            .palette
+            .colors
+            .iter()
+            .find(|(n, _)| n.as_str() == "panel");
+        let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+        let grid = mix(kit.palette.paper, panel, 55);
+        let base = mix(kit.palette.paper, kit.palette.muted, 60);
         let turn = Turn {
             across: chart.bars.horizontal,
         };

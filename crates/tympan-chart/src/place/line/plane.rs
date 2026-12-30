@@ -90,7 +90,7 @@ pub(super) fn plane<'a>(
             At::Left,
             frame.x0,
             foot.saturating_add(line),
-            kit.muted,
+            kit.palette.muted,
             parent,
             what,
         );

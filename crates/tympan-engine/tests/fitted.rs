@@ -164,9 +164,10 @@ fn where_things_stand_does_not_depend_on_the_fit() {
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
     let (mut figures, mut moved) = (0, 0);
     for (name, source) in corpus() {
-        let math =
-            tympan_source::parse("f.toml", source.as_bytes()).is_ok_and(|figure| figure.math);
-        let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| math));
+        let math = tympan_source::parse("f.toml", source.as_bytes())
+            .is_ok_and(|figure| figure.settings.math);
+        let fonts =
+            Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| math));
         let (Some(fitted), Some(plain)) = (
             place(&source, &kit, &fonts),
             place(&source, &kit, &Unfitted(&fonts)),
@@ -214,9 +215,11 @@ fn where_things_stand_does_not_depend_on_the_fit() {
 #[test]
 fn a_formula_is_not_fitted_and_the_words_beside_it_are() {
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
-    let fonts = Fonts::new(&kit.fonts).with_math(kit.math);
-    let line = fonts.shape("area $x^2$ now", &kit.text.label).expect("set");
-    let math = kit.math.expect("a math font").font;
+    let fonts = Fonts::new(&kit.typography.fonts).with_math(kit.typography.math);
+    let line = fonts
+        .shape("area $x^2$ now", &kit.typography.text.label)
+        .expect("set");
+    let math = kit.typography.math.expect("a math font").font;
     let mut seen = (0, 0);
     for run in line.runs() {
         let formula = run.instance.font == math;

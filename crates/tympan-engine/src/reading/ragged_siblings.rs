@@ -145,7 +145,7 @@ fn check_line(
     let is_container = |name: &Name| {
         figure
             .box_named(name)
-            .is_some_and(|d| d.container.is_some())
+            .is_some_and(|d| d.inside.container.is_some())
     };
     for pair in members.windows(2) {
         let [(_, name_a, rect_a), (_, name_b, rect_b)] = *pair else {
@@ -206,7 +206,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     check_grid(figure, &figure.grid, None, placed, &box_rects, &mut found);
     for decl in &figure.boxes {
-        if let Some(container) = &decl.container {
+        if let Some(container) = &decl.inside.container {
             check_grid(
                 figure,
                 &container.grid,

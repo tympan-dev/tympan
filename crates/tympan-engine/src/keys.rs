@@ -23,10 +23,11 @@ use crate::fixes::{self, Pipeline};
 
 /// The shape of a box as drawn.
 pub(crate) fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
-    if decl.container.is_some() || decl.table.is_some() {
+    if decl.inside.container.is_some() || decl.inside.table.is_some() {
         return BoxShape::Rectangle;
     }
-    decl.style
+    decl.look
+        .style
         .as_ref()
         .and_then(|name| kit.box_style(name.value.as_str()))
         .map_or(BoxShape::Rectangle, |style| style.shape)
@@ -35,54 +36,56 @@ pub(crate) fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
 /// The colour of a box as drawn, and whether it has its own colour (rather than a container's
 /// quiet default panel tint).
 pub(crate) fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
-    if let Some(name) = &decl.color
-        && let Some(&role) = kit.colors.get(&name.value)
+    if let Some(name) = &decl.look.color
+        && let Some(&role) = kit.palette.colors.get(&name.value)
     {
         return (role, true);
     }
     let style = decl
+        .look
         .style
         .as_ref()
         .and_then(|name| kit.box_style(name.value.as_str()))
         .unwrap_or_else(|| {
-            if decl.container.is_some() {
-                &kit.container
-            } else if decl.table.is_some() {
+            if decl.inside.container.is_some() {
+                &kit.boxes.container
+            } else if decl.inside.table.is_some() {
                 kit.table_box()
             } else {
-                &kit.plain
+                &kit.boxes.plain
             }
         });
     match style.color {
-        Some(role) => (role, decl.container.is_none()),
-        None => (kit.neutral, false),
+        Some(role) => (role, decl.inside.container.is_none()),
+        None => (kit.palette.neutral, false),
     }
 }
 
 /// The colour of an edge as drawn.
 pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRole {
-    if let Some(name) = &decl.color
-        && let Some(&role) = kit.colors.get(&name.value)
+    if let Some(name) = &decl.look.color
+        && let Some(&role) = kit.palette.colors.get(&name.value)
     {
         return role;
     }
     let mode = figure
+        .style
         .edge_color
         .as_ref()
         .map_or(EdgeColor::Neutral, |c| c.value);
     let end = match mode {
-        EdgeColor::Neutral => return kit.neutral,
+        EdgeColor::Neutral => return kit.palette.neutral,
         EdgeColor::Target => &decl.to.value,
         EdgeColor::Source => &decl.from.value,
     };
-    figure.box_named(end).map_or(kit.neutral, |b| {
+    figure.box_named(end).map_or(kit.palette.neutral, |b| {
         let (role, own) = box_color(kit, b);
-        if own { role } else { kit.neutral }
+        if own { role } else { kit.palette.neutral }
     })
 }
 
 fn edge_style_matches(decl: &EdgeDecl, wanted: &str) -> bool {
-    match &decl.style {
+    match &decl.look.style {
         None => matches!(wanted, "solid" | "default"),
         Some(name) if wanted == "solid" => matches!(name.value.as_str(), "default" | "solid"),
         Some(name) => name.value.as_str() == wanted,
@@ -97,7 +100,7 @@ fn matches_edge(figure: &Figure, kit: &Kit, key: &KeyDecl, edge: &EdgeDecl) -> b
         return false;
     }
     if let Some(color) = &key.color {
-        let Some(&wanted) = kit.colors.get(&color.value) else {
+        let Some(&wanted) = kit.palette.colors.get(&color.value) else {
             return false;
         };
         if edge_color(figure, kit, edge) != wanted {
@@ -108,7 +111,10 @@ fn matches_edge(figure: &Figure, kit: &Kit, key: &KeyDecl, edge: &EdgeDecl) -> b
 }
 
 fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
-    if decl.is_chart || decl.is_key || decl.kind == tympan_model::figure::BoxContentKind::Ellipsis {
+    if decl.is_chart
+        || decl.is_key
+        || decl.inside.kind == tympan_model::figure::BoxContentKind::Ellipsis
+    {
         return false;
     }
     let shape = box_shape(kit, decl);
@@ -121,22 +127,22 @@ fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
         return false;
     }
     if let Some(wanted) = &key.border
-        && decl.border.as_ref().map(|b| b.value.as_str()) != Some(wanted.value.as_str())
+        && decl.look.border.as_ref().map(|b| b.value.as_str()) != Some(wanted.value.as_str())
     {
         return false;
     }
     if let Some(wanted) = &key.role
-        && decl.role.as_ref().map(|r| r.value) != Some(wanted.value)
+        && decl.look.role.as_ref().map(|r| r.value) != Some(wanted.value)
     {
         return false;
     }
     if let Some(wanted) = &key.surface
-        && decl.surface.as_ref().map(|s| s.value) != Some(wanted.value)
+        && decl.look.surface.as_ref().map(|s| s.value) != Some(wanted.value)
     {
         return false;
     }
     if let Some(color) = &key.color {
-        let Some(&wanted) = kit.colors.get(&color.value) else {
+        let Some(&wanted) = kit.palette.colors.get(&color.value) else {
             return false;
         };
         if box_color(kit, decl).0 != wanted {
@@ -165,14 +171,14 @@ fn matches_zone(kit: &Kit, key: &KeyDecl, zone: &tympan_model::figure::ZoneDecl)
         return false;
     }
     if let Some(color) = &key.color {
-        let Some(&wanted) = kit.colors.get(&color.value) else {
+        let Some(&wanted) = kit.palette.colors.get(&color.value) else {
             return false;
         };
         let zc = zone
             .color
             .as_ref()
-            .and_then(|c| kit.colors.get(&c.value).copied())
-            .unwrap_or(kit.neutral);
+            .and_then(|c| kit.palette.colors.get(&c.value).copied())
+            .unwrap_or(kit.palette.neutral);
         if zc != wanted {
             return false;
         }
@@ -200,7 +206,7 @@ fn describe(key: &KeyDecl) -> String {
 /// `A002` for every `[[key]]` entry that matches no drawn box or edge.
 pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    for (n, decl) in figure.key.iter().enumerate() {
+    for (n, decl) in figure.decor.key.iter().enumerate() {
         let used = if decl.style.is_some() {
             figure
                 .edges
@@ -208,7 +214,11 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
                 .any(|edge| matches_edge(figure, kit, decl, edge))
         } else {
             figure.boxes.iter().any(|b| matches_box(kit, decl, b))
-                || figure.zones.iter().any(|z| matches_zone(kit, decl, z))
+                || figure
+                    .decor
+                    .zones
+                    .iter()
+                    .any(|z| matches_zone(kit, decl, z))
         };
         if used {
             continue;
@@ -322,7 +332,7 @@ pub(crate) fn offer_removals(
         else {
             continue;
         };
-        let Some(decl) = figure.key.get(index) else {
+        let Some(decl) = figure.decor.key.get(index) else {
             continue;
         };
         let span = removal_span(source, decl.span);

@@ -170,7 +170,7 @@ pub(super) fn name_beside_end(
             let part = what(ChartPart::SeriesName(n));
             sheet.label(shown, At::Left, x, y, color.text, Some(0), part);
             let part = what(ChartPart::SeriesValue(n));
-            sheet.label(value, At::Left, second, y, kit.muted, Some(0), part);
+            sheet.label(value, At::Left, second, y, kit.palette.muted, Some(0), part);
             return None;
         }
     }
@@ -179,7 +179,7 @@ pub(super) fn name_beside_end(
         line: color.line,
         group: series_group(n),
         name: (shown, color.text, what(ChartPart::SeriesName(n))),
-        value: Some((value, kit.muted, what(ChartPart::SeriesValue(n)))),
+        value: Some((value, kit.palette.muted, what(ChartPart::SeriesValue(n)))),
     })
 }
 

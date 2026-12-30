@@ -13,7 +13,7 @@ pub(crate) fn series_name(figure: &Figure, series: &Series) -> Located<String> {
         return label.clone();
     }
     let mut column = series.column.clone();
-    if figure.math {
+    if figure.settings.math {
         column.value = literal(&column.value);
     }
     column
@@ -21,7 +21,7 @@ pub(crate) fn series_name(figure: &Figure, series: &Series) -> Located<String> {
 
 /// The name of a line or band with `{y}` filled in, outside math only.
 pub(crate) fn with_level(figure: &Figure, label: &str, y: &str) -> String {
-    if figure.math {
+    if figure.settings.math {
         outside_math(label, |words| words.replace("{y}", y))
     } else {
         label.replace("{y}", y)

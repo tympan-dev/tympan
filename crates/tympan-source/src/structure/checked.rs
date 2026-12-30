@@ -49,7 +49,7 @@ pub(super) fn check(
         .iter()
         .zip(edge_ids(&parts.edges))
         .map(|(e, id)| {
-            let row = e.from_row.clone().filter(|_| e.by_row);
+            let row = e.from_end.row.clone().filter(|_| e.by_row);
             let item = id.text;
             ((e.id.clone(), item, row), e.from.clone(), e.to.clone())
         })
@@ -251,7 +251,7 @@ fn depth(sink: &mut Sink, figure: &Figure) {
         // Only the first box too deep on each branch: its children follow from it.
         if above == MAX_DEPTH {
             let name = decl.name.value.as_str();
-            if decl.container.is_none() {
+            if decl.inside.container.is_none() {
                 continue;
             }
             sink.error(
@@ -285,7 +285,9 @@ fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
     };
     let mut reported_lanes = BTreeSet::new();
     for (i, edge) in figure.edges.iter().enumerate() {
-        let Some(lane) = &edge.lane else { continue };
+        let Some(lane) = &edge.routing.lane else {
+            continue;
+        };
         let (n, word) = match lane.value {
             Lane::Row(n) => (n.get(), "row"),
             Lane::Column(n) => (n.get(), "column"),
@@ -305,7 +307,7 @@ fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
             None => Some(&figure.grid),
             Some(name) => figure
                 .box_named(name)
-                .and_then(|d| d.container.as_ref())
+                .and_then(|d| d.inside.container.as_ref())
                 .map(|c| &c.grid),
         };
         let Some(grid) = grid else { continue };

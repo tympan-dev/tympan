@@ -343,7 +343,7 @@ pub(super) fn gridlines_again(plots: &Plots<'_>, sheet: &mut Sheet<'_>, gridline
             sheet.between(
                 (panel.x0, panel.x1),
                 &heights,
-                mix(kit.paper, panel_line(kit), 30),
+                mix(kit.palette.paper, panel_line(kit), 30),
                 3 * U,
             );
         }
@@ -351,6 +351,10 @@ pub(super) fn gridlines_again(plots: &Plots<'_>, sheet: &mut Sheet<'_>, gridline
 }
 
 pub(super) fn panel_line(kit: &Kit) -> Rgb8 {
-    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-    panel.map_or(kit.muted, |(_, role)| role.line)
+    let panel = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "panel");
+    panel.map_or(kit.palette.muted, |(_, role)| role.line)
 }

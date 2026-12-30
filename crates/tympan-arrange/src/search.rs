@@ -27,6 +27,7 @@ pub(crate) fn run(
 ) -> SearchResult {
     let flow = unarranged
         .parts
+        .settings
         .flow
         .as_ref()
         .map_or(FlowDir::Right, |f| f.value);
@@ -42,7 +43,7 @@ pub(crate) fn run(
 
     let arranger = Arranger {
         flow,
-        explicit_flow: unarranged.parts.flow.is_some(),
+        explicit_flow: unarranged.parts.settings.flow.is_some(),
         target_width,
         options,
     };
@@ -115,7 +116,10 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tympan_model::figure::{BoxDecl, EdgeDecl, FigureParts, Grid, KeyCard, TrackSpec};
+    use tympan_model::figure::{
+        Allows, BoxDecl, Decor, EdgeDecl, FigureParts, FigureStyle, Grid, Header, Imports,
+        Settings, SourceFile, TrackSpec,
+    };
     use tympan_model::span::{LineIndex, Located, Span};
 
     fn nm(s: &str) -> Name {
@@ -159,31 +163,22 @@ mod tests {
             ),
         };
         let mut parts = FigureParts {
-            file: "t.toml".to_owned(),
-            lines: LineIndex::new(""),
-            title: None,
-            subtitle: None,
-            alt: None,
-            kit: None,
-            theme: None,
-            edge_color: None,
+            source: SourceFile {
+                name: "t.toml".to_owned(),
+                lines: LineIndex::new(""),
+            },
+            header: Header::default(),
+            style: FigureStyle::default(),
             grid: Grid::new(loc(grid_areas)),
             boxes: decls,
             edges: edge_decls,
-            zones: Vec::new(),
-            callouts: Vec::new(),
-            key: Vec::new(),
-            key_card: KeyCard::default(),
-            allows: Vec::new(),
-            warning_allows: Vec::new(),
-            target: None,
-            math: false,
-            colors: Vec::new(),
-            wrap: None,
-            flow: Some(loc(flow)),
-            imports: Vec::new(),
-            shapes: BTreeMap::default(),
-            imports_digest: String::new(),
+            decor: Decor::default(),
+            allows: Allows::default(),
+            settings: Settings {
+                flow: Some(loc(flow)),
+                ..Settings::default()
+            },
+            imports: Imports::default(),
         };
         parts.grid.columns = None::<Vec<Located<TrackSpec>>>;
         UnarrangedFigure {

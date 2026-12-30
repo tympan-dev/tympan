@@ -54,7 +54,7 @@ pub(super) fn callouts(
         let text_color = if callout.decl.color.is_some() {
             callout.color.text
         } else {
-            measured.kit.muted
+            measured.kit.palette.muted
         };
         let item = ItemRef::BoxNote(callout.decl.name.value.clone());
         crate::scallop::paint_caption(
@@ -63,7 +63,7 @@ pub(super) fn callouts(
             (i64::from(cr.x0), i64::from(cr.y0)),
             i64::from(cr.x1),
             (item.clone(), item),
-            (text_color, measured.kit.muted),
+            (text_color, measured.kit.palette.muted),
         );
     }
     if !callout_diags.is_empty() {
@@ -281,7 +281,7 @@ fn leader(
             from: p0,
             to: p1,
             width: 1024,
-            color: draw::mix_rgb(measured.kit.paper, callout.color.line, 60),
+            color: draw::mix_rgb(measured.kit.palette.paper, callout.color.line, 60),
             group: 0,
             dash: Some(Dash {
                 on: 3 * 1024,

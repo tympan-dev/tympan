@@ -91,7 +91,7 @@ pub(super) fn marks(named: &Named<'_>, sheet: &mut Sheet<'_>, marked: Vec<MarkTe
             continue;
         };
         let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
-        sheet.label(label, side, x, y, kit.ink, Some(0), what);
+        sheet.label(label, side, x, y, kit.palette.ink, Some(0), what);
         if let Some(set) = second {
             let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
             sheet.label(
@@ -99,7 +99,7 @@ pub(super) fn marks(named: &Named<'_>, sheet: &mut Sheet<'_>, marked: Vec<MarkTe
                 side,
                 x,
                 y.saturating_add(under),
-                kit.muted,
+                kit.palette.muted,
                 Some(0),
                 what,
             );

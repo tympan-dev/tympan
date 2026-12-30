@@ -123,7 +123,7 @@ pub(super) fn place(heat: &Heat<'_>, matrix: Matrix<'_>) -> Result<Placed, Vec<D
         (grid_x0, key_y0),
         max_key_x,
         &opened.note,
-        kit.muted,
+        kit.palette.muted,
     );
 
     opened.close(
@@ -301,7 +301,7 @@ fn column_headers(
             At::Centre,
             cx,
             x_baseline,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::XTick(c)),
         );
@@ -333,7 +333,7 @@ fn row_headers(
             At::Right,
             y_right,
             by,
-            kit.muted,
+            kit.palette.muted,
             Some(0),
             ItemRef::Chart(name.clone(), ChartPart::YTick(r)),
         );

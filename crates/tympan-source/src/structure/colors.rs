@@ -2,7 +2,10 @@
 
 use toml::de::DeTable;
 use tympan_model::diag::Code;
-use tympan_model::figure::{FigureParts, Grid, StatedColor};
+use tympan_model::figure::{
+    Allows, Decor, FigureParts, FigureStyle, Grid, Header, Imports, Settings, SourceFile,
+    StatedColor,
+};
 use tympan_model::id::Name;
 use tympan_model::span::{LineIndex, Located, Span};
 
@@ -98,30 +101,18 @@ pub(super) fn blank(source: &str, file: &str) -> Option<FigureParts> {
     // The figure's grid until its own has been read.
     let blank = areas::nothing(Span::default(), "figure.areas".to_owned())?;
     Some(FigureParts {
-        file: file.to_owned(),
-        lines: LineIndex::new(source),
-        title: None,
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: file.to_owned(),
+            lines: LineIndex::new(source),
+        },
+        header: Header::default(),
+        style: FigureStyle::default(),
         grid: Grid::new(blank.areas),
         boxes: Vec::new(),
         edges: Vec::new(),
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: Vec::new(),
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows::default(),
+        settings: Settings::default(),
+        imports: Imports::default(),
     })
 }

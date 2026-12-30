@@ -258,7 +258,7 @@ fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
 
 fn alt(file_name: &str, source: &[u8], data: &dyn DataFiles) -> Option<String> {
     let figure = tympan_source::parse_with(file_name, source, data).ok()?;
-    [&figure.alt, &figure.title]
+    [&figure.header.alt, &figure.header.title]
         .into_iter()
         .flatten()
         .map(|text| text.value.split_whitespace().collect::<Vec<_>>().join(" "))

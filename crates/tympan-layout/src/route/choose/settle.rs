@@ -384,7 +384,7 @@ fn misfits(measured: &Measured<'_>, found: &Geometry) -> Vec<Diagnostic> {
 /// sizes held, no room was made for it.
 fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -> bool {
     let canvas = arrangement.canvas;
-    plan.decl.lane.is_none()
+    plan.decl.routing.lane.is_none()
         && plan
             .way()
             .is_some_and(|w| matches!(w.shape, Shape::Lane(_)))
@@ -395,7 +395,11 @@ fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -
 
 /// Whether any box is nudged.
 fn nudged(measured: &Measured<'_>) -> bool {
-    measured.figure.boxes.iter().any(|b| b.offset.is_some())
+    measured
+        .figure
+        .boxes
+        .iter()
+        .any(|b| b.geometry.offset.is_some())
 }
 
 /// The answer when edges have no route. If nudged boxes overlap or leave their place, that
@@ -406,7 +410,7 @@ fn without_edges(
     arrangement: &Arrangement,
     lost: Vec<Diagnostic>,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    if !nudged(measured) || !measured.figure.allows.is_empty() {
+    if !nudged(measured) || !measured.figure.allows.geometry.is_empty() {
         return Err(lost);
     }
     let (out, _) = scene::boxes(measured, arrangement)?;

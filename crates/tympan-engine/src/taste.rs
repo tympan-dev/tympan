@@ -96,7 +96,7 @@ fn tenths(numerator: i128, denominator: i128) -> String {
 /// there. The kernel decides it ([`print_size_holds`], exact); the numbers of the message are
 /// worked out here.
 pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
-    let target = figure.target.as_ref()?.print.as_ref()?;
+    let target = figure.settings.target.as_ref()?.print.as_ref()?;
     let em = smallest(placed)?;
     let (mm, min_pt) = (&target.width_mm, &target.min_pt);
     if print_size_holds(em, mm.value, min_pt.value, placed.drawing().width) {
@@ -142,7 +142,11 @@ pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
 /// The screen page of `[figure.target]`: G011 where the figure states its own `min_px`, else
 /// W014 against the kit's floor. A figure narrower than the page is shown at its own size.
 pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diagnostic> {
-    let screen = figure.target.as_ref().and_then(|t| t.screen.as_ref());
+    let screen = figure
+        .settings
+        .target
+        .as_ref()
+        .and_then(|t| t.screen.as_ref());
     let width = screen.map_or(i32::try_from(PAGE).ok()?.checked_mul(1024)?, |s| {
         s.width_px.value
     });
@@ -150,13 +154,13 @@ pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diag
         Some(s) => match &s.min_px {
             Some(min) => (min.value, Code::G011, min.path.as_str(), min.span),
             None => (
-                kit.min_px,
+                kit.typography.min_px,
                 Code::W014,
                 s.width_px.path.as_str(),
                 s.width_px.span,
             ),
         },
-        None => (kit.min_px, Code::W014, "figure", Span::default()),
+        None => (kit.typography.min_px, Code::W014, "figure", Span::default()),
     };
     let width = width.min(placed.drawing().width);
     let mut diagnostic = legible::small(figure, placed, width, floor)?.said(code, false);

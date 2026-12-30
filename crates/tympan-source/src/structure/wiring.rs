@@ -118,12 +118,17 @@ pub(super) fn from_rows(
     let rows: Tables<'_> = parts
         .boxes
         .iter()
-        .map(|b| (&b.name.value, (b.table.as_ref(), b.slots.as_ref())))
+        .map(|b| {
+            (
+                &b.name.value,
+                (b.inside.table.as_ref(), b.inside.slots.as_ref()),
+            )
+        })
         .collect();
     let mut stated: Vec<EdgeDecl> = parts
         .boxes
         .iter()
-        .filter_map(|b| Some(refs::stated(&b.name.value, b.table.as_ref()?)))
+        .filter_map(|b| Some(refs::stated(&b.name.value, b.inside.table.as_ref()?)))
         .flatten()
         .collect();
     if parts.edges.len().saturating_add(stated.len()) > MAX_ITEMS {

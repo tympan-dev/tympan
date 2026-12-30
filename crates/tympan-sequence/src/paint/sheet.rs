@@ -120,7 +120,7 @@ impl Sheet<'_> {
         color: Rgb8,
         dash: Option<Dash>,
     ) {
-        let width = self.kit.edge.stroke;
+        let width = self.kit.edges.default.stroke;
         self.ops.push(Op {
             item: holder,
             parts: false,
@@ -189,7 +189,7 @@ impl Sheet<'_> {
             kind: OpKind::Rect {
                 rect,
                 radius: 0,
-                fill: Some(self.kit.paper),
+                fill: Some(self.kit.palette.paper),
                 stroke: None,
                 dash: None,
                 gaps: Vec::new(),

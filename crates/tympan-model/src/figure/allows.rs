@@ -118,3 +118,12 @@ impl WarningAllow {
         measured.0 <= max.value
     }
 }
+
+/// The `[[allow]]` entries of a figure.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Allows {
+    /// The declared exceptions of geometry findings, in source order.
+    pub geometry: Vec<AllowDecl>,
+    /// The declared exceptions of warnings, in source order.
+    pub warnings: Vec<WarningAllow>,
+}

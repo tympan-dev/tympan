@@ -121,7 +121,7 @@ fn place(figure: &Grid, boxes: &Boxes<'_>, errors: &mut Vec<FigureError>) -> Pla
             if let Some(container) = container {
                 placement.parents.insert(name.clone(), container.clone());
             }
-            if let Some(inner) = &decl.container {
+            if let Some(inner) = &decl.inside.container {
                 grids.push((Some(&decl.name.value), &inner.grid));
             }
         }
@@ -135,7 +135,9 @@ fn check_boxes(boxes: &Boxes<'_>, reached: &BTreeSet<Name>, errors: &mut Vec<Fig
         if !reached.contains(&decl.name.value) {
             errors.push(FigureError::NotPlaced(decl.name.value.clone()));
         }
-        let Some(aw) = &decl.align_with else { continue };
+        let Some(aw) = &decl.geometry.align_with else {
+            continue;
+        };
         for target in [&aw.x, &aw.y].into_iter().flatten() {
             if !boxes.has(&target.value) {
                 errors.push(FigureError::UnknownAlignWith(decl.name.value.clone()));
@@ -164,18 +166,26 @@ fn check_edges(edges: &[EdgeDecl], boxes: &Boxes<'_>, errors: &mut Vec<FigureErr
 
 /// Whether an end of `edge` names a row that its box has in neither its table nor its slots.
 fn names_a_missing_row(edge: &EdgeDecl, boxes: &Boxes<'_>) -> bool {
-    [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)]
-        .into_iter()
-        .filter_map(|(end, row)| Some((end, row.as_ref()?)))
-        .any(|(end, row)| {
-            boxes.named(&end.value).is_some_and(|decl| {
-                let in_table = decl
-                    .table
-                    .as_ref()
-                    .and_then(|t| t.row(&row.value))
-                    .is_some();
-                let in_slots = decl.slots.as_ref().is_some_and(|s| s.has_slot(&row.value));
-                !in_table && !in_slots
-            })
+    [
+        (&edge.from, &edge.from_end.row),
+        (&edge.to, &edge.to_end.row),
+    ]
+    .into_iter()
+    .filter_map(|(end, row)| Some((end, row.as_ref()?)))
+    .any(|(end, row)| {
+        boxes.named(&end.value).is_some_and(|decl| {
+            let in_table = decl
+                .inside
+                .table
+                .as_ref()
+                .and_then(|t| t.row(&row.value))
+                .is_some();
+            let in_slots = decl
+                .inside
+                .slots
+                .as_ref()
+                .is_some_and(|s| s.has_slot(&row.value));
+            !in_table && !in_slots
         })
+    })
 }

@@ -21,7 +21,7 @@ pub(super) fn around_lines(
     let (right, bottom) = (i64::from(canvas.x1), i64::from(canvas.y1));
     let mut grown = canvas;
     for (plan, points) in plans.iter().zip(&geometry.points) {
-        let authored = plan.decl.via.is_some();
+        let authored = plan.decl.routing.via.is_some();
         let keep = if authored { margin } else { arrangement.border };
         for &(x, y) in points.iter().flatten() {
             if x < right || !authored {
@@ -44,7 +44,7 @@ pub(in crate::route) fn short_of_room(
     plans: &[Plan<'_>],
     geometry: &Geometry,
 ) -> (i32, i32) {
-    if plans.iter().any(|p| p.decl.via.is_some()) {
+    if plans.iter().any(|p| p.decl.routing.via.is_some()) {
         return (0, 0);
     }
     let points = || geometry.points.iter().flatten().flatten();

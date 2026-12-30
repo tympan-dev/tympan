@@ -52,8 +52,8 @@ pub(super) fn referred(
 ) {
     let mut held_by: BTreeMap<Name, Name> = BTreeMap::new();
     for decl in &parts.boxes {
-        if !decl.holds.is_empty() {
-            if !allow_unarranged && decl.container.is_none() {
+        if !decl.arranging.holds.is_empty() {
+            if !allow_unarranged && decl.inside.container.is_none() {
                 unarranged(sink, decl);
             }
             holds(sink, decl, declared, &mut held_by);
@@ -63,7 +63,7 @@ pub(super) fn referred(
 }
 
 fn unarranged(sink: &mut Sink, decl: &BoxDecl) {
-    let span = decl.holds_span.unwrap_or(decl.name.span);
+    let span = decl.arranging.holds_span.unwrap_or(decl.name.span);
     let path = format!("{}.holds", decl.name.path);
     sink.error(
         Code::S035,
@@ -87,7 +87,7 @@ fn holds(
     declared: &BTreeSet<Name>,
     held_by: &mut BTreeMap<Name, Name>,
 ) {
-    for child in &decl.holds {
+    for child in &decl.arranging.holds {
         if child.value == decl.name.value {
             sink.error(
                 Code::S013,
@@ -140,7 +140,7 @@ fn holds(
 }
 
 fn aligned(sink: &mut Sink, decl: &BoxDecl, declared: &BTreeSet<Name>) {
-    let Some(aw) = &decl.align_with else {
+    let Some(aw) = &decl.geometry.align_with else {
         return;
     };
     for target in [&aw.x, &aw.y].into_iter().flatten() {

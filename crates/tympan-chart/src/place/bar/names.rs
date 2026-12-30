@@ -168,7 +168,7 @@ pub(super) fn names_in_keys(
     } = job;
     let line = up(job.styles.note.line_height);
     for ((n, written), &(x, y)) in names.into_iter().flatten().enumerate().zip(keys) {
-        let color = hues.get(n).map_or(kit.ink, |c| c.text);
+        let color = hues.get(n).map_or(kit.palette.ink, |c| c.text);
         let x = x.saturating_add(KEY).saturating_add(6 * U);
         let spot = centred(&written, At::Left, x, y.saturating_add(line >> 1));
         let (at, x, y) = (spot.at, spot.x, spot.y);
@@ -210,7 +210,7 @@ pub(super) fn names_beside(
             continue;
         };
         let y = part.near.saturating_add(part.far) >> 1;
-        let color = hues.get(n).map_or(kit.ink, |c| c.text);
+        let color = hues.get(n).map_or(kit.palette.ink, |c| c.text);
         let from = Point {
             x: part.c1.saturating_add(3 * U),
             y,
@@ -229,7 +229,7 @@ pub(super) fn names_beside(
                 x: x.saturating_sub(4 * U),
                 y,
             };
-            let line_color = hues.get(n).map_or(kit.ink, |c| c.line);
+            let line_color = hues.get(n).map_or(kit.palette.ink, |c| c.line);
             // Only the last pile has nothing between it and the column.
             if to.x.saturating_sub(from.x) > 4 * U {
                 sheet.draw(OpKind::Line {
@@ -308,7 +308,7 @@ pub(super) fn names_on_bars(
             missed.name = true;
             continue;
         };
-        let color = hues.get(n).map_or(kit.ink, |c| c.text);
+        let color = hues.get(n).map_or(kit.palette.ink, |c| c.text);
         for (written, (at, x, y)) in rows.into_iter().zip(spots) {
             let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
             sheet.label(written, at, x, y, color, Some(0), what);

@@ -89,6 +89,7 @@ pub fn arrange(
     let sizes = estimate_box_sizes(&unarranged);
     let target_width = unarranged
         .parts
+        .settings
         .target
         .as_ref()
         .and_then(|t| t.screen.as_ref())
@@ -235,8 +236,8 @@ fn estimate_box_sizes(unarranged: &UnarrangedFigure) -> BTreeMap<Name, BoxSize> 
             .and_then(|n| n.value.lines().map(str::len).max())
             .unwrap_or(0)
             .min(28);
-        let slot_rows = decl.slots.as_ref().map_or(0, |s| s.rows.len());
-        let table_rows = decl.table.as_ref().map_or(0, |t| t.rows().count());
+        let slot_rows = decl.inside.slots.as_ref().map_or(0, |s| s.rows.len());
+        let table_rows = decl.inside.table.as_ref().map_or(0, |t| t.rows().count());
         let chars = label_len.max(note_len).max(8);
         let default_w = i32::try_from(chars.saturating_mul(8).saturating_add(36))
             .unwrap_or(144)
@@ -250,8 +251,8 @@ fn estimate_box_sizes(unarranged: &UnarrangedFigure) -> BTreeMap<Name, BoxSize> 
         out.insert(
             decl.name.value.clone(),
             BoxSize {
-                width: decl.width.as_ref().map_or(default_w, |w| w.value),
-                height: decl.height.as_ref().map_or(default_h, |h| h.value),
+                width: decl.geometry.width.as_ref().map_or(default_w, |w| w.value),
+                height: decl.geometry.height.as_ref().map_or(default_h, |h| h.value),
             },
         );
     }
@@ -292,10 +293,10 @@ fn rewrite_source(
                     .iter()
                     .find(|b| &b.name.value == owner)
                 {
-                    if let Some(container) = &decl.container {
+                    if let Some(container) = &decl.inside.container {
                         let sp = container.grid.areas.span;
                         splices.push((sp.start(), sp.end(), formatted));
-                    } else if let Some(holds_sp) = decl.holds_span {
+                    } else if let Some(holds_sp) = decl.arranging.holds_span {
                         // Replace the whole `holds = [...]` line cleanly with `areas = ...`.
                         let (ls, le) = full_line_span(source, holds_sp);
                         splices.push((ls, le, format!("areas = {formatted}\n")));
@@ -304,8 +305,8 @@ fn rewrite_source(
                         splices.push((at, at, format!("areas = {formatted}\n")));
                     }
                     // If a box had both existing `areas` and `holds`, remove the `holds` line.
-                    if decl.container.is_some()
-                        && let Some(holds_sp) = decl.holds_span
+                    if decl.inside.container.is_some()
+                        && let Some(holds_sp) = decl.arranging.holds_span
                     {
                         let (ls, le) = full_line_span(source, holds_sp);
                         splices.push((ls, le, String::new()));

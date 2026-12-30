@@ -21,7 +21,7 @@ pub use paint::{Paint, Ports, Shape, Stop, Stroke, Symbol, Tone};
 use crate::geom::Insets;
 use crate::id::Name;
 
-/// The index of a font in [`KitParts::fonts`] ([source and kit RFC, "A kit"]).
+/// The index of a font in [`Typography::fonts`] ([source and kit RFC, "A kit"]).
 ///
 /// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -319,14 +319,42 @@ pub struct Spacing {
 /// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct KitParts {
+    /// Which kit and theme this is.
+    pub identity: KitIdentity,
+    /// The colours of the theme.
+    pub palette: Palette,
+    /// The fonts and what is set in them.
+    pub typography: Typography,
+    /// How boxes, containers and tables look.
+    pub boxes: BoxStyles,
+    /// How edges look.
+    pub edges: EdgeStyles,
+    /// The symbols.
+    pub symbols: BTreeMap<Name, Symbol>,
+    /// Gaps, clearance, lane pitch and margins.
+    pub spacing: Spacing,
+    /// How a sequence is spaced.
+    pub sequence: SequenceStyle,
+    /// How a timeline is spaced.
+    pub timeline: TimelineStyle,
+}
+
+/// Which kit and theme a [`KitParts`] is.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KitIdentity {
     /// The kit's name.
     pub name: String,
     /// The theme's name.
     pub theme: String,
+    /// Every theme of the kit, by name.
+    pub themes: Vec<String>,
     /// `sha256:...` of the kit's files.
     pub digest: String,
-    /// The fonts; `fonts[i].id` is `FontId(i)`.
-    pub fonts: Vec<FontData>,
+}
+
+/// The colours of a theme.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Palette {
     /// The background.
     pub paper: Rgb8,
     /// Text on paper.
@@ -337,48 +365,55 @@ pub struct KitParts {
     pub neutral: ColorRole,
     /// Container colour roles by nesting depth (0 = outermost, 1 = nested, 2 = 2+ levels deep).
     pub panel_depths: [ColorRole; 3],
-    /// Emphasis styles for box `role = "primary" | "quiet"`.
-    pub role_styles: RoleStyles,
     /// The colour roles.
     pub colors: BTreeMap<Name, ColorRole>,
     /// The `[colors]` whose line, as written, would not be seen on this theme's paper, and
     /// what is drawn instead.
     pub moved: BTreeMap<Name, Moved>,
-    /// Every theme of the kit, by name.
-    pub themes: Vec<String>,
     /// Words people write for a colour that are no role, each with the role it stands for. They
     /// are suggested, never read as the role.
     pub color_words: BTreeMap<String, Name>,
+}
+
+/// The fonts of a kit and the text set in them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Typography {
+    /// The fonts; `fonts[i].id` is `FontId(i)`.
+    pub fonts: Vec<FontData>,
     /// The required text roles.
     pub text: TextRoles,
     /// Further text roles.
     pub text_styles: BTreeMap<Name, TextStyle>,
+    /// The smallest type that reads where a figure is shown, in pixels, 1024 to one (W014).
+    pub min_px: i32,
+    /// What sets the math of a figure that has it; a kit without one refuses math.
+    pub math: Option<MathFace>,
+}
+
+/// The styles of the things that have a border.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BoxStyles {
     /// `box.plain`.
     pub plain: BoxStyle,
     /// `box.container`.
     pub container: BoxStyle,
     /// Further box styles.
-    pub box_styles: BTreeMap<Name, BoxStyle>,
+    pub named: BTreeMap<Name, BoxStyle>,
     /// `[border.<name>]`.
     pub borders: BTreeMap<Name, BorderStyle>,
+    /// Emphasis styles for box `role = "primary" | "quiet"`.
+    pub roles: RoleStyles,
     /// `[table]`.
     pub table: TableStyle,
+}
+
+/// The styles of edges.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EdgeStyles {
     /// `edge.default`.
-    pub edge: EdgeStyle,
+    pub default: EdgeStyle,
     /// Further edge styles.
-    pub edge_styles: BTreeMap<Name, EdgeStyle>,
-    /// The symbols.
-    pub symbols: BTreeMap<Name, Symbol>,
-    /// Gaps, clearance, lane pitch and margins.
-    pub spacing: Spacing,
-    /// How a sequence is spaced.
-    pub sequence: SequenceStyle,
-    /// How a timeline is spaced.
-    pub timeline: TimelineStyle,
-    /// The smallest type that reads where a figure is shown, in pixels, 1024 to one (W014).
-    pub min_px: i32,
-    /// What sets the math of a figure that has it; a kit without one refuses math.
-    pub math: Option<MathFace>,
+    pub named: BTreeMap<Name, EdgeStyle>,
 }
 
 /// The math font of a kit and how small its scripts may get.
@@ -426,13 +461,13 @@ impl Kit {
     ///
     /// The first [`UnknownFont`].
     pub fn new(parts: KitParts) -> Result<Kit, UnknownFont> {
-        for (i, font) in parts.fonts.iter().enumerate() {
+        for (i, font) in parts.typography.fonts.iter().enumerate() {
             if font.id != FontId(i) {
                 return Err(UnknownFont(font.id));
             }
         }
-        let t = &parts.text;
-        let table = &parts.table;
+        let t = &parts.typography.text;
+        let table = &parts.boxes.table;
         let required = [
             &t.title,
             &t.label,
@@ -444,28 +479,31 @@ impl Kit {
             &table.type_text,
             &table.key_text,
         ];
-        for style in required.into_iter().chain(parts.text_styles.values()) {
-            if style.font.0 >= parts.fonts.len() {
+        for style in required
+            .into_iter()
+            .chain(parts.typography.text_styles.values())
+        {
+            if style.font.0 >= parts.typography.fonts.len() {
                 return Err(UnknownFont(style.font));
             }
             for &fallback in &style.fallbacks {
-                if fallback.0 >= parts.fonts.len() {
+                if fallback.0 >= parts.typography.fonts.len() {
                     return Err(UnknownFont(fallback));
                 }
             }
             if let Some(mono) = style.mono
-                && mono.0 >= parts.fonts.len()
+                && mono.0 >= parts.typography.fonts.len()
             {
                 return Err(UnknownFont(mono));
             }
             if let Some(italic) = style.italic
-                && italic.0 >= parts.fonts.len()
+                && italic.0 >= parts.typography.fonts.len()
             {
                 return Err(UnknownFont(italic));
             }
         }
-        if let Some(math) = parts.math
-            && math.font.0 >= parts.fonts.len()
+        if let Some(math) = parts.typography.math
+            && math.font.0 >= parts.typography.fonts.len()
         {
             return Err(UnknownFont(math.font));
         }
@@ -473,9 +511,13 @@ impl Kit {
             shape: BoxShape::Rectangle,
             // The head holds the round corners at the top whole, also where a small picture
             // rounds its height down by a pixel: so three eighths of it, and not half.
-            radius: parts.plain.radius.min((table.head >> 3).saturating_mul(3)),
+            radius: parts
+                .boxes
+                .plain
+                .radius
+                .min((table.head >> 3).saturating_mul(3)),
             widths: Vec::new(),
-            ..parts.plain.clone()
+            ..parts.boxes.plain.clone()
         };
         Ok(Kit { parts, table_box })
     }
@@ -491,9 +533,14 @@ impl Kit {
     /// one close name, else a full stop.
     #[must_use]
     pub fn color_ending(&self, word: &str) -> String {
-        match self.parts.color_words.get(&word.to_ascii_lowercase()) {
+        match self
+            .parts
+            .palette
+            .color_words
+            .get(&word.to_ascii_lowercase())
+        {
             Some(role) => near::its(word, role.as_str()),
-            None => near::ending(word, self.parts.colors.keys().map(Name::as_str)),
+            None => near::ending(word, self.parts.palette.colors.keys().map(Name::as_str)),
         }
     }
 
@@ -511,7 +558,7 @@ impl Kit {
 
     /// Every text role's name, the required ones first.
     pub fn text_style_names(&self) -> impl Iterator<Item = &str> {
-        let more = self.parts.text_styles.keys().map(Name::as_str);
+        let more = self.parts.typography.text_styles.keys().map(Name::as_str);
         ["title", "box", "note", "group", "edge"]
             .into_iter()
             .chain(more)
@@ -519,13 +566,13 @@ impl Kit {
 
     /// Every box style's name, the required ones first.
     pub fn box_style_names(&self) -> impl Iterator<Item = &str> {
-        let more = self.parts.box_styles.keys().map(Name::as_str);
+        let more = self.parts.boxes.named.keys().map(Name::as_str);
         ["plain", "container"].into_iter().chain(more)
     }
 
     /// Every edge style's name, the required one first.
     pub fn edge_style_names(&self) -> impl Iterator<Item = &str> {
-        let more = self.parts.edge_styles.keys().map(Name::as_str);
+        let more = self.parts.edges.named.keys().map(Name::as_str);
         ["default"].into_iter().chain(more)
     }
 
@@ -533,12 +580,12 @@ impl Kit {
     #[must_use]
     pub fn text_style(&self, name: &str) -> Option<&TextStyle> {
         match name {
-            "title" => Some(&self.parts.text.title),
-            "box" => Some(&self.parts.text.label),
-            "note" => Some(&self.parts.text.note),
-            "group" => Some(&self.parts.text.group),
-            "edge" => Some(&self.parts.text.edge),
-            _ => Name::new(name).and_then(|n| self.parts.text_styles.get(&n)),
+            "title" => Some(&self.parts.typography.text.title),
+            "box" => Some(&self.parts.typography.text.label),
+            "note" => Some(&self.parts.typography.text.note),
+            "group" => Some(&self.parts.typography.text.group),
+            "edge" => Some(&self.parts.typography.text.edge),
+            _ => Name::new(name).and_then(|n| self.parts.typography.text_styles.get(&n)),
         }
     }
 
@@ -546,29 +593,29 @@ impl Kit {
     #[must_use]
     pub fn box_style(&self, name: &str) -> Option<&BoxStyle> {
         match name {
-            "plain" => Some(&self.parts.plain),
-            "container" => Some(&self.parts.container),
-            _ => Name::new(name).and_then(|n| self.parts.box_styles.get(&n)),
+            "plain" => Some(&self.parts.boxes.plain),
+            "container" => Some(&self.parts.boxes.container),
+            _ => Name::new(name).and_then(|n| self.parts.boxes.named.get(&n)),
         }
     }
 
     /// The border of this name.
     #[must_use]
     pub fn border(&self, name: &str) -> Option<BorderStyle> {
-        Name::new(name).and_then(|n| self.parts.borders.get(&n).copied())
+        Name::new(name).and_then(|n| self.parts.boxes.borders.get(&n).copied())
     }
 
     /// Every border's name.
     pub fn border_names(&self) -> impl Iterator<Item = &str> {
-        self.parts.borders.keys().map(Name::as_str)
+        self.parts.boxes.borders.keys().map(Name::as_str)
     }
 
     /// The edge style of this name.
     #[must_use]
     pub fn edge_style(&self, name: &str) -> Option<&EdgeStyle> {
         match name {
-            "default" => Some(&self.parts.edge),
-            _ => Name::new(name).and_then(|n| self.parts.edge_styles.get(&n)),
+            "default" => Some(&self.parts.edges.default),
+            _ => Name::new(name).and_then(|n| self.parts.edges.named.get(&n)),
         }
     }
 }

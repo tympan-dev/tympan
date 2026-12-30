@@ -59,7 +59,7 @@ pub(super) fn bars(
             x1: one.x1,
             y1: y0.saturating_add(one.tall),
         };
-        let border = kit.plain.stroke;
+        let border = kit.boxes.plain.stroke;
         let inner = Rect {
             x0: rect.x0.saturating_add(border),
             y0: rect.y0.saturating_add(border),
@@ -179,7 +179,15 @@ pub(super) fn lane_names(job: &Job<'_>, sheet: &mut Sheet<'_>, lanes: &mut [Lane
             .top
             .saturating_add(lane.bottom.saturating_sub(lane.top).saturating_sub(tall) >> 1);
         let what = ItemRef::Chart(name.clone(), ChartPart::Lane(n));
-        block(sheet, sets, strong, (At::Ink, left, line), kit.ink, 0, what);
+        block(
+            sheet,
+            sets,
+            strong,
+            (At::Ink, left, line),
+            kit.palette.ink,
+            0,
+            what,
+        );
     }
 }
 
@@ -222,7 +230,7 @@ pub(super) fn tick_names(
                 .saturating_add(baseline(&set, note));
             let middle = from.saturating_add(set.width() >> 1);
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
-            sheet.label(set, At::Centre, middle, y, kit.ink, Some(0), what);
+            sheet.label(set, At::Centre, middle, y, kit.palette.ink, Some(0), what);
         }
         let set = sheet
             .set(&tick.label, note, &timeline.name.path, timeline.span)
@@ -249,7 +257,7 @@ pub(super) fn tick_names(
             .saturating_add(8 * U)
             .saturating_add(baseline(&set, note));
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
-        sheet.label(set, anchor, x, y, kit.muted, Some(0), what);
+        sheet.label(set, anchor, x, y, kit.palette.muted, Some(0), what);
     }
     Ok(())
 }

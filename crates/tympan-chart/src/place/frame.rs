@@ -118,7 +118,7 @@ pub(super) fn titles(
     note: &TextStyle,
 ) -> Result<(i32, i32), Vec<Diagnostic>> {
     let one = |d: Diagnostic| vec![d];
-    let text = &kit.text;
+    let text = &kit.typography.text;
     let margin = kit.spacing.margin;
     let left = margin.left;
     let name = name.clone();
@@ -134,12 +134,12 @@ pub(super) fn titles(
             title_width = set.width();
             let what = ItemRef::Chart(name, ChartPart::Subtitle);
             let deep = line_box(&set, note);
-            sheet.label(set, At::Ink, left, y, kit.muted, Some(0), what);
+            sheet.label(set, At::Ink, left, y, kit.palette.muted, Some(0), what);
             top = up(top.saturating_add(deep)).saturating_add(10 * U);
         }
         return Ok((top, title_width));
     }
-    if let Some(title) = figure.title.as_ref().filter(|t| !t.value.is_empty()) {
+    if let Some(title) = figure.header.title.as_ref().filter(|t| !t.value.is_empty()) {
         let set = sheet
             .set(&title.value, &text.title, &title.path, title.span)
             .map_err(one)?;
@@ -153,7 +153,15 @@ pub(super) fn titles(
         let y = line.saturating_add(baseline(&set, &text.title));
         let deep = line_box(&set, &text.title);
         title_width = set.width();
-        sheet.label(set, At::Ink, left, y, kit.ink, None, ItemRef::Figure);
+        sheet.label(
+            set,
+            At::Ink,
+            left,
+            y,
+            kit.palette.ink,
+            None,
+            ItemRef::Figure,
+        );
         top = up(line.saturating_add(deep));
     }
     if let Some(subtitle) = subtitle.filter(|t| !t.value.is_empty()) {
@@ -165,7 +173,7 @@ pub(super) fn titles(
         title_width = title_width.max(set.width());
         let what = ItemRef::Chart(name.clone(), ChartPart::Subtitle);
         let deep = line_box(&set, note);
-        sheet.label(set, At::Ink, left, y, kit.muted, None, what);
+        sheet.label(set, At::Ink, left, y, kit.palette.muted, None, what);
         top = up(line.saturating_add(deep));
     }
     if top > margin.top {

@@ -28,7 +28,7 @@ pub(super) fn role_of(
     path: &str,
     span: Span,
 ) -> Result<ColorRole, Diagnostic> {
-    let found = kit.colors.iter().find(|(n, _)| *n == name);
+    let found = kit.palette.colors.iter().find(|(n, _)| *n == name);
     found.map(|(_, role)| *role).ok_or_else(|| {
         let message = no_colour(kit, path, name.as_str());
         let mut diagnostic = Diagnostic::new(Code::K003, message);
@@ -100,7 +100,12 @@ pub(super) fn fit_label(
         && !label.value.contains('\n')
     {
         let mut line_width = |part: &str| sheet.measure.shape(part, style).ok().map(|l| l.advance);
-        let wrapped = breaks::wrap_to(&label.value, sheet.figure.math, limit, &mut line_width);
+        let wrapped = breaks::wrap_to(
+            &label.value,
+            sheet.figure.settings.math,
+            limit,
+            &mut line_width,
+        );
         if wrapped != label.value {
             let (wrapped_sets, wrapped_wide, wrapped_inked, wrapped_high) = measure(&wrapped)?;
             return Ok((

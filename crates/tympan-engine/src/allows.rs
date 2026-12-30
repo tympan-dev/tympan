@@ -32,7 +32,7 @@ pub struct Resolved {
 /// gives it.
 #[must_use]
 pub(crate) fn excuse(figure: &Figure, items: &ItemTable, violation: Finding) -> Option<Excuse> {
-    let mut decls = figure.allows.iter();
+    let mut decls = figure.allows.geometry.iter();
     let decl = decls.find(|decl| names(figure, decl, items, violation))?;
     Some(said(figure, decl.index, decl.span, &decl.reason.value))
 }
@@ -41,11 +41,11 @@ pub(crate) fn excuse(figure: &Figure, items: &ItemTable, violation: Finding) -> 
 /// with no exception in the scene. `items` says what each scene item stands for.
 #[must_use]
 pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Resolved {
-    let mut used = vec![false; figure.allows.len()];
+    let mut used = vec![false; figure.allows.geometry.len()];
     let mut allows = Vec::new();
     for violation in violations {
         let mut named = false;
-        for (decl, used) in figure.allows.iter().zip(&mut used) {
+        for (decl, used) in figure.allows.geometry.iter().zip(&mut used) {
             if names(figure, decl, items, *violation) {
                 *used = true;
                 named = true;
@@ -61,6 +61,7 @@ pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Re
     }
     let unused = figure
         .allows
+        .geometry
         .iter()
         .zip(used)
         .filter(|(_, used)| !used)
@@ -148,7 +149,7 @@ pub(crate) fn excuse_warnings(
     elsewhere: impl FnOnce() -> Vec<Diagnostic>,
     mut retry: impl FnMut(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
 ) {
-    let allows = &figure.warning_allows;
+    let allows = &figure.allows.warnings;
     if allows.is_empty() {
         return;
     }
@@ -322,7 +323,8 @@ pub(crate) fn retired(
     retry: impl FnOnce(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
 ) {
     let Some(old) = figure
-        .warning_allows
+        .allows
+        .warnings
         .iter()
         .find(|a| matches!(a.code.value, Code::W004 | Code::W005 | Code::W006))
     else {

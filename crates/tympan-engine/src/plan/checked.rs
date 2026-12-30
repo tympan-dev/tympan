@@ -33,7 +33,7 @@ pub(super) fn checked(
     steps: &[Step],
     lines: &BTreeMap<usize, usize>,
 ) -> Checked {
-    let geometry = figure.allows.iter().map(|allow| {
+    let geometry = figure.allows.geometry.iter().map(|allow| {
         let second = allow.second.as_ref().map(|s| &s.value);
         let items = std::iter::once(&allow.first.value).chain(second);
         let allowed = Allowed {
@@ -43,7 +43,7 @@ pub(super) fn checked(
         };
         (allow.index, allowed)
     });
-    let warnings = figure.warning_allows.iter().map(|allow| {
+    let warnings = figure.allows.warnings.iter().map(|allow| {
         let allowed = Allowed {
             rule: allow.code.value.to_string(),
             ids: allow.items.iter().map(|item| item.value.clone()).collect(),

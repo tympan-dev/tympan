@@ -94,7 +94,7 @@ impl SetSlots {
                 } => {
                     let row_key = id.clone().unwrap_or_else(|| format!("row_{idx}"));
                     let lbl = match Caption::shape(
-                        Some((label.value.as_str(), &kit.text.label)),
+                        Some((label.value.as_str(), &kit.typography.text.label)),
                         None,
                         Flush::Left,
                         measure,
@@ -111,7 +111,7 @@ impl SetSlots {
                     let meta_cap = match meta {
                         Some(m) if !m.value.trim().is_empty() => {
                             match Caption::shape(
-                                Some((m.value.as_str(), &kit.text.note)),
+                                Some((m.value.as_str(), &kit.typography.text.note)),
                                 None,
                                 Flush::Right,
                                 measure,
@@ -131,7 +131,9 @@ impl SetSlots {
                         }
                         _ => None,
                     };
-                    let resolved_color = color.as_ref().and_then(|c| kit.colors.get(c).copied());
+                    let resolved_color = color
+                        .as_ref()
+                        .and_then(|c| kit.palette.colors.get(c).copied());
                     let text_h = lbl.height.max(meta_cap.as_ref().map_or(0, |m| m.height));
                     let row_h = up_whole(add(text_h, add(ROW_PAD_Y, ROW_PAD_Y)).max(22 * U));
                     let row_w = match &meta_cap {
@@ -159,7 +161,7 @@ impl SetSlots {
                 }
                 SlotRow::Ellipsis(text) => {
                     let cap = match Caption::shape(
-                        Some((text.value.as_str(), &kit.text.note)),
+                        Some((text.value.as_str(), &kit.typography.text.note)),
                         None,
                         Flush::Left,
                         measure,
@@ -193,8 +195,8 @@ impl SetSlots {
         let body_bottom = add(y, 6 * U);
         let total_h = up_whole(add(body_bottom, foot_height));
         let raw_w = up_whole(add(max_w, add(ROW_PAD_X, ROW_PAD_X)));
-        let total_w = decl.width.as_ref().map_or_else(
-            || crate::harmonize::snap_slots_width(raw_w, total_h, &kit.plain.widths),
+        let total_w = decl.geometry.width.as_ref().map_or_else(
+            || crate::harmonize::snap_slots_width(raw_w, total_h, &kit.boxes.plain.widths),
             |_| raw_w,
         );
         Some(SetSlots {

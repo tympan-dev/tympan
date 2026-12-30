@@ -61,7 +61,7 @@ pub(super) fn border(
     let ItemRef::Box(name) = what else {
         return None;
     };
-    figure.box_named(name)?.border.as_ref()?;
+    figure.box_named(name)?.look.border.as_ref()?;
     let mut own = placed.drawing().ops.iter().filter(|op| op.item == item);
     own.find_map(|op| match &op.kind {
         OpKind::Rect { stroke, dash, .. } | OpKind::Outline { stroke, dash, .. } => {

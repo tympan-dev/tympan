@@ -40,14 +40,18 @@ pub(super) struct Job<'a> {
 
 impl<'a> Job<'a> {
     pub(super) fn of(figure: &'a Figure, chart: &'a Chart, kit: &'a Kit) -> Job<'a> {
-        let text = &kit.text;
+        let text = &kit.typography.text;
         let note = tabular(&text.note);
         let edge = tabular(&text.edge);
         // The approved look: gridlines faint, the line under them all darker, end names bold.
-        let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-        let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-        let grid = mix(kit.paper, panel, 55);
-        let base = mix(kit.paper, kit.muted, 60);
+        let panel = kit
+            .palette
+            .colors
+            .iter()
+            .find(|(n, _)| n.as_str() == "panel");
+        let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+        let grid = mix(kit.palette.paper, panel, 55);
+        let base = mix(kit.palette.paper, kit.palette.muted, 60);
         let mut strong = edge.clone();
         strong.weight = 700;
         Job {

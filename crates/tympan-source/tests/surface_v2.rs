@@ -93,22 +93,29 @@ label = "Storage"
 
     let fig = parse("test.toml", src.as_bytes()).expect("must parse");
     assert_eq!(
-        fig.subtitle.as_ref().map(|s| s.value.as_str()),
+        fig.header.subtitle.as_ref().map(|s| s.value.as_str()),
         Some("End-to-end fulfillment topology")
     );
-    assert!(fig.target.as_ref().is_some_and(|t| t.screen.is_some()));
-    assert!(!fig.imports_digest.is_empty());
     assert!(
-        fig.shapes
+        fig.settings
+            .target
+            .as_ref()
+            .is_some_and(|t| t.screen.is_some())
+    );
+    assert!(!fig.imports.digest.is_empty());
+    assert!(
+        fig.imports
+            .shapes
             .contains_key(&tympan_model::id::Name::new("parallelogram").expect("n"))
     );
     assert!(
-        fig.shapes
+        fig.imports
+            .shapes
             .contains_key(&tympan_model::id::Name::new("cloud-backdrop").expect("n"))
     );
 
     // Audit every shape loaded from built-in `packs/editorial.toml` with the proved kernel.
-    for (name, tmpl) in &fig.shapes {
+    for (name, tmpl) in &fig.imports.shapes {
         let audit = audit_template(tmpl);
         assert!(
             audit.is_empty(),
@@ -123,13 +130,13 @@ label = "Storage"
         .find(|b| b.name.value.as_str() == "client")
         .expect("client");
     assert_eq!(
-        client.surface.as_ref().map(|s| s.value),
+        client.look.surface.as_ref().map(|s| s.value),
         Some(Surface::Card)
     );
-    assert_eq!(client.accent.as_ref().map(|s| s.value), Some(Side::W));
-    assert_eq!(client.copies.as_ref().map(|c| c.value), Some(2));
+    assert_eq!(client.look.accent.as_ref().map(|s| s.value), Some(Side::W));
+    assert_eq!(client.look.copies.as_ref().map(|c| c.value), Some(2));
     assert_eq!(
-        client.custom_shape.as_ref().map(|s| s.value.as_str()),
+        client.look.custom_shape.as_ref().map(|s| s.value.as_str()),
         Some("parallelogram")
     );
 
@@ -140,14 +147,14 @@ label = "Storage"
         .find(|b| b.name.value.as_str() == "sub")
         .expect("sub");
     assert_eq!(
-        sub.heading_mode.as_ref().map(|m| m.value),
+        sub.inside.heading_mode.as_ref().map(|m| m.value),
         Some(HeadingMode::Banner)
     );
     assert_eq!(
-        sub.footer.as_ref().map(|f| f.value.as_str()),
+        sub.inside.footer.as_ref().map(|f| f.value.as_str()),
         Some("SLA < 120ms")
     );
-    let slots = sub.slots.as_ref().expect("slots");
+    let slots = sub.inside.slots.as_ref().expect("slots");
     assert_eq!(slots.rows.len(), 4);
 
     // Check `dots` ellipsis box.
@@ -156,48 +163,51 @@ label = "Storage"
         .iter()
         .find(|b| b.name.value.as_str() == "dots")
         .expect("dots");
-    assert_eq!(dots.kind, BoxContentKind::Ellipsis);
+    assert_eq!(dots.inside.kind, BoxContentKind::Ellipsis);
 
     // Check synthesized grid-placed `key` box and `[key]` card settings.
-    assert!(fig.key_card.in_grid);
+    assert!(fig.decor.key_card.in_grid);
     assert_eq!(
-        fig.key_card.title.as_ref().map(|t| t.value.as_str()),
+        fig.decor.key_card.title.as_ref().map(|t| t.value.as_str()),
         Some("Legend")
     );
-    assert_eq!(fig.key_card.columns.as_ref().map(|c| c.value), Some(2));
-    assert_eq!(fig.key.len(), 2);
+    assert_eq!(
+        fig.decor.key_card.columns.as_ref().map(|c| c.value),
+        Some(2)
+    );
+    assert_eq!(fig.decor.key.len(), 2);
     assert!(fig.boxes.iter().any(|b| b.is_key));
 
     // Check `[zone.*]` and `[callout.*]`.
-    assert_eq!(fig.zones.len(), 1);
-    assert_eq!(fig.zones[0].over.len(), 2);
+    assert_eq!(fig.decor.zones.len(), 1);
+    assert_eq!(fig.decor.zones[0].over.len(), 2);
     assert_eq!(
-        fig.zones[0].surface.as_ref().map(|s| s.value),
+        fig.decor.zones[0].surface.as_ref().map(|s| s.value),
         Some(Surface::Wash)
     );
-    assert_eq!(fig.callouts.len(), 1);
-    assert!(fig.callouts[0].leader);
+    assert_eq!(fig.decor.callouts.len(), 1);
+    assert!(fig.decor.callouts[0].leader);
 
     // Check `edges = '''...'''` parsed 3 edges with curve, whisker, quiet tie, and slot ports.
     assert_eq!(fig.edges.len(), 3);
     assert_eq!(fig.edges[0].to.value.as_str(), "sub");
     assert_eq!(
-        fig.edges[0].to_row.as_ref().map(|r| r.value.as_str()),
+        fig.edges[0].to_end.row.as_ref().map(|r| r.value.as_str()),
         Some("item_a")
     );
     assert_eq!(
-        fig.edges[1].route.as_ref().map(|r| r.value),
+        fig.edges[1].routing.style.as_ref().map(|r| r.value),
         Some(RouteStyle::Curve)
     );
     assert_eq!(
-        fig.edges[1].join.as_ref().map(|j| j.value),
+        fig.edges[1].routing.join.as_ref().map(|j| j.value),
         Some(JoinStyle::Whisker)
     );
     assert_eq!(
-        fig.edges[1].from_row.as_ref().map(|r| r.value.as_str()),
+        fig.edges[1].from_end.row.as_ref().map(|r| r.value.as_str()),
         Some("item_b")
     );
-    assert!(fig.edges[2].quiet);
+    assert!(fig.edges[2].look.quiet);
 }
 
 #[test]
@@ -278,5 +288,5 @@ edges = '''
     assert_eq!(fig.edges[1].to.value.as_str(), "c");
     assert_eq!(fig.edges[2].to.value.as_str(), "d");
     assert_eq!(fig.edges[3].to.value.as_str(), "e");
-    assert!(fig.edges[4].from_head.is_some());
+    assert!(fig.edges[4].from_end.head.is_some());
 }

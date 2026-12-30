@@ -90,15 +90,15 @@ fn words(sink: &mut Sink, table: &Table<'_, '_>, parts: &mut FigureParts) {
     table.known_keys(sink, &boxes::figure_keys(), |key, value| {
         Place::Figure.hint(key, value)
     });
-    parts.title = table.string(sink, "title");
-    parts.subtitle = table.string(sink, "subtitle");
-    parts.alt = table.string(sink, "alt");
-    parts.kit = table.string(sink, "kit");
-    parts.theme = table.string(sink, "theme");
-    parts.edge_color = boxes::edge_color(sink, table);
-    parts.flow = boxes::flow_dir(sink, table);
-    parts.math = crate::chart::flag(sink, table, "math").unwrap_or(false);
-    parts.wrap = table.boolean(sink, "wrap");
+    parts.header.title = table.string(sink, "title");
+    parts.header.subtitle = table.string(sink, "subtitle");
+    parts.header.alt = table.string(sink, "alt");
+    parts.style.kit = table.string(sink, "kit");
+    parts.style.theme = table.string(sink, "theme");
+    parts.style.edge_color = boxes::edge_color(sink, table);
+    parts.settings.flow = boxes::flow_dir(sink, table);
+    parts.settings.math = crate::chart::flag(sink, table, "math").unwrap_or(false);
+    parts.settings.wrap = table.boolean(sink, "wrap");
 }
 
 /// The `areas` of a figure that must be arranged; several charts are not arranged without it.
@@ -137,13 +137,13 @@ fn target(sink: &mut Sink, table: &Table<'_, '_>, parts: &mut FigureParts) {
         return;
     };
     if let DeValue::String(_) = field.node.value {
-        parts.target = boxes::target_preset(sink, &field);
+        parts.settings.target = boxes::target_preset(sink, &field);
         return;
     }
     match field.node.value.as_table() {
         Some(inner) => {
             let inner = Table::new(inner, field.path.clone(), None, field.node.span);
-            parts.target = boxes::target(sink, &inner);
+            parts.settings.target = boxes::target(sink, &inner);
         }
         None => field.wrong_type(
             sink,

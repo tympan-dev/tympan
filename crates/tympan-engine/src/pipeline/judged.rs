@@ -22,7 +22,12 @@ pub(super) fn trial(
 ) -> Judged {
     let mut result = trial_in(figure, kit, want);
     if result.found.iter().all(|d| d.severity() != Severity::Error) {
-        for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
+        for theme in kit
+            .identity
+            .themes
+            .iter()
+            .filter(|t| **t != kit.identity.theme)
+        {
             let mut errors = match kit_of(figure, kit_files, data, theme) {
                 Ok(other) => trial_in(figure, &other, want).found,
                 Err(errors) => errors,
@@ -270,7 +275,10 @@ pub fn judge_excusing(
         Ok(admitted) => admitted,
         Err(refusal) => {
             let message = format!("The scene was not admitted by the checker: {refusal:?}.");
-            return (vec![of_file(&figure.file, Code::I001, message)], Vec::new());
+            return (
+                vec![of_file(&figure.source.name, Code::I001, message)],
+                Vec::new(),
+            );
         }
     };
     let violations = check(&admitted);
@@ -314,7 +322,7 @@ pub(super) fn in_frames(
     let mut run = |part: Scene| admit(part).ok().map(|admitted| check(&admitted));
     let Some(more) = frames::earlier(scene, &of, revealed.count(), findings, &mut run) else {
         let message = "The scene of a frame was not admitted by the checker.".to_owned();
-        return vec![of_file(&figure.file, Code::I001, message)];
+        return vec![of_file(&figure.source.name, Code::I001, message)];
     };
     let said = more.into_iter().flat_map(|(frame, finding)| {
         let found = from_findings(&[finding], scene, items, figure);

@@ -62,19 +62,19 @@ fn fill<T>(
 
 fn words(decl: &mut BoxDecl, preset: &PresetDecl, pname: &Located<Name>) {
     let color = || said(preset, "color").and_then(Name::new);
-    fill(&mut decl.color, color, pname);
+    fill(&mut decl.look.color, color, pname);
     let surface = || said(preset, "surface").and_then(parse_surface_str);
-    fill(&mut decl.surface, surface, pname);
+    fill(&mut decl.look.surface, surface, pname);
     let accent = || said(preset, "accent").and_then(parse_side_str);
-    fill(&mut decl.accent, accent, pname);
+    fill(&mut decl.look.accent, accent, pname);
     let border = || said(preset, "border").and_then(Name::new);
-    fill(&mut decl.border, border, pname);
+    fill(&mut decl.look.border, border, pname);
     let role = || match said(preset, "role")? {
         "primary" => Some(BoxRole::Primary),
         "quiet" => Some(BoxRole::Quiet),
         _ => None,
     };
-    fill(&mut decl.role, role, pname);
+    fill(&mut decl.look.role, role, pname);
 }
 
 fn shaped(
@@ -83,7 +83,7 @@ fn shaped(
     pname: &Located<Name>,
     custom_shapes: &BTreeMap<Name, ShapeTemplate>,
 ) {
-    if decl.style.is_some() || decl.custom_shape.is_some() {
+    if decl.look.style.is_some() || decl.look.custom_shape.is_some() {
         return;
     }
     let Some(s) = said(preset, "shape") else {
@@ -93,10 +93,10 @@ fn shaped(
         return;
     };
     if custom_shapes.contains_key(&sh) {
-        decl.custom_shape = Some(Located::new(sh, pname.span, pname.path.clone()));
+        decl.look.custom_shape = Some(Located::new(sh, pname.span, pname.path.clone()));
     } else if BoxShape::from_name(s).is_some() && s != BoxShape::Rectangle.name() {
-        decl.style = Some(Located::new(sh, pname.span, pname.path.clone()));
-        decl.by_shape = true;
+        decl.look.style = Some(Located::new(sh, pname.span, pname.path.clone()));
+        decl.look.by_shape = true;
     }
 }
 

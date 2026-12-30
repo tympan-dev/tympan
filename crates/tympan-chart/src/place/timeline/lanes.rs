@@ -41,7 +41,7 @@ pub(super) fn lane_colors(
         .copied()
         // A kit that lacks a hue passes it by, so that two lanes still differ.
         .filter(|h| {
-            !stated.contains(h) && Name::new(h).is_some_and(|h| kit.colors.contains_key(&h))
+            !stated.contains(h) && Name::new(h).is_some_and(|h| kit.palette.colors.contains_key(&h))
         })
         .collect();
     let mut next = free.iter().copied().cycle();
@@ -53,8 +53,8 @@ pub(super) fn lane_colors(
             None => {
                 let hue = next.next().and_then(Name::new);
                 Ok(hue
-                    .and_then(|hue| kit.colors.get(&hue).copied())
-                    .unwrap_or(kit.neutral))
+                    .and_then(|hue| kit.palette.colors.get(&hue).copied())
+                    .unwrap_or(kit.palette.neutral))
             }
         })
         .collect()

@@ -65,7 +65,7 @@ fn said(edge: &EdgeDecl) -> (String, Option<HeadKind>, Option<HeadKind>) {
     let head = |h: &Option<tympan_model::span::Located<Option<HeadKind>>>| {
         h.as_ref().and_then(|h| h.value)
     };
-    (ends, head(&edge.from_head), head(&edge.to_head))
+    (ends, head(&edge.from_end.head), head(&edge.to_end.head))
 }
 
 /// The crow's feet follow from the row: one where it is `unique` or the only `PK`, and at the
@@ -99,12 +99,12 @@ fn a_row_that_refers_states_an_edge_with_its_crows_feet() {
         assert!(edge.by_row);
         let ends = "loan.m>member.id".to_owned();
         assert_eq!(said(edge), (ends, Some(tail), Some(head)), "{rows}");
-        let table = figure.boxes[0].table.as_ref().expect("a table");
+        let table = figure.boxes[0].inside.table.as_ref().expect("a table");
         assert_eq!(table.row("m").expect("the row").keys(), keys, "{rows}");
         // Each part is found in the file where it stands.
         let of = |span: tympan_model::span::Span| &source[span.start()..span.end()];
         assert_eq!(of(edge.to.span), "member");
-        assert_eq!(of(edge.to_row.as_ref().expect("a row").span), "id");
+        assert_eq!(of(edge.to_end.row.as_ref().expect("a row").span), "id");
         assert_eq!(figure.edge_path(0), "box.loan.table");
     }
 }
@@ -266,5 +266,5 @@ fn the_line_of_a_row_has_an_id_of_its_own() {
     let ids: BTreeSet<String> = items.iter().map(|i| figure.report_id(i)).collect();
     assert_eq!(ids.len(), items.len(), "{ids:?}");
     assert!(ids.contains("loan.type.line"), "{ids:?}");
-    assert_eq!(figure.allows[0].first.value, ItemRef::Edge(0));
+    assert_eq!(figure.allows.geometry[0].first.value, ItemRef::Edge(0));
 }

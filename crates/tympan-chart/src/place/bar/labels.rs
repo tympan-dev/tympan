@@ -79,7 +79,7 @@ pub(super) fn categories_named(
                 (At::Centre, middle, y.saturating_add(lift))
             };
             let what = ItemRef::Chart(name.clone(), ChartPart::XTick(row));
-            sheet.label(written, side, x, y, kit.muted, Some(0), what);
+            sheet.label(written, side, x, y, kit.palette.muted, Some(0), what);
         }
     }
 }
@@ -116,7 +116,7 @@ pub(super) fn ticks_named(
                 at.saturating_add(written.cap >> 1),
             )
         };
-        sheet.label(written, side, x, y, kit.muted, Some(0), what);
+        sheet.label(written, side, x, y, kit.palette.muted, Some(0), what);
     }
 }
 

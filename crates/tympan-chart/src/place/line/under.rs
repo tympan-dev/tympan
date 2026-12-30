@@ -144,7 +144,7 @@ pub(super) fn bands(
                 corner(x1, foot),
                 corner(x0, foot),
             ],
-            fill: mix(kit.paper, color.line, 14),
+            fill: mix(kit.palette.paper, color.line, 14),
         });
         bands.push((top, foot, color));
     }
@@ -174,8 +174,8 @@ pub(super) fn ranges(
         let at = first_range.saturating_add(chart.overlays.spans.len());
         let group = band_group(chart, at.saturating_add(n));
         let (step, steps) = range::step(&chart.overlays.ranges, n);
-        let fills = range::tints(kit.paper, color, steps);
-        let fill = fills.get(step).copied().unwrap_or(kit.paper);
+        let fills = range::tints(kit.palette.paper, color, steps);
+        let fill = fills.get(step).copied().unwrap_or(kit.palette.paper);
         let ops: Vec<Op> = runs
             .iter()
             .map(|run| run.op(fill, color.line, group, step))

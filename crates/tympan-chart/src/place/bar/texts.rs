@@ -179,7 +179,7 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
         let fill = |t: &str| {
             let (x, y) = (crate::place::words::along_x(chart, mark.row), word(value));
             let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
-            if figure.math {
+            if figure.settings.math {
                 outside_math(t, |words| put(words, &literal(&x)))
             } else {
                 put(t, &x)

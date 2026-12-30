@@ -279,6 +279,7 @@ fn centroid(points: &[Point]) -> (i32, i32) {
 /// an embedded chart card, or a box styled/coloured as `panel`), which is deliberately faint.
 fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
     let panel = kit
+        .palette
         .colors
         .iter()
         .find(|(n, _)| n.as_str() == GRIDLINES)
@@ -289,15 +290,15 @@ fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
     if b.is_chart {
         return true;
     }
-    if let Some(color) = &b.color {
+    if let Some(color) = &b.look.color {
         return color.value.as_str() == GRIDLINES;
     }
-    let style_color = if let Some(style) = &b.style {
+    let style_color = if let Some(style) = &b.look.style {
         kit.box_style(style.value.as_str()).and_then(|s| s.color)
-    } else if b.container.is_some() {
-        kit.container.color
+    } else if b.inside.container.is_some() {
+        kit.boxes.container.color
     } else {
-        kit.plain.color
+        kit.boxes.plain.color
     };
     panel.is_some() && style_color == panel
 }
@@ -305,6 +306,7 @@ fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
 /// Whether a `[[key]]` entry uses the `panel` colour role.
 fn is_panel_key(figure: &Figure, index: usize) -> bool {
     figure
+        .decor
         .key
         .get(index)
         .and_then(|k| k.color.as_ref())

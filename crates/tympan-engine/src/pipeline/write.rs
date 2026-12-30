@@ -19,10 +19,10 @@ pub(super) fn narrow(
         figure,
         placed,
         width.min(placed.drawing().width),
-        kit.min_px,
+        kit.typography.min_px,
     )?;
     // Routes are meant to read as the stronger line.
-    let thin = kit.edge.stroke > kit.plain.stroke
+    let thin = kit.edges.default.stroke > kit.boxes.plain.stroke
         && shown.is_some_and(|s| s.route_px.is_some() && s.route_px <= s.border_px);
     Some(small.said(Code::W014, thin))
 }
@@ -54,20 +54,20 @@ pub(super) fn output(
     let ids = match want {
         Want::SnappedSvg { .. } => {
             let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
-            format!("{}@{width}", kit.theme)
+            format!("{}@{width}", kit.identity.theme)
         }
         Want::SelectableSnappedSvg { .. } => {
             let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
-            format!("{}@{width}+selectable", kit.theme)
+            format!("{}@{width}+selectable", kit.identity.theme)
         }
-        Want::SelectableSvg => format!("{}+selectable", kit.theme),
+        Want::SelectableSvg => format!("{}+selectable", kit.identity.theme),
         Want::Svg
         | Want::Bare(_)
         | Want::Png { .. }
         | Want::Gif { .. }
         | Want::ReportOnly
         | Want::Check { .. }
-        | Want::Plan => kit.theme.clone(),
+        | Want::Plan => kit.identity.theme.clone(),
     };
     let svg = |drawing: &Drawing, ids: &str| {
         draw(
@@ -78,7 +78,7 @@ pub(super) fn output(
             (drawing, paper, selectable_text),
             fonts,
         )
-        .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
+        .map_err(|why| vec![of_file(&figure.source.name, Code::I001, why)])
     };
     // The frames before the last: what of the whole drawing has appeared by each.
     let stated = figure.frames();
@@ -148,7 +148,7 @@ pub(super) fn output(
             drawn(placed.drawing(), size)
         }
         _ => Err(vec![of_file(
-            &figure.file,
+            &figure.source.name,
             Code::I001,
             "The checked drawing does not match the requested file.".to_owned(),
         )]),
@@ -169,10 +169,10 @@ pub(super) fn draw(
     for chart in figure.charts() {
         of.extend(format!("{:?}{:?}", chart.x.values, chart.series).into_bytes());
     }
-    let prefix = id_prefix(&of, &kit.digest, variant);
+    let prefix = id_prefix(&of, &kit.identity.digest, variant);
     let options = SvgOptions {
-        title: written(figure.title.as_ref()),
-        desc: written(figure.alt.as_ref()),
+        title: written(figure.header.title.as_ref()),
+        desc: written(figure.header.alt.as_ref()),
         id_prefix: &prefix,
         paper,
         selectable_text,

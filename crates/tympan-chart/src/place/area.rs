@@ -14,7 +14,7 @@ pub(super) const TINT: u32 = 18;
 
 /// The fill of an area under a line of this hue.
 pub(super) fn tint(kit: &Kit, hue: &ColorRole) -> Rgb8 {
-    mix(kit.paper, hue.line, TINT)
+    mix(kit.palette.paper, hue.line, TINT)
 }
 
 /// The area between one unbroken run of a line and `zero`; none for a single point.

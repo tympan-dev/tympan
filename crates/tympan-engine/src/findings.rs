@@ -128,7 +128,7 @@ impl Run<'_> {
         diagnostic.subjects.push(Subject {
             id: None,
             path: None,
-            file: self.figure.file.clone(),
+            file: self.figure.source.name.clone(),
             location: None,
         });
         diagnostic.measurements.set("dx", Units(finding.dx));
@@ -213,13 +213,19 @@ impl Run<'_> {
             Some(b) => Some(self.reference(b)?),
             None => None,
         };
-        let (n, decl) = self.figure.allows.iter().enumerate().find(|(_, decl)| {
-            let first = &decl.first.value;
-            let second = decl.second.as_ref().map(|s| &s.value);
-            let straight = first == a && second == b;
-            let swapped = Some(first) == b && second == Some(a);
-            decl.rule.value.rule() == allow.rule && (straight || swapped)
-        })?;
+        let (n, decl) = self
+            .figure
+            .allows
+            .geometry
+            .iter()
+            .enumerate()
+            .find(|(_, decl)| {
+                let first = &decl.first.value;
+                let second = decl.second.as_ref().map(|s| &s.value);
+                let straight = first == a && second == b;
+                let swapped = Some(first) == b && second == Some(a);
+                decl.rule.value.rule() == allow.rule && (straight || swapped)
+            })?;
         let mut named = vec![format!("'{}'", self.figure.report_id(&decl.first.value))];
         if let Some(second) = &decl.second {
             named.push(format!("'{}'", self.figure.report_id(&second.value)));

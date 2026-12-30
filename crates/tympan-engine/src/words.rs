@@ -348,7 +348,8 @@ fn diagram_reading(figure: &Figure, placed: &Placed) -> DiagramReading {
         connected.insert(from_id.clone());
         connected.insert(to_id.clone());
         let label = decl
-            .label
+            .labels
+            .main
             .as_ref()
             .map(|l| plain_label(&l.value))
             .filter(|s| !s.is_empty());

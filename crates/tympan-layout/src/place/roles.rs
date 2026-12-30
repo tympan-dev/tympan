@@ -30,7 +30,7 @@ impl<'a> Lookup<'_, 'a> {
             Code::K003,
             format!(
                 "The kit '{}' has no {kind} '{}'{ending}",
-                self.kit.name, name.value
+                self.kit.identity.name, name.value
             ),
         );
         diagnostic
@@ -45,7 +45,7 @@ impl<'a> Lookup<'_, 'a> {
             return Some(None);
         };
         let kit = self.kit;
-        match kit.colors.get(&name.value) {
+        match kit.palette.colors.get(&name.value) {
             Some(color) => Some(Some(*color)),
             None => {
                 self.unknown("colour", name, kit.color_ending(name.value.as_str()));
@@ -68,14 +68,14 @@ impl<'a> Lookup<'_, 'a> {
 
     fn style(&mut self, decl: &BoxDecl) -> Option<&'a BoxStyle> {
         let kit = self.kit;
-        let default_style = if decl.container.is_some() {
-            &kit.container
-        } else if decl.table.is_some() {
+        let default_style = if decl.inside.container.is_some() {
+            &kit.boxes.container
+        } else if decl.inside.table.is_some() {
             kit.table_box()
         } else {
-            &kit.plain
+            &kit.boxes.plain
         };
-        let Some(name) = &decl.style else {
+        let Some(name) = &decl.look.style else {
             return Some(default_style);
         };
         kit.box_style(name.value.as_str()).or_else(|| {
@@ -87,14 +87,14 @@ impl<'a> Lookup<'_, 'a> {
 
     fn text(&mut self, decl: &BoxDecl) -> Option<&'a TextStyle> {
         let kit = self.kit;
-        let default_text: &TextStyle = if decl.container.is_some() {
-            &kit.text.group
-        } else if decl.table.is_some() {
-            &kit.table.head_text
+        let default_text: &TextStyle = if decl.inside.container.is_some() {
+            &kit.typography.text.group
+        } else if decl.inside.table.is_some() {
+            &kit.boxes.table.head_text
         } else {
-            &kit.text.label
+            &kit.typography.text.label
         };
-        let Some(name) = &decl.text else {
+        let Some(name) = &decl.look.text else {
             return Some(default_text);
         };
         kit.text_style(name.value.as_str()).or_else(|| {
@@ -122,13 +122,13 @@ impl<'a> Lookup<'_, 'a> {
     /// Every role of a box. All that are unknown are reported before it is refused.
     pub(super) fn roles(&mut self, decl: &'a BoxDecl) -> Option<Roles<'a>> {
         let style = self.style(decl);
-        let border = self.border(decl.border.as_ref());
-        let color = match &decl.color {
-            Some(_) => self.color(decl.color.as_ref()),
+        let border = self.border(decl.look.border.as_ref());
+        let color = match &decl.look.color {
+            Some(_) => self.color(decl.look.color.as_ref()),
             None => Some(style.and_then(|s| s.color)),
         };
         let text = self.text(decl);
-        let symbol = self.symbol(decl.symbol.as_ref());
+        let symbol = self.symbol(decl.look.symbol.as_ref());
         Some(Roles {
             style: style?,
             border: border?,

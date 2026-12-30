@@ -166,7 +166,7 @@ pub(super) fn tints(
                     corner(panel.x1, foot),
                     corner(panel.x0, foot),
                 ],
-                fill: mix(kit.paper, color.line, 14),
+                fill: mix(kit.palette.paper, color.line, 14),
             });
             panel.bands.push((top, foot, color));
         }
@@ -213,7 +213,15 @@ pub(super) fn heading(
         .saturating_add(heading.width())
         .saturating_add(6 * U);
     let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
-    sheet.label(heading, At::Left, panel.x0, line, kit.ink, Some(0), what);
+    sheet.label(
+        heading,
+        At::Left,
+        panel.x0,
+        line,
+        kit.palette.ink,
+        Some(0),
+        what,
+    );
     if series.end_label
         && let Some(text) = end_value(chart, series, true)
     {
@@ -221,7 +229,15 @@ pub(super) fn heading(
             .set(&text, edge, &series.column.path, series.column.span)
             .map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesValue(n));
-        sheet.label(value, At::Left, after, line, kit.muted, Some(0), what);
+        sheet.label(
+            value,
+            At::Left,
+            after,
+            line,
+            kit.palette.muted,
+            Some(0),
+            what,
+        );
     }
 
     Ok(())
@@ -272,7 +288,7 @@ pub(super) fn value_axis(
         let what = ItemRef::Chart(name.clone(), ChartPart::PanelYTick(n, t));
         let y = at.saturating_add(set.line.ink.y0.saturating_abs() >> 1);
         let right = panel.x0.saturating_sub(10 * U);
-        sheet.label(set, At::Right, right, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Right, right, y, kit.palette.muted, Some(0), what);
     }
     Ok(())
 }
@@ -318,7 +334,7 @@ pub(super) fn x_axis(
         let what = ItemRef::Chart(name.clone(), ChartPart::PanelXTick(n, t));
         let y = panel.bottom.saturating_add(22 * U);
         let (side, x) = within_box(&set, at, held);
-        sheet.label(set, side, x, y, kit.muted, Some(0), what);
+        sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
         if let Some(period) = &tick.period {
             let set = sheet
                 .set(period, strong, &chart.name.path, chart.span)
@@ -326,7 +342,7 @@ pub(super) fn x_axis(
             let what = ItemRef::Chart(name.clone(), ChartPart::PanelXPeriod(n, t));
             let y = panel.bottom.saturating_add(40 * U);
             let (side, x) = within_box(&set, at, held);
-            sheet.label(set, side, x, y, kit.ink, Some(0), what);
+            sheet.label(set, side, x, y, kit.palette.ink, Some(0), what);
         }
     }
     Ok(())
@@ -373,5 +389,5 @@ pub(super) fn x_title(
     let top = frame.y1.saturating_sub(under).saturating_add(2 * U);
     let y = top.saturating_add(baseline(&set, note));
     let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
-    sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
+    sheet.label(set, At::Centre, middle, y, kit.palette.muted, Some(0), what);
 }

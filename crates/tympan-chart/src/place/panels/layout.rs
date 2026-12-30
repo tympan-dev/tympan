@@ -36,12 +36,16 @@ pub(super) struct Job<'a> {
 
 impl<'a> Job<'a> {
     pub(super) fn of(figure: &'a Figure, chart: &'a Chart, kit: &'a Kit) -> Job<'a> {
-        let note = tabular(&kit.text.note);
-        let edge = tabular(&kit.text.edge);
-        let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-        let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-        let grid_color = mix(kit.paper, panel, 55);
-        let base = mix(kit.paper, kit.muted, 60);
+        let note = tabular(&kit.typography.text.note);
+        let edge = tabular(&kit.typography.text.edge);
+        let panel = kit
+            .palette
+            .colors
+            .iter()
+            .find(|(n, _)| n.as_str() == "panel");
+        let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+        let grid_color = mix(kit.palette.paper, panel, 55);
+        let base = mix(kit.palette.paper, kit.palette.muted, 60);
         let mut strong = edge.clone();
         strong.weight = 700;
         Job {
@@ -167,7 +171,7 @@ pub(super) fn rows_of_plots(
         let deep = line_box(&set, note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
         let y = frame.y0.saturating_add(line);
-        sheet.label(set, At::Left, frame.x0, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Left, frame.x0, y, kit.palette.muted, Some(0), what);
         first_top = first_top.saturating_add(up(deep).saturating_add(8 * U));
     }
     let titled = match &chart.x.title {

@@ -373,7 +373,10 @@ pub(super) fn both_sizes(
             continue;
         };
         let Some(fixed) = figure.boxes.iter().find_map(|decl| {
-            let fixed = (decl.width.as_ref()?, decl.height.as_ref()?);
+            let fixed = (
+                decl.geometry.width.as_ref()?,
+                decl.geometry.height.as_ref()?,
+            );
             let named = diagnostic
                 .subjects
                 .iter()

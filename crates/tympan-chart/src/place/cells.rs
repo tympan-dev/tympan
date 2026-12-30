@@ -81,7 +81,7 @@ pub(super) struct Heat<'a> {
 impl Heat<'_> {
     /// The style of the values in the cells.
     pub(super) fn value_style(&self) -> TextStyle {
-        let mut style = tabular(&self.kit.text.edge);
+        let mut style = tabular(&self.kit.typography.text.edge);
         style.weight = 600;
         style
     }
@@ -89,7 +89,7 @@ impl Heat<'_> {
     /// The fill of the cell holding `value`.
     pub(super) fn fill(&self, value: Number) -> Rgb8 {
         let b = self.scale.bucket(value, self.ramp.len());
-        self.ramp.get(b).copied().unwrap_or(self.kit.muted)
+        self.ramp.get(b).copied().unwrap_or(self.kit.palette.muted)
     }
 }
 

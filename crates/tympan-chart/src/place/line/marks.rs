@@ -58,16 +58,16 @@ pub(super) fn marks(
     for (n, mark) in chart.overlays.marks.iter().enumerate() {
         if let Some((_, _, centre)) = marked(chart, head, plane, mark) {
             if let Some(look) = look {
-                let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
+                let color = hues.get(mark.series).map_or(kit.palette.ink, |c| c.line);
                 let group = mark_group(chart, n);
-                let colors = (color, kit.paper);
+                let colors = (color, kit.palette.paper);
                 look.marked().point(sheet, centre, group, colors);
                 continue;
             }
             sheet.draw(OpKind::Dot {
                 centre,
                 radius: END_DOT,
-                color: hues.get(mark.series).map_or(kit.ink, |c| c.line),
+                color: hues.get(mark.series).map_or(kit.palette.ink, |c| c.line),
                 group: mark_group(chart, n),
             });
         }
@@ -86,7 +86,7 @@ pub(super) fn marks(
         let Some((series, value, at)) = marked(chart, head, plane, mark) else {
             continue;
         };
-        let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
+        let color = hues.get(mark.series).map_or(kit.palette.ink, |c| c.line);
         let point = Marked {
             n,
             mark,

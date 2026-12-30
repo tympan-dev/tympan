@@ -9,7 +9,8 @@ use tympan_engine::report::{build, encode};
 use tympan_kernel::{Allow, Edge, Finding, Item, Rect, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Diagnostic, KitInfo, RunInfo, Size, Units};
 use tympan_model::figure::{
-    AllowDecl, AllowedRule, Areas, BoxDecl, Container, EdgeDecl, Figure, FigureParts, Grid, Lane,
+    AllowDecl, AllowedRule, Allows, Areas, BoxDecl, Container, Decor, EdgeDecl, Figure,
+    FigureParts, FigureStyle, Grid, Header, Imports, Lane, Settings, SourceFile,
 };
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, Name};
@@ -131,27 +132,27 @@ fn edge(n: usize, from: &str, to: &str) -> EdgeDecl {
 
 fn figure() -> Figure {
     let mut validate = decl("validate", "Validate incoming readings");
-    validate.width = Some(at(u(90), "90", 0, "box.validate.width"));
+    validate.geometry.width = Some(at(u(90), "90", 0, "box.validate.width"));
     let mut forecasts = decl("forecasts", "Forecasts");
-    forecasts.container = Some(Container {
+    forecasts.inside.container = Some(Container {
         grid: grid(&[&["hourly"]], "\"hourly\""),
         heading: None,
     });
     let mut hourly = decl("hourly", "Hourly");
     let six = Point { x: u(6), y: 0 };
-    hourly.offset = Some(at(six, "[6, 0]", 0, "box.hourly.offset"));
+    hourly.geometry.offset = Some(at(six, "[6, 0]", 0, "box.hourly.offset"));
     let mut quarantine = decl("quarantine", "Quarantine");
     let up = Point { x: 0, y: u(-20) };
-    quarantine.offset = Some(at(up, "[0, -20]", 0, "box.quarantine.offset"));
+    quarantine.geometry.offset = Some(at(up, "[0, -20]", 0, "box.quarantine.offset"));
 
     let mut readings = edge(0, "stations", "ingest");
-    readings.label = Some(at("readings".into(), "\"readings\"", 0, "edge[0].label"));
+    readings.labels.main = Some(at("readings".into(), "\"readings\"", 0, "edge[0].label"));
     let mut replay = edge(1, "quarantine", "ingest");
     replay.id = Some(at(name("replay"), "\"replay\"", 0, "edge[1].id"));
-    replay.label = Some(at("replay".into(), "\"replay\"", 1, "edge[1].label"));
+    replay.labels.main = Some(at("replay".into(), "\"replay\"", 1, "edge[1].label"));
     let nudge = Point { x: 0, y: u(9) };
-    replay.label_offset = Some(at(nudge, "[0, 9]", 0, "edge[1].label_offset"));
-    replay.lane = Some(at(Lane::Below, "\"below\"", 0, "edge[1].lane"));
+    replay.labels.offset = Some(at(nudge, "[0, 9]", 0, "edge[1].label_offset"));
+    replay.routing.lane = Some(at(Lane::Below, "\"below\"", 0, "edge[1].lane"));
     let third = edge(2, "ingest", "validate");
 
     let allow = AllowDecl {
@@ -183,14 +184,15 @@ fn figure() -> Figure {
         Lane::Row(n) if n.get() == 1
     ));
     Figure::new(FigureParts {
-        file: "readings.toml".into(),
-        lines: LineIndex::new(SOURCE),
-        title: Some(at("Readings".into(), "\"Readings\"", 0, "figure.title")),
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: "readings.toml".into(),
+            lines: LineIndex::new(SOURCE),
+        },
+        header: Header {
+            title: Some(at("Readings".into(), "\"Readings\"", 0, "figure.title")),
+            ..Header::default()
+        },
+        style: FigureStyle::default(),
         grid: grid(
             &[
                 &["stations", "ingest", "validate"],
@@ -208,20 +210,13 @@ fn figure() -> Figure {
             decl("archive", "Archive"),
         ],
         edges: vec![readings, replay, third],
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: vec![allow],
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows {
+            geometry: vec![allow],
+            ..Allows::default()
+        },
+        settings: Settings::default(),
+        imports: Imports::default(),
     })
     .unwrap()
 }

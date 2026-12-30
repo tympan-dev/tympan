@@ -353,7 +353,7 @@ pub(super) fn finished(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {

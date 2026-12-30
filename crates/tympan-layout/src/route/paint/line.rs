@@ -39,7 +39,7 @@ impl Line<'_, '_> {
     /// The stroke: a quiet line without a style of its own is no wider than a unit.
     fn width(&self) -> i64 {
         let decl = self.plan.decl;
-        if decl.quiet && decl.style.is_none() {
+        if decl.look.quiet && decl.look.style.is_none() {
             self.plan.pen.width.min(UNIT)
         } else {
             self.plan.pen.width
@@ -96,8 +96,9 @@ impl Line<'_, '_> {
     /// does follow them. Neither is an item of the checked scene.
     pub(super) fn draw_free(&self, out: &mut Out) -> bool {
         let decl = self.plan.decl;
-        let route_style = decl.route.as_ref().map(|r| r.value);
+        let route_style = decl.routing.style.as_ref().map(|r| r.value);
         let is_whisker = decl
+            .routing
             .join
             .as_ref()
             .is_some_and(|j| j.value == JoinStyle::Whisker);

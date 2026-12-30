@@ -91,7 +91,12 @@ pub(crate) fn snap(
 /// `[figure.target]` says, or else at one unit to a CSS pixel, 96 to the inch.
 fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
     let pixels = u64::try_from(pixels).unwrap_or(0);
-    match figure.target.as_ref().and_then(|t| t.print.as_ref()) {
+    match figure
+        .settings
+        .target
+        .as_ref()
+        .and_then(|t| t.print.as_ref())
+    {
         // The width is in 1024ths of a millimetre: ten times it, in 1024ths of a tenth.
         Some(target) => per_metre(
             pixels,
@@ -363,7 +368,7 @@ fn of_file(figure: &Figure, code: Code, message: String) -> Diagnostic {
     diagnostic.subjects.push(tympan_model::diag::Subject {
         id: None,
         path: None,
-        file: figure.file.clone(),
+        file: figure.source.name.clone(),
         location: None,
     });
     diagnostic
@@ -513,7 +518,7 @@ most = [10, 20, 20, 20, 20]
 
     fn exports(charts: &[(&str, &'static str)], from: u32, past: u32) {
         let kit = tympan_kit::builtin("light").expect("a kit");
-        let fonts = Fonts::new(&kit.fonts);
+        let fonts = Fonts::new(&kit.typography.fonts);
         for &(source, data) in charts {
             let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &Beside(data))
                 .expect("parses");

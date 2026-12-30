@@ -60,9 +60,17 @@ fn candidates(source: &str, n: usize, edge: &EdgeDecl) -> Vec<(String, Edit)> {
         let edit = unassign(source, &format!("{table}.{key}"), span)?;
         Some((format!("Remove `{key}`"), edit))
     };
-    let lane = edge.lane.as_ref().and_then(|l| without("lane", l.span));
-    let via = edge.via.as_ref().and_then(|v| without("via", v.span));
-    if edge.lane.is_some() || edge.via.is_some() {
+    let lane = edge
+        .routing
+        .lane
+        .as_ref()
+        .and_then(|l| without("lane", l.span));
+    let via = edge
+        .routing
+        .via
+        .as_ref()
+        .and_then(|v| without("via", v.span));
+    if edge.routing.lane.is_some() || edge.routing.via.is_some() {
         return lane.into_iter().chain(via).collect();
     }
     let after = edge_end(source, edge);

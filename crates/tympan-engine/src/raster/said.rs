@@ -218,7 +218,7 @@ pub(super) fn named(figure: &Figure, item: &ItemRef) -> String {
 pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subject> {
     let (path, span) = match item {
         ItemRef::Figure => {
-            let title = figure.title.as_ref()?;
+            let title = figure.header.title.as_ref()?;
             (title.path.clone(), title.span)
         }
         ItemRef::Box(_) | ItemRef::Chart(..) if figure.timeline().is_some() => {
@@ -235,7 +235,7 @@ pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::d
         ),
         ItemRef::Chart(..) | ItemRef::Sequence => return None,
         ItemRef::Row(name, row, part) => {
-            let table = figure.box_named(name)?.table.as_ref()?;
+            let table = figure.box_named(name)?.inside.table.as_ref()?;
             let (_, at) = table.word(row, *part)?;
             (at.path.clone(), at.span)
         }
@@ -248,10 +248,10 @@ pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::d
         | ItemRef::EndLabel(n, _)
         | ItemRef::EdgeMark(n) => (figure.edge_path(*n), figure.edges.get(*n)?.span),
         ItemRef::Key(n, tympan_model::id::KeyPart::Swatch) => {
-            (format!("key[{n}]"), figure.key.get(*n)?.span)
+            (format!("key[{n}]"), figure.decor.key.get(*n)?.span)
         }
         ItemRef::Key(n, tympan_model::id::KeyPart::Label) => {
-            let label = &figure.key.get(*n)?.label;
+            let label = &figure.decor.key.get(*n)?.label;
             (label.path.clone(), label.span)
         }
     };

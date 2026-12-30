@@ -4,7 +4,8 @@ use super::*;
 
 /// The kit's fonts as this figure reads its text: with math where it says so.
 pub(super) fn fonts_of(figure: &Figure, kit: &Kit) -> Fonts {
-    Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math))
+    Fonts::new(&kit.typography.fonts)
+        .with_math(kit.typography.math.filter(|_| figure.settings.math))
 }
 
 /// The kit of a run: its files (`kits::files`) with the figure's `[colors]` added.
@@ -14,13 +15,14 @@ pub(super) fn kit_of(
     data: &dyn DataFiles,
     theme: &str,
 ) -> Result<Kit, Vec<Diagnostic>> {
-    let theme = match (theme, &figure.theme) {
+    let theme = match (theme, &figure.style.theme) {
         ("", Some(declared)) => declared.value.as_str(),
         ("", None) => DEFAULT_THEME,
         (given, _) => given,
     };
     let files = kits::files(figure, kit_files, data)?;
     let stated: Vec<(&Name, &str)> = figure
+        .style
         .colors
         .iter()
         .map(|c| (&c.name.value, c.value.value.as_str()))
@@ -29,7 +31,7 @@ pub(super) fn kit_of(
         resolve_with(&files, theme, &stated).map_err(|found| themed(figure, found))?;
     let found: Vec<Diagnostic> = refused
         .into_iter()
-        .filter_map(|(at, why)| colors::refused(figure, figure.colors.get(at)?, &why))
+        .filter_map(|(at, why)| colors::refused(figure, figure.style.colors.get(at)?, &why))
         .collect();
     if found.is_empty() {
         Ok(kit)

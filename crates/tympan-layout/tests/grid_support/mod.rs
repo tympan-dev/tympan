@@ -3,12 +3,16 @@
 use std::collections::BTreeMap;
 
 use tympan_kernel::{Finding, Rect, admit, check};
-use tympan_model::figure::{Areas, BoxDecl, Figure, FigureParts, Grid};
+use tympan_model::figure::{
+    Allows, Areas, BoxDecl, Decor, Figure, FigureParts, FigureStyle, Grid, Header, Imports,
+    Settings, SourceFile,
+};
 use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    BoxStyle, ColorRole, EdgeStyle, FontData, FontId, KitParts, Ports, Rgb8, RoleStyles, Shape,
-    Spacing, Symbol, TableStyle, TextRoles, TextStyle, Tone,
+    BoxStyle, BoxStyles, ColorRole, EdgeStyle, EdgeStyles, FontData, FontId, KitIdentity, KitParts,
+    Palette, Ports, Rgb8, RoleStyles, Shape, Spacing, Symbol, TableStyle, TextRoles, TextStyle,
+    Tone, Typography,
 };
 use tympan_model::placed::Placed;
 use tympan_model::span::{LineIndex, Located, Span};
@@ -201,44 +205,55 @@ pub fn kit_parts() -> KitParts {
         edge: style(12, 16),
     };
     KitParts {
-        borders: BTreeMap::new(),
-        min_px: 8 * 1024,
-        name: "test".to_owned(),
-        theme: "light".to_owned(),
-        digest: "sha256:0".to_owned(),
-        fonts: vec![FontData {
-            id: FontId(0),
-            bytes: Vec::new(),
-        }],
-        paper: white,
-        ink: dark,
-        muted: Rgb8 {
-            r: 90,
-            g: 90,
-            b: 90,
+        identity: KitIdentity {
+            name: "test".to_owned(),
+            theme: "light".to_owned(),
+            digest: "sha256:0".to_owned(),
+            themes: Vec::new(),
         },
-        neutral: color(0),
-        panel_depths: [color(0); 3],
-        role_styles: RoleStyles::default(),
-        colors: BTreeMap::from([(name("blue"), color(10)), (name("jade"), color(20))]),
-        moved: std::collections::BTreeMap::new(),
-        themes: Vec::new(),
-        color_words: BTreeMap::new(),
-        table: TableStyle::standard(&text, 12 * U),
-        text,
-        text_styles: BTreeMap::new(),
-        plain,
-        container,
-        box_styles: BTreeMap::new(),
-        edge: EdgeStyle {
-            stroke: U,
-            corner: 8 * U,
-            head: None,
-            label_gap: 4 * U,
-            label_margin: 8 * U,
-            dash: None,
+        palette: Palette {
+            paper: white,
+            ink: dark,
+            muted: Rgb8 {
+                r: 90,
+                g: 90,
+                b: 90,
+            },
+            neutral: color(0),
+            panel_depths: [color(0); 3],
+            colors: BTreeMap::from([(name("blue"), color(10)), (name("jade"), color(20))]),
+            moved: std::collections::BTreeMap::new(),
+            color_words: BTreeMap::new(),
         },
-        edge_styles: BTreeMap::new(),
+        boxes: BoxStyles {
+            table: TableStyle::standard(&text, 12 * U),
+            plain,
+            container,
+            named: BTreeMap::new(),
+            borders: BTreeMap::new(),
+            roles: RoleStyles::default(),
+        },
+        typography: Typography {
+            min_px: 8 * 1024,
+            fonts: vec![FontData {
+                id: FontId(0),
+                bytes: Vec::new(),
+            }],
+            text,
+            text_styles: BTreeMap::new(),
+            math: None,
+        },
+        edges: EdgeStyles {
+            default: EdgeStyle {
+                stroke: U,
+                corner: 8 * U,
+                head: None,
+                label_gap: 4 * U,
+                label_margin: 8 * U,
+                dash: None,
+            },
+            named: BTreeMap::new(),
+        },
         symbols: BTreeMap::from([(name("store"), store)]),
         sequence: Default::default(),
         timeline: Default::default(),
@@ -250,7 +265,6 @@ pub fn kit_parts() -> KitParts {
             margin: all_round(24 * U),
             title_gap: 20 * U,
         },
-        math: None,
     }
 }
 
@@ -277,31 +291,19 @@ pub fn leaf(id: &str, label: &str) -> BoxDecl {
 
 pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
     FigureParts {
-        file: "test.toml".to_owned(),
-        lines: LineIndex::new(""),
-        title: None,
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: "test.toml".to_owned(),
+            lines: LineIndex::new(""),
+        },
+        header: Header::default(),
+        style: FigureStyle::default(),
         grid: grid(rows),
         boxes,
         edges: Vec::new(),
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: Vec::new(),
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows::default(),
+        settings: Settings::default(),
+        imports: Imports::default(),
     }
 }
 

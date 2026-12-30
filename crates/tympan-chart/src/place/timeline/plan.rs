@@ -54,15 +54,19 @@ impl<'a> Job<'a> {
         kit: &'a Kit,
         (room, turned, apart, compact): (&'a [u8], &'a [usize], bool, bool),
     ) -> Job<'a> {
-        let text = &kit.text;
+        let text = &kit.typography.text;
         let note = tabular(&text.note);
         let words = text.edge.clone();
         let mut strong = text.edge.clone();
         strong.weight = 700;
-        let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
-        let panel = panel.map_or(kit.muted, |(_, role)| role.line);
-        let grid = mix(kit.paper, panel, 55);
-        let base = mix(kit.paper, kit.muted, 60);
+        let panel = kit
+            .palette
+            .colors
+            .iter()
+            .find(|(n, _)| n.as_str() == "panel");
+        let panel = panel.map_or(kit.palette.muted, |(_, role)| role.line);
+        let grid = mix(kit.palette.paper, panel, 55);
+        let base = mix(kit.palette.paper, kit.palette.muted, 60);
         Job {
             figure,
             timeline,
@@ -173,7 +177,7 @@ pub(super) fn placed(
             .saturating_add(baseline(&set, &job.note));
         let what = ItemRef::Chart(job.name.clone(), ChartPart::XTitle);
         let middle = ruler.start.midpoint(ruler.end);
-        sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
+        sheet.label(set, At::Centre, middle, y, kit.palette.muted, Some(0), what);
     }
     marks.name(&mut sheet, &job.name, &job.strong, top);
 
@@ -189,7 +193,7 @@ pub(super) fn placed(
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: kit.palette.paper,
         ops: sheet.ops,
     };
     let scene = Scene {

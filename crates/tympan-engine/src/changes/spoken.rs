@@ -68,7 +68,7 @@ impl Spoken {
             .collect();
         let kept: BTreeSet<usize> = matched_steps(old, new).into_values().collect();
         let steps = new.sequence().map_or(0, |s| s.steps.len());
-        let keys = (0..new.key.len())
+        let keys = (0..new.decor.key.len())
             .filter(|&k| {
                 let path = format!("key[{k}]");
                 source.iter().any(|c| {

@@ -69,7 +69,7 @@ fn hues(figure: &Figure, chart: &Chart, kit: &Kit) -> Result<Vec<ColorRole>, Dia
             Some(color) => role(figure, chart, kit, Some(color)),
             None => {
                 let first = HUES.first().copied().unwrap_or(QUIET);
-                let found = kit.colors.iter().find(|(n, _)| n.as_str() == first);
+                let found = kit.palette.colors.iter().find(|(n, _)| n.as_str() == first);
                 found.map(|(_, role)| *role).ok_or_else(|| {
                     let path = &series.column.path;
                     let mut diagnostic = Diagnostic::new(Code::K003, no_colour(kit, path, first));

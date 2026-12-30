@@ -96,6 +96,7 @@ fn sequential_ramps_clear_oklab_and_contrast_for_every_builtin_role_in_both_them
         let kit = tympan_kit::builtin(theme).expect("builtin kit");
         for role_name in roles {
             let (_, role) = kit
+                .palette
                 .colors
                 .iter()
                 .find(|(n, _)| n.as_str() == role_name)
@@ -132,12 +133,14 @@ fn diverging_ramps_clear_oklab_and_contrast_in_both_themes() {
         let kit = tympan_kit::builtin(theme).expect("builtin kit");
         for (low_name, high_name) in pairs {
             let low = kit
+                .palette
                 .colors
                 .iter()
                 .find(|(n, _)| n.as_str() == low_name)
                 .expect("low")
                 .1;
             let high = kit
+                .palette
                 .colors
                 .iter()
                 .find(|(n, _)| n.as_str() == high_name)

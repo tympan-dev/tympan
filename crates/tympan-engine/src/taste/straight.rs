@@ -49,7 +49,7 @@ pub(super) fn align_with_edits(
     x_target: Option<&Name>,
     y_target: Option<&Name>,
 ) -> Option<(String, Vec<Edit>)> {
-    let existing = decl.align_with.as_ref();
+    let existing = decl.geometry.align_with.as_ref();
     let final_x = x_target.or_else(|| existing.and_then(|a| a.x.as_ref()).map(|l| &l.value));
     let final_y = y_target.or_else(|| existing.and_then(|a| a.y.as_ref()).map(|l| &l.value));
     let mut parts = Vec::new();
@@ -65,10 +65,10 @@ pub(super) fn align_with_edits(
     let value = format!("{{ {} }}", parts.join(", "));
     let name = decl.name.value.as_str();
     let mut edits = Vec::new();
-    if let Some(off) = &decl.offset {
+    if let Some(off) = &decl.geometry.offset {
         edits.push(unassign(source, &off.path, off.span)?);
     }
-    if let Some(al) = &decl.align {
+    if let Some(al) = &decl.geometry.align {
         let written = source.get(al.span.start()..al.span.end()).unwrap_or("");
         let scalar = !written.trim_start().starts_with('[');
         let both_center = al.value.x == Align::Center && al.value.y == Align::Center;
@@ -124,10 +124,10 @@ pub(crate) fn align_with_cure(
 ) -> Option<(Name, String, Vec<Edit>, Size)> {
     let edge = figure.edges.get(edge_idx)?;
     // What the author placed by hand is as meant.
-    let by_hand = edge.lane.is_some()
-        || edge.via.is_some()
-        || edge.from_port.is_some()
-        || edge.to_port.is_some();
+    let by_hand = edge.routing.lane.is_some()
+        || edge.routing.via.is_some()
+        || edge.from_end.port.is_some()
+        || edge.to_end.port.is_some();
     if by_hand || !steps_aside(points) {
         return None;
     }
@@ -234,7 +234,7 @@ pub(super) fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
         let apart = to.saturating_sub(from);
         let missed = |middle: i64| middle.saturating_sub(line).saturating_abs() >= SEEN;
         // A row is met at its middle, wherever in its box it is.
-        let at_row = decl.from_row.is_some() || decl.to_row.is_some();
+        let at_row = decl.from_end.row.is_some() || decl.to_end.row.is_some();
         (decl.from.value != decl.to.value
             && !at_row
             && (missed(from) || missed(to))
@@ -269,10 +269,10 @@ pub(super) fn off_centre(
             continue;
         };
         // What the author placed by hand is as meant.
-        if edge.lane.is_some()
-            || edge.via.is_some()
-            || edge.from_port.is_some()
-            || edge.to_port.is_some()
+        if edge.routing.lane.is_some()
+            || edge.routing.via.is_some()
+            || edge.from_end.port.is_some()
+            || edge.to_end.port.is_some()
         {
             continue;
         }

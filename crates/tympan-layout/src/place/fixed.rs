@@ -13,8 +13,13 @@ impl Sizer<'_, '_> {
         let size = asked(self.demand, b.decl, natural);
         let name = &b.decl.name.value;
         for (key, fixed, has, needs) in [
-            ("width", &b.decl.width, size.width, natural.width),
-            ("height", &b.decl.height, size.height, natural.height),
+            ("width", &b.decl.geometry.width, size.width, natural.width),
+            (
+                "height",
+                &b.decl.geometry.height,
+                size.height,
+                natural.height,
+            ),
         ] {
             let Some(fixed) = fixed.as_ref().filter(|_| has < needs) else {
                 continue;
@@ -49,14 +54,14 @@ impl Sizer<'_, '_> {
 
     /// Padding the author gave a container is room its fixed size may not eat into.
     pub(super) fn padded(&mut self, b: &MeasuredBox<'_>, natural: Size) {
-        let grid = b.decl.container.as_ref().map(|c| &c.grid);
+        let grid = b.decl.inside.container.as_ref().map(|c| &c.grid);
         let Some(padding) = grid.and_then(|g| g.padding.as_ref()) else {
             return;
         };
         let name = &b.decl.name.value;
         let sizes = [
-            ("width", &b.decl.width, natural.width),
-            ("height", &b.decl.height, natural.height),
+            ("width", &b.decl.geometry.width, natural.width),
+            ("height", &b.decl.geometry.height, natural.height),
         ];
         for (key, fixed, needs) in sizes {
             let Some(fixed) = fixed else { continue };

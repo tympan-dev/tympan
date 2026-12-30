@@ -15,9 +15,8 @@ use std::ops::Deref;
 use crate::chart::Chart;
 use crate::diag::{Diagnostic, Location, Subject};
 use crate::id::{ChartPart, EdgeId, ItemRef, Name, edge_ids};
-use crate::pack::{ImportSpec, ShapeTemplate};
 use crate::sequence::Sequence;
-use crate::span::{LineIndex, Located, Span};
+use crate::span::{Located, Span};
 use crate::timeline::Timeline;
 
 mod allows;
@@ -26,17 +25,22 @@ mod decor;
 mod edges;
 mod frames;
 mod grid;
+mod sections;
 mod structure;
 
-pub use allows::{AllowDecl, AllowedRule, WarningAllow};
+pub use allows::{AllowDecl, AllowedRule, Allows, WarningAllow};
 pub use boxes::{
-    Align, AlignWith, Alignment, BoxContentKind, BoxDecl, BoxRole, Container, Heading, HeadingMode,
-    RankHint, SlotRow, SlotsCard, Surface,
+    Align, AlignWith, Alignment, Arranging, BoxContentKind, BoxDecl, BoxGeometry, BoxInside,
+    BoxLook, BoxRole, Container, Heading, HeadingMode, RankHint, SlotRow, SlotsCard, Surface,
 };
-pub use decor::{CalloutDecl, KeyCard, KeyDecl, ZoneDecl};
-pub use edges::{EdgeDecl, Fraction, JoinStyle, Lane, Port, PortAt, RouteStyle, Side};
+pub use decor::{CalloutDecl, Decor, KeyCard, KeyDecl, ZoneDecl};
+pub use edges::{
+    EdgeDecl, EdgeEnd, EdgeLabels, EdgeLook, EdgeRouting, Fraction, JoinStyle, Lane, Port, PortAt,
+    RouteStyle, Side,
+};
 pub use frames::Frames;
 pub use grid::{Area, Areas, AreasError, Grid, TrackSpec};
+pub use sections::{FigureStyle, Header, Imports, Settings, SourceFile};
 pub use structure::FigureError;
 
 use structure::Checked;
@@ -102,58 +106,26 @@ pub enum EdgeColor {
 /// [source and kit RFC, "A figure"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-figure
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FigureParts {
-    /// The file name as reported.
-    pub file: String,
-    /// The source's lines, so that any stage can point into it.
-    pub lines: LineIndex,
-    /// Drawn at the top and given to the SVG.
-    pub title: Option<Located<String>>,
-    /// Quiet narrative thesis line drawn directly beneath `title`.
-    pub subtitle: Option<Located<String>>,
-    /// The description given to the SVG.
-    pub alt: Option<Located<String>>,
-    /// The kit, by name or directory; the built-in one when absent.
-    pub kit: Option<Located<String>>,
-    /// The kit theme.
-    pub theme: Option<Located<String>>,
-    /// What colour an edge takes when it states no `color`.
-    pub edge_color: Option<Located<EdgeColor>>,
+    /// The file the figure was read from.
+    pub source: SourceFile,
+    /// What names and describes the figure.
+    pub header: Header,
+    /// The kit and the colours it is drawn with.
+    pub style: FigureStyle,
     /// The figure's grid.
     pub grid: Grid,
     /// Every box, in source order.
     pub boxes: Vec<BoxDecl>,
     /// Every edge, in source order.
     pub edges: Vec<EdgeDecl>,
-    /// Non-hierarchical backdrop zones (`[zone.<id>]`), in source order.
-    pub zones: Vec<ZoneDecl>,
-    /// Exterior box-anchored captions (`[callout.<id>]`), in source order.
-    pub callouts: Vec<CalloutDecl>,
-    /// The figure key entries, in source order.
-    pub key: Vec<KeyDecl>,
-    /// Legend card presentation metadata (`[key]`).
-    pub key_card: KeyCard,
-    /// The declared exceptions of geometry findings, in source order.
-    pub allows: Vec<AllowDecl>,
-    /// The declared exceptions of warnings, in source order.
-    pub warning_allows: Vec<WarningAllow>,
-    /// The declared print size.
-    pub target: Option<Target>,
-    /// Text between dollar signs is math ([math RFC]).
-    ///
-    /// [math RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md
-    pub math: bool,
-    /// The figure's own colours, `[colors]`, in source order.
-    pub colors: Vec<StatedColor>,
-    /// Whether labels wrap automatically at the kit's `wrap_width`; absent, `true`.
-    pub wrap: Option<Located<bool>>,
-    /// Primary reading direction hint (`right` or `down`) for `tympan arrange` (`#42`).
-    pub flow: Option<Located<FlowDir>>,
-    /// Hermetic imported pack specs (`[figure].imports`).
-    pub imports: Vec<ImportSpec>,
-    /// Resolved custom parametric shapes from kits or imported packs.
-    pub shapes: BTreeMap<Name, ShapeTemplate>,
-    /// Transitive SHA-256 digest of all imported packs (empty when no packs were imported).
-    pub imports_digest: String,
+    /// What is drawn beside the grid: zones, callouts and the key.
+    pub decor: Decor,
+    /// The declared exceptions.
+    pub allows: Allows,
+    /// What `[figure]` asks of the stages that place and set it.
+    pub settings: Settings,
+    /// The imported packs and the shapes they give.
+    pub imports: Imports,
 }
 
 /// A parsed diagram whose `areas` may be absent or incomplete, ready for `tympan arrange` (`#42`).
@@ -185,13 +157,14 @@ impl FigureParts {
     /// Whether automatic wrapping is enabled for this figure (`true` unless `wrap = false`).
     #[must_use]
     pub fn wraps(&self) -> bool {
-        self.wrap.as_ref().is_none_or(|w| w.value)
+        self.settings.wrap.as_ref().is_none_or(|w| w.value)
     }
 
     /// The first exception that excuses the warning `found`.
     #[must_use]
     pub fn accepting(&self, found: &Diagnostic) -> Option<&WarningAllow> {
-        self.warning_allows
+        self.allows
+            .warnings
             .iter()
             .find(|allow| allow.accepts(found))
     }
@@ -511,8 +484,8 @@ impl Figure {
         Subject {
             id: item.map(|item| self.report_id(item)),
             path: Some(path.to_owned()),
-            file: self.parts.file.clone(),
-            location: Some(Location::new(&self.parts.lines, span)),
+            file: self.parts.source.name.clone(),
+            location: Some(Location::new(&self.parts.source.lines, span)),
         }
     }
 }

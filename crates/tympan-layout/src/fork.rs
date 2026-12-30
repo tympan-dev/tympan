@@ -77,11 +77,11 @@ fn level(a: &Area, b: &Area, side: Side) -> bool {
 pub(crate) fn find<'a>(figure: &'a Figure, grids: &[(Option<&'a Name>, &'a [Area])]) -> Vec<Fork> {
     let mut leaving: BTreeMap<Source<'_>, Vec<(usize, &EdgeDecl)>> = BTreeMap::new();
     for (number, edge) in figure.edges.iter().enumerate() {
-        let told = edge.from_port.is_some()
-            || edge.to_port.is_some()
-            || edge.lane.is_some()
-            || edge.via.is_some()
-            || edge.trunk.is_some();
+        let told = edge.from_end.port.is_some()
+            || edge.to_end.port.is_some()
+            || edge.routing.lane.is_some()
+            || edge.routing.via.is_some()
+            || edge.routing.trunk.is_some();
         if !told && edge.from.value != edge.to.value {
             leaving
                 .entry((&edge.from.value, edge.row(false)))
@@ -91,9 +91,9 @@ pub(crate) fn find<'a>(figure: &'a Figure, grids: &[(Option<&'a Name>, &'a [Area
     }
     let drawn = |edge: &EdgeDecl| {
         (
-            edge.style.as_ref().map(|s| s.value.clone()),
-            edge.from_head.as_ref().map(|h| h.value),
-            edge.to_head.as_ref().map(|h| h.value),
+            edge.look.style.as_ref().map(|s| s.value.clone()),
+            edge.from_end.head.as_ref().map(|h| h.value),
+            edge.to_end.head.as_ref().map(|h| h.value),
         )
     };
     let mut forks = Vec::new();

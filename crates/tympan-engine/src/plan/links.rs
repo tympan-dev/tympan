@@ -68,10 +68,11 @@ impl Links<'_, '_> {
         let first = (*whole.first()?, *whole.get(1)?);
         let from = self.end((&decl.from.value, decl.row(false)), first, from)?;
         let to = self.end((&decl.to.value, decl.row(true)), last, to)?;
-        let named = decl.color.as_ref().or_else(|| {
+        let named = decl.look.color.as_ref().or_else(|| {
             let mode = self
                 .plan
                 .figure
+                .style
                 .edge_color
                 .as_ref()
                 .map_or(EdgeColor::Neutral, |c| c.value);
@@ -81,12 +82,12 @@ impl Links<'_, '_> {
                     .plan
                     .figure
                     .box_named(&decl.to.value)
-                    .and_then(|b| b.color.as_ref()),
+                    .and_then(|b| b.look.color.as_ref()),
                 EdgeColor::Source => self
                     .plan
                     .figure
                     .box_named(&decl.from.value)
-                    .and_then(|b| b.color.as_ref()),
+                    .and_then(|b| b.look.color.as_ref()),
             }
         });
         let line = Line {

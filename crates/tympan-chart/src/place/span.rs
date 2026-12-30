@@ -27,7 +27,7 @@ pub(super) fn tints(
         .iter()
         .map(|span| {
             let color = role(figure, chart, kit, span.color.as_ref()).map_err(|d| vec![d])?;
-            Ok(mix(kit.paper, color.line, TINT))
+            Ok(mix(kit.palette.paper, color.line, TINT))
         })
         .collect()
 }

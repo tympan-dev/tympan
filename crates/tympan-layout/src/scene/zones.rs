@@ -155,7 +155,7 @@ fn backdrop(
     zr: Rect,
     out: &mut Out,
 ) -> Option<Op> {
-    let mut zstyle = measured.kit.container.clone();
+    let mut zstyle = measured.kit.boxes.container.clone();
     if let Some(border) = zone.border {
         zstyle = border.on(&zstyle);
     } else if zone
@@ -169,7 +169,7 @@ fn backdrop(
     let (op, (inner_x0, inner_y0, inner_x1, inner_y1)) =
         crate::scallop::zone_backdrop(measured, zone, zr, &zstyle);
     let zname = &zone.decl.name.value;
-    let muted = measured.kit.muted;
+    let muted = measured.kit.palette.muted;
     if let Some(lbl) = &zone.label {
         crate::scallop::paint_caption(
             out,

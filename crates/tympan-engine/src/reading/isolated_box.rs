@@ -66,11 +66,11 @@ pub(crate) fn findings(figure: &Figure) -> Vec<Diagnostic> {
         .boxes
         .iter()
         .map(|decl| {
-            decl.container.is_none()
+            decl.inside.container.is_none()
                 && !decl.asks_words()
                 && !decl.is_chart
                 && !decl.is_key
-                && decl.kind != BoxContentKind::Ellipsis
+                && decl.inside.kind != BoxContentKind::Ellipsis
         })
         .collect();
     let parents: Vec<Option<usize>> = figure

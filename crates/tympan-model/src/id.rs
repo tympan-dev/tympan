@@ -72,7 +72,7 @@ pub fn edge_ids<'a>(edges: impl IntoIterator<Item = &'a EdgeDecl>) -> Vec<EdgeId
     edges
         .into_iter()
         .map(|edge| {
-            let from = edge.from_row.as_ref().map(|r| r.value.as_str());
+            let from = edge.from_end.row.as_ref().map(|r| r.value.as_str());
             if edge.by_row
                 && let Some(row) = from
             {
@@ -85,7 +85,7 @@ pub fn edge_ids<'a>(edges: impl IntoIterator<Item = &'a EdgeDecl>) -> Vec<EdgeId
                     positional: false,
                 };
             }
-            let to = edge.to_row.as_ref().map(|r| r.value.as_str());
+            let to = edge.to_end.row.as_ref().map(|r| r.value.as_str());
             let ends = format!(
                 "{}>{}",
                 end(&edge.from.value, from),

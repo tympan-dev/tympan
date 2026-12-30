@@ -91,3 +91,16 @@ pub struct KeyDecl {
     /// Optional visual surface matched by this key swatch (`card` / `tint` / `solid` / `wash`).
     pub surface: Option<Located<Surface>>,
 }
+
+/// What is drawn beside the grid.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Decor {
+    /// Non-hierarchical backdrop zones (`[zone.<id>]`), in source order.
+    pub zones: Vec<ZoneDecl>,
+    /// Exterior box-anchored captions (`[callout.<id>]`), in source order.
+    pub callouts: Vec<CalloutDecl>,
+    /// The figure key entries, in source order.
+    pub key: Vec<KeyDecl>,
+    /// Legend card presentation metadata (`[key]`).
+    pub key_card: KeyCard,
+}

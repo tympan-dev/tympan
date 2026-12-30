@@ -60,7 +60,7 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
         }
         ItemRef::Row(name, row, part) => figure
             .box_named(name)
-            .and_then(|b| b.table.as_ref()?.word(row, *part))
+            .and_then(|b| b.inside.table.as_ref()?.word(row, *part))
             .map(|(_, at)| at.span),
         ItemRef::Edge(n)
         | ItemRef::EdgeLabel(n)
@@ -74,7 +74,7 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             .sequence()
             .and_then(|s| s.steps.get(*n))
             .map(|step| step.span),
-        ItemRef::Key(n, _) => figure.key.get(*n).map(|k| k.label.span),
+        ItemRef::Key(n, _) => figure.decor.key.get(*n).map(|k| k.label.span),
         ItemRef::Chart(name, part) => match part {
             ChartPart::Drawn(Drawn::Series(n)) => figure.chart_named(name).and_then(|c| {
                 c.series
@@ -206,7 +206,7 @@ fn nearer(nearest: &mut Option<(u32, u32, ItemRef)>, entry: &Judged) {
 /// Whether `bg` is one of the kit's `solid` fills (used for dark-theme Variant B solids whose
 /// label text is `kit.ink` rather than `kit.paper`).
 fn is_solid_bg(kit: &Kit, bg: Rgb8) -> bool {
-    kit.neutral.solid == bg || kit.colors.values().any(|role| role.solid == bg)
+    kit.palette.neutral.solid == bg || kit.palette.colors.values().any(|role| role.solid == bg)
 }
 
 /// The text and line of each measure that is nearest to being too faint, in one theme.
@@ -216,7 +216,9 @@ pub(crate) fn measured(figure: &Figure, placed: &Placed, kit: &Kit, theme: &str)
     for text in texts(placed) {
         let nearest = if text.under == paper {
             &mut on_paper
-        } else if text.color == paper || (text.color == kit.ink && is_solid_bg(kit, text.under)) {
+        } else if text.color == paper
+            || (text.color == kit.palette.ink && is_solid_bg(kit, text.under))
+        {
             &mut on_solid
         } else {
             &mut on_fill
@@ -382,7 +384,8 @@ mod tests {
         for (source, theme) in gallery.iter().flat_map(|g| [(g, "light"), (g, "dark")]) {
             let figure = tympan_source::parse_with("f.toml", source.as_bytes(), &NoData).unwrap();
             let kit = tympan_kit::builtin(theme).unwrap();
-            let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
+            let fonts = Fonts::new(&kit.typography.fonts)
+                .with_math(kit.typography.math.filter(|_| figure.settings.math));
             let placed = tympan_layout::layout(&figure, &kit, &fonts).unwrap();
             let said = measured(&figure, &placed, &kit, theme);
             // Text: the nearest reported in each bucket has the smallest ratio-to-threshold
@@ -410,7 +413,8 @@ mod tests {
             );
             let on_solid_text = |t: &Judged| {
                 t.under != paper
-                    && (t.color == paper || (t.color == kit.ink && is_solid_bg(&kit, t.under)))
+                    && (t.color == paper
+                        || (t.color == kit.palette.ink && is_solid_bg(&kit, t.under)))
             };
             assert_eq!(
                 pair(said.paper_on_solid),

@@ -136,10 +136,10 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagn
     // Add leaf symbol area from the kit's declared symbol bounds (a leaf box's symbol is drawn
     // directly on the box without a separate `Role::Label` scene item).
     for decl in &figure.boxes {
-        if decl.container.is_some() {
+        if decl.inside.container.is_some() {
             continue;
         }
-        let Some(sym) = &decl.symbol else {
+        let Some(sym) = &decl.look.symbol else {
             continue;
         };
         let Some(def) = kit.symbols.get(&sym.value) else {
@@ -157,9 +157,9 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagn
 
     let mut found = Vec::new();
     for decl in &figure.boxes {
-        if decl.container.is_some()
-            || decl.table.is_some()
-            || decl.slots.is_some()
+        if decl.inside.container.is_some()
+            || decl.inside.table.is_some()
+            || decl.inside.slots.is_some()
             || decl.is_chart
             || decl.is_key
             || decl.asks_words()
@@ -176,11 +176,12 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagn
         let w = i64::from(rect.x1).saturating_sub(i64::from(rect.x0));
         let h = i64::from(rect.y1).saturating_sub(i64::from(rect.y0));
         let first_width = decl
+            .look
             .style
             .as_ref()
             .and_then(|s| kit.box_style(s.value.as_str()))
             .and_then(|st| st.widths.first().copied())
-            .or_else(|| kit.plain.widths.first().copied())
+            .or_else(|| kit.boxes.plain.widths.first().copied())
             .unwrap_or(FALLBACK_FIRST_WIDTH)
             .max(FALLBACK_FIRST_WIDTH);
         let filled = content_area.get(&decl.name.value).copied().unwrap_or(0);

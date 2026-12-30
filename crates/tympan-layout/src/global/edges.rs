@@ -140,32 +140,32 @@ fn stretches_on(b: &MeasuredBox<'_>, across: bool) -> bool {
     let (ax, ay) = overrides::alignment(b.decl);
     let align = if across { ax } else { ay };
     let fixed_dim = if across {
-        b.decl.width.is_some()
+        b.decl.geometry.width.is_some()
     } else {
-        b.decl.height.is_some()
+        b.decl.geometry.height.is_some()
     };
     b.style.shape.stretches()
         && !fixed_dim
         && match align {
             Some(Align::Stretch) => true,
-            None => b.decl.container.is_some(),
+            None => b.decl.inside.container.is_some(),
             Some(Align::Start | Align::Center | Align::End) => false,
         }
 }
 
 /// Whether `edge` is one a spring may straighten at all.
 fn may_straighten(edge: &EdgeDecl, across: bool) -> bool {
-    if edge.via.is_some() || edge.lane.is_some() {
+    if edge.routing.via.is_some() || edge.routing.lane.is_some() {
         return false;
     }
     if edge.from.value == edge.to.value {
         return false;
     }
-    let ports_suit = [&edge.from_port, &edge.to_port]
+    let ports_suit = [&edge.from_end.port, &edge.to_end.port]
         .into_iter()
         .flatten()
         .all(|port| port.value.at == PortAt::Auto && sideways(port.value.side) != across);
-    ports_suit && !(across && (edge.from_row.is_some() || edge.to_row.is_some()))
+    ports_suit && !(across && (edge.from_end.row.is_some() || edge.to_end.row.is_some()))
 }
 
 /// Evaluates whether `edge` is a valid straight-edge alignment candidate on `across`.
@@ -177,7 +177,7 @@ fn edge_candidate<'a>(axis: Axis<'_, 'a>, edge: &'a EdgeDecl) -> Option<EdgeCand
     }
     let (from, to) = (&edge.from.value, &edge.to.value);
     let (b_from, b_to) = (measured.boxes.get(from)?, measured.boxes.get(to)?);
-    if b_from.decl.offset.is_some() || b_to.decl.offset.is_some() {
+    if b_from.decl.geometry.offset.is_some() || b_to.decl.geometry.offset.is_some() {
         return None;
     }
     let (grid, outer_from, outer_to) = common_grid(measured, edge)?;
@@ -201,8 +201,8 @@ fn edge_candidate<'a>(axis: Axis<'_, 'a>, edge: &'a EdgeDecl) -> Option<EdgeCand
     }
     let from_row = edge.row(false).and_then(|r| measured.row_of(from, r));
     let to_row = edge.row(true).and_then(|r| measured.row_of(to, r));
-    if (from_row.is_some() && to_row.is_none() && b_to.decl.container.is_some())
-        || (to_row.is_some() && from_row.is_none() && b_from.decl.container.is_some())
+    if (from_row.is_some() && to_row.is_none() && b_to.decl.inside.container.is_some())
+        || (to_row.is_some() && from_row.is_none() && b_from.decl.inside.container.is_some())
     {
         return None;
     }

@@ -141,10 +141,14 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             to: &edge.to.value,
             to_row: edge.row(true),
             heads,
-            style: edge.style.as_ref().map_or("default", |s| s.value.as_str()),
-            label: non_empty(&edge.label),
-            from_label: non_empty(&edge.from_label),
-            to_label: non_empty(&edge.to_label),
+            style: edge
+                .look
+                .style
+                .as_ref()
+                .map_or("default", |s| s.value.as_str()),
+            label: non_empty(&edge.labels.main),
+            from_label: non_empty(&edge.labels.from),
+            to_label: non_empty(&edge.labels.to),
         };
         groups.entry(key).or_default().push(n);
     }

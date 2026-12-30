@@ -38,10 +38,11 @@ struct Palette {
 impl Palette {
     fn of(kit: &Kit) -> Palette {
         Palette {
-            paper: kit.paper,
-            ink: kit.ink,
-            muted: kit.muted,
-            text_least: contrast::apca_threshold(kit.text.edge.size, 600).max(TEXT_CONTRAST),
+            paper: kit.palette.paper,
+            ink: kit.palette.ink,
+            muted: kit.palette.muted,
+            text_least: contrast::apca_threshold(kit.typography.text.edge.size, 600)
+                .max(TEXT_CONTRAST),
         }
     }
 
@@ -59,12 +60,12 @@ impl Palette {
 /// Picks `kit.ink` or `kit.paper`, whichever has higher APCA contrast against `fill`.
 #[must_use]
 pub fn pick_text_color(kit: &Kit, fill: Rgb8) -> Rgb8 {
-    if contrast::apca_lc(kit.ink, fill).unsigned_abs()
-        >= contrast::apca_lc(kit.paper, fill).unsigned_abs()
+    if contrast::apca_lc(kit.palette.ink, fill).unsigned_abs()
+        >= contrast::apca_lc(kit.palette.paper, fill).unsigned_abs()
     {
-        kit.ink
+        kit.palette.ink
     } else {
-        kit.paper
+        kit.palette.paper
     }
 }
 
