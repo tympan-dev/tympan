@@ -3,11 +3,13 @@
 mod compared;
 mod diff;
 mod fixed;
+mod markdown;
 mod reading;
 
 use compared::compared;
 pub use diff::unified_diff;
 use fixed::{applied_section, arranged_section, not_kept_section};
+pub use markdown::markdown;
 use reading::reading;
 
 use std::collections::BTreeSet;

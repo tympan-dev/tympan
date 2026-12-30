@@ -6,7 +6,6 @@
 //! [export RFC, "Markdown"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#markdown-020
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -19,52 +18,15 @@ use tympan_engine::{
     Span, Want,
 };
 
-use crate::args::{self, Command, Format, Settings};
+use crate::args::{Format, MdJob};
 use crate::command::Printed;
 use crate::files::{self, DirData, DirKit, Place};
 use crate::human;
-use crate::options;
 
 /// The themes of an embedded figure.
 const THEMES: [&str; 2] = ["light", "dark"];
 /// The most bytes of a Markdown file; a longer one is refused and never cut.
 const MOST: u64 = 32 << 20;
-
-/// A run of `md check` or `md render`.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct MdJob {
-    pub render: bool,
-    pub files: Vec<PathBuf>,
-    pub format: Format,
-    pub deny_warnings: bool,
-    pub upscale: bool,
-}
-
-/// Parses what follows `md`.
-pub fn parse(mut arguments: impl Iterator<Item = OsString>) -> Result<Command, String> {
-    let (render, named) = match arguments.next().as_ref().and_then(|a| a.to_str()) {
-        Some("check") => (false, &options::MD_CHECK),
-        Some("render") => (true, &options::MD_RENDER),
-        Some("--help" | "-h") => {
-            let both = [&options::MD_RENDER, &options::MD_CHECK].map(options::help);
-            return Ok(Command::Help(both.join("\n")));
-        }
-        _ => return Err("'md' is followed by check or render.".to_owned()),
-    };
-    args::command(named, arguments, |operands, given| {
-        let settings = Settings::of(given)?;
-        if operands.is_empty() {
-            return Err("No Markdown file was given.".to_owned());
-        }
-        Ok(Command::Md(MdJob {
-            render,
-            files: operands.into_iter().map(PathBuf::from).collect(),
-            format: settings.reporting.format(),
-            deny_warnings: settings.reporting.deny_warnings,
-            upscale: settings.drawing.upscale,
-        }))
-    })
-}
 
 pub fn carry_out(job: &MdJob) -> Printed {
     let mut drawn = BTreeMap::new();
@@ -89,48 +51,9 @@ pub fn carry_out(job: &MdJob) -> Printed {
         .unwrap_or_else(|| u8::from(job.deny_warnings && report.counts.warning > 0));
     let out = match job.format {
         Format::Json => mdreport::encode_md(&report),
-        Format::Text => text(&report).into_bytes(),
+        Format::Text => human::markdown(&report).into_bytes(),
     };
     Printed { out, status }
-}
-
-fn text(report: &MdReport) -> String {
-    let verdict = if report.ok { "ok" } else { "failed" };
-    let mut out = format!(
-        "{verdict}, {} error(s), {} warning(s){}\n",
-        report.counts.error,
-        report.counts.warning,
-        human::excused_count(report.counts.excused)
-    );
-    for file in &report.files {
-        out.push_str(&format!(
-            "\n{}: {} figure(s)\n",
-            file.file,
-            file.figures.len()
-        ));
-        out.extend(file.diagnostics.iter().map(human::described));
-        for figure in &file.figures {
-            let states: Vec<String> = figure
-                .images
-                .iter()
-                .map(|i| format!("{} {:?}", i.theme, i.state).to_lowercase())
-                .collect();
-            out.push_str(&format!(
-                "\n{}:{}: {} (markup {}, {})\n",
-                file.file,
-                figure.line,
-                figure.source,
-                format!("{:?}", figure.markup).to_lowercase(),
-                states.join(", ")
-            ));
-            if let Some(report) = &figure.report {
-                out.extend(report.findings().diagnostics.iter().map(human::described));
-                out.extend(report.findings().excused.iter().map(human::excused_entry));
-                out.extend(human::clamping(report, "set upscale=true in the marker"));
-            }
-        }
-    }
-    out
 }
 
 /// The images already decided in this run, by their real path: two markers must not draw one

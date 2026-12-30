@@ -5,11 +5,18 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.12.0]
+
 ### Changed
 
-- **Tauten `v2.2.0` (`#445`):** The shape of the `md check` / `md render` report is now locked like
-  that of `tympan.report/v1`, and file access outside startup is counted and may only shrink. What
-  Tympan draws and reports is unchanged.
+- **Tauten `v2.4.0` (`#445`):** Nothing is on a ratchet any more: no function, file or type is over
+  its budget, and every file is read and written through a capability handed out at startup. The
+  shape of the `md check` / `md render` report is now locked like that of `tympan.report/v1`. What
+  Tympan draws and reports is unchanged but for the fixes below.
+- **The Rust types of the model are in groups (`#445`):** `Kit`, `Figure`, `BoxDecl`, `EdgeDecl`,
+  `Chart` and `Report` hold their fields by subject (`kit.typography.text`, `figure.header.title`,
+  `chart.overlays.lines`, `report.findings()`). Source files, kits and JSON are as they were; code
+  that uses the crates has to follow.
 
 ### Fixed
 
@@ -17,6 +24,8 @@ on Linux x86_64 only.
   it, so the bottom margin was lost with an `ok` report, and a subtitle wider than the boxes failed
   with `G001`. Figures with a subtitle become higher by its height.
 - **Negative fractions in a pack shape (`#448`):** `slot` and `aspect` read `-0.5` as `0.5`.
+- **Gridlines over a shaded band (`#449`):** In a bar chart or panels with a title, a band hid the
+  gridlines behind it.
 
 ## [0.11.1]
 

@@ -71,8 +71,8 @@ Needs Rust 1.98.0, tauten 2.4 (`v2.4.0`, via `scripts/tauten-check` / Docker), c
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|
-| Files, clock, environment or subprocess | `tauten::cap::{ReadDir, WriteDir, ...}`, minted in `#[tauten::startup]`; what those cannot do, the helpers at the top of `crates/tympan/src/files.rs` | `TAU-E001`, `TAU-S050`, `TAU-S051` |
-| An output file | `files::write_atomic` or `files::write_together`, over `tauten::durable` | `TAU-S050` |
+| Files, clock, environment or subprocess | `tauten::cap::{ReadDir, WriteDir, ...}`, minted in `#[tauten::startup]` functions of `main.rs`; for a path that may lead anywhere, `files::Place` | `TAU-E001`, `TAU-S050`, `TAU-S051` |
+| An output file | `files::write_atomic`, `files::write_together` or `files::rewrite`, over `WriteDir::stage` | `TAU-S050` |
 | A serialized report, wire format or parsed schema root | `#[tauten::persisted]` and a recorded lock | `TAU-P001`, `TAU-P002` |
 | A bounded number or string at a boundary | `#[tauten::refined(expr, serde)]`, literals through `lit::<V>()` | the compiler |
 | A guard or handle that must be closed | `#[tauten::must_finish]` | `TAU-R006` |
@@ -84,10 +84,9 @@ Then:
   could still improve and never fails.
 - After a wanted change of a persisted type, run `scripts/tauten-check persisted --record` and commit
   the lock.
-- The ratchets (`tauten-startup-ratchet.toml`, `tauten-structure-ratchet.toml`) only shrink. After a
-  cleanup, tighten: `scripts/tauten-check structure --write-ratchet tauten-structure-ratchet.toml`,
-  and the same with `startup`. Never write one to admit new debt, and do not mark a function
-  `#[tauten::startup]` only to silence `TAU-S050`.
+- There is no ratchet, and none is added: code that is over a budget is taken apart in the same
+  change. `exempt_adts` in `tauten.v2.toml` is for closed lists only, each with its reason. Do not
+  mark a function `#[tauten::startup]` only to silence `TAU-S050`.
 
 ## Writing kernel code that translates
 

@@ -1,8 +1,10 @@
 //! The command line's arguments, parsed by hand: a handful of options does not pay for a
 //! dependency.
 
+mod md;
 mod settings;
 
+pub use md::MdJob;
 pub use settings::Settings;
 
 use std::ffi::{OsStr, OsString};
@@ -10,7 +12,6 @@ use std::path::{Path, PathBuf};
 
 use tympan_engine::Code;
 
-use crate::markdown::{self, MdJob};
 use crate::options::{self, Cmd, Flag, Given, Read};
 
 /// How the report is printed.
@@ -159,7 +160,7 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
             }
             Ok(Command::Mcp)
         }),
-        Some("md") => markdown::parse(arguments),
+        Some("md") => md::parse(arguments),
         Some("kit") => match arguments.next().as_deref().and_then(OsStr::to_str) {
             Some("check") => command(&options::KIT_CHECK, arguments, kit_check),
             Some("--help" | "-h") => Ok(Command::Help(options::help(&options::KIT_CHECK))),

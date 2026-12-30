@@ -34,7 +34,7 @@ its SHA-256:
 curl -fsSL https://tympan-dev.github.io/install.sh | sh
 ```
 
-For a stated version add `-s -- --version 0.10.0` after `sh`; to remove Tympan, delete the file.
+For a stated version add `-s -- --version 0.12.0` after `sh`; to remove Tympan, delete the file.
 While the releases page is empty, or to build it yourself (Rust 1.98.0):
 `cargo build --release -p tympan`, which leaves `target/release/tympan`.
 
@@ -42,14 +42,14 @@ While the releases page is empty, or to build it yourself (Rust 1.98.0):
 
 Need checked prose documents, 2-column academic papers, or Swiss 16:9 slide decks with native
 in-process vector Tympan figures, pure-Rust `.pptx`, HTML Diff-Hunk Workbench, and comment-safe
-Google Docs / Slides sync? See **[Frisket](https://github.com/tympan-dev/frisket)** (`v0.6.0`),
+Google Docs / Slides sync? See **[Frisket](https://github.com/tympan-dev/frisket)** ,
 Tympan's companion document and slide-deck typesetter sharing the same exact integer unit law and
 APCA-checked typography kits.
 
 ## Status
 
 **Diagrams, sequences, timelines, charts, `tympan arrange`, and `tympan mcp` ship end to end.**
-What version 0.10.0 does and does not do is in its [notes](docs/releases/0.10.0.md). `tympan render figure.toml -o
+What version 0.12.0 does and does not do is in its [notes](docs/releases/0.12.0.md). `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps (or via certified Bézier curves and direct rays), places their labels,
 checks the finished geometry and writes an SVG; `tympan arrange figure.toml` automatically finds
