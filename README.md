@@ -42,7 +42,7 @@ While the releases page is empty, or to build it yourself (Rust 1.98.0):
 
 Need checked prose documents, 2-column academic papers, or Swiss 16:9 slide decks with native
 in-process vector Tympan figures, pure-Rust `.pptx`, HTML Diff-Hunk Workbench, and comment-safe
-Google Docs / Slides sync? See **[Frisket](https://github.com/tympan-dev/frisket)** ,
+Google Docs / Slides sync? See **[Frisket](https://github.com/tympan-dev/frisket)**,
 Tympan's companion document and slide-deck typesetter sharing the same exact integer unit law and
 APCA-checked typography kits.
 
