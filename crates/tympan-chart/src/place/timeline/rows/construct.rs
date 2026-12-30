@@ -29,16 +29,16 @@ pub(super) fn place(board: &mut Board<'_>, item_idx: usize) {
     }
 
     if let Some((_, pos, s_idx, is_new)) = best {
-        if is_new && pos <= board.rows.len() {
-            board.rows.insert(pos, vec![(item_idx, s_idx)]);
+        if is_new && pos <= board.rows.all.len() {
+            board.rows.all.insert(pos, vec![(item_idx, s_idx)]);
             board.sync();
-        } else if pos < board.rows.len() {
-            board.push(pos, (item_idx, s_idx));
+        } else if pos < board.rows.all.len() {
+            board.rows.push(pos, (item_idx, s_idx));
             board.note(item_idx, pos, s_idx);
         }
     } else {
-        board.rows.push(vec![(item_idx, 0)]);
-        let r = board.rows.len().saturating_sub(1);
+        board.rows.all.push(vec![(item_idx, 0)]);
+        let r = board.rows.all.len().saturating_sub(1);
         board.note(item_idx, r, 0);
     }
 }
@@ -50,16 +50,16 @@ fn existing_rows(
     best: &mut Option<Candidate>,
 ) -> bool {
     let mut any = false;
-    for r in 0..board.rows.len() {
+    for r in 0..board.rows.all.len() {
         for (s_idx, &(_, span)) in item.sides.iter().enumerate() {
             if !board.clear_in(r, span) {
                 continue;
             }
             any = true;
-            board.push(r, (item_idx, s_idx));
+            board.rows.push(r, (item_idx, s_idx));
             board.note(item_idx, r, s_idx);
             let cost = partial_cost(board);
-            board.pop(r);
+            board.rows.pop(r);
             board.forget(item_idx);
             keep_least(best, (cost, r, s_idx, false));
         }
@@ -74,14 +74,14 @@ fn new_rows(
     best: &mut Option<Candidate>,
 ) {
     for pos in board.new_row_positions(item_idx) {
-        if pos > board.rows.len() {
+        if pos > board.rows.all.len() {
             continue;
         }
         for s_idx in 0..item.sides.len() {
-            board.rows.insert(pos, vec![(item_idx, s_idx)]);
+            board.rows.all.insert(pos, vec![(item_idx, s_idx)]);
             board.sync();
             let cost = partial_cost(board);
-            board.rows.remove(pos);
+            board.rows.all.remove(pos);
             board.sync();
             keep_least(best, (cost, pos, s_idx, true));
         }

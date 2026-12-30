@@ -21,7 +21,8 @@ use self::labels::{axis_labels, gridlines};
 use self::layout::{Room, lying, standing, title_under};
 use self::marks::marks;
 use self::names::{Named, level_names, series_names};
-use self::piles::{Across, key_squares, paint, piles, repaint, spans};
+use self::paint::{Across, key_squares, paint, repaint, spans};
+use self::piles::piles;
 use self::texts::words;
 use self::values::{Ground, values};
 use crate::place::frame::{box_rect, titles};
@@ -42,6 +43,7 @@ mod values;
 pub(crate) use data::{fills, totalled};
 mod marks;
 mod names;
+mod paint;
 
 /// The most one bar is thick, alone and beside others of its group.
 const WIDEST: i32 = 72 * U;

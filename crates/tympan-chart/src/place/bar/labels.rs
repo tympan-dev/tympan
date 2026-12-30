@@ -4,7 +4,8 @@ use tympan_model::id::{ChartPart, ItemRef};
 
 use super::job::{Extent, Job, Styles};
 use super::layout::Layout;
-use super::piles::{Across, Piles, Scale};
+use super::paint::Across;
+use super::piles::{Piles, Scale};
 use super::texts::Texts;
 use crate::place::frame::baseline;
 use crate::place::geometry::{U, down, up};

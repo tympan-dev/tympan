@@ -26,20 +26,20 @@ pub(super) fn improve(board: &mut Board<'_>) {
 fn swap_rows(board: &mut Board<'_>, mut current_cost: usize) -> usize {
     loop {
         let mut best_swap: Option<(usize, usize, usize)> = None;
-        let num_rows = board.rows.len();
+        let num_rows = board.rows.all.len();
         for r1 in 0..num_rows {
             for r2 in r1.saturating_add(1)..num_rows {
-                board.rows.swap(r1, r2);
+                board.rows.all.swap(r1, r2);
                 board.sync();
                 let cost = partial_cost(board);
-                board.rows.swap(r1, r2);
+                board.rows.all.swap(r1, r2);
                 if cost < current_cost && best_swap.is_none_or(|b| cost < b.0) {
                     best_swap = Some((cost, r1, r2));
                 }
             }
         }
         if let Some((cost, r1, r2)) = best_swap {
-            board.rows.swap(r1, r2);
+            board.rows.all.swap(r1, r2);
             board.sync();
             current_cost = cost;
         } else {
@@ -88,13 +88,13 @@ fn relocate(board: &mut Board<'_>, mut lifted: Lifted<'_>) -> usize {
         return lifted.current_cost;
     };
     let orig_side = board.placed_side.get(item_idx).copied().unwrap_or(0);
-    let Some(orig_pos) = board.position(orig_row, item_idx) else {
+    let Some(orig_pos) = board.rows.position(orig_row, item_idx) else {
         return lifted.current_cost;
     };
-    board.remove(orig_row, orig_pos);
-    let removed_empty = board.rows.get(orig_row).is_some_and(Vec::is_empty);
-    if removed_empty && orig_row < board.rows.len() {
-        board.rows.remove(orig_row);
+    board.rows.remove(orig_row, orig_pos);
+    let removed_empty = board.rows.all.get(orig_row).is_some_and(Vec::is_empty);
+    if removed_empty && orig_row < board.rows.all.len() {
+        board.rows.all.remove(orig_row);
     }
 
     into_rows(board, &mut lifted);
@@ -103,18 +103,20 @@ fn relocate(board: &mut Board<'_>, mut lifted: Lifted<'_>) -> usize {
     }
 
     if let Some((cost, pos, s_idx, is_new)) = lifted.best {
-        if is_new && pos <= board.rows.len() {
-            board.rows.insert(pos, vec![(item_idx, s_idx)]);
+        if is_new && pos <= board.rows.all.len() {
+            board.rows.all.insert(pos, vec![(item_idx, s_idx)]);
         } else {
-            board.push(pos, (item_idx, s_idx));
+            board.rows.push(pos, (item_idx, s_idx));
         }
         board.sync();
         return cost;
     }
-    if removed_empty && orig_row <= board.rows.len() {
-        board.rows.insert(orig_row, vec![(item_idx, orig_side)]);
+    if removed_empty && orig_row <= board.rows.all.len() {
+        board.rows.all.insert(orig_row, vec![(item_idx, orig_side)]);
     } else {
-        board.restore(orig_row, orig_pos, (item_idx, orig_side));
+        board
+            .rows
+            .restore(orig_row, orig_pos, (item_idx, orig_side));
     }
     board.sync();
     lifted.current_cost
@@ -122,15 +124,15 @@ fn relocate(board: &mut Board<'_>, mut lifted: Lifted<'_>) -> usize {
 
 fn into_rows(board: &mut Board<'_>, lifted: &mut Lifted<'_>) {
     let item = lifted.item;
-    for r in 0..board.rows.len() {
+    for r in 0..board.rows.all.len() {
         for (s_idx, &(_, span)) in item.sides.iter().enumerate() {
             if !board.clear_in(r, span) {
                 continue;
             }
-            board.push(r, (lifted.item_idx, s_idx));
+            board.rows.push(r, (lifted.item_idx, s_idx));
             board.sync();
             let cost = partial_cost(board);
-            board.pop(r);
+            board.rows.pop(r);
             lifted.weigh(cost, r, s_idx, false);
         }
     }
@@ -139,14 +141,14 @@ fn into_rows(board: &mut Board<'_>, lifted: &mut Lifted<'_>) {
 fn into_new_rows(board: &mut Board<'_>, lifted: &mut Lifted<'_>) {
     board.sync();
     for pos in board.new_row_positions(lifted.item_idx) {
-        if pos > board.rows.len() {
+        if pos > board.rows.all.len() {
             continue;
         }
         for s_idx in 0..lifted.item.sides.len() {
-            board.rows.insert(pos, vec![(lifted.item_idx, s_idx)]);
+            board.rows.all.insert(pos, vec![(lifted.item_idx, s_idx)]);
             board.sync();
             let cost = partial_cost(board);
-            board.rows.remove(pos);
+            board.rows.all.remove(pos);
             lifted.weigh(cost, pos, s_idx, true);
         }
     }
@@ -177,24 +179,24 @@ fn swap_pair(board: &mut Board<'_>, (i, j): (usize, usize), current_cost: usize)
     };
     let si_old = board.placed_side.get(i).copied().unwrap_or(0);
     let sj_old = board.placed_side.get(j).copied().unwrap_or(0);
-    let Some(pi) = board.position(ri, i) else {
+    let Some(pi) = board.rows.position(ri, i) else {
         return current_cost;
     };
-    let Some(pj) = board.position(rj, j) else {
+    let Some(pj) = board.rows.position(rj, j) else {
         return current_cost;
     };
-    board.remove(ri, pi);
-    board.remove(rj, pj);
+    board.rows.remove(ri, pi);
+    board.rows.remove(rj, pj);
 
     if let Some((cost, si, sj)) = best_trade(board, (i, item_i, ri), (j, item_j, rj), current_cost)
     {
-        board.push(rj, (i, si));
-        board.push(ri, (j, sj));
+        board.rows.push(rj, (i, si));
+        board.rows.push(ri, (j, sj));
         board.sync();
         return cost;
     }
-    board.restore(ri, pi, (i, si_old));
-    board.restore(rj, pj, (j, sj_old));
+    board.rows.restore(ri, pi, (i, si_old));
+    board.rows.restore(rj, pj, (j, sj_old));
     board.sync();
     current_cost
 }
@@ -215,12 +217,12 @@ fn best_trade(
             if !board.clear_in(ri, span_j) {
                 continue;
             }
-            board.push(rj, (i, si));
-            board.push(ri, (j, sj));
+            board.rows.push(rj, (i, si));
+            board.rows.push(ri, (j, sj));
             board.sync();
             let cost = partial_cost(board);
-            board.pop(rj);
-            board.pop(ri);
+            board.rows.pop(rj);
+            board.rows.pop(ri);
             if cost < current_cost && best_pair.is_none_or(|b| cost < b.0) {
                 best_pair = Some((cost, si, sj));
             }

@@ -20,7 +20,7 @@ fn vertical_ports(item: &LaneItem, inset: i32) -> [i32; 3] {
 impl Board<'_> {
     /// How many items on row `row_idx` other than `skip` stand between `x0` and `x1`.
     fn blockers(&self, row_idx: usize, x0: i32, x1: i32, skip: (usize, usize)) -> usize {
-        let Some(row) = self.rows.get(row_idx) else {
+        let Some(row) = self.rows.all.get(row_idx) else {
             return 0;
         };
         let lo = x0.saturating_sub(self.metrics.air);
@@ -72,7 +72,7 @@ pub(super) fn partial_cost(board: &Board<'_>) -> usize {
 
     // 3. Row count penalty (allows opening an extra row to unblock a covered arrow, without
     //    inflating height for minor gains).
-    cost.saturating_add(8_usize.saturating_mul(board.rows.len()))
+    cost.saturating_add(8_usize.saturating_mul(board.rows.all.len()))
 }
 
 /// What the arrow from `u` to `v` of the lane costs, once both are placed.
@@ -203,7 +203,7 @@ fn up_cost(board: &Board<'_>, (i, item): (usize, &LaneItem), r: usize) -> usize 
 
 /// What item `i` on row `r` costs its arrows to the lanes below.
 fn down_cost(board: &Board<'_>, (i, item): (usize, &LaneItem), r: usize) -> usize {
-    let num_rows = board.rows.len();
+    let num_rows = board.rows.all.len();
     let ports = vertical_ports(item, board.metrics.inset);
     let below_start = r.saturating_add(1);
     let min_block = ports

@@ -2,13 +2,53 @@
 
 use super::{LaneItem, Metrics, Taken};
 
+/// The rows: each row's items with the side each takes.
+#[derive(Default)]
+pub(super) struct Rows {
+    pub(super) all: Vec<Vec<(usize, usize)>>,
+}
+
+impl Rows {
+    pub(super) fn push(&mut self, r: usize, entry: (usize, usize)) {
+        if let Some(row) = self.all.get_mut(r) {
+            row.push(entry);
+        }
+    }
+
+    pub(super) fn pop(&mut self, r: usize) {
+        if let Some(row) = self.all.get_mut(r) {
+            row.pop();
+        }
+    }
+
+    /// Where `item_idx` stands on row `r`.
+    pub(super) fn position(&self, r: usize, item_idx: usize) -> Option<usize> {
+        let row = self.all.get(r)?;
+        row.iter().position(|&(idx, _)| idx == item_idx)
+    }
+
+    pub(super) fn remove(&mut self, r: usize, pos: usize) {
+        if let Some(row) = self.all.get_mut(r) {
+            row.remove(pos);
+        }
+    }
+
+    /// Puts `entry` back at `pos` of row `r`.
+    pub(super) fn restore(&mut self, r: usize, pos: usize, entry: (usize, usize)) {
+        if let Some(row) = self.all.get_mut(r)
+            && pos <= row.len()
+        {
+            row.insert(pos, entry);
+        }
+    }
+}
+
 /// The items on each row, and where each placed item is.
 pub(super) struct Board<'a> {
     pub(super) items: &'a [LaneItem],
     pub(super) same_edges: &'a [(usize, usize)],
     pub(super) metrics: Metrics,
-    /// Each row's items with the side each takes.
-    pub(super) rows: Vec<Vec<(usize, usize)>>,
+    pub(super) rows: Rows,
     pub(super) placed_row: Vec<Option<usize>>,
     pub(super) placed_side: Vec<usize>,
 }
@@ -23,7 +63,7 @@ impl<'a> Board<'a> {
             items,
             same_edges,
             metrics,
-            rows: Vec::new(),
+            rows: Rows::default(),
             placed_row: vec![None; items.len()],
             placed_side: vec![0; items.len()],
         }
@@ -58,7 +98,7 @@ impl<'a> Board<'a> {
     /// Notes where every item on a row is.
     pub(super) fn sync(&mut self) {
         self.placed_row.fill(None);
-        for (r, row) in self.rows.iter().enumerate() {
+        for (r, row) in self.rows.all.iter().enumerate() {
             for &(item_idx, side_idx) in row {
                 set(&mut self.placed_row, item_idx, Some(r));
                 set(&mut self.placed_side, item_idx, side_idx);
@@ -69,46 +109,14 @@ impl<'a> Board<'a> {
     /// Whether `span` is clear of what is on row `r`; no row is not.
     pub(super) fn clear_in(&self, r: usize, span: Taken) -> bool {
         self.rows
+            .all
             .get(r)
             .is_some_and(|row| row_clear(self.items, row, span))
     }
 
-    pub(super) fn push(&mut self, r: usize, entry: (usize, usize)) {
-        if let Some(row) = self.rows.get_mut(r) {
-            row.push(entry);
-        }
-    }
-
-    pub(super) fn pop(&mut self, r: usize) {
-        if let Some(row) = self.rows.get_mut(r) {
-            row.pop();
-        }
-    }
-
-    /// Where `item_idx` stands on row `r`.
-    pub(super) fn position(&self, r: usize, item_idx: usize) -> Option<usize> {
-        let row = self.rows.get(r)?;
-        row.iter().position(|&(idx, _)| idx == item_idx)
-    }
-
-    pub(super) fn remove(&mut self, r: usize, pos: usize) {
-        if let Some(row) = self.rows.get_mut(r) {
-            row.remove(pos);
-        }
-    }
-
-    /// Puts `entry` back at `pos` of row `r`.
-    pub(super) fn restore(&mut self, r: usize, pos: usize, entry: (usize, usize)) {
-        if let Some(row) = self.rows.get_mut(r)
-            && pos <= row.len()
-        {
-            row.insert(pos, entry);
-        }
-    }
-
     /// Where a new row for `item_idx` may be opened.
     pub(super) fn new_row_positions(&self, item_idx: usize) -> Vec<usize> {
-        let num_rows = self.rows.len();
+        let num_rows = self.rows.all.len();
         let mut positions = vec![num_rows];
         if num_rows > 0 {
             positions.push(0);
