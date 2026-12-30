@@ -20,6 +20,7 @@ use crate::{of_file, overrides, search};
 
 mod baseline;
 mod boxed;
+mod captions;
 mod fixed;
 mod heading;
 mod key;

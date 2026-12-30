@@ -86,36 +86,48 @@ fn gauge(m: usize, a_mat: &[i128], anchored: &[bool]) -> Vec<bool> {
         if visited.get(start).copied().unwrap_or(true) {
             continue;
         }
-        queue.clear();
-        queue.push(start);
-        if let Some(slot) = visited.get_mut(start) {
-            *slot = true;
-        }
-        let mut comp_anchored = anchored.get(start).copied().unwrap_or(false);
-        let mut head = 0;
-        while head < queue.len() {
-            let u = queue.get(head).copied().unwrap_or(0);
-            head = head.saturating_add(1);
-            let row = u.saturating_mul(m);
-            for v in 0..m {
-                if !visited.get(v).copied().unwrap_or(true)
-                    && a_mat.get(row.saturating_add(v)).copied().unwrap_or(0) != 0
-                {
-                    if let Some(slot) = visited.get_mut(v) {
-                        *slot = true;
-                    }
-                    if anchored.get(v).copied().unwrap_or(false) {
-                        comp_anchored = true;
-                    }
-                    queue.push(v);
-                }
-            }
-        }
-        if !comp_anchored && let Some(slot) = fixed.get_mut(start) {
+        let held = spread(start, (m, a_mat), anchored, &mut visited, &mut queue);
+        if !held && let Some(slot) = fixed.get_mut(start) {
             *slot = true;
         }
     }
     fixed
+}
+
+/// Visits the component of `start`, and says whether anything anchors it.
+fn spread(
+    start: usize,
+    (m, a_mat): (usize, &[i128]),
+    anchored: &[bool],
+    visited: &mut [bool],
+    queue: &mut Vec<usize>,
+) -> bool {
+    queue.clear();
+    queue.push(start);
+    if let Some(slot) = visited.get_mut(start) {
+        *slot = true;
+    }
+    let mut comp_anchored = anchored.get(start).copied().unwrap_or(false);
+    let mut head = 0;
+    while head < queue.len() {
+        let u = queue.get(head).copied().unwrap_or(0);
+        head = head.saturating_add(1);
+        let row = u.saturating_mul(m);
+        for v in 0..m {
+            if !visited.get(v).copied().unwrap_or(true)
+                && a_mat.get(row.saturating_add(v)).copied().unwrap_or(0) != 0
+            {
+                if let Some(slot) = visited.get_mut(v) {
+                    *slot = true;
+                }
+                if anchored.get(v).copied().unwrap_or(false) {
+                    comp_anchored = true;
+                }
+                queue.push(v);
+            }
+        }
+    }
+    comp_anchored
 }
 
 /// `L` (lower unit triangular, off-diagonals scaled by `FACTOR_SCALE`) and `D` (scaled by
