@@ -724,7 +724,8 @@ pub fn at_width_with(
     let pixels = u64::try_from(across).expect("a width");
     let density = match subject
         .figure
-        .settings.target
+        .settings
+        .target
         .as_ref()
         .and_then(|t| t.print.as_ref())
     {
@@ -1160,7 +1161,8 @@ fn ink_stays_inside_what_was_checked() {
         let subject = Subject::new(source).expect("placed");
         let theme = subject
             .figure
-            .style.theme
+            .style
+            .theme
             .as_ref()
             .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the kit");
@@ -1279,8 +1281,13 @@ fn every_committed_showcase_and_markdown_figure_passes_pixel_audit() {
             .unwrap_or_else(|| panic!("{name}: failed to place"));
         let is_seq = subject.figure.sequence().is_some();
         let is_tl = subject.figure.timeline().is_some();
-        let fonts = Fonts::new(&subject.kit.typography.fonts)
-            .with_math(subject.kit.typography.math.filter(|_| subject.figure.settings.math));
+        let fonts = Fonts::new(&subject.kit.typography.fonts).with_math(
+            subject
+                .kit
+                .typography
+                .math
+                .filter(|_| subject.figure.settings.math),
+        );
         let mut faults = Vec::new();
         alone(name, &subject, &fonts, &mut faults);
         of_a_chart(name, &subject, &fonts, &mut faults);

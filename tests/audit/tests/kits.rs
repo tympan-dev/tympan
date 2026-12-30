@@ -350,7 +350,12 @@ symbol = "bell"
 "#;
     let kit = Fixture("round-ends");
     let subject = Subject::in_kit(source, &kit).expect("placed");
-    let fonts = Fonts::new(&tympan_kit::resolve(&kit, "light").expect("a kit").typography.fonts);
+    let fonts = Fonts::new(
+        &tympan_kit::resolve(&kit, "light")
+            .expect("a kit")
+            .typography
+            .fonts,
+    );
     let drawn = render_in(source, Want::Svg, Some(&kit));
     assert!(drawn.report.ok(), "{:?}", drawn.report);
     let file = drawn.artifact.expect("drawn");

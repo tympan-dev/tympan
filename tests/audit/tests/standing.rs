@@ -118,7 +118,9 @@ fn plain(subject: &Subject) -> Vec<&Name> {
     let formula = |text: &str| math && text.contains('$');
     let boxes = subject.figure.boxes.iter();
     boxes
-        .filter(|b| b.inside.container.is_none() && b.look.symbol.is_none() && b.geometry.offset.is_none())
+        .filter(|b| {
+            b.inside.container.is_none() && b.look.symbol.is_none() && b.geometry.offset.is_none()
+        })
         .filter(|b| {
             b.inside.table.is_none()
                 && b.inside.slots.is_none()
@@ -180,7 +182,11 @@ fn flush_text_starts_with_its_ink_on_the_edge() {
             continue;
         };
         let figure = &subject.figure;
-        let theme = figure.style.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let theme = figure
+            .style
+            .theme
+            .as_ref()
+            .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the built-in kit");
         if let Some((ink, _)) = rect(&subject, &ItemRef::Figure) {
             assert_eq!(ink.x0, kit.spacing.margin.left, "{name}: the title");

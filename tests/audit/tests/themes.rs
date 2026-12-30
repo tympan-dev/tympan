@@ -30,7 +30,8 @@ impl KitFiles for Directory {
 
 fn colors(figure: &Figure) -> Vec<(&Name, &str)> {
     figure
-        .style.colors
+        .style
+        .colors
         .iter()
         .map(|c| (&c.name.value, c.value.value.as_str()))
         .collect()
@@ -54,7 +55,8 @@ fn themes(files: &dyn KitFiles, colors: &[(&Name, &str)]) -> Vec<Kit> {
 }
 
 fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
-    let fonts = Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.settings.math));
+    let fonts = Fonts::new(&kit.typography.fonts)
+        .with_math(kit.typography.math.filter(|_| figure.settings.math));
     let placed = if let Some(chart) = figure.chart() {
         tympan_chart::place(figure, chart, kit, &fonts)
     } else if let Some(sequence) = figure.sequence() {
@@ -94,7 +96,10 @@ fn compare(name: &str, figure: &Figure, kits: &[Kit]) -> bool {
     let first = place(figure, &kits[0]);
     let mut complete = first.is_ok();
     for kit in &kits[1..] {
-        let pair = format!("{name}: {} and {}", kits[0].identity.theme, kit.identity.theme);
+        let pair = format!(
+            "{name}: {} and {}",
+            kits[0].identity.theme, kit.identity.theme
+        );
         let next = place(figure, kit);
         assert_eq!(first.is_ok(), next.is_ok(), "{pair}: placement");
         let (Ok(a), Ok(b)) = (&first, &next) else {
@@ -104,7 +109,8 @@ fn compare(name: &str, figure: &Figure, kits: &[Kit]) -> bool {
         assert_eq!(a.scene(), b.scene(), "{pair}: placed");
         let whole = |units: i32| (units.saturating_add(512) / 1024).max(1);
         let page = figure
-            .settings.target
+            .settings
+            .target
             .as_ref()
             .and_then(|t| t.screen.as_ref())
             .map_or(830, |t| whole(t.width_px.value));

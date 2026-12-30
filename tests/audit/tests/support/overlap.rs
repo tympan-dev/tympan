@@ -68,9 +68,14 @@ impl Subject {
     #[must_use]
     pub fn reading(source: &[u8], files: &dyn KitFiles, data: &dyn DataFiles) -> Option<Subject> {
         let figure = tympan_source::parse_with("figure.toml", source, data).ok()?;
-        let theme = figure.style.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let theme = figure
+            .style
+            .theme
+            .as_ref()
+            .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
-        let fonts = tympan_text::Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.settings.math));
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts)
+            .with_math(kit.typography.math.filter(|_| figure.settings.math));
         let placed = match (figure.chart(), figure.sequence()) {
             (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             (None, Some(sequence)) => {
@@ -1070,7 +1075,11 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             for (p, piece) in way.pieces.iter().enumerate() {
                 // A head lies on the leg it ends: the last one, unless the edge asks for a head
                 // at `from` too and this is the one there.
-                let asked = edge.from_end.head.as_ref().is_some_and(|h| h.value.is_some());
+                let asked = edge
+                    .from_end
+                    .head
+                    .as_ref()
+                    .is_some_and(|h| h.value.is_some());
                 let own = if asked && nearer(head, way.start, way.end) {
                     first
                 } else {
