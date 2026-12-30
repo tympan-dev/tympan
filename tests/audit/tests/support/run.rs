@@ -1,6 +1,7 @@
 //! The real binary, run with a limit on time and on memory.
 
 use std::io::Read;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -10,6 +11,13 @@ use crate::support::root;
 
 /// The most address space of one run, in KiB.
 pub const MEMORY_KIB: u64 = 2 << 20;
+
+/// How much longer than its processor time a run may take by the clock. It is only for a run that
+/// waits and does not work: on a busy machine a run's share of a processor can be this small.
+const WAITING: u32 = 10;
+
+/// The signal of a process that used up its processor time.
+const SIGXCPU: i32 = 24;
 
 /// The `tympan` binary, built once, with the checks of a debug build and optimised so that a
 /// run is quick. It has a target directory of its own: the flag would rebuild the root
@@ -45,11 +53,18 @@ pub struct Ran {
     pub took: Duration,
 }
 
-/// Runs the binary in `dir` with these arguments.
+/// Runs the binary in `dir` with these arguments. `limit` is processor time, so that what else the
+/// machine does decides nothing; by the clock a run may take [`WAITING`] times as long.
 pub fn tympan(dir: &Path, arguments: &[&str], limit: Duration, env: &[(&str, &str)]) -> Ran {
     let mut command = Command::new("sh");
     command
-        .args(["-c", &format!("ulimit -v {MEMORY_KIB}; exec \"$0\" \"$@\"")])
+        .args([
+            "-c",
+            &format!(
+                "ulimit -v {MEMORY_KIB}; ulimit -S -t {}; exec \"$0\" \"$@\"",
+                limit.as_secs().max(1)
+            ),
+        ])
         .arg(binary())
         .args(arguments)
         .envs(env.iter().copied())
@@ -73,7 +88,7 @@ pub fn tympan(dir: &Path, arguments: &[&str], limit: Duration, env: &[(&str, &st
         if let Some(status) = child.try_wait().expect("wait") {
             break status;
         }
-        if started.elapsed() > limit {
+        if started.elapsed() > limit * WAITING {
             timed_out = true;
             let _ = child.kill();
             break child.wait().expect("wait");
@@ -84,7 +99,7 @@ pub fn tympan(dir: &Path, arguments: &[&str], limit: Duration, env: &[(&str, &st
         status: status.code(),
         stdout: out.join().unwrap(),
         stderr: err.join().unwrap(),
-        timed_out,
+        timed_out: timed_out || status.signal() == Some(SIGXCPU),
         took: started.elapsed(),
     }
 }
