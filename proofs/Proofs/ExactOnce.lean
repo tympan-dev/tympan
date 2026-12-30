@@ -365,10 +365,10 @@ theorem require_disjoint_once (rule : scene.Rule) (i j : Usize) (a b : geom.Rect
 theorem push_broken_once (a : Usize) (b : Option Usize) (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + 1 ≤ Usize.max) :
     (do
-      let f ← route.broken a b
+      let f ← route.chain.broken a b
       alloc.vec.Vec.push out f)
       ⦃ r => Keyed 1 (At .RouteBroken a b) out.val r.val ⦄ := by
-  unfold route.broken
+  unfold route.chain.broken
   simp only [Std.bind_ok]
   apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
   intro r hr
@@ -735,20 +735,20 @@ theorem overlapped_after_once (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (item : scene.Item) (hit : s.items.val[i.val]? = some item)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.overlapped_after s i item out
+    route.overlap.overlapped_after s i item out
       ⦃ r => Keyed s.items.val.length (First .EdgeOverlap i.val) out.val r.val ⦄ := by
   have hi : i.val < s.items.val.length := (List.getElem?_eq_some_iff.mp hit).1
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
   have ri := (w.items _ _ hit).rectInRange
-  unfold route.overlapped_after route.overlapped_after_loop
+  unfold route.overlap.overlapped_after route.overlap.overlapped_after_loop
   apply WP.spec_bind (sat_add_spec i 1#usize)
   intro k hk
   have hk' : k.val = i.val + 1 := by scalar_tac
-  refine WP.spec_mono (scan_keyed_carry item (route.overlapped_after_loop.body s i) out k
+  refine WP.spec_mono (scan_keyed_carry item (route.overlap.overlapped_after_loop.body s i) out k
     s.items.val.length 1 (Both .EdgeOverlap i) (by omega) (by omega) (both_sep _ _) ?_)
     (fun r hr => hr.mono (by omega) (fun f ⟨_, _, _, h⟩ => ⟨h.1, by rw [h.2.1]⟩))
   intro o j _ hj ho
-  unfold route.overlapped_after_loop.body
+  unfold route.overlap.overlapped_after_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -788,16 +788,16 @@ theorem overlapped_after_once (s : scene.Scene) (w : WellFormed s) (i : Usize)
 theorem edge_overlap_once (s : scene.Scene) (w : WellFormed s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
-    route.edge_overlap s out
+    route.overlap.edge_overlap s out
       ⦃ r => Keyed (s.items.val.length * s.items.val.length)
         (fun f => 6 ≤ rank f.rule ∧ rank f.rule < 7) out.val r.val ⦄ := by
-  unfold route.edge_overlap route.edge_overlap_loop
-  refine WP.spec_mono (scan_keyed (route.edge_overlap_loop.body s) out 0#usize
+  unfold route.overlap.edge_overlap route.overlap.edge_overlap_loop
+  refine WP.spec_mono (scan_keyed (route.overlap.edge_overlap_loop.body s) out 0#usize
     s.items.val.length s.items.val.length (First .EdgeOverlap) (by simp) (by simpa using room)
     (first_sep _) ?_) (fun r hr => hr.mono (by simp)
       (fun f ⟨_, _, _, h⟩ => by rw [h.1]; simp [rank]))
   intro o i _ hi ho
-  unfold route.edge_overlap_loop.body
+  unfold route.overlap.edge_overlap_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -866,7 +866,7 @@ theorem break_between_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     (edge : scene.Edge) (hedge : edgeOf s item = some edge)
     (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.break_between s i item edge j other out
+    route.chain.break_between s i item edge j other out
       ⦃ r => Keyed 1 (At .RouteBroken i (some j)) out.val r.val ⦄ := by
   have ri := (w.items _ _ hit).rectInRange
   have ro := (w.items _ _ hother).rectInRange
@@ -876,7 +876,7 @@ theorem break_between_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
   have quiet : (ok out : Result (alloc.vec.Vec scene.Finding))
       ⦃ r => Keyed 1 (At .RouteBroken i (some j)) out.val r.val ⦄ :=
     (WP.spec_ok _).mpr (Keyed.refl _ _ _)
-  unfold route.break_between
+  unfold route.chain.break_between
   simp only [lift, Std.bind_ok]
   cases other.role <;> dsimp only
   case Label => exact quiet
@@ -895,7 +895,7 @@ theorem break_between_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     have starts := starts_on_spec s w hs item.rect ri edge run
     have ends := ends_on_spec s w hs item.rect ri edge run
     have first : (if af = true then do
-          let b ← route.starts_on s item.rect edge
+          let b ← route.chain.starts_on s item.rect edge
           ok (item, decide ¬(b = true))
         else ok (item, false)) ⦃ p => p.1 = item ⦄ := by
       split
@@ -908,7 +908,7 @@ theorem break_between_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     dsimp only at e1 ⊢
     subst item1
     have second : (if at_ = true then do
-          let b ← route.ends_on s item.rect edge
+          let b ← route.chain.ends_on s item.rect edge
           ok (decide ¬(b = true))
         else ok false) ⦃ _ => True ⦄ := by
       split
@@ -965,15 +965,15 @@ theorem breaks_of_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier
     (edge : scene.Edge) (hedge : edgeOf s item = some edge)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.breaks_of s i item edge out
+    route.chain.breaks_of s i item edge out
       ⦃ r => Keyed s.items.val.length (First .RouteBroken i.val) out.val r.val ⦄ := by
-  unfold route.breaks_of route.breaks_of_loop
-  refine WP.spec_mono (scan_keyed (route.breaks_of_loop.body s i item edge) out 0#usize
+  unfold route.chain.breaks_of route.chain.breaks_of_loop
+  refine WP.spec_mono (scan_keyed (route.chain.breaks_of_loop.body s i item edge) out 0#usize
     s.items.val.length 1 (Both .RouteBroken i) (by simp) (by simpa using room)
     (both_sep _ _) ?_)
     (fun r hr => hr.mono (by simp) (fun f ⟨_, _, _, h⟩ => ⟨h.1, by rw [h.2.1]⟩))
   intro o j _ hj ho
-  unfold route.breaks_of_loop.body
+  unfold route.chain.breaks_of_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -985,19 +985,19 @@ theorem breaks_of_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier
 
 theorem loose_mark_once (s : scene.Scene) (i : Usize) (ink : geom.Rect) (edge : scene.Edge)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.loose_mark s i ink edge out
+    route.chain.loose_mark s i ink edge out
       ⦃ r => Keyed 1 (First .RouteBroken i.val) out.val r.val ⦄ := by
-  unfold route.loose_mark route.loose_mark_loop
+  unfold route.chain.loose_mark route.chain.loose_mark_loop
   simp only [lift, Std.bind_ok]
   generalize core.num.Usize.saturating_add edge.first edge.count = last
   apply loop.spec_decr_nat (measure := fun k : Usize => last.val - k.val)
     (inv := fun _ : Usize => True)
   · intro k _
-    unfold route.loose_mark_loop.body
+    unfold route.chain.loose_mark_loop.body
     split
     swap
     · have push := push_broken_once i none out room
-      unfold route.broken at push ⊢
+      unfold route.chain.broken at push ⊢
       simp only [Std.bind_ok] at push ⊢
       exact WP.spec_bind push (fun r hr => (WP.spec_ok _).mpr
         (hr.mono le_rfl (fun f h => ⟨h.1, by rw [h.2.1]⟩)))
@@ -1031,14 +1031,14 @@ theorem mark_break_between_once (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max)
     (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.mark_break_between s (i, item) edge (lo, hi) (j, other) out
+    route.chain.mark_break_between s (i, item) edge (lo, hi) (j, other) out
       ⦃ r => Keyed 1 (At .RouteBroken i (some j)) out.val r.val ⦄ := by
   have ri := (w.items _ _ hit).rectInRange
   have ro := (w.items _ _ hother).rectInRange
   have quiet : (ok out : Result (alloc.vec.Vec scene.Finding))
       ⦃ r => Keyed 1 (At .RouteBroken i (some j)) out.val r.val ⦄ :=
     (WP.spec_ok _).mpr (Keyed.refl _ _ _)
-  unfold route.mark_break_between
+  unfold route.chain.mark_break_between
   apply WP.spec_bind (same_index_iff other.edge item.edge)
   intro b _
   cases b with
@@ -1076,15 +1076,15 @@ theorem own_mark_breaks_once (s : scene.Scene) (w : WellFormed s) (i : Usize) (i
     (lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.own_mark_breaks s i item edge (lo, hi) out
+    route.chain.own_mark_breaks s i item edge (lo, hi) out
       ⦃ r => Keyed s.items.val.length (First .RouteBroken i.val) out.val r.val ⦄ := by
-  unfold route.own_mark_breaks route.own_mark_breaks_loop
-  refine WP.spec_mono (scan_keyed (route.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
+  unfold route.chain.own_mark_breaks route.chain.own_mark_breaks_loop
+  refine WP.spec_mono (scan_keyed (route.chain.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
     s.items.val.length 1 (Both .RouteBroken i) (by simp) (by simpa using room)
     (both_sep _ _) ?_)
     (fun r hr => hr.mono (by simp) (fun f ⟨_, _, _, h⟩ => ⟨h.1, by rw [h.2.1]⟩))
   intro o j _ hj ho
-  unfold route.own_mark_breaks_loop.body
+  unfold route.chain.own_mark_breaks_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -1097,16 +1097,16 @@ theorem own_mark_breaks_once (s : scene.Scene) (w : WellFormed s) (i : Usize) (i
 theorem route_broken_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
-    route.route_broken s out
+    route.chain.route_broken s out
       ⦃ r => Keyed (s.items.val.length * s.items.val.length)
         (fun f => 8 ≤ rank f.rule ∧ rank f.rule < 9) out.val r.val ⦄ := by
-  unfold route.route_broken route.route_broken_loop
-  refine WP.spec_mono (scan_keyed (route.route_broken_loop.body s) out 0#usize
+  unfold route.chain.route_broken route.chain.route_broken_loop
+  refine WP.spec_mono (scan_keyed (route.chain.route_broken_loop.body s) out 0#usize
     s.items.val.length s.items.val.length (First .RouteBroken) (by simp) (by simpa using room)
     (first_sep _) ?_) (fun r hr => hr.mono (by simp)
       (fun f ⟨_, _, _, h⟩ => by rw [h.1]; simp [rank]))
   intro o i _ hi ho
-  unfold route.route_broken_loop.body
+  unfold route.chain.route_broken_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac

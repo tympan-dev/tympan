@@ -213,8 +213,8 @@ theorem segments_le_items (s : scene.Scene) (w : WellFormed s) :
   rw [Finset.card_biUnion disjoint, Finset.card_range] at h
   simpa only [segmentsBelow, card] using h
 
-theorem axis_total (r : geom.Rect) : route.axis r ⦃ _ => True ⦄ := by
-  unfold route.axis
+theorem axis_total (r : geom.Rect) : route.convention.axis r ⦃ _ => True ⦄ := by
+  unfold route.convention.axis
   apply WP.spec_bind (width_spec r)
   intro _ _
   apply WP.spec_bind (height_spec r)
@@ -223,13 +223,13 @@ theorem axis_total (r : geom.Rect) : route.axis r ⦃ _ => True ⦄ := by
   all_goals simp [WP.spec_ok]
 
 theorem goes_past_total (low high lo hi by' : I32) :
-    route.goes_past low high lo hi by' ⦃ _ => True ⦄ := by
-  unfold route.goes_past
+    route.convention.goes_past low high lo hi by' ⦃ _ => True ⦄ := by
+  unfold route.convention.goes_past
   simp only [lift, Std.bind_ok]
   split <;> simp [WP.spec_ok]
 
-theorem crosses_total (a d : geom.Rect) : route.crosses a d ⦃ _ => True ⦄ := by
-  unfold route.crosses
+theorem crosses_total (a d : geom.Rect) : route.convention.crosses a d ⦃ _ => True ⦄ := by
+  unfold route.convention.crosses
   apply WP.spec_bind (axis_total a)
   intro o _
   apply WP.spec_bind (Pₘ := fun _ => True)
@@ -259,8 +259,8 @@ theorem crosses_total (a d : geom.Rect) : route.crosses a d ⦃ _ => True ⦄ :=
   intro _ _
   exact goes_past_total _ _ _ _ _
 
-theorem cross_total (a b : geom.Rect) : route.cross a b ⦃ _ => True ⦄ := by
-  unfold route.cross
+theorem cross_total (a b : geom.Rect) : route.convention.cross a b ⦃ _ => True ⦄ := by
+  unfold route.convention.cross
   apply WP.spec_bind (crosses_total a b)
   intro c _
   split
