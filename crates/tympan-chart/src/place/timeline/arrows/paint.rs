@@ -22,6 +22,16 @@ pub(super) fn legible(paper: Rgb8, line: Rgb8) -> Rgb8 {
         .find(|&color| apca_lc(color, paper).unsigned_abs() >= target)
         .unwrap_or(line)
 }
+/// Puts everything in the group of `n` into the group of `m`.
+fn join(group: &mut [usize], n: usize, m: usize) {
+    let (old, new) = (group.get(n).copied(), group.get(m).copied());
+    for slot in group {
+        if Some(*slot) == old {
+            *slot = new.unwrap_or(*slot);
+        }
+    }
+}
+
 /// A trunk for each set of arrows that leave by one place or arrive by one.
 pub(super) fn shared(ways: &[Way]) -> Vec<Option<u32>> {
     let mut group: Vec<usize> = (0..ways.len()).collect();
@@ -30,12 +40,7 @@ pub(super) fn shared(ways: &[Way]) -> Vec<Option<u32>> {
             let out = way.from == other.from && way.points.first() == other.points.first();
             let into = way.to == other.to && way.points.last() == other.points.last();
             if out || into {
-                let (old, new) = (group.get(n).copied(), group.get(m).copied());
-                for slot in &mut group {
-                    if Some(*slot) == old {
-                        *slot = new.unwrap_or(*slot);
-                    }
-                }
+                join(&mut group, n, m);
             }
         }
     }

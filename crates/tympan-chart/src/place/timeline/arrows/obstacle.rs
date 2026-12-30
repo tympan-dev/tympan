@@ -78,44 +78,40 @@ pub(super) fn obstacle(
 impl Trial<'_> {
     /// Where this head or another's meets an arrow.
     pub(super) fn heads(&self) -> Option<Rect> {
-        let &Trial {
-            ways,
-            to,
-            path,
-            mine,
-            ..
-        } = self;
+        self.ways.iter().find_map(|way| self.heads_against(way))
+    }
+
+    fn heads_against(&self, way: &Way) -> Option<Rect> {
+        let &Trial { to, path, mine, .. } = self;
         let Shape {
             width,
             length,
             across,
             ..
         } = self.shape;
-        for way in ways {
-            // Into one item at one place, two arrows have one head.
-            if way.to == to && way.points.last() == path.last() {
-                continue;
-            }
-            let theirs = head(&way.points, length, across);
-            let near = |points: &[Point], head: Option<Rect>| {
-                head.is_some_and(|head| {
-                    points.windows(2).any(|leg| match leg {
-                        [p, q] => meets(strip(*p, *q, width, (true, true)), head, CLOSE),
-                        _ => false,
-                    })
+        // Into one item at one place, two arrows have one head.
+        if way.to == to && way.points.last() == path.last() {
+            return None;
+        }
+        let theirs = head(&way.points, length, across);
+        let near = |points: &[Point], head: Option<Rect>| {
+            head.is_some_and(|head| {
+                points.windows(2).any(|leg| match leg {
+                    [p, q] => meets(strip(*p, *q, width, (true, true)), head, CLOSE),
+                    _ => false,
                 })
-            };
-            if let (Some(mine), Some(theirs)) = (mine, theirs)
-                && meets(mine, theirs, CLOSE)
-            {
-                return Some(theirs);
-            }
-            if near(path, theirs) {
-                return theirs;
-            }
-            if near(&way.points, mine) {
-                return mine;
-            }
+            })
+        };
+        if let (Some(mine), Some(theirs)) = (mine, theirs)
+            && meets(mine, theirs, CLOSE)
+        {
+            return Some(theirs);
+        }
+        if near(path, theirs) {
+            return theirs;
+        }
+        if near(&way.points, mine) {
+            return mine;
         }
         None
     }

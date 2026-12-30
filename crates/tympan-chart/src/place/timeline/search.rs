@@ -144,30 +144,67 @@ pub(super) fn way(
         for shared in [true, false] {
             let kept_off = |way: &&Way| !(shared && (way.from == from || way.to == to));
             let others: Vec<&Way> = drawn.iter().filter(kept_off).collect();
-            let mut closed = Vec::new();
-            for _ in 0..TRIES {
-                let clear = (window, aloof);
-                let found = one(sheet, &others, (a, b), shape, clear, &closed, steps);
-                let Some(found) = found else { break };
-                match judge(&found) {
-                    None => return Some(found),
-                    Some(spot) => {
-                        if hooked.is_none()
-                            && super::arrows::hook(&found, shape.corner) == Some(spot)
-                        {
-                            hooked = Some(found);
-                        }
-                        closed.push(spot);
-                    }
-                }
-            }
-            // No path at all, and fewer ways are open with those arrows in the way too.
-            if closed.is_empty() {
-                break;
+            let look = |closed: &[Rect], steps: &mut usize| {
+                one(
+                    sheet,
+                    &others,
+                    (a, b),
+                    shape,
+                    (window, aloof),
+                    closed,
+                    steps,
+                )
+            };
+            match tries(&look, judge, shape.corner, &mut hooked, steps) {
+                Tried::Found(path) => return Some(path),
+                // No path at all, and fewer ways are open with those arrows in the way too.
+                Tried::Nothing => break,
+                Tried::Refused => {}
             }
         }
     }
     hooked
+}
+
+/// One search for a path, with these spots closed to it.
+type Look<'a> = dyn Fn(&[Rect], &mut usize) -> Option<Vec<Point>> + 'a;
+
+/// Looks again and again, closing each spot `judge` refuses, until a path passes or none is left.
+/// The first path whose only fault is a hook is kept in `hooked`.
+fn tries(
+    look: &Look<'_>,
+    judge: &dyn Fn(&[Point]) -> Option<Rect>,
+    corner: i32,
+    hooked: &mut Option<Vec<Point>>,
+    steps: &mut usize,
+) -> Tried {
+    let mut closed = Vec::new();
+    for _ in 0..TRIES {
+        let Some(found) = look(&closed, steps) else {
+            break;
+        };
+        let Some(spot) = judge(&found) else {
+            return Tried::Found(found);
+        };
+        if hooked.is_none() && super::arrows::hook(&found, corner) == Some(spot) {
+            *hooked = Some(found);
+        }
+        closed.push(spot);
+    }
+    if closed.is_empty() {
+        Tried::Nothing
+    } else {
+        Tried::Refused
+    }
+}
+
+/// How looking for one path ended.
+enum Tried {
+    Found(Vec<Point>),
+    /// No path at all was found.
+    Nothing,
+    /// Every path found was refused.
+    Refused,
 }
 
 fn one(
