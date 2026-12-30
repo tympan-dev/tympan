@@ -29,12 +29,19 @@ extra_cargo=()
 if [ "${CARGO_NET_OFFLINE:-}" = "true" ]; then
     extra_cargo=(-- --offline)
 fi
-mkdir -p "${HOME}/.cargo/registry" "${HOME}/.cargo/git"
+# The build cache lies in this worktree's own `target/`, so that two worktrees never check each
+# other's code, and the container runs as the caller, so that what it writes is the caller's.
+mkdir -p "${HOME}/.cargo/registry" "${HOME}/.cargo/git" "$root/target/tauten-v2"
 exec docker run --rm \
+    --user "$(id -u):$(id -g)" \
+    -e HOME=/tmp \
+    -e CARGO_HOME=/cargo \
+    ${CARGO_BUILD_JOBS:+-e CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS"} \
+    --tmpfs /cargo:mode=1777 \
     -v "$root:/workspace:${mount_mode}" \
-    -v "${HOME}/.cargo/registry:/root/.cargo/registry:ro" \
-    -v "${HOME}/.cargo/git:/root/.cargo/git:ro" \
-    -v tympan-tauten-v22-target:/cache/tauten-v2 \
+    -v "${HOME}/.cargo/registry:/cargo/registry:ro" \
+    -v "${HOME}/.cargo/git:/cargo/git:ro" \
+    -v "$root/target/tauten-v2:/cache/tauten-v2" \
     -w /workspace \
     "$image" \
     cargo-tauten "$subcmd" \
