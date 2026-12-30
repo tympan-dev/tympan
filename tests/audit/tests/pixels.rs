@@ -953,7 +953,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         .map(|s| s.values.iter().flatten().count())
         .sum();
     if matches!(chart.kind, Kind::Bar) {
-        let tinted = chart.bands.len() + chart.spans.len();
+        let tinted = chart.overlays.bands.len() + chart.overlays.spans.len();
         of_bars(name, subject, tinted, values, faults);
         return;
     }
