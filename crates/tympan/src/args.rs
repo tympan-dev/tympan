@@ -1,6 +1,10 @@
 //! The command line's arguments, parsed by hand: a handful of options does not pay for a
 //! dependency.
 
+mod settings;
+
+pub use settings::Settings;
+
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -212,92 +216,6 @@ fn one(operands: Vec<OsString>) -> Option<String> {
     }
 }
 
-/// The values of the options that were given; which of them a command takes is in
-/// [`crate::options`].
-#[derive(Default)]
-pub struct Settings {
-    out: Option<PathBuf>,
-    kit: Option<PathBuf>,
-    before: Option<PathBuf>,
-    theme: Option<String>,
-    themes: Option<Vec<String>>,
-    format: Option<Format>,
-    width: Option<u32>,
-    scale: Option<u32>,
-    snap_width: Option<u32>,
-    pub upscale: bool,
-    transparent: bool,
-    selectable_text: bool,
-    frames: bool,
-    geometry: bool,
-    plan: bool,
-    pub deny_warnings: bool,
-    codes: Vec<Code>,
-    fix: Option<usize>,
-    dry_run: bool,
-    keep: bool,
-    all: bool,
-}
-
-impl Settings {
-    pub fn of(given: Vec<Given>) -> Result<Self, String> {
-        let mut all = Settings::default();
-        for Given { flag, name, value } in given {
-            let text = || value.to_string_lossy().into_owned();
-            match flag {
-                Flag::Out => once(name, &mut all.out, PathBuf::from(value))?,
-                Flag::Kit => once(name, &mut all.kit, PathBuf::from(value))?,
-                Flag::Before => once(name, &mut all.before, PathBuf::from(value))?,
-                Flag::Theme => once(name, &mut all.theme, text())?,
-                Flag::Themes => once(name, &mut all.themes, theme_list(&value)?)?,
-                Flag::Format => {
-                    let given = match value.to_str() {
-                        Some("json") => Format::Json,
-                        Some("text") => Format::Text,
-                        _ => return Err("'--format' is json or text.".to_owned()),
-                    };
-                    once(name, &mut all.format, given)?;
-                }
-                Flag::Width => once(name, &mut all.width, count(name, &value)?)?,
-                Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
-                Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
-                Flag::SelectableText => all.selectable_text = true,
-                Flag::Upscale => all.upscale = true,
-                Flag::Transparent => all.transparent = true,
-                Flag::Frames => all.frames = true,
-                Flag::Geometry => all.geometry = true,
-                Flag::Plan => all.plan = true,
-                Flag::DenyWarnings => all.deny_warnings = true,
-                Flag::Code => {
-                    let parsed = value.to_str().and_then(Code::parse).ok_or_else(|| {
-                        format!(
-                            "'{}' is not a diagnostic code, such as G004.",
-                            value.to_string_lossy()
-                        )
-                    })?;
-                    all.codes.push(parsed);
-                }
-                Flag::Fix => {
-                    let index = value
-                        .to_str()
-                        .and_then(|v| v.parse::<usize>().ok())
-                        .filter(|&n| n > 0)
-                        .ok_or_else(|| format!("'{name}' is a whole number of at least 1."))?;
-                    once(name, &mut all.fix, index)?;
-                }
-                Flag::DryRun => all.dry_run = true,
-                Flag::Keep => all.keep = true,
-                Flag::All => all.all = true,
-            }
-        }
-        Ok(all)
-    }
-
-    pub fn format(&self) -> Format {
-        self.format.unwrap_or_default()
-    }
-}
-
 fn kit_check(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {
     let settings = Settings::of(given)?;
     let mut operands = operands.into_iter();
@@ -314,8 +232,8 @@ fn kit_check(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, Stri
     }
     Ok(Command::KitCheck(KitJob {
         kit: PathBuf::from(kit),
-        format: settings.format(),
-        deny_warnings: settings.deny_warnings,
+        format: settings.reporting.format(),
+        deny_warnings: settings.reporting.deny_warnings,
         out: settings.out,
     }))
 }
@@ -344,13 +262,13 @@ fn arrange_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, St
             figure.display()
         ));
     }
-    if settings.keep && settings.all {
+    if settings.fixing.keep && settings.fixing.all {
         return Err("Give '--keep' or '--all', not both.".to_owned());
     }
-    let format = settings.format();
-    let keep = if settings.all {
+    let format = settings.reporting.format();
+    let keep = if settings.fixing.all {
         Some(false)
-    } else if settings.keep {
+    } else if settings.fixing.keep {
         Some(true)
     } else {
         None
@@ -359,14 +277,14 @@ fn arrange_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, St
         figure,
         out: settings.out,
         keep,
-        dry_run: settings.dry_run,
+        dry_run: settings.fixing.dry_run,
         kit: settings.kit,
-        theme: settings.theme.unwrap_or_default(),
-        width: settings.width,
-        scale: settings.scale.unwrap_or(1),
-        upscale: settings.upscale,
+        theme: settings.drawing.theme.unwrap_or_default(),
+        width: settings.drawing.width,
+        scale: settings.drawing.scale.unwrap_or(1),
+        upscale: settings.drawing.upscale,
         format,
-        deny_warnings: settings.deny_warnings,
+        deny_warnings: settings.reporting.deny_warnings,
     }))
 }
 
@@ -384,23 +302,23 @@ fn fix_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String
             figure.display()
         ));
     }
-    if settings.fix.is_some() && settings.codes.len() != 1 {
+    if settings.fixing.pick.is_some() && settings.fixing.codes.len() != 1 {
         return Err("'--fix' needs one '--code', such as --code G004 --fix 2.".to_owned());
     }
-    let format = settings.format();
+    let format = settings.reporting.format();
     Ok(Command::Fix(FixJob {
         figure,
         out: settings.out,
-        codes: settings.codes,
-        pick: settings.fix,
-        dry_run: settings.dry_run,
+        codes: settings.fixing.codes,
+        pick: settings.fixing.pick,
+        dry_run: settings.fixing.dry_run,
         kit: settings.kit,
-        theme: settings.theme.unwrap_or_default(),
-        width: settings.width,
-        scale: settings.scale.unwrap_or(1),
-        upscale: settings.upscale,
+        theme: settings.drawing.theme.unwrap_or_default(),
+        width: settings.drawing.width,
+        scale: settings.drawing.scale.unwrap_or(1),
+        upscale: settings.drawing.upscale,
         format,
-        deny_warnings: settings.deny_warnings,
+        deny_warnings: settings.reporting.deny_warnings,
     }))
 }
 
@@ -420,41 +338,46 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         return Err("'render' needs the file to write: -o OUT.svg, OUT.png or OUT.gif.".to_owned());
     }
     let output = match &settings.out {
-        Some(out) => output_of(out, settings.width, settings.scale, settings.snap_width)?,
+        Some(out) => output_of(
+            out,
+            settings.drawing.width,
+            settings.drawing.scale,
+            settings.drawing.snap_width,
+        )?,
         None => Output::Check {
-            width: settings.width,
-            scale: settings.scale.unwrap_or(1),
-            plan: settings.plan,
+            width: settings.drawing.width,
+            scale: settings.drawing.scale.unwrap_or(1),
+            plan: settings.reporting.plan,
         },
     };
-    let format = settings.format();
-    if settings.geometry && format == Format::Text {
+    let format = settings.reporting.format();
+    if settings.reporting.geometry && format == Format::Text {
         return Err("'--geometry' is part of the JSON report only.".to_owned());
     }
-    if settings.plan && format == Format::Text {
+    if settings.reporting.plan && format == Format::Text {
         return Err("'--plan' is part of the JSON report only.".to_owned());
     }
-    if settings.transparent && matches!(output, Output::Gif { .. }) {
+    if settings.drawing.transparent && matches!(output, Output::Gif { .. }) {
         return Err(
             "'--transparent' is for SVG and PNG: a pixel of a GIF is opaque or clear, so every \
              soft edge would be fringed."
                 .to_owned(),
         );
     }
-    if settings.selectable_text && !matches!(output, Output::Svg { .. }) {
+    if settings.drawing.selectable_text && !matches!(output, Output::Svg { .. }) {
         return Err(
             "'--selectable-text' is for SVG only; PNG and GIF are raster images.".to_owned(),
         );
     }
-    if settings.frames && matches!(output, Output::Gif { .. }) {
+    if settings.drawing.frames && matches!(output, Output::Gif { .. }) {
         return Err(
             "'--frames' writes SVG or PNG files; a GIF holds its frames in one file.".to_owned(),
         );
     }
-    if settings.frames && settings.before.is_some() {
+    if settings.drawing.frames && settings.before.is_some() {
         return Err("Give '--frames' or '--before', not both.".to_owned());
     }
-    if settings.themes.is_some() && settings.theme.is_some() {
+    if settings.drawing.themes.is_some() && settings.drawing.theme.is_some() {
         return Err("Give '--theme' or '--themes', not both.".to_owned());
     }
     Ok(Command::Run(Job {
@@ -462,15 +385,15 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         out: settings.out,
         output,
         kit: settings.kit,
-        theme: settings.theme.unwrap_or_default(),
-        themes: settings.themes.unwrap_or_default(),
-        transparent: settings.transparent,
-        selectable_text: settings.selectable_text,
-        upscale: settings.upscale,
-        frames: settings.frames,
+        theme: settings.drawing.theme.unwrap_or_default(),
+        themes: settings.drawing.themes.unwrap_or_default(),
+        transparent: settings.drawing.transparent,
+        selectable_text: settings.drawing.selectable_text,
+        upscale: settings.drawing.upscale,
+        frames: settings.drawing.frames,
         format,
-        geometry: settings.geometry,
-        deny_warnings: settings.deny_warnings,
+        geometry: settings.reporting.geometry,
+        deny_warnings: settings.reporting.deny_warnings,
         before: settings.before,
     }))
 }
@@ -508,46 +431,6 @@ fn output_of(
             "Tympan writes SVG, PNG and GIF, and '{}' ends in none of .svg, .png and .gif.",
             out.display()
         ))
-    }
-}
-
-/// A whole number of at least 1.
-fn count(name: &str, value: &OsString) -> Result<u32, String> {
-    value
-        .to_str()
-        .and_then(|v| v.parse().ok())
-        .filter(|&n| n > 0)
-        .ok_or_else(|| format!("'{name}' is a whole number of at least 1."))
-}
-
-/// The names of `--themes`, each of which goes into a file name.
-fn theme_list(value: &OsString) -> Result<Vec<String>, String> {
-    let names: Vec<String> = value
-        .to_string_lossy()
-        .split(',')
-        .map(str::to_owned)
-        .collect();
-    let plain = |name: &String| {
-        !name.is_empty()
-            && name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    };
-    let twice = names
-        .iter()
-        .enumerate()
-        .any(|(i, name)| names.iter().take(i).any(|before| before == name));
-    if names.iter().all(plain) && !twice {
-        Ok(names)
-    } else {
-        Err("'--themes' is a list of theme names such as light,dark.".to_owned())
-    }
-}
-
-fn once<T>(what: &str, slot: &mut Option<T>, value: T) -> Result<(), String> {
-    match slot.replace(value) {
-        None => Ok(()),
-        Some(_) => Err(format!("'{what}' was given twice.")),
     }
 }
 

@@ -172,50 +172,56 @@ pub(crate) fn way_of(
             CompassSide::E => RouteWay::Right,
         };
     }
+    side_of_detour(points, from_rect, to_rect).unwrap_or(RouteWay::Legs)
+}
+
+/// The side of both boxes that a route's inner legs go round, where they keep to one.
+fn side_of_detour(points: &[[Units; 2]], from_rect: Rect, to_rect: Rect) -> Option<RouteWay> {
     let inner = points
         .get(1..points.len().saturating_sub(1))
         .unwrap_or_default();
-    if !inner.is_empty() {
-        let min_y = from_rect.y0.min(to_rect.y0);
-        let max_y = from_rect.y1.max(to_rect.y1);
-        let min_x = from_rect.x0.min(to_rect.x0);
-        let max_x = from_rect.x1.max(to_rect.x1);
-        let mut has_above = false;
-        let mut has_below = false;
-        let mut has_left = false;
-        let mut has_right = false;
-        for (a, b) in inner.iter().zip(inner.iter().skip(1)) {
-            if a[1] == b[1] {
-                if a[1].0 < min_y {
-                    has_above = true;
-                }
-                if a[1].0 > max_y {
-                    has_below = true;
-                }
+    if inner.is_empty() {
+        return None;
+    }
+    let min_y = from_rect.y0.min(to_rect.y0);
+    let max_y = from_rect.y1.max(to_rect.y1);
+    let min_x = from_rect.x0.min(to_rect.x0);
+    let max_x = from_rect.x1.max(to_rect.x1);
+    let mut has_above = false;
+    let mut has_below = false;
+    let mut has_left = false;
+    let mut has_right = false;
+    for (a, b) in inner.iter().zip(inner.iter().skip(1)) {
+        if a[1] == b[1] {
+            if a[1].0 < min_y {
+                has_above = true;
             }
-            if a[0] == b[0] {
-                if a[0].0 < min_x {
-                    has_left = true;
-                }
-                if a[0].0 > max_x {
-                    has_right = true;
-                }
+            if a[1].0 > max_y {
+                has_below = true;
             }
         }
-        if has_above && !has_below {
-            return RouteWay::Above;
-        }
-        if has_below && !has_above {
-            return RouteWay::Below;
-        }
-        if has_left && !has_right {
-            return RouteWay::Left;
-        }
-        if has_right && !has_left {
-            return RouteWay::Right;
+        if a[0] == b[0] {
+            if a[0].0 < min_x {
+                has_left = true;
+            }
+            if a[0].0 > max_x {
+                has_right = true;
+            }
         }
     }
-    RouteWay::Legs
+    if has_above && !has_below {
+        return Some(RouteWay::Above);
+    }
+    if has_below && !has_above {
+        return Some(RouteWay::Below);
+    }
+    if has_left && !has_right {
+        return Some(RouteWay::Left);
+    }
+    if has_right && !has_left {
+        return Some(RouteWay::Right);
+    }
+    None
 }
 
 /// Overall compass direction between the centres of `from_rect` and `to_rect`.

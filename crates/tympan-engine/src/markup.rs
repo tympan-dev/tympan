@@ -3,12 +3,14 @@
 //!
 //! [code and bold RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-code-and-bold.md
 
+use tympan_model::chart::Chart;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{BoxDecl, Figure, SlotRow};
 use tympan_model::id::ItemRef;
 use tympan_model::kit::{Kit, TextStyle};
-use tympan_model::sequence::StepKind;
+use tympan_model::sequence::{Sequence, StepKind};
 use tympan_model::span::{Located, Span};
+use tympan_model::timeline::Timeline;
 use tympan_text::markup::{Fault, check_label, fix_no_italic, fix_unpaired_backticks};
 
 use crate::math::Repair;
@@ -37,13 +39,46 @@ struct Label<'a> {
 
 /// Every label of `figure` that parses inline markup (table row definitions are excluded).
 fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
-    let mut out = Vec::new();
-    let mut add = |text: Option<&'a Located<String>>,
-                   item: Option<ItemRef>,
-                   role: &'a str,
-                   style: &'a TextStyle| {
+    let mut found = Sites {
+        out: Vec::new(),
+        kit,
+    };
+    found.add(figure.title.as_ref(), None, "title", &kit.text.title);
+    found.add(figure.subtitle.as_ref(), None, "note", &kit.text.note);
+    found.boxes(figure);
+    found.edges(figure);
+    for key in &figure.key {
+        found.add(Some(&key.label), None, "note", &kit.text.note);
+    }
+    if let Some(timeline) = figure.timeline() {
+        found.timeline(timeline);
+    }
+    for chart in figure.charts() {
+        found.chart(chart);
+    }
+    if let Some(sequence) = figure.sequence() {
+        found.sequence(sequence);
+    }
+    push_surface_v2_labels(figure, kit, &mut found.out);
+    found.out
+}
+
+/// The labels collected so far.
+struct Sites<'a> {
+    out: Vec<Label<'a>>,
+    kit: &'a Kit,
+}
+
+impl<'a> Sites<'a> {
+    fn add(
+        &mut self,
+        text: Option<&'a Located<String>>,
+        item: Option<ItemRef>,
+        role: &'a str,
+        style: &'a TextStyle,
+    ) {
         if let Some(text) = text {
-            out.push(Label {
+            self.out.push(Label {
                 value: &text.value,
                 span: text.span,
                 path: &text.path,
@@ -53,108 +88,124 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
                 written: Written::Value,
             });
         }
-    };
-    add(figure.title.as_ref(), None, "title", &kit.text.title);
-    add(figure.subtitle.as_ref(), None, "note", &kit.text.note);
-    let named = |name: Option<&'a str>, fallback_role: &'a str, fallback: &'a TextStyle| {
-        name.and_then(|n| kit.text_style(n).map(|s| (n, s)))
+    }
+
+    /// The kit's role `name` where it has one, else the fallback.
+    fn named(
+        &self,
+        name: Option<&'a str>,
+        fallback_role: &'a str,
+        fallback: &'a TextStyle,
+    ) -> (&'a str, &'a TextStyle) {
+        name.and_then(|n| self.kit.text_style(n).map(|s| (n, s)))
             .unwrap_or((fallback_role, fallback))
-    };
-    let sequence = figure.sequence();
-    let boxes: &'a [BoxDecl] = sequence.map_or(&figure.boxes, |s| &s.participants);
-    for decl in boxes {
-        if decl.is_chart {
-            continue;
-        }
-        let name = &decl.name.value;
-        let (default_role, default_style) = if decl.container.is_some() {
-            ("group", &kit.text.group)
-        } else if decl.table.is_some() {
-            ("box", &kit.table.head_text)
-        } else {
-            ("box", &kit.text.label)
-        };
-        let (role, style) = named(
-            decl.text.as_ref().map(|t| t.value.as_str()),
-            default_role,
-            default_style,
-        );
-        if decl.label.span != decl.name.span {
-            add(
-                Some(&decl.label),
-                Some(ItemRef::BoxLabel(name.clone())),
-                role,
-                style,
+    }
+
+    fn boxes(&mut self, figure: &'a Figure) {
+        let kit = self.kit;
+        let sequence = figure.sequence();
+        let boxes: &'a [BoxDecl] = sequence.map_or(&figure.boxes, |s| &s.participants);
+        for decl in boxes {
+            if decl.is_chart {
+                continue;
+            }
+            let name = &decl.name.value;
+            let (default_role, default_style) = if decl.container.is_some() {
+                ("group", &kit.text.group)
+            } else if decl.table.is_some() {
+                ("box", &kit.table.head_text)
+            } else {
+                ("box", &kit.text.label)
+            };
+            let (role, style) = self.named(
+                decl.text.as_ref().map(|t| t.value.as_str()),
+                default_role,
+                default_style,
+            );
+            if decl.label.span != decl.name.span {
+                self.add(
+                    Some(&decl.label),
+                    Some(ItemRef::BoxLabel(name.clone())),
+                    role,
+                    style,
+                );
+            }
+            self.add(
+                decl.note.as_ref(),
+                Some(ItemRef::BoxNote(name.clone())),
+                "note",
+                &kit.text.note,
             );
         }
-        add(
-            decl.note.as_ref(),
-            Some(ItemRef::BoxNote(name.clone())),
-            "note",
-            &kit.text.note,
-        );
     }
-    for edge in &figure.edges {
-        let (role, style) = named(
-            edge.text.as_ref().map(|t| t.value.as_str()),
-            "edge",
-            &kit.text.edge,
-        );
-        add(edge.label.as_ref(), None, role, style);
-        add(edge.from_label.as_ref(), None, role, style);
-        add(edge.to_label.as_ref(), None, role, style);
+
+    fn edges(&mut self, figure: &'a Figure) {
+        let kit = self.kit;
+        for edge in &figure.edges {
+            let (role, style) = self.named(
+                edge.text.as_ref().map(|t| t.value.as_str()),
+                "edge",
+                &kit.text.edge,
+            );
+            self.add(edge.label.as_ref(), None, role, style);
+            self.add(edge.from_label.as_ref(), None, role, style);
+            self.add(edge.to_label.as_ref(), None, role, style);
+        }
     }
-    for key in &figure.key {
-        add(Some(&key.label), None, "note", &kit.text.note);
-    }
-    if let Some(timeline) = figure.timeline() {
-        add(timeline.subtitle.as_ref(), None, "note", &kit.text.note);
-        add(timeline.axis.title.as_ref(), None, "note", &kit.text.note);
+
+    fn timeline(&mut self, timeline: &'a Timeline) {
+        let kit = self.kit;
+        self.add(timeline.subtitle.as_ref(), None, "note", &kit.text.note);
+        self.add(timeline.axis.title.as_ref(), None, "note", &kit.text.note);
         for lane in &timeline.lanes {
-            add(Some(&lane.name), None, "edge", &kit.text.edge);
+            self.add(Some(&lane.name), None, "edge", &kit.text.edge);
         }
         for item in &timeline.items {
-            add(Some(&item.label), None, "edge", &kit.text.edge);
+            self.add(Some(&item.label), None, "edge", &kit.text.edge);
         }
         for day in &timeline.lines {
-            add(day.label.as_ref(), None, "edge", &kit.text.edge);
+            self.add(day.label.as_ref(), None, "edge", &kit.text.edge);
         }
         for band in &timeline.bands {
-            add(band.label.as_ref(), None, "edge", &kit.text.edge);
+            self.add(band.label.as_ref(), None, "edge", &kit.text.edge);
         }
     }
-    for chart in figure.charts() {
-        add(chart.subtitle.as_ref(), None, "note", &kit.text.note);
-        add(chart.x_title.as_ref(), None, "note", &kit.text.note);
-        add(chart.x_unit.as_ref(), None, "note", &kit.text.note);
-        add(chart.y.title.as_ref(), None, "note", &kit.text.note);
-        add(chart.y.unit.as_ref(), None, "note", &kit.text.note);
+
+    fn chart(&mut self, chart: &'a Chart) {
+        let kit = self.kit;
+        self.add(chart.subtitle.as_ref(), None, "note", &kit.text.note);
+        self.add(chart.x_title.as_ref(), None, "note", &kit.text.note);
+        self.add(chart.x_unit.as_ref(), None, "note", &kit.text.note);
+        self.add(chart.y.title.as_ref(), None, "note", &kit.text.note);
+        self.add(chart.y.unit.as_ref(), None, "note", &kit.text.note);
         for series in &chart.series {
-            add(series.label.as_ref(), None, "edge", &kit.text.edge);
+            self.add(series.label.as_ref(), None, "edge", &kit.text.edge);
         }
         for level in &chart.lines {
-            add(level.label.as_ref(), None, "note", &kit.text.note);
+            self.add(level.label.as_ref(), None, "note", &kit.text.note);
         }
         for band in &chart.bands {
-            add(band.label.as_ref(), None, "note", &kit.text.note);
+            self.add(band.label.as_ref(), None, "note", &kit.text.note);
         }
         for span in &chart.spans {
-            add(span.label.as_ref(), None, "note", &kit.text.note);
+            self.add(span.label.as_ref(), None, "note", &kit.text.note);
         }
         for range in &chart.ranges {
-            add(range.label.as_ref(), None, "note", &kit.text.note);
+            self.add(range.label.as_ref(), None, "note", &kit.text.note);
         }
         for mark in &chart.marks {
-            add(Some(&mark.label), None, "edge", &kit.text.edge);
-            add(mark.note.as_ref(), None, "note", &kit.text.note);
+            self.add(Some(&mark.label), None, "edge", &kit.text.edge);
+            self.add(mark.note.as_ref(), None, "note", &kit.text.note);
         }
         if let Some(waffle) = &chart.waffle {
             for part in &waffle.parts {
-                add(Some(&part.label), None, "note", &kit.text.note);
+                self.add(Some(&part.label), None, "note", &kit.text.note);
             }
         }
     }
-    if let Some(sequence) = sequence {
+
+    fn sequence(&mut self, sequence: &'a Sequence) {
+        let kit = self.kit;
         for (idx, step) in sequence.steps.iter().enumerate() {
             let words = match &step.kind {
                 StepKind::Message(message) => &message.words,
@@ -164,7 +215,7 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
                 | StepKind::Gap { words } => words,
                 StepKind::End => continue,
             };
-            out.push(Label {
+            self.out.push(Label {
                 value: words,
                 span: step.span,
                 path: "sequence.steps",
@@ -175,8 +226,6 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
             });
         }
     }
-    push_surface_v2_labels(figure, kit, &mut out);
-    out
 }
 
 /// Adds Surface v2 text sites (`box.footer`, `slots`, `zones`, `callouts`, `key_card.title`).

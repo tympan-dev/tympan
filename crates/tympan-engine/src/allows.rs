@@ -195,73 +195,107 @@ pub(crate) fn excuse_warnings(
         unused.retain(|allow| !more.iter().any(|d| allow.names(d)));
     }
     let unused_count = unused.len();
-    found.extend(unused.into_iter().map(|allow| {
-        let items: Vec<String> = allow
-            .items
-            .iter()
-            .map(|item| format!("'{}'", item.value))
-            .collect();
-        let n = allow.index;
-        let mut diagnostic = Diagnostic::new(
-            Code::A001,
-            format!(
-                "The exception allow[{n}] excuses nothing: there is no {} finding on {}.",
-                allow.code.value,
-                items.join(" and ")
-            ),
-        );
-        let mut subject = figure.subject(None, &format!("allow[{n}]"), allow.span);
-        subject.id = allow.items.first().map(|item| item.value.clone());
-        diagnostic.subjects.push(subject);
-        diagnostic
-    }));
+    found.extend(
+        unused
+            .into_iter()
+            .map(|allow| unused_warning_allow(figure, allow)),
+    );
 
-    let missing_count = missing_measures.len();
+    let others = missing_measures
+        .len()
+        .saturating_sub(1)
+        .saturating_add(unused_count);
     for (allow, measured) in missing_measures {
-        let n = allow.index;
-        let path = format!("allow[{n}]");
-        let message = match measured {
-            Some((name, val)) => format!(
-                "The exception {path} for {} must state `max`: the measured {name} is {}.",
-                allow.code.value,
-                number(val)
-            ),
-            None => format!(
-                "The exception {path} for {} must state `max`.",
-                allow.code.value
-            ),
-        };
-        let mut diagnostic = Diagnostic::new(Code::S015, message);
-        let mut subject = figure.subject(None, &path, allow.span);
-        subject.id = allow.items.first().map(|item| item.value.clone());
-        diagnostic.subjects.push(subject);
+        let mut diagnostic = without_max(figure, allow, measured);
         if let (Some(source), Some((_, val))) = (source, measured) {
-            let val_text = number(val);
-            if let Some(edit) = add_max_edit(source, allow, val_text.clone()) {
-                let edits = vec![edit];
-                if let Some(text) = fixes::apply(source, &edits)
-                    && let Some((canvas, after)) = retry(text.as_bytes())
-                {
-                    let other_errors = missing_count.saturating_sub(1).saturating_add(unused_count);
-                    let errors = if other_errors == 0 {
-                        after
-                            .iter()
-                            .filter(|d| matches!(d.code(), Code::X001 | Code::X002))
-                            .count()
-                    } else {
-                        other_errors
-                    };
-                    diagnostic.fixes.push(Fix::tried(
-                        format!("Set {path}.max = {val_text}"),
-                        edits,
-                        errors,
-                        Some(canvas),
-                    ));
-                }
-            }
+            offer_max(source, allow, val, others, &mut retry, &mut diagnostic);
         }
         found.push(diagnostic);
     }
+}
+
+/// A001: an exception that names no finding.
+fn unused_warning_allow(figure: &Figure, allow: &WarningAllow) -> Diagnostic {
+    let items: Vec<String> = allow
+        .items
+        .iter()
+        .map(|item| format!("'{}'", item.value))
+        .collect();
+    let n = allow.index;
+    let mut diagnostic = Diagnostic::new(
+        Code::A001,
+        format!(
+            "The exception allow[{n}] excuses nothing: there is no {} finding on {}.",
+            allow.code.value,
+            items.join(" and ")
+        ),
+    );
+    let mut subject = figure.subject(None, &format!("allow[{n}]"), allow.span);
+    subject.id = allow.items.first().map(|item| item.value.clone());
+    diagnostic.subjects.push(subject);
+    diagnostic
+}
+
+/// S015: an exception of a reading rule that does not state `max`.
+fn without_max(
+    figure: &Figure,
+    allow: &WarningAllow,
+    measured: Option<(&'static str, i32)>,
+) -> Diagnostic {
+    let path = format!("allow[{}]", allow.index);
+    let message = match measured {
+        Some((name, val)) => format!(
+            "The exception {path} for {} must state `max`: the measured {name} is {}.",
+            allow.code.value,
+            number(val)
+        ),
+        None => format!(
+            "The exception {path} for {} must state `max`.",
+            allow.code.value
+        ),
+    };
+    let mut diagnostic = Diagnostic::new(Code::S015, message);
+    let mut subject = figure.subject(None, &path, allow.span);
+    subject.id = allow.items.first().map(|item| item.value.clone());
+    diagnostic.subjects.push(subject);
+    diagnostic
+}
+
+/// The tried fix that states the measured value as `max`. `others` counts the errors of the
+/// other exceptions; where there are none, those of the edited figure are counted.
+fn offer_max(
+    source: &str,
+    allow: &WarningAllow,
+    measured: i32,
+    others: usize,
+    retry: &mut impl FnMut(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
+    diagnostic: &mut Diagnostic,
+) {
+    let val_text = number(measured);
+    let Some(edit) = add_max_edit(source, allow, val_text.clone()) else {
+        return;
+    };
+    let edits = vec![edit];
+    let Some(text) = fixes::apply(source, &edits) else {
+        return;
+    };
+    let Some((canvas, after)) = retry(text.as_bytes()) else {
+        return;
+    };
+    let errors = if others == 0 {
+        after
+            .iter()
+            .filter(|d| matches!(d.code(), Code::X001 | Code::X002))
+            .count()
+    } else {
+        others
+    };
+    diagnostic.fixes.push(Fix::tried(
+        format!("Set allow[{}].max = {val_text}", allow.index),
+        edits,
+        errors,
+        Some(canvas),
+    ));
 }
 
 /// Whether `allow`'s subjects match `diagnostic`'s subjects (in any order), regardless of code.

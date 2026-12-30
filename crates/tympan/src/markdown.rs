@@ -60,9 +60,9 @@ pub fn parse(mut arguments: impl Iterator<Item = OsString>) -> Result<Command, S
         Ok(Command::Md(MdJob {
             render,
             files: operands.into_iter().map(PathBuf::from).collect(),
-            format: settings.format(),
-            deny_warnings: settings.deny_warnings,
-            upscale: settings.upscale,
+            format: settings.reporting.format(),
+            deny_warnings: settings.reporting.deny_warnings,
+            upscale: settings.drawing.upscale,
         }))
     })
 }
