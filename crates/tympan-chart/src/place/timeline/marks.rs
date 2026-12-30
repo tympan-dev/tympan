@@ -6,8 +6,13 @@
 //! fewest rows first, then the most names centred. Everything here follows from the axis alone,
 //! so it is the same however often the lanes are laid out.
 
+mod arrange;
+mod findings;
+
+pub use findings::{timeline_findings, timeline_stroke_finding};
+
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::drawing::OpKind;
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef, Name};
@@ -15,9 +20,11 @@ use tympan_model::kit::{ColorRole, Kit, TextStyle};
 use tympan_model::span::Located;
 use tympan_model::timeline::Timeline;
 
-use super::super::{At, LEVEL, LEVEL_DASH, QUIET, Set, Sheet, U, line_box, mix, up};
-use super::{block, role_of, units};
-use crate::stroke;
+use super::words::{block, role_of, units};
+use crate::place::frame::line_box;
+use crate::place::geometry::{U, mix, stretches, up};
+use crate::place::look::{LEVEL, LEVEL_DASH, QUIET};
+use crate::place::sheet::{At, Set, Sheet};
 
 /// How much of its hue a band's tint takes, as in any chart.
 const TINT: u32 = 14;
@@ -187,145 +194,6 @@ impl Marks {
         self.lines.iter().any(|line| line.x.abs_diff(x) < near)
     }
 
-    /// Gives every name its place and row, or says which names find none.
-    fn arrange(&mut self) -> Result<(), Vec<ChartPart>> {
-        let count = self.labels.len();
-        // All centred, all right of their lines, all left; a name with no room at one side of
-        // its line stands at the other.
-        let start = |place: usize| -> Vec<usize> {
-            let tried = [place, PLACES.saturating_sub(place), 0, 1, 2];
-            let has = |one: &Label, p: usize| one.places.get(p).copied().flatten().is_some();
-            let first = |one: &Label| tried.into_iter().find(|&p| has(one, p));
-            self.labels
-                .iter()
-                .map(|one| first(one).unwrap_or(0))
-                .collect()
-        };
-        let mut best: Option<(Cost, Vec<usize>, Vec<Option<usize>>)> = None;
-        for place in 0..PLACES {
-            let mut chosen = start(place);
-            let (mut cost, mut rows) = self.stacked(&chosen);
-            for _ in 0..TURNS {
-                // One row with every name centred cannot be bettered.
-                if cost.0 == 0 && cost.1 <= 1 && cost.2 == 0 {
-                    break;
-                }
-                let before = cost;
-                for n in 0..count {
-                    let had = chosen.get(n).copied().unwrap_or(0);
-                    let mut kept = had;
-                    for other in (0..PLACES).filter(|&p| p != had) {
-                        let has = self.labels.get(n).and_then(|one| *one.places.get(other)?);
-                        if has.is_none() {
-                            continue;
-                        }
-                        if let Some(slot) = chosen.get_mut(n) {
-                            *slot = other;
-                        }
-                        let (now, stand) = self.stacked(&chosen);
-                        if now < cost {
-                            (cost, rows, kept) = (now, stand, other);
-                        }
-                    }
-                    if let Some(slot) = chosen.get_mut(n) {
-                        *slot = kept;
-                    }
-                }
-                if cost == before {
-                    break;
-                }
-            }
-            let good = cost.0 == 0 && cost.1 <= 1;
-            if best.as_ref().is_none_or(|(least, ..)| cost < *least) {
-                best = Some((cost, chosen, rows));
-            }
-            if good {
-                break;
-            }
-        }
-        let Some((_, chosen, rows)) = best else {
-            return Ok(());
-        };
-        // Each is in the way of another, so all are named: a fix may have to break more than one.
-        let left: Vec<ChartPart> = self
-            .labels
-            .iter()
-            .zip(&rows)
-            .filter(|(_, row)| row.is_none())
-            .map(|(one, _)| one.what)
-            .collect();
-        if !left.is_empty() {
-            return Err(left);
-        }
-        for ((one, place), row) in self.labels.iter_mut().zip(chosen).zip(rows) {
-            let row = row.unwrap_or(0);
-            one.at = (place, row);
-            if self.rows.len() <= row {
-                self.rows.resize(row.saturating_add(1), 0);
-            }
-            if let Some(high) = self.rows.get_mut(row) {
-                *high = (*high).max(up(one.tall));
-            }
-        }
-        Ok(())
-    }
-
-    /// The row of each name with every name at its place in `chosen`. From the lanes up, a row
-    /// takes from the left each name that is clear of those in it, once every line that would
-    /// run through that name ends below it.
-    fn stacked(&self, chosen: &[usize]) -> (Cost, Vec<Option<usize>>) {
-        let spans: Vec<(i32, i32)> = self
-            .labels
-            .iter()
-            .zip(chosen)
-            .map(|(one, &place)| {
-                let x = one.places.get(place).copied().flatten().unwrap_or(0);
-                (x, x.saturating_add(one.wide))
-            })
-            .collect();
-        // Whether the line of `b` would run through the name of `a` if `b` stood higher.
-        let through = |a: usize, b: usize| {
-            let line = self.labels.get(b).and_then(|one| one.line);
-            let span = spans.get(a);
-            line.zip(span).is_some_and(|(x, &(from, to))| {
-                x > from.saturating_sub(PAST) && x < to.saturating_add(PAST)
-            })
-        };
-        let meet = |a: usize, b: usize| {
-            let near = spans.get(a).zip(spans.get(b)).is_some_and(|(a, b)| {
-                a.0 < b.1.saturating_add(APART) && b.0 < a.1.saturating_add(APART)
-            });
-            near || through(a, b) || through(b, a)
-        };
-        let mut order: Vec<usize> = (0..spans.len()).collect();
-        order.sort_by_key(|&n| (spans.get(n).copied(), n));
-        let mut rows: Vec<Option<usize>> = vec![None; spans.len()];
-        let mut left = order;
-        let mut row = 0;
-        while !left.is_empty() {
-            let mut taken: Vec<usize> = Vec::new();
-            for &n in &left {
-                let free = left.iter().all(|&b| b == n || !through(n, b));
-                if free && taken.iter().all(|&m| !meet(n, m)) {
-                    taken.push(n);
-                }
-            }
-            if taken.is_empty() {
-                break;
-            }
-            for &n in &taken {
-                if let Some(slot) = rows.get_mut(n) {
-                    *slot = Some(row);
-                }
-            }
-            left.retain(|n| !taken.contains(n));
-            row = row.saturating_add(1);
-        }
-        let aside = chosen.iter().filter(|&&place| place > 0).count();
-        let high = rows.iter().flatten().sum();
-        ((left.len(), row, aside, high), rows)
-    }
-
     /// Where row `row` ends below, over lanes that begin at `top`.
     fn foot(&self, row: usize, top: i32) -> i32 {
         let below: i32 = self.rows.iter().take(row).sum();
@@ -397,7 +265,7 @@ impl Marks {
             });
             let across = taken.iter().filter(|r| r.x0 < line.x && line.x < r.x1);
             let spans = across.map(|r| (r.y0, r.y1)).collect();
-            for (a, b) in Sheet::open(from, bottom, spans) {
+            for (a, b) in stretches(from, bottom, spans) {
                 sheet.draw(OpKind::Rule {
                     from: Point { x: line.x, y: a },
                     to: Point { x: line.x, y: b },
@@ -475,107 +343,4 @@ fn no_place(figure: &Figure, timeline: &Timeline, what: ChartPart, why: &str) ->
             .push(figure.subject(Some(&item), &label.path, label.span));
     }
     diagnostic
-}
-
-/// W007: two lines, or a line and the edge of a band, that name different moments and are drawn
-/// with less than a unit of paper between them; and two lines at one moment, of which only one
-/// is seen. A line on the very date a band begins or ends says what it shows.
-#[must_use]
-pub fn timeline_findings(
-    figure: &Figure,
-    timeline: &Timeline,
-    drawing: &Drawing,
-) -> Vec<Diagnostic> {
-    let mut lines: Vec<(i32, usize)> = Vec::new();
-    for op in &drawing.ops {
-        if let OpKind::Rule {
-            from,
-            group,
-            dash: Some(_),
-            ..
-        } = &op.kind
-            && let Some(n) = group.checked_sub(1)
-            && !lines.iter().any(|&(_, m)| m == n)
-        {
-            lines.push((from.x, n));
-        }
-    }
-    lines.sort_unstable();
-    let near = |a: i32, b: i32, ink: i32| {
-        a.abs_diff(b) < ink.saturating_add(stroke::INK_GAP).unsigned_abs()
-    };
-    let mut found = Vec::new();
-    let mut warn = |one: &Located<String>, two: &Located<String>, what: &str| {
-        let message = format!(
-            "{} ({}) and {what}{} ({}) are drawn too close to tell apart.",
-            one.path, one.value, two.path, two.value
-        );
-        let mut diagnostic = Diagnostic::new(Code::W007, message);
-        for at in [one, two] {
-            let subject = figure.subject(None, &at.path, at.span);
-            diagnostic.subjects.push(subject);
-        }
-        found.push(diagnostic);
-    };
-    for pair in lines.windows(2) {
-        if let [(a, n), (b, m)] = *pair
-            && near(a, b, LEVEL)
-            && let (Some(one), Some(two)) =
-                (timeline.lines.get(n.min(m)), timeline.lines.get(n.max(m)))
-        {
-            warn(&one.x.written, &two.x.written, "");
-        }
-    }
-    // The bands are the first things painted, in their order.
-    let fills = drawing.ops.iter().filter_map(|op| {
-        let OpKind::Polygon { points, .. } = &op.kind else {
-            return None;
-        };
-        Some((points.first()?.x, points.get(1)?.x))
-    });
-    for (band, (x0, x1)) in timeline.bands.iter().zip(fills) {
-        let ends = [
-            (x0, band.from.begins, &band.from),
-            (x1, band.to.ends, &band.to),
-        ];
-        for &(x, n) in &lines {
-            let Some(day) = timeline.lines.get(n) else {
-                continue;
-            };
-            let close = ends
-                .iter()
-                .find(|&&(edge, date, _)| near(x, edge, LEVEL >> 1) && date != day.x.begins);
-            if let Some((_, _, when)) = close {
-                warn(&day.x.written, &when.written, "an edge of the band to ");
-            }
-        }
-    }
-    found
-}
-
-/// G013 for words that stand on a line of a timeline, which only a `label_offset` can do.
-#[must_use]
-pub fn timeline_stroke_finding(
-    figure: &Figure,
-    timeline: &Timeline,
-    what: &ItemRef,
-    group: usize,
-) -> Option<Diagnostic> {
-    let ItemRef::Chart(_, part) = what else {
-        return None;
-    };
-    let label = label_of(timeline, *part)?;
-    let line = match group.checked_sub(1) {
-        None => "the axis or a rule of the lanes".to_owned(),
-        Some(n) => format!("the line at {}", timeline.lines.get(n)?.x.written.value),
-    };
-    let message = format!(
-        "The name \"{}\" stands on {line}. Change or take out its label_offset.",
-        label.value.replace('\n', " ")
-    );
-    let mut diagnostic = Diagnostic::new(Code::G013, message);
-    diagnostic
-        .subjects
-        .push(figure.subject(Some(what), &label.path, label.span));
-    Some(diagnostic)
 }

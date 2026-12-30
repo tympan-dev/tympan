@@ -11,7 +11,10 @@ use tympan_model::geom::Point;
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::{ColorRole, Kit, Rgb8, TextStyle};
 
-use super::{At, Set, Sheet, U, down, mix, series_name, too_wide, up};
+use crate::place::frame::too_wide;
+use crate::place::geometry::{U, down, mix, up};
+use crate::place::sheet::{At, Set, Sheet};
+use crate::place::words::series_name;
 use crate::scale::{self, Tick};
 
 /// The radius of a point among few and among many, and how many those are. Between the two it
@@ -222,7 +225,7 @@ pub(crate) fn drawn(chart: &Chart, ops: &[Op]) -> Vec<Drawn> {
         else {
             continue;
         };
-        if *group == super::GRID {
+        if *group == crate::place::groups::GRID {
             continue;
         }
         let dot = Drawn {
@@ -245,7 +248,7 @@ pub(crate) fn drawn(chart: &Chart, ops: &[Op]) -> Vec<Drawn> {
             .marks
             .iter()
             .enumerate()
-            .find(|(n, _)| super::mark_group(chart, *n) == *group);
+            .find(|(n, _)| crate::place::groups::mark_group(chart, *n) == *group);
         mark.is_none_or(|(_, m)| seen.insert((m.row, m.series)))
     });
     all.into_iter().map(|(dot, _)| dot).collect()
@@ -372,7 +375,12 @@ pub(super) fn cloud(
         }
         let deep = tones(*hue, ink).get(step).copied();
         let color = mix(hue.line, deep.unwrap_or(hue.line), look.depth);
-        look.point(sheet, at, super::series_group(n), (color, paper));
+        look.point(
+            sheet,
+            at,
+            crate::place::groups::series_group(n),
+            (color, paper),
+        );
     }
     look
 }
@@ -500,7 +508,7 @@ impl Keys {
                 },
                 radius: LARGE,
                 color: hue.line,
-                group: super::GRID,
+                group: crate::place::groups::GRID,
             });
             let baseline = middle.saturating_add(set.line.unfitted.y0.saturating_abs() >> 1);
             let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
