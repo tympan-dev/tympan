@@ -188,7 +188,8 @@ impl Run<'_> {
                     | Rule::UnusedAllow => return None,
                 };
                 self.figure
-                    .chart_for_group(group)
+                    .charts()
+                    .for_group(group)
                     .and_then(|(chart, local_group)| {
                         tympan_chart::stroke_finding_in_group(
                             self.figure,

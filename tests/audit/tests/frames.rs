@@ -2,6 +2,7 @@
 //! out, so that two frames differ only where something of a later frame is painted, and the last
 //! is the plain picture, byte for byte.
 
+use tympan_model::figure::Frames;
 use std::io::Cursor;
 
 use crate::support::overlap::{Alone, before_snap};
@@ -77,7 +78,7 @@ fn frames_differ_only_where_later_things_are_painted() {
     assert!(figures.len() > 20, "{}", figures.len());
     for (name, source) in figures {
         let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("parses");
-        let frames = figure.frames().expect("frames");
+        let frames = Frames::in_figure(&figure).expect("frames");
         let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
         let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
         let want = Want::Png {

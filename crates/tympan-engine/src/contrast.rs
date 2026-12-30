@@ -76,14 +76,15 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             .map(|step| step.span),
         ItemRef::Key(n, _) => figure.key.get(*n).map(|k| k.label.span),
         ItemRef::Chart(name, part) => match part {
-            ChartPart::Drawn(Drawn::Series(n)) => figure.chart_named(name).and_then(|c| {
+            ChartPart::Drawn(Drawn::Series(n)) => figure.charts().named(name).and_then(|c| {
                 c.series
                     .get(*n)
                     .map(|s| s.column.span)
                     .or(Some(c.name.span))
             }),
             ChartPart::Drawn(Drawn::Line(n)) => figure
-                .chart_named(name)
+                .charts()
+                .named(name)
                 .and_then(|c| c.lines.get(*n).map(|l| l.y.span).or(Some(c.name.span)))
                 .or_else(|| {
                     figure.timeline().and_then(|t| {
@@ -120,7 +121,8 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             | ChartPart::KeySwatch(_)
             | ChartPart::KeyLabel(_)
             | ChartPart::Drawn(Drawn::Grid | Drawn::Mark(_) | Drawn::Band(_)) => figure
-                .chart_named(name)
+                .charts()
+                .named(name)
                 .map(|c| c.name.span)
                 .or_else(|| figure.timeline().map(|t| t.name.span)),
         },

@@ -70,7 +70,10 @@ fn to_units(count: usize) -> Units {
 
 /// W028: every non-self-loop edge with bends beyond the least for the two sides it joins.
 pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

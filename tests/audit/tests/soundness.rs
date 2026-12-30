@@ -765,7 +765,7 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
     }
     let subject = Subject::new(source)?;
     let figure = &subject.figure;
-    if figure.chart().is_some() || figure.boxes.iter().any(|b| b.offset.is_some()) {
+    if figure.charts().standalone().is_some() || figure.boxes.iter().any(|b| b.offset.is_some()) {
         return None;
     }
     let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());

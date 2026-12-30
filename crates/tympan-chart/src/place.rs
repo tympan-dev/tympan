@@ -147,7 +147,7 @@ fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
     let ItemRef::Chart(name, part) = what else {
         return None;
     };
-    figure.chart_named(name)?.label_offset(*part)
+    figure.charts().named(name)?.label_offset(*part)
 }
 
 /// Where a label stands against its `x`.
@@ -751,7 +751,7 @@ fn boxed(frame: Rect, canvas: Rect, margin: Insets) -> Rect {
 /// The chart's box: [`boxed`] for a standalone chart or timeline, or the tight content frame
 /// (including any chart subtitle at its head) for a chart embedded inside a diagram.
 fn box_rect(figure: &Figure, frame: Rect, canvas: Rect, margin: Insets, title_width: i32) -> Rect {
-    if figure.chart().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some() || figure.timeline().is_some() {
         return boxed(frame, canvas, margin);
     }
     let slack = U.min(margin.left);
@@ -1468,7 +1468,7 @@ fn titles(
     let margin = kit.spacing.margin;
     let left = margin.left;
     let name = name.clone();
-    let standalone = figure.chart().is_some() || figure.timeline().is_some();
+    let standalone = figure.charts().standalone().is_some() || figure.timeline().is_some();
     let mut top = margin.top;
     let mut title_width = 0;
     if !standalone {

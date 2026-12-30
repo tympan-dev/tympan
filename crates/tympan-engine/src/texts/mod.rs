@@ -106,7 +106,7 @@ pub(crate) fn collect(figure: &Figure) -> Vec<TextEntry> {
     if let Some(timeline) = figure.timeline() {
         charts::collect_timeline(&mut ctx, timeline);
     }
-    for chart in figure.charts() {
+    for chart in figure.charts().all() {
         charts::collect_chart(&mut ctx, chart);
     }
     ctx.out

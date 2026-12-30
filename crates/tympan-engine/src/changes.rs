@@ -92,14 +92,19 @@ pub(crate) fn compare(
     };
     let source = tympan_source::differences(old.source, new.source, &edges);
     let spoken = Spoken::new(old.figure, new.figure, &pairs, &source);
-    let chart = old.figure.chart().zip(new.figure.chart()).map(|(was, is)| {
-        let matched = chart::Matched::new(was, is);
-        let data = chart::compare(was, old.placed, is, new.placed, &matched);
-        (matched, data)
-    });
+    let chart = old
+        .figure
+        .charts()
+        .standalone()
+        .zip(new.figure.charts().standalone())
+        .map(|(was, is)| {
+            let matched = chart::Matched::new(was, is);
+            let data = chart::compare(was, old.placed, is, new.placed, &matched);
+            (matched, data)
+        });
     let mut charts: BTreeMap<Name, (chart::Matched, ChartChanges)> = BTreeMap::new();
-    for is in new.figure.embedded_charts() {
-        if let Some(was) = old.figure.chart_named(&is.name.value) {
+    for is in new.figure.charts().embedded() {
+        if let Some(was) = old.figure.charts().named(&is.name.value) {
             let matched = chart::Matched::new(was, is);
             let data = chart::compare_axes(
                 was,

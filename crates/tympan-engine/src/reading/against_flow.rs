@@ -90,7 +90,10 @@ fn to_units(count: usize) -> Units {
 
 /// W041: edges running against the dominant flow direction of the diagram.
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

@@ -71,7 +71,7 @@ impl Subject {
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
         let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
-        let placed = match (figure.chart(), figure.sequence()) {
+        let placed = match (figure.charts().standalone(), figure.sequence()) {
             (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             (None, Some(sequence)) => {
                 tympan_sequence::place(&figure, sequence, &kit, &fonts).ok()?
@@ -538,7 +538,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 way.end = Some(*end);
             }
             // A chart's fills, bars and bands, are asked about in the pixel audit.
-            Shape::Head { .. } if subject.figure.chart().is_some() => {}
+            Shape::Head { .. } if subject.figure.charts().standalone().is_some() => {}
             // The band of a timeline is its chart's, and lies under everything.
             Shape::Head { .. } if matches!(what, ItemRef::Box(_)) => {}
             Shape::Head { corners } => {

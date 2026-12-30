@@ -26,7 +26,7 @@ struct Stated<'a> {
 }
 
 pub(crate) fn check(sink: &mut Sink, figure: &Figure, repairs: &mut Vec<Repair>) {
-    let Some(frames) = figure.frames() else {
+    let Some(frames) = Frames::in_figure(figure) else {
         return;
     };
     let stated = stated(figure, &frames);

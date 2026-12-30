@@ -1,6 +1,7 @@
 //! The file of a figure that passed.
 
 use super::*;
+use tympan_model::figure::Frames;
 
 /// W014 for a width asked on the command line, unless the figure's own page has said it.
 pub(super) fn narrow(
@@ -81,7 +82,7 @@ pub(super) fn output(
         .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
     };
     // The frames before the last: what of the whole drawing has appeared by each.
-    let stated = figure.frames();
+    let stated = Frames::in_figure(figure);
     let of: Vec<u8> = stated.as_ref().map_or_else(Vec::new, |revealed| {
         placed
             .items()
@@ -166,7 +167,7 @@ pub(super) fn draw(
 ) -> Result<Vec<u8>, String> {
     // A chart's picture depends on its data too.
     let mut of = source.to_vec();
-    for chart in figure.charts() {
+    for chart in figure.charts().all() {
         of.extend(format!("{:?}{:?}", chart.x, chart.series).into_bytes());
     }
     let prefix = id_prefix(&of, &kit.digest, variant);

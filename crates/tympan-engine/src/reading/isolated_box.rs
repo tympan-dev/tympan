@@ -54,7 +54,7 @@ fn isolated_indices(
 
 /// W024: leaf boxes with no incident edge (on themselves or any ancestor) in a diagram with edges.
 pub(crate) fn findings(figure: &Figure) -> Vec<Diagnostic> {
-    if figure.chart().is_some()
+    if figure.charts().standalone().is_some()
         || figure.sequence().is_some()
         || figure.timeline().is_some()
         || figure.edges.is_empty()

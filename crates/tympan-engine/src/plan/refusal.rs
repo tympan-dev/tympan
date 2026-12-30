@@ -25,7 +25,10 @@ pub(super) fn unplannable(figure: &Figure) -> Option<Diagnostic> {
             "an editorial figure with zones, callouts, curves, or slots is",
         ));
     }
-    let chart = figure.chart().map(|c| (&c.name, c.span, "a chart"));
+    let chart = figure
+        .charts()
+        .standalone()
+        .map(|c| (&c.name, c.span, "a chart"));
     let timeline = figure.timeline();
     let timeline = timeline.map(|t| (&t.name, t.span, "a timeline"));
     if let Some((name, span, kind)) = chart.or(timeline) {

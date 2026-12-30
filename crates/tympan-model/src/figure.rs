@@ -21,6 +21,7 @@ use crate::span::{LineIndex, Located, Span};
 use crate::timeline::Timeline;
 
 mod allows;
+mod body;
 mod boxes;
 mod decor;
 mod edges;
@@ -29,6 +30,7 @@ mod grid;
 mod structure;
 
 pub use allows::{AllowDecl, AllowedRule, WarningAllow};
+pub use body::{Body, Charts};
 pub use boxes::{
     Align, AlignWith, Alignment, BoxContentKind, BoxDecl, BoxRole, Container, Heading, HeadingMode,
     RankHint, SlotRow, SlotsCard, Surface,
@@ -238,14 +240,8 @@ pub struct Figure {
     index: BTreeMap<Name, usize>,
     /// Box id to the container it is in; boxes of the figure's grid are absent.
     parents: BTreeMap<Name, Name>,
-    /// Every `[chart.<id>]` of the figure, in source order.
-    charts: Vec<Chart>,
-    /// True only when the figure is a standalone single chart without `areas`.
-    standalone_chart: bool,
-    /// The sequence of a figure that is one.
-    sequence: Option<Sequence>,
-    /// The timeline of a figure that is one: a kind of chart with a place of its own.
-    timeline: Option<Timeline>,
+    /// Its charts, its sequence or its timeline.
+    body: Body,
     /// What each edge is called.
     edge_ids: Vec<EdgeId>,
 }
@@ -271,110 +267,43 @@ impl Figure {
             parts,
             index,
             parents,
-            charts: Vec::new(),
-            standalone_chart: false,
-            sequence: None,
-            timeline: None,
+            body: Body::Charts(Charts::default()),
         })
     }
 
-    /// The figure with its chart: a figure that is one standalone chart and has no boxes.
+    /// The figure with what it draws besides its boxes and edges.
     #[must_use]
-    pub fn with_chart(mut self, chart: Chart) -> Figure {
-        self.charts = vec![chart];
-        self.standalone_chart = true;
+    pub fn with_body(mut self, body: Body) -> Figure {
+        self.body = body;
         self
     }
 
-    /// The figure with embedded charts arranged in its `areas`.
+    /// Its charts; none for a sequence or a timeline.
     #[must_use]
-    pub fn with_embedded_charts(mut self, charts: Vec<Chart>) -> Figure {
-        self.charts = charts;
-        self.standalone_chart = false;
-        self
-    }
-
-    /// The chart, when the figure is one standalone chart.
-    #[must_use]
-    pub fn chart(&self) -> Option<&Chart> {
-        self.standalone_chart.then(|| self.charts.first()).flatten()
-    }
-
-    /// Every chart of the figure, whether standalone or embedded in a diagram.
-    #[must_use]
-    pub fn charts(&self) -> &[Chart] {
-        &self.charts
-    }
-
-    /// The charts embedded inside a diagram's `areas` (empty for a standalone chart figure).
-    #[must_use]
-    pub fn embedded_charts(&self) -> &[Chart] {
-        if self.standalone_chart {
-            &[]
-        } else {
-            &self.charts
+    pub fn charts(&self) -> &Charts {
+        const NONE: &Charts = &Charts::Embedded(Vec::new());
+        match &self.body {
+            Body::Charts(charts) => charts,
+            Body::Sequence(_) | Body::Timeline(_) => NONE,
         }
-    }
-
-    /// The chart with id `name`, if this figure has one.
-    #[must_use]
-    pub fn chart_named(&self, name: &Name) -> Option<&Chart> {
-        self.charts.iter().find(|c| c.name.value == *name)
-    }
-
-    /// First kernel stroke group index assigned to the chart `name`.
-    #[must_use]
-    pub fn chart_group_base(&self, name: &Name) -> Option<usize> {
-        let mut base = 0_usize;
-        for chart in &self.charts {
-            if chart.name.value == *name {
-                return Some(base);
-            }
-            base = base.saturating_add(chart.stroke_groups());
-        }
-        None
-    }
-
-    /// Resolves a kernel stroke group index to its owning chart and local group index.
-    #[must_use]
-    pub fn chart_for_group(&self, group: usize) -> Option<(&Chart, usize)> {
-        let mut base = 0_usize;
-        for chart in &self.charts {
-            let count = chart.stroke_groups();
-            let end = base.saturating_add(count);
-            if group >= base && group < end {
-                return Some((chart, group.saturating_sub(base)));
-            }
-            base = end;
-        }
-        None
-    }
-
-    /// The figure with its sequence: a figure that is one, whose participants are in the
-    /// sequence and not among [`FigureParts::boxes`].
-    #[must_use]
-    pub fn with_sequence(mut self, sequence: Sequence) -> Figure {
-        self.sequence = Some(sequence);
-        self
     }
 
     /// The sequence, when the figure is one.
     #[must_use]
     pub fn sequence(&self) -> Option<&Sequence> {
-        self.sequence.as_ref()
-    }
-
-    /// The figure with its timeline: a figure that is one, which has no boxes.
-    #[must_use]
-    pub fn with_timeline(mut self, timeline: Timeline) -> Figure {
-        self.timeline = Some(timeline);
-        self
+        match &self.body {
+            Body::Sequence(sequence) => Some(sequence),
+            Body::Charts(_) | Body::Timeline(_) => None,
+        }
     }
 
     /// The timeline, when the figure is one.
     #[must_use]
     pub fn timeline(&self) -> Option<&Timeline> {
-        self.timeline.as_ref()
+        match &self.body {
+            Body::Timeline(timeline) => Some(timeline),
+            Body::Charts(_) | Body::Sequence(_) => None,
+        }
     }
 
     /// The parts, to change and check again.
@@ -390,8 +319,7 @@ impl Figure {
             Some(&at) => self.parts.boxes.get(at),
             // A sequence's participants are boxes that are not on a grid.
             None => self
-                .sequence
-                .as_ref()
+                .sequence()
                 .and_then(|s| s.participants.iter().find(|p| p.name.value == *name)),
         }
     }
@@ -417,24 +345,24 @@ impl Figure {
             None => item.to_string(),
         };
         let timed = |name: &Name, n: &usize, suffix: &str| {
-            let found = self.timeline.as_ref().and_then(|t| t.items.get(*n));
+            let found = self.timeline().and_then(|t| t.items.get(*n));
             found.map_or_else(
                 || item.to_string(),
                 |found| format!("{name}.{}{suffix}", found.id),
             )
         };
         let arrow = |n: usize, suffix: &str| {
-            let timeline = self.timeline.as_ref()?;
+            let timeline = self.timeline()?;
             let (from, to) = *timeline.arrows().get(n)?;
             let (from, to) = (timeline.items.get(from)?, timeline.items.get(to)?);
             let name = &timeline.name.value;
             Some(format!("{name}.{}>{name}.{}{suffix}", from.id, to.id))
         };
         match item {
-            ItemRef::Edge(n) if self.timeline.is_some() => {
+            ItemRef::Edge(n) if self.timeline().is_some() => {
                 arrow(*n, "").unwrap_or_else(|| item.to_string())
             }
-            ItemRef::EdgeMark(n) if self.timeline.is_some() => {
+            ItemRef::EdgeMark(n) if self.timeline().is_some() => {
                 arrow(*n, ".mark").unwrap_or_else(|| item.to_string())
             }
             ItemRef::Chart(name, ChartPart::Item(n)) => timed(name, n, ""),
@@ -445,8 +373,7 @@ impl Figure {
             ItemRef::EndLabel(n, true) => named(n, ".to_label"),
             ItemRef::EdgeMark(n) => named(n, ".mark"),
             ItemRef::Step(n) => self
-                .sequence
-                .as_ref()
+                .sequence()
                 .and_then(|s| s.steps.get(*n))
                 .map_or_else(|| item.to_string(), |step| step.id.clone()),
             ItemRef::Figure
@@ -458,48 +385,6 @@ impl Figure {
             | ItemRef::Sequence
             | ItemRef::Key(..) => item.to_string(),
         }
-    }
-
-    /// The frame each box and edge is first in ([frames RFC]); `None` if the figure states no
-    /// `reveal`, and so is one picture. What a box holds is no earlier than the box, and an edge
-    /// no earlier than both its ends, whatever they state.
-    ///
-    /// [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
-    #[must_use]
-    pub fn frames(&self) -> Option<Frames> {
-        let stated = self.parts.boxes.iter().any(|b| b.reveal.is_some())
-            || self.parts.edges.iter().any(|e| e.reveal.is_some());
-        if !stated {
-            return None;
-        }
-        let own = |name: &Name| {
-            let decl = self.index.get(name).and_then(|&n| self.parts.boxes.get(n));
-            decl.and_then(|b| b.reveal.as_ref()).map_or(1, |r| r.value)
-        };
-        let boxes: BTreeMap<Name, u8> = self
-            .parts
-            .boxes
-            .iter()
-            .map(|decl| {
-                let name = &decl.name.value;
-                let holders =
-                    std::iter::successors(self.parents.get(name), |of| self.parents.get(*of));
-                // Containers are never deeper than the boxes there are.
-                let most = holders.take(self.parts.boxes.len()).map(own).max();
-                (name.clone(), own(name).max(most.unwrap_or(1)))
-            })
-            .collect();
-        let edges = self
-            .parts
-            .edges
-            .iter()
-            .map(|edge| {
-                let of = |name: &Name| boxes.get(name).copied().unwrap_or(1);
-                let own = edge.reveal.as_ref().map_or(1, |r| r.value);
-                own.max(of(&edge.from.value)).max(of(&edge.to.value))
-            })
-            .collect();
-        Some(Frames { boxes, edges })
     }
 
     /// A diagnostic subject pointing at a place in this figure's source

@@ -55,7 +55,7 @@ fn themes(files: &dyn KitFiles, colors: &[(&Name, &str)]) -> Vec<Kit> {
 
 fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
     let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
-    let placed = if let Some(chart) = figure.chart() {
+    let placed = if let Some(chart) = figure.charts().standalone() {
         tympan_chart::place(figure, chart, kit, &fonts)
     } else if let Some(sequence) = figure.sequence() {
         tympan_sequence::place(figure, sequence, kit, &fonts)

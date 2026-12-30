@@ -53,7 +53,7 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
     if let Some(timeline) = figure.timeline() {
         found.timeline(timeline);
     }
-    for chart in figure.charts() {
+    for chart in figure.charts().all() {
         found.chart(chart);
     }
     if let Some(sequence) = figure.sequence() {

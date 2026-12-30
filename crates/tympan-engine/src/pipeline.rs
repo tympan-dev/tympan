@@ -47,7 +47,7 @@ use tympan_model::diag::{
     Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
-use tympan_model::figure::{Figure, Frames};
+use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;

@@ -124,7 +124,7 @@ pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
         .replace(".0 ", " ")
         .replace(".0.", "."),
     );
-    if !figure.charts().is_empty() {
+    if !figure.charts().all().is_empty() {
         diagnostic.message.push_str(legible::CHART_SIZE);
     }
     diagnostic

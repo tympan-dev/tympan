@@ -90,7 +90,7 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
         let Ok(figure) = tympan_source::parse(&name, &source) else {
             continue;
         };
-        if figure.chart().is_some()
+        if figure.charts().standalone().is_some()
             || figure.sequence().is_some()
             || figure.timeline().is_some()
             || figure.kit.is_some()

@@ -188,7 +188,7 @@ pub(super) fn named(figure: &Figure, item: &ItemRef) -> String {
         ItemRef::Chart(..) => format!("the label {id}"),
         ItemRef::Step(_) => format!("the words of {id}"),
         ItemRef::Sequence => "the sequence".to_owned(),
-        ItemRef::Box(name) if figure.chart_named(name).is_some() => format!("chart '{name}'"),
+        ItemRef::Box(name) if figure.charts().named(name).is_some() => format!("chart '{name}'"),
         ItemRef::Figure => "the title".to_owned(),
         ItemRef::Box(name) => format!("box '{name}'"),
         ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
@@ -225,8 +225,8 @@ pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::d
             let (_, path, span) = crate::findings::timed(figure, item)?;
             (path, span)
         }
-        ItemRef::Box(name) | ItemRef::Chart(name, _) if figure.chart_named(name).is_some() => {
-            let name = &figure.chart_named(name)?.name;
+        ItemRef::Box(name) | ItemRef::Chart(name, _) if figure.charts().named(name).is_some() => {
+            let name = &figure.charts().named(name)?.name;
             (name.path.clone(), name.span)
         }
         ItemRef::Step(n) => (

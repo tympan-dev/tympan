@@ -171,7 +171,10 @@ fn check_neighbors<'a>(
 
 /// W035: parent boxes whose fan-out or fan-in fork sits off the middle of its children.
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

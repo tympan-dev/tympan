@@ -91,7 +91,10 @@ fn to_units(count: usize) -> Units {
 
 /// W040: too many distinct chromatic hues or an unexplained chromatic hue beside `[[key]]`.
 pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

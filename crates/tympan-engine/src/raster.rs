@@ -62,7 +62,7 @@ pub(crate) fn snap(
     let attempted = attempt(figure, placed, across);
     // Snapping moves a chart's labels and rules, never its data: what a label must not touch is
     // asked again on the grid.
-    if let (Some(chart), Ok((drawing, _))) = (figure.chart(), &attempted)
+    if let (Some(chart), Ok((drawing, _))) = (figure.charts().standalone(), &attempted)
         && let Ok(on_grid) = grid_scene(placed.scene(), placed, drawing, across)
         && tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing)
             .iter()
@@ -517,7 +517,7 @@ most = [10, 20, 20, 20, 20]
         for &(source, data) in charts {
             let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &Beside(data))
                 .expect("parses");
-            let chart = figure.chart().expect("a chart");
+            let chart = figure.charts().standalone().expect("a chart");
             let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
             let failed: Vec<u32> = (from..past)
                 .filter(|&w| {

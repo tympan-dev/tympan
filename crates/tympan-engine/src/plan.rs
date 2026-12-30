@@ -34,7 +34,7 @@ use tympan_kit::font_digest;
 use tympan_model::border::Broken;
 use tympan_model::diag::{Bounds, Code, Diagnostic, KitInfo, Units};
 use tympan_model::drawing::{Op, OpKind};
-use tympan_model::figure::{Align, BoxDecl, EdgeColor, Figure, Heading};
+use tympan_model::figure::{Align, BoxDecl, EdgeColor, Figure, Frames, Heading};
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::head::HeadKind;
 use tympan_model::id::{ItemRef, KeyPart, Name, RowPart};
@@ -107,7 +107,7 @@ struct Builder<'a> {
 impl Builder<'_> {
     fn whole(mut self, version: &str) -> Result<Plan, Box<Diagnostic>> {
         let ops = &self.placed.drawing().ops;
-        let frames = self.figure.frames();
+        let frames = Frames::in_figure(self.figure);
         let mut at = 0_usize;
         while let Some(op) = ops.get(at) {
             let made = self.steps.len();
@@ -174,7 +174,7 @@ impl Builder<'_> {
         let what = self.placed.items().get(op.item)?.clone();
         let item = *self.placed.scene().items.get(op.item)?;
         if let ItemRef::Box(name) = &what
-            && let Some(chart) = self.figure.chart_named(name)
+            && let Some(chart) = self.figure.charts().named(name)
         {
             return Shapes { plan: self }.chart_box(name, chart, item.rect, rest);
         }

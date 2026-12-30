@@ -126,12 +126,12 @@ impl Party {
                 Some(new(name, &path, span))
             }
             ItemRef::Chart(chart_name, ..) => {
-                let chart = run.figure.chart_named(chart_name)?;
+                let chart = run.figure.charts().named(chart_name)?;
                 let name = format!("the label {}", run.figure.report_id(item));
                 Some(new(name, &chart.name.path, chart.name.span))
             }
-            ItemRef::Box(id) if run.figure.chart_named(id).is_some() => {
-                let chart = run.figure.chart_named(id)?;
+            ItemRef::Box(id) if run.figure.charts().named(id).is_some() => {
+                let chart = run.figure.charts().named(id)?;
                 let name = format!("chart '{id}'");
                 Some(new(name, &chart.name.path, chart.name.span))
             }

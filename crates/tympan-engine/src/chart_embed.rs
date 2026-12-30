@@ -28,7 +28,7 @@ const UNIT: i32 = 1024;
 /// A placed diagram together with its pre-placed embedded charts (empty for a plain diagram).
 pub(crate) struct EmbeddedPlaced {
     pub placed: Placed,
-    /// Each embedded chart's own standalone-frame placement, in `figure.embedded_charts()` order.
+    /// Each embedded chart's own standalone-frame placement, in `figure.charts().embedded()` order.
     pub charts: Vec<(Name, Placed)>,
     pub work: u64,
     /// Findings gathered from embedded charts (chart-stage findings and cell-grid kernel checks).
@@ -53,7 +53,7 @@ pub(crate) fn place_and_merge(
     kit: &Kit,
     fonts: &Fonts,
 ) -> Result<EmbeddedPlaced, (Vec<Diagnostic>, u64)> {
-    let embedded = figure.embedded_charts();
+    let embedded = figure.charts().embedded();
     if embedded.is_empty() {
         let (result, work) = tympan_layout::layout_counted(figure, kit, fonts);
         return match result {
@@ -340,7 +340,7 @@ fn merge(
             .saturating_add(shift_y)
             .saturating_sub(src_rect.y0);
 
-        let group_base = figure.chart_group_base(name).unwrap_or(0);
+        let group_base = figure.charts().group_base(name).unwrap_or(0);
         let group_end = group_base.saturating_add(chart.stroke_groups());
         if group_end > GROUP_LIMIT {
             return Err(vec![of_file(

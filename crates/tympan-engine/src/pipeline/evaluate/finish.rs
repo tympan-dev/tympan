@@ -157,7 +157,7 @@ fn crowded(
     pixels: u32,
     found: &mut Vec<Diagnostic>,
 ) {
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         found.extend(tympan_chart::crowded(
             figure,
             chart,
@@ -166,7 +166,7 @@ fn crowded(
         ));
         return;
     }
-    for (chart, (_, cp)) in figure.embedded_charts().iter().zip(embedded) {
+    for (chart, (_, cp)) in figure.charts().embedded().iter().zip(embedded) {
         found.extend(tympan_chart::crowded_in(
             figure,
             chart,
@@ -284,11 +284,12 @@ fn file(
 /// What the report says of the figure's charts, sequence and colours.
 fn describe(case: &Case, placed: &Placed, embedded: &[(Name, Placed)], report: &mut Report) {
     let figure = case.figure;
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         report.set_charts(vec![tympan_chart::summary(chart, placed)]);
-    } else if !figure.embedded_charts().is_empty() {
+    } else if !figure.charts().embedded().is_empty() {
         let summaries: Vec<_> = figure
-            .embedded_charts()
+            .charts()
+            .embedded()
             .iter()
             .zip(embedded)
             .map(|(chart, (_, cp))| tympan_chart::summary(chart, cp))

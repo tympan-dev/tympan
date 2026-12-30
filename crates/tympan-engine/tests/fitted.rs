@@ -131,7 +131,7 @@ impl Measure for Unfitted<'_> {
 
 fn place(source: &str, kit: &Kit, fonts: &dyn Measure) -> Option<Placed> {
     let figure = tympan_source::parse("f.toml", source.as_bytes()).ok()?;
-    match figure.chart() {
+    match figure.charts().standalone() {
         Some(chart) => tympan_chart::place(&figure, chart, kit, fonts).ok(),
         None => tympan_layout::layout(&figure, kit, fonts).ok(),
     }

@@ -134,14 +134,14 @@ pub(crate) fn offer(
         labels,
     } = *first;
     suggestions(source, None, pipeline, stopped, found);
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         from_zero(source, pipeline, chart, found);
         lie_down(source, pipeline, chart, found);
         enlarge(source, pipeline, chart, found);
         return;
     }
-    for chart in figure.embedded_charts() {
+    for chart in figure.charts().embedded() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         from_zero(source, pipeline, chart, found);
         lie_down(source, pipeline, chart, found);

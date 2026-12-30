@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{BoxDecl, Figure, FigureParts};
+use tympan_model::figure::{Body, BoxDecl, Figure, FigureParts};
 use tympan_model::id::Name;
 use tympan_model::sequence::Sequence;
 use tympan_model::span::{Located, Span};
@@ -127,7 +127,9 @@ pub(crate) fn read(
     };
     (
         found,
-        Figure::new(parts).ok().map(|f| f.with_sequence(sequence)),
+        Figure::new(parts)
+            .ok()
+            .map(|f| f.with_body(Body::Sequence(Box::new(sequence)))),
     )
 }
 

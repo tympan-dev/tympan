@@ -209,7 +209,7 @@ impl Kind {
         if figure.timeline().is_some() {
             return Kind::Timeline;
         }
-        match (figure.chart(), figure.sequence()) {
+        match (figure.charts().standalone(), figure.sequence()) {
             (Some(_), _) => Kind::Chart,
             (None, Some(_)) => Kind::Sequence,
             (None, None) => Kind::Graph,
@@ -264,7 +264,11 @@ pub(super) fn earlier<'a>(
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let fonts = fonts_of(&figure, &kit);
-    let placed = match (figure.chart(), figure.sequence(), figure.timeline()) {
+    let placed = match (
+        figure.charts().standalone(),
+        figure.sequence(),
+        figure.timeline(),
+    ) {
         (Some(chart), _, _) => tympan_chart::place(&figure, chart, &kit, &fonts),
         (None, Some(sequence), _) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
         (None, None, Some(timeline)) => {
