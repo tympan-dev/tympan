@@ -22,7 +22,7 @@ fn refusal(source: &str, width: u32) -> (String, u32) {
     let outcome = snapped(source, width);
     assert!(outcome.artifact.is_none());
     // A warning of taste comes with the refusal of a figure forced into an odd shape.
-    let errors: Vec<_> = (outcome.report.diagnostics().iter())
+    let errors: Vec<_> = (outcome.report.findings().diagnostics.iter())
         .filter(|d| d.severity() == Severity::Error)
         .collect();
     let [diagnostic] = errors[..] else {

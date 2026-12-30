@@ -183,7 +183,11 @@ fn nothing_is_found_in_timelines_written_at_random() {
         let report = before_snap(source.as_bytes());
         if !report.ok() {
             // What is left to refuse is words with no place and arrows with no way.
-            let codes = report.diagnostics().iter().map(|d| d.code().to_string());
+            let codes = report
+                .findings()
+                .diagnostics
+                .iter()
+                .map(|d| d.code().to_string());
             let other: Vec<String> = codes
                 .filter(|c| !["G004", "G018", "W001", "W007"].contains(&c.as_str()))
                 .collect();

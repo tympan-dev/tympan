@@ -42,12 +42,12 @@ use tympan_kernel::{Finding, Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Excused, Geometry, JudgedSize, KitInfo, LeftOut, NoPaper,
-    PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity,
-    Shown, Size, Subject, Units,
+    Bounds, Code, Comparison, Diagnostic, Excused, FixOutcome, Geometry, JudgedSize, KitInfo,
+    LeftOut, NoPaper, PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, Report, RunInfo,
+    SequenceSummary, Severity, Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
-use tympan_model::figure::{Figure, Frames};
+use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;

@@ -280,7 +280,8 @@ fn check_figure_bidirectional(name: &str, bytes: &[u8], data: &dyn DataFiles) ->
     let checked = checked?;
     let texts = outcome
         .report
-        .texts()
+        .texts
+        .as_deref()
         .unwrap_or_else(|| panic!("{name}: parsed report must carry `texts`"));
 
     let source_str = std::str::from_utf8(bytes).unwrap_or_default();
@@ -288,7 +289,7 @@ fn check_figure_bidirectional(name: &str, bytes: &[u8], data: &dyn DataFiles) ->
 
     // Collect painted glyph lines across the drawing (and all frames if `reveal` is present).
     let mut lines = painted_lines(&checked.drawing);
-    if outcome.report.frames().is_some() {
+    if outcome.report.content.frames.as_deref().is_some() {
         let frames = run_frames(name, bytes, None, data, &options);
         if frames.report.ok() {
             // `checked.drawing` already holds the final frame with all revealed items.
@@ -448,8 +449,12 @@ entries = [
         &NoData,
         &options,
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
-    let texts = outcome.report.texts().expect("texts present");
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
+    let texts = outcome.report.texts.as_deref().expect("texts present");
     let painted = painted_lines(&checked.expect("drawing").drawing).join(" ");
     // Verify #440: zone.note and callout.note are actually painted on the canvas!
     assert!(
@@ -563,7 +568,7 @@ owner: text
         &NoData,
         &options,
     );
-    let t_texts = out_t.report.texts().unwrap();
+    let t_texts = out_t.report.texts.as_deref().unwrap();
     assert!(
         t_texts
             .iter()
@@ -618,7 +623,7 @@ color = "blue"
         &NoData,
         &options,
     );
-    let s_texts = out_s.report.texts().unwrap();
+    let s_texts = out_s.report.texts.as_deref().unwrap();
     let d1 = s_texts.iter().find(|e| e.subject == "d1").unwrap();
     assert_eq!(d1.text, "d1");
     assert!(d1.fallback);
@@ -669,8 +674,12 @@ d1 = [12, 18]
         &NoData,
         &options,
     );
-    assert!(out_b.report.ok(), "{:?}", out_b.report.diagnostics());
-    let b_texts = out_b.report.texts().unwrap();
+    assert!(
+        out_b.report.ok(),
+        "{:?}",
+        out_b.report.findings().diagnostics.as_slice()
+    );
+    let b_texts = out_b.report.texts.as_deref().unwrap();
     assert!(
         !b_texts
             .iter()
@@ -705,8 +714,12 @@ f3 = [9, 14]
         &NoData,
         &options,
     );
-    assert!(out_mb.report.ok(), "{:?}", out_mb.report.diagnostics());
-    let mb_texts = out_mb.report.texts().unwrap();
+    assert!(
+        out_mb.report.ok(),
+        "{:?}",
+        out_mb.report.findings().diagnostics.as_slice()
+    );
+    let mb_texts = out_mb.report.texts.as_deref().unwrap();
     let d1_series = mb_texts
         .iter()
         .find(|e| e.role == TextRole::Chart(ChartTextRole::Series) && e.text == "d1")
@@ -759,8 +772,12 @@ label = "Audit window"
         &NoData,
         &options,
     );
-    assert!(out_tl.report.ok(), "{:?}", out_tl.report.diagnostics());
-    let tl_texts = out_tl.report.texts().unwrap();
+    assert!(
+        out_tl.report.ok(),
+        "{:?}",
+        out_tl.report.findings().diagnostics.as_slice()
+    );
+    let tl_texts = out_tl.report.texts.as_deref().unwrap();
     assert!(
         tl_texts
             .iter()
@@ -816,7 +833,8 @@ note = "Callout `note"
     );
     let t007_paths: Vec<&str> = out_m
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code() == Code::T007)
         .filter_map(|d| d.subjects.first()?.path.as_deref())
@@ -834,5 +852,5 @@ note = "Callout `note"
         );
     }
     // Even on T007 failure, `texts` is still emitted because the figure parsed!
-    assert!(out_m.report.texts().is_some());
+    assert!(out_m.report.texts.as_deref().is_some());
 }

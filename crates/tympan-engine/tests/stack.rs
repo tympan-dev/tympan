@@ -64,7 +64,7 @@ fn placed(source: &str) -> Placed {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed")
 }
 

@@ -95,7 +95,10 @@ fn pct_units(pct: i64) -> Units {
 
 /// W034: hollow leaf boxes and overly wide diamonds.
 pub(crate) fn findings(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

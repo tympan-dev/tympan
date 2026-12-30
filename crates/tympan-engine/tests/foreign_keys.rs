@@ -25,7 +25,8 @@ fn check(source: &str) -> Report {
 fn unknown<'a>(report: &'a Report, path: &str) -> &'a Diagnostic {
     assert!(!report.ok());
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S003 && d.subjects[0].path.as_deref() == Some(path))
         .unwrap_or_else(|| panic!("no S003 for {path}: {report:?}"))
@@ -41,8 +42,8 @@ fn fixed(source: &str, path: &str, hint: &str) -> String {
     let after = apply(source, fix.edits()).expect("edits fit");
     let checked = check(&after);
     assert_eq!(fix.ok(), checked.ok(), "{after}");
-    assert_eq!(fix.errors(), checked.counts().error, "{after}");
-    assert_eq!(fix.canvas(), checked.canvas(), "{after}");
+    assert_eq!(fix.errors(), checked.findings().counts.error, "{after}");
+    assert_eq!(fix.canvas(), checked.run().canvas, "{after}");
     after
 }
 
@@ -50,7 +51,7 @@ fn fixed(source: &str, path: &str, hint: &str) -> String {
 fn each_of_the_three_keys_gets_its_own_fix() {
     let source = include_str!("fixtures/s003-foreign-keys.toml");
     let report = check(source);
-    assert_eq!(report.counts().error, 3);
+    assert_eq!(report.findings().counts.error, 3);
     for (path, old, new) in [
         ("figure.direction", "direction = \"right\"\n", ""),
         (
@@ -166,7 +167,11 @@ fn no_fix_for_a_different_value_or_an_already_stated_head() {
         let report = check(&format!("{FIGURE}{extra}\n"));
         assert!(!report.ok());
         assert!(
-            report.diagnostics().iter().all(|d| d.fixes.is_empty()),
+            report
+                .findings()
+                .diagnostics
+                .iter()
+                .all(|d| d.fixes.is_empty()),
             "{report:?}"
         );
     }

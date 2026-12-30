@@ -90,7 +90,7 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
         let Ok(figure) = tympan_source::parse(&name, &source) else {
             continue;
         };
-        if figure.chart().is_some()
+        if figure.charts().standalone().is_some()
             || figure.sequence().is_some()
             || figure.timeline().is_some()
             || figure.style.kit.is_some()
@@ -103,10 +103,10 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
             geometry: false,
         };
         let report = run(&name, &source, None, &options).report;
-        let Some(Reading::Diagram(reading)) = report.reading() else {
+        let Some(Reading::Diagram(reading)) = report.content.reading.as_ref() else {
             panic!(
                 "{name}: expected diagram reading, got {:?}",
-                report.reading()
+                report.content.reading.as_ref()
             );
         };
 

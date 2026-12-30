@@ -27,14 +27,14 @@ fn checked(source: &str) -> Report {
 }
 
 fn codes(report: &Report) -> Vec<String> {
-    let found = report.diagnostics().iter();
+    let found = report.findings().diagnostics.iter();
     found.map(|d| d.code().to_string()).collect()
 }
 
 fn adds(source: &str) -> Vec<(u8, Vec<String>)> {
     let report = checked(source);
     assert!(report.ok(), "{report:?}");
-    let frames = report.frames().expect("frames");
+    let frames = report.content.frames.as_deref().expect("frames");
     frames.iter().map(|f| (f.frame, f.new.clone())).collect()
 }
 
@@ -46,7 +46,7 @@ fn ids(of: &[&str]) -> Vec<String> {
 fn refused(source: &str, said: &str) -> String {
     let report = checked(source);
     assert_eq!(codes(&report), ["S030"], "{report:?}");
-    let found = &report.diagnostics()[0];
+    let found = &report.findings().diagnostics[0];
     assert!(found.message.contains(said), "{}", found.message);
     assert_eq!(found.fixes.len(), 1, "{found:?}");
     let fixed = apply(source, found.fixes[0].edits()).expect("applies");
@@ -54,7 +54,8 @@ fn refused(source: &str, said: &str) -> String {
     assert!(after.ok(), "{fixed}: {after:?}");
     assert!(
         after
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().is_reading_rule()),
         "{fixed}: {after:?}"
@@ -128,13 +129,14 @@ fn one_fix_answers_every_number() {
         .replace("to = \"prove\"\n", "to = \"prove\"\nreveal = 1\n");
     let report = checked(&wrong);
     assert_eq!(codes(&report), ["S030", "S030"], "{report:?}");
-    for found in report.diagnostics() {
+    for found in report.findings().diagnostics.as_slice() {
         let fixed = apply(&wrong, found.fixes[0].edits()).expect("applies");
         let after = checked(&fixed);
         assert!(after.ok(), "{fixed}: {after:?}");
         assert!(
             after
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .all(|d| d.code().is_reading_rule()),
             "{fixed}: {after:?}"
@@ -165,7 +167,7 @@ fn an_exception_waits_for_what_it_is_about() {
                   items = [\"till\", \"kitchen\"]\nreason = \"meant\"\n";
     let report = checked(source);
     assert!(report.ok(), "{report:?}");
-    assert_eq!(report.excused().len(), 1);
+    assert_eq!(report.findings().excused.len(), 1);
     assert_eq!(adds(source).len(), 2);
 }
 
@@ -178,7 +180,10 @@ fn a_figure_without_reveal_has_no_frames_in_its_report() {
         .map(|line| format!("{line}\n"))
         .collect();
     let report = checked(&plain);
-    assert!(report.ok() && report.frames().is_none(), "{report:?}");
+    assert!(
+        report.ok() && report.content.frames.as_deref().is_none(),
+        "{report:?}"
+    );
 }
 
 /// Frames are a matter of when a thing is seen, never of where it is.

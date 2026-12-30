@@ -42,7 +42,7 @@ pub(super) fn of_errors(case: &Case, judgement: &Judgement, found: &mut [Diagnos
         of_failed(case, text, judgement, found);
     }
     if judgement.passed {
-        for chart in case.figure.charts() {
+        for chart in case.figure.charts().all() {
             fixes::offer_left_out(text, &pipeline, chart, found);
             fixes::offer_unix_time(text, &pipeline, chart, found);
         }

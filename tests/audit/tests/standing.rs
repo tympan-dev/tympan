@@ -145,7 +145,7 @@ fn a_plain_box_is_centred_by_the_capitals_of_its_text() {
         let Some(subject) = Subject::new(&source) else {
             continue;
         };
-        if subject.figure.chart().is_some() {
+        if subject.figure.charts().standalone().is_some() {
             continue;
         }
         for id in plain(&subject) {

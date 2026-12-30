@@ -3,6 +3,7 @@
 //! is the plain picture, byte for byte.
 
 use std::io::Cursor;
+use tympan_model::figure::Frames;
 
 use crate::support::overlap::{Alone, before_snap};
 use crate::support::{generate, passing, setting};
@@ -35,13 +36,24 @@ fn stepped(source: &str) -> Option<String> {
         }
     }
     let found = drawn(out.as_bytes(), Want::ReportOnly, false).report;
-    let fix = found.diagnostics().iter().flat_map(|d| &d.fixes).next();
+    let fix = found
+        .findings()
+        .diagnostics
+        .iter()
+        .flat_map(|d| &d.fixes)
+        .next();
     let fixed = match fix {
         Some(fix) => apply(&out, fix.edits())?,
         None => out,
     };
     let passes = before_snap(fixed.as_bytes());
-    (passes.ok() && passes.frames().is_some_and(|f| f.len() > 1)).then_some(fixed)
+    (passes.ok()
+        && passes
+            .content
+            .frames
+            .as_deref()
+            .is_some_and(|f| f.len() > 1))
+    .then_some(fixed)
 }
 
 fn figures() -> Vec<(String, String)> {
@@ -77,7 +89,7 @@ fn frames_differ_only_where_later_things_are_painted() {
     assert!(figures.len() > 20, "{}", figures.len());
     for (name, source) in figures {
         let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("parses");
-        let frames = figure.frames().expect("frames");
+        let frames = Frames::in_figure(&figure).expect("frames");
         let fonts = Fonts::new(&kit.typography.fonts)
             .with_math(kit.typography.math.filter(|_| figure.settings.math));
         let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");

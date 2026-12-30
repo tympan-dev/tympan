@@ -1,11 +1,12 @@
 //! A figure judged: laid out, checked and its exceptions applied, without its warnings.
 
 use super::*;
+use tympan_model::figure::Frames;
 
 /// A figure placed, if it could be, and everything said of it.
 pub(super) struct Judged {
     pub(super) placed: Option<Placed>,
-    /// Standalone-frame placements of embedded charts, in `figure.embedded_charts()` order.
+    /// Standalone-frame placements of embedded charts, in `figure.charts().embedded()` order.
     pub(super) embedded: Vec<(Name, Placed)>,
     pub(super) found: Vec<Diagnostic>,
     pub(super) excused: Vec<Excused>,
@@ -83,32 +84,33 @@ pub(super) fn judged(figure: &Figure, kit: &Kit) -> Judged {
     let fonts = &fonts_of(figure, kit);
     // A chart and a sequence are placed by their own stages; a diagram by layout, which
     // counts its work (pre-placing and merging any embedded charts).
-    let (placed, work, embedded, extra_findings) = match (figure.chart(), figure.sequence()) {
-        (Some(chart), _) => (
-            tympan_chart::place(figure, chart, kit, fonts),
-            0,
-            Vec::new(),
-            Vec::new(),
-        ),
-        (None, Some(sequence)) => (
-            tympan_sequence::place(figure, sequence, kit, fonts),
-            0,
-            Vec::new(),
-            Vec::new(),
-        ),
-        (None, None) => match figure.timeline() {
-            Some(timeline) => (
-                tympan_chart::place_timeline(figure, timeline, kit, fonts),
+    let (placed, work, embedded, extra_findings) =
+        match (figure.charts().standalone(), figure.sequence()) {
+            (Some(chart), _) => (
+                tympan_chart::place(figure, chart, kit, fonts),
                 0,
                 Vec::new(),
                 Vec::new(),
             ),
-            None => match chart_embed::place_and_merge(figure, kit, fonts) {
-                Ok(ep) => (Ok(ep.placed), ep.work, ep.charts, ep.extra_findings),
-                Err((more, work)) => (Err(more), work, Vec::new(), Vec::new()),
+            (None, Some(sequence)) => (
+                tympan_sequence::place(figure, sequence, kit, fonts),
+                0,
+                Vec::new(),
+                Vec::new(),
+            ),
+            (None, None) => match figure.timeline() {
+                Some(timeline) => (
+                    tympan_chart::place_timeline(figure, timeline, kit, fonts),
+                    0,
+                    Vec::new(),
+                    Vec::new(),
+                ),
+                None => match chart_embed::place_and_merge(figure, kit, fonts) {
+                    Ok(ep) => (Ok(ep.placed), ep.work, ep.charts, ep.extra_findings),
+                    Err((more, work)) => (Err(more), work, Vec::new(), Vec::new()),
+                },
             },
-        },
-    };
+        };
     let placed = match placed {
         Ok(placed) => placed,
         Err(more) => {
@@ -151,7 +153,7 @@ pub(super) fn judged(figure: &Figure, kit: &Kit) -> Judged {
     found.extend(outlines::findings(figure, &placed));
     found.extend(keys::findings(figure, kit));
     found.extend(extra_findings);
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         found.extend(tympan_chart::findings(
             figure,
             chart,
@@ -315,7 +317,7 @@ pub(super) fn in_frames(
     items: &ItemTable,
     findings: &[Finding],
 ) -> Vec<Diagnostic> {
-    let Some(revealed) = figure.frames() else {
+    let Some(revealed) = Frames::in_figure(figure) else {
         return Vec::new();
     };
     let of: Vec<u8> = items.iter().map(|item| revealed.of(item)).collect();

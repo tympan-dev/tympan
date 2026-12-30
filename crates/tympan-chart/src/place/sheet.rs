@@ -55,7 +55,7 @@ pub(super) fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
     let ItemRef::Chart(name, part) = what else {
         return None;
     };
-    figure.chart_named(name)?.label_offset(*part)
+    figure.charts().named(name)?.label_offset(*part)
 }
 
 /// Where a label stands against its `x`.

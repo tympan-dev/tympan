@@ -58,7 +58,7 @@ pub(super) fn box_rect(
     margin: Insets,
     title_width: i32,
 ) -> Rect {
-    if figure.chart().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some() || figure.timeline().is_some() {
         return boxed(frame, canvas, margin);
     }
     let slack = U.min(margin.left);
@@ -122,7 +122,7 @@ pub(super) fn titles(
     let margin = kit.spacing.margin;
     let left = margin.left;
     let name = name.clone();
-    let standalone = figure.chart().is_some() || figure.timeline().is_some();
+    let standalone = figure.charts().standalone().is_some() || figure.timeline().is_some();
     let mut top = margin.top;
     let mut title_width = 0;
     if !standalone {

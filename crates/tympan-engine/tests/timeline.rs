@@ -23,7 +23,7 @@ fn checked(body: &str) -> Outcome {
 }
 
 fn said(outcome: &Outcome) -> Vec<String> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found
         .iter()
         .map(|d| format!("{} {}", d.code(), d.message))
@@ -354,7 +354,7 @@ fn a_name_wider_than_the_chart_is_refused_with_a_break_that_was_tried() {
         said[0].starts_with("G004 The name \"the day on"),
         "{said:?}"
     );
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     let fix = found[0].fixes.first().expect("a fix");
     assert!(
         fix.title().starts_with("Set chart.c.bands[0].label"),
@@ -377,7 +377,7 @@ fn names_that_stand_in_each_others_way_are_all_named_and_a_tried_fix_breaks_them
         said.iter().all(|d| d.starts_with("G004 The name")),
         "{said:?}"
     );
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     assert!(found.iter().any(|d| !d.fixes.is_empty()), "{found:?}");
 }
 

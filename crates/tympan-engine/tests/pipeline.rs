@@ -18,7 +18,7 @@ fn drawn(source: &str) -> Outcome {
 }
 
 fn codes(outcome: &Outcome) -> Vec<String> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found.iter().map(|d| d.code().to_string()).collect()
 }
 
@@ -128,7 +128,7 @@ fn a_font_without_its_digest_is_offered_it() {
     };
     let outcome = check(kit);
     assert_eq!(codes(&outcome), ["K005", "K003"]);
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     assert!(outcome.artifact.is_none());
     assert_eq!(found[1].cause, Some(0));
     let fix = &found[0].fixes[0];

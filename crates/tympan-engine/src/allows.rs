@@ -83,7 +83,7 @@ fn names(figure: &Figure, decl: &AllowDecl, items: &ItemTable, violation: Findin
         let (Some(group), Some(second)) = (violation.b, &decl.second) else {
             return false;
         };
-        let Some((chart, local_group)) = figure.chart_for_group(group) else {
+        let Some((chart, local_group)) = figure.charts().for_group(group) else {
             return false;
         };
         let part = ChartPart::Drawn(chart.drawn(local_group));

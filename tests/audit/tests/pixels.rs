@@ -901,7 +901,7 @@ fn first_frame(gif_file: &[u8], still: &Image) -> (u8, usize) {
 /// A chart's own promises, asked of the drawing: no line or point paints inside a label's
 /// rectangle, and every value the report counts is a corner of a data line.
 pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
-    if subject.figure.charts().is_empty() {
+    if subject.figure.charts().all().is_empty() {
         return;
     }
     let drawing = subject.placed.drawing();
@@ -945,7 +945,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
             faults.push(format!("{name}: a line paints inside the label {what}"));
         }
     }
-    let Some(chart) = subject.figure.chart() else {
+    let Some(chart) = subject.figure.charts().standalone() else {
         return;
     };
     let values: usize = chart
@@ -1053,7 +1053,7 @@ fn of_points(name: &str, subject: &Subject, values: usize, faults: &mut Vec<Stri
         ));
     }
     // From left to right the points rise and fall as the rows do, by x.
-    let chart = subject.figure.chart().expect("a chart");
+    let chart = subject.figure.charts().standalone().expect("a chart");
     let x = tympan_chart::scale::points(&chart.x.values);
     let mut rows: Vec<(i128, i128)> = Vec::new();
     for series in &chart.series {
@@ -1305,7 +1305,7 @@ fn every_committed_showcase_and_markdown_figure_passes_pixel_audit() {
         if !svg_out.report.ok() {
             faults.push(format!(
                 "{name}: SVG check failed: {:?}",
-                svg_out.report.diagnostics()
+                svg_out.report.findings().diagnostics.as_slice()
             ));
             return (faults, is_seq, is_tl, 0usize);
         }
@@ -1396,7 +1396,11 @@ fn cell_grid_showcase_passes_pixel_audit() {
                     geometry: false,
                 },
             );
-            assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+            assert!(
+                svg.report.ok(),
+                "{label}: {:?}",
+                svg.report.findings().diagnostics.as_slice()
+            );
             let file = svg.artifact.expect("svg");
             in_the_svg(
                 &label,
@@ -1424,7 +1428,7 @@ fn cell_grid_showcase_passes_pixel_audit() {
                 assert!(
                     png.report.ok(),
                     "{label} at {width:?}: {:?}",
-                    png.report.diagnostics()
+                    png.report.findings().diagnostics.as_slice()
                 );
                 let written = png.artifact.expect("png");
                 let drawing = subject.placed.drawing();
@@ -1481,7 +1485,11 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                     geometry: false,
                 },
             );
-            assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+            assert!(
+                svg.report.ok(),
+                "{label}: {:?}",
+                svg.report.findings().diagnostics.as_slice()
+            );
             let file = svg.artifact.expect("svg");
             in_the_svg(
                 &label,
@@ -1509,7 +1517,7 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                 assert!(
                     png.report.ok(),
                     "{label} at {width:?}: {:?}",
-                    png.report.diagnostics()
+                    png.report.findings().diagnostics.as_slice()
                 );
                 let written = png.artifact.expect("png");
                 let drawing = subject.placed.drawing();
@@ -1638,7 +1646,11 @@ to_label = "0..*"
                 geometry: false,
             },
         );
-        assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+        assert!(
+            svg.report.ok(),
+            "{label}: {:?}",
+            svg.report.findings().diagnostics.as_slice()
+        );
         let file = svg.artifact.expect("svg");
         in_the_svg(
             &label,
@@ -1666,7 +1678,7 @@ to_label = "0..*"
             assert!(
                 png.report.ok(),
                 "{label} at {width:?}: {:?}",
-                png.report.diagnostics()
+                png.report.findings().diagnostics.as_slice()
             );
             let written = png.artifact.expect("png");
             let drawing = subject.placed.drawing();

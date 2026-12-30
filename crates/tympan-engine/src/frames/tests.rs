@@ -1,5 +1,6 @@
 use tympan_kernel::{Allow, Edge, Item, Rect, Role, Rule, Scene, admit, check};
 use tympan_model::drawing::OpKind;
+use tympan_model::figure::Frames;
 use tympan_model::id::ItemRef;
 
 use super::{earlier, part};
@@ -172,7 +173,7 @@ reveal = 5
     let kit = tympan_kit::builtin("light").expect("a kit");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
-    let frames = figure.frames().expect("frames");
+    let frames = Frames::in_figure(&figure).expect("frames");
     let of: Vec<u8> = placed.items().iter().map(|i| frames.of(i)).collect();
     // For each route of a frame: the edge, its whole way and whether it has a stem; and how
     // many arrowheads there are.

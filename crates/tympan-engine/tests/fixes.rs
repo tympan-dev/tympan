@@ -44,7 +44,8 @@ fn figures(dir: &str, keep: impl Fn(&str) -> bool) -> Vec<(String, String)> {
 
 fn errors(report: &Report) -> impl Iterator<Item = &Diagnostic> {
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.severity() == Severity::Error)
 }
@@ -70,8 +71,8 @@ fn keeps_its_promise(source: &str, diagnostic: &Diagnostic, fix: &Fix) -> String
     let after = check(&changed);
     let context = format!("{}: {}\n{changed}", diagnostic.code(), fix.title());
     assert_eq!(after.ok(), fix.ok(), "{context}");
-    assert_eq!(after.counts().error, fix.errors(), "{context}");
-    assert_eq!(after.canvas(), fix.canvas(), "{context}");
+    assert_eq!(after.findings().counts.error, fix.errors(), "{context}");
+    assert_eq!(after.run().canvas, fix.canvas(), "{context}");
     let gone = about(diagnostic);
     // A renamed key or a removed subject keeps the id, so the pair is enough.
     if !diagnostic.code().to_string().starts_with('S') {
@@ -147,7 +148,7 @@ fn one_cause_is_one_thing_to_fix_and_nothing_is_hidden() {
     let report = check(ORDERS);
     let found: Vec<&Diagnostic> = errors(&report).collect();
     assert!(found.len() > 1);
-    assert_eq!(report.counts().error, found.len());
+    assert_eq!(report.findings().counts.error, found.len());
     assert!(!report.ok());
     assert_eq!(found[0].cause, None);
     assert!(!found[0].fixes.is_empty());
@@ -252,7 +253,8 @@ fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
                   [box.frames] # keep\n[[edge]]\nfrom = 'camera'\nto = 'frames'\n";
     let report = check(source);
     let warning = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W017")
         .unwrap_or_else(|| panic!("expected W017: {report:?}"));
@@ -263,7 +265,8 @@ fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
     );
     assert!(
         check(&changed)
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().is_reading_rule())
     );
@@ -276,7 +279,8 @@ fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
                      [[edge]]\nfrom = 'camera'\nto = 'frames'\n";
     let report2 = check(empty_box);
     let w028 = report2
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W028")
         .expect("W028");

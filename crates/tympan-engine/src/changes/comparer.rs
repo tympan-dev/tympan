@@ -95,7 +95,12 @@ impl Comparer<'_> {
                     };
                 }
                 let as_now = self.matches.chart.as_ref().and_then(|(m, _)| m.part(*part));
-                let now = self.new.figure.chart().map(|c| c.name.value.clone());
+                let now = self
+                    .new
+                    .figure
+                    .charts()
+                    .standalone()
+                    .map(|c| c.name.value.clone());
                 match (now, as_now) {
                     (Some(now), Some(part)) => Thing::Item(ItemRef::Chart(now, part)),
                     _ => Thing::Gone(ItemRef::Chart(name.clone(), *part)),
@@ -127,12 +132,16 @@ impl Comparer<'_> {
         if let ItemRef::Chart(name, part) = item
             && let (Some((_, data)), Some(now)) = (
                 self.matches.charts.get(name),
-                self.new.figure.chart_named(name),
+                self.new.figure.charts().named(name),
             )
         {
             return chart::named(self.source, data, now, *part) || self.spoken.of(item);
         }
-        match (item, &self.matches.chart, self.new.figure.chart()) {
+        match (
+            item,
+            &self.matches.chart,
+            self.new.figure.charts().standalone(),
+        ) {
             (ItemRef::Chart(_, part), Some((_, data)), Some(now)) => {
                 chart::named(self.source, data, now, *part)
             }
@@ -167,7 +176,7 @@ impl Comparer<'_> {
             _ => None,
         };
         // An embedded chart's labels ride along with its chart box when displaced alike.
-        let embedded = (!self.new.figure.embedded_charts().is_empty())
+        let embedded = (!self.new.figure.charts().embedded().is_empty())
             .then(|| Thing::Item(ItemRef::Box(name.clone())));
         [mark, embedded]
     }

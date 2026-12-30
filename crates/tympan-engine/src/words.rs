@@ -34,7 +34,7 @@ pub(crate) fn words(figure: &Figure, placed: &Placed) -> Reading {
     if let Some(sequence) = figure.sequence() {
         return Reading::Sequence(sequence_reading(sequence, placed));
     }
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         return Reading::Chart(chart_reading(chart, placed));
     }
     if let Some(timeline) = figure.timeline() {
@@ -388,7 +388,8 @@ fn diagram_reading(figure: &Figure, placed: &Placed) -> DiagramReading {
     }
 
     let charts: BTreeMap<String, ChartReading> = figure
-        .embedded_charts()
+        .charts()
+        .embedded()
         .iter()
         .map(|chart| {
             (

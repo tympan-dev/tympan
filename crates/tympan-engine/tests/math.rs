@@ -33,7 +33,8 @@ fn report(source: &str) -> Outcome {
 fn codes(outcome: &Outcome) -> Vec<String> {
     let found = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule());
     found.map(|d| d.code().to_string()).collect()
@@ -43,7 +44,8 @@ fn codes(outcome: &Outcome) -> Vec<String> {
 fn repairs(outcome: &Outcome) -> Vec<String> {
     let fixes = &outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| !d.code().is_reading_rule())
         .expect("a diagnostic")
@@ -93,7 +95,7 @@ fn what_cannot_be_set_is_refused_and_the_repair_was_tried() {
         assert_eq!(codes(&outcome), [code], "{label}");
         assert!(repairs(&outcome).is_empty(), "{label}");
         assert!(
-            outcome.report.diagnostics()[0]
+            outcome.report.findings().diagnostics[0]
                 .message
                 .starts_with("box.a.label: ")
         );
@@ -149,7 +151,7 @@ fn a_character_the_fonts_lack_is_a_missing_glyph() {
 fn a_formula_too_wide_for_its_box_is_refused_with_the_overflow() {
     let wide = one_box(r"'$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$'") + "width = 60\n";
     let outcome = report(&wide);
-    let first = &outcome.report.diagnostics()[0];
+    let first = &outcome.report.findings().diagnostics[0];
     assert_eq!(first.code().to_string(), "G004", "{:?}", outcome.report);
     assert!(
         first.message.contains("units wider than the room"),

@@ -109,7 +109,7 @@ impl Painted<'_> {
                 group,
                 ..
             } if *group > 0 => {
-                let (chart, local) = self.figure.chart_for_group(*group)?;
+                let (chart, local) = self.figure.charts().for_group(*group)?;
                 let drawn = chart.drawn(local);
                 if !matches!(drawn, Drawn::Series(_))
                     || is_panel_chart_drawn(self.figure, &chart.name.value, drawn)
@@ -243,7 +243,7 @@ impl Painted<'_> {
                 (!is_panel_key(figure, *n)).then_some(ItemRef::Key(*n, KeyPart::Swatch))
             }
             _ if group > 0 && dashed => {
-                if let Some((chart, local)) = figure.chart_for_group(group) {
+                if let Some((chart, local)) = figure.charts().for_group(group) {
                     let drawn = chart.drawn(local);
                     let name = &chart.name.value;
                     let judged = matches!(drawn, Drawn::Line(_))
@@ -317,12 +317,14 @@ fn is_panel_key(figure: &Figure, index: usize) -> bool {
 fn is_panel_chart_drawn(figure: &Figure, chart_name: &Name, drawn: Drawn) -> bool {
     match drawn {
         Drawn::Series(n) => figure
-            .chart_named(chart_name)
+            .charts()
+            .named(chart_name)
             .and_then(|c| c.series.get(n))
             .and_then(|s| s.color.as_ref())
             .is_some_and(|c| c.value.as_str() == GRIDLINES),
         Drawn::Line(n) => figure
-            .chart_named(chart_name)
+            .charts()
+            .named(chart_name)
             .and_then(|c| c.overlays.lines.get(n))
             .and_then(|l| l.color.as_ref())
             .or_else(|| {

@@ -329,7 +329,7 @@ fn the_examples_pass_at_every_usual_width() {
 }
 
 fn codes(outcome: &Outcome) -> Vec<String> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found
         .iter()
         .filter(|d| !d.code().is_reading_rule())
@@ -359,7 +359,7 @@ fn a_size_too_small_to_hold_the_figure_is_x002_and_names_one_that_does() {
     let outcome = at(PIPELINE, 60);
     assert!(codes(&outcome).iter().all(|c| c == "X002"));
     assert!(outcome.artifact.is_none());
-    let message = &outcome.report.diagnostics()[0].message;
+    let message = &outcome.report.findings().diagnostics[0].message;
     let passes = message
         .split("It passes ")
         .nth(1)
@@ -446,14 +446,16 @@ to_port = "w:+6"
     assert!(
         outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.severity() == tympan_engine::Severity::Error)
             .all(|d| d.code() == tympan_engine::Code::X002)
     );
     let messages: Vec<&str> = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.message.as_str())
         .collect();
@@ -483,7 +485,7 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
     for want in [Want::ReportOnly, Want::Plan] {
         let outcome = made(TICKET, "", want);
         assert!(outcome.report.ok());
-        assert_eq!(outcome.report.judged()[0].width_px, 485);
+        assert_eq!(outcome.report.content.judged[0].width_px, 485);
     }
     for (asked, scale, upscale, shown, clamped_from) in [
         (830, 1, false, 485, Some(830)),
@@ -516,22 +518,27 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
         assert!(
             check
                 .report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .all(|d| d.code().is_reading_rule()),
             "{:?}",
-            check.report.diagnostics()
+            check.report.findings().diagnostics.as_slice()
         );
         assert!(
             png.report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .all(|d| d.code().is_reading_rule()),
             "{:?}",
-            png.report.diagnostics()
+            png.report.findings().diagnostics.as_slice()
         );
-        assert_eq!(check.report.judged(), png.report.judged());
-        let grid = &png.report.judged()[0];
+        assert_eq!(
+            check.report.content.judged.as_slice(),
+            png.report.content.judged.as_slice()
+        );
+        let grid = &png.report.content.judged[0];
         assert_eq!((grid.width_px, grid.scale, grid.ok), (shown, scale, true));
         assert_eq!(png.clamped_from, clamped_from);
         let image = Image::decode(png.artifact.as_deref().unwrap());
@@ -570,7 +577,7 @@ fn the_gallery_passes_at_the_usual_widths() {
     for (n, source) in GALLERY.iter().enumerate() {
         for width in [830, 1245, 1660] {
             let outcome = at(source, width);
-            let found = outcome.report.diagnostics();
+            let found = outcome.report.findings().diagnostics.as_slice();
             assert!(outcome.artifact.is_some(), "{n} at {width}: {found:?}");
         }
     }
@@ -598,7 +605,7 @@ fn every_x002_names_a_width_that_works() {
             }
             refused += 1;
             // Warnings of taste come with the refusal and name no width.
-            let found = outcome.report.diagnostics().iter();
+            let found = outcome.report.findings().diagnostics.iter();
             let x002: Vec<_> = found.filter(|d| d.code().to_string() == "X002").collect();
             assert!(!x002.is_empty(), "{n} at {width}");
             for diagnostic in x002 {
@@ -628,7 +635,7 @@ fn at_a_scale_the_width_named_is_one_that_can_be_asked_for() {
         )
     };
     let outcome = twice(20);
-    let message = &outcome.report.diagnostics()[0].message;
+    let message = &outcome.report.findings().diagnostics[0].message;
     let pixels = named_width(message);
     assert_eq!(pixels % 3, 0, "{message}");
     assert!(message.contains(&format!("(--width {} --scale 3)", pixels / 3)));

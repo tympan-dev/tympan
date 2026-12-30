@@ -32,7 +32,7 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
         };
         let kind = match placed.items().get(op.item) {
             Some(ItemRef::Chart(..)) => TypeKind::Chart,
-            _ if figure.chart().is_some() => TypeKind::Chart,
+            _ if figure.charts().standalone().is_some() => TypeKind::Chart,
             Some(ItemRef::Figure) => TypeKind::Title,
             Some(ItemRef::BoxLabel(name)) if container(name) => TypeKind::Heading,
             Some(
@@ -135,7 +135,7 @@ pub(crate) fn offer(
     let Some(diagnostic) = found.iter_mut().find(|d| of_page(d)) else {
         return;
     };
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         return narrower(chart, source, tried, diagnostic);
     }
     if figure.grid.column_gaps.is_some() {

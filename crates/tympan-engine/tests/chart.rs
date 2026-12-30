@@ -340,7 +340,7 @@ fn segments_cross(a: (i64, i64), b: (i64, i64), c: (i64, i64), d: (i64, i64)) ->
 fn taste(source: &str, into: &mut Taste) {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let at = |p: tympan_model::geom::Point| (i64::from(p.x), i64::from(p.y));
@@ -466,7 +466,7 @@ fn a_log_axis_gives_each_decade_the_same_height() {
     let parsed = tympan_source::parse("v.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
-    let chart = parsed.chart().expect("a chart");
+    let chart = parsed.charts().standalone().expect("a chart");
     let placed = tympan_chart::place(&parsed, chart, &kit, &fonts).expect("placed");
     let south = placed
         .drawing()
@@ -622,7 +622,7 @@ fn points_that_share_a_pixel_column_are_a_warning_at_that_width() {
 fn the_kernel_finds_a_label_moved_onto_a_line() {
     let figure = tympan_source::parse("c.toml", EXAMPLE.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let mut scene = placed.scene().clone();
@@ -720,7 +720,11 @@ fn an_x_axis_takes_a_title_and_numbers_a_unit() {
             geometry: true,
         },
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
     assert!(json.contains("c.x.title"), "{json}");
     let dated = timed(
@@ -743,7 +747,11 @@ fn y_label_widths(y: &str) -> Vec<f64> {
             geometry: true,
         },
     );
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
     (0..)
         .map_while(|n| {
@@ -898,7 +906,7 @@ fn shown_at(target: &str, more: &str) -> Outcome {
 
 /// Each diagnostic as its code and the fixes it was offered.
 fn judged(outcome: &Outcome) -> Vec<(String, Vec<String>)> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found
         .iter()
         .map(|d| {

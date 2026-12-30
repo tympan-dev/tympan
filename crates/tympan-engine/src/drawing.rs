@@ -70,7 +70,11 @@ mod tests {
             geometry: false,
         };
         let (outcome, checked) = run_drawing("demo.toml", valid, None, &NoData, &options);
-        assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+        assert!(
+            outcome.report.ok(),
+            "{:?}",
+            outcome.report.findings().diagnostics.as_slice()
+        );
         let checked = checked.expect("passing figure returns CheckedDrawing");
         assert!(checked.drawing.width > 0 && checked.drawing.height > 0);
         assert!(!checked.drawing.ops.is_empty());

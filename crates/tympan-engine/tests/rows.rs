@@ -301,7 +301,8 @@ fn lines_at_rows_cross_no_more_than_in_the_best_order() {
 
 fn codes(report: &Report) -> Vec<String> {
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.code().to_string())
         .collect()
@@ -384,7 +385,7 @@ fn an_unknown_row_is_refused_with_the_nearest() {
         let source = LIBRARY.replacen(right, wrong, 1);
         let report = check(&source);
         assert_eq!(codes(&report), ["S028"], "{wrong}");
-        let [fix] = report.diagnostics()[0].fixes.as_slice() else {
+        let [fix] = report.findings().diagnostics[0].fixes.as_slice() else {
             panic!("{report:?}");
         };
         assert!(check(&apply(&source, fix.edits()).expect("applied")).ok());
@@ -395,7 +396,7 @@ fn an_unknown_row_is_refused_with_the_nearest() {
     let source = MIXED.replacen("to = \"audit\"", "to = \"audit.id\"", 1);
     let report = check(&source);
     assert_eq!(codes(&report), ["S028"]);
-    let fixes = &report.diagnostics()[0].fixes;
+    let fixes = &report.findings().diagnostics[0].fixes;
     assert_eq!(fixes.len(), 1);
     assert!(check(&apply(&source, fixes[0].edits()).expect("applied")).ok());
 }

@@ -94,7 +94,10 @@ fn to_units(count: usize) -> Units {
 
 /// W038: empty quadrant(s) of the diagram's leaf-box bounding box (for figures with >= 4 boxes).
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

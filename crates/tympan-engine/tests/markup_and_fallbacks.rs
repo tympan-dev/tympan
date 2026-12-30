@@ -55,7 +55,8 @@ fn run_with_kit(source: &str, kit: Option<&dyn KitFiles>, want: Want) -> Outcome
 fn codes(outcome: &Outcome) -> Vec<Code> {
     outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.code())
         .collect()
@@ -105,7 +106,11 @@ to = "db"
 to_label = "0..*"
 "#;
     let svg = run_with_kit(diagram, Some(&kit), Want::Svg);
-    assert!(svg.report.ok(), "{:#?}", svg.report.diagnostics());
+    assert!(
+        svg.report.ok(),
+        "{:#?}",
+        svg.report.findings().diagnostics.as_slice()
+    );
     assert!(svg.artifact.is_some());
     let png = run_with_kit(
         diagram,
@@ -116,7 +121,11 @@ to_label = "0..*"
             upscale: false,
         },
     );
-    assert!(png.report.ok(), "{:#?}", png.report.diagnostics());
+    assert!(
+        png.report.ok(),
+        "{:#?}",
+        png.report.findings().diagnostics.as_slice()
+    );
     assert!(png.artifact.is_some());
 
     // Sequence diagram with inline markup and fallbacks in steps and participants.
@@ -139,7 +148,11 @@ label = "**API** `v2`"
 label = "*Store*"
 "#;
     let seq = run_with_kit(sequence, Some(&kit), Want::Svg);
-    assert!(seq.report.ok(), "{:#?}", seq.report.diagnostics());
+    assert!(
+        seq.report.ok(),
+        "{:#?}",
+        seq.report.findings().diagnostics.as_slice()
+    );
 
     // Timeline with inline markup and fallbacks in lane and item labels.
     let timeline = r#"
@@ -155,7 +168,11 @@ spans = [
 ]
 "#;
     let tl = run_with_kit(timeline, Some(&kit), Want::Svg);
-    assert!(tl.report.ok(), "{:#?}", tl.report.diagnostics());
+    assert!(
+        tl.report.ok(),
+        "{:#?}",
+        tl.report.findings().diagnostics.as_slice()
+    );
 
     // Chart with inline markup and fallbacks in series and subtitle.
     let chart = r#"
@@ -177,7 +194,11 @@ fast = [10, 15, 22]
 slow = [8, 9, 11]
 "#;
     let ch = run_with_kit(chart, Some(&kit), Want::Svg);
-    assert!(ch.report.ok(), "{:#?}", ch.report.diagnostics());
+    assert!(
+        ch.report.ok(),
+        "{:#?}",
+        ch.report.findings().diagnostics.as_slice()
+    );
 }
 
 #[test]
@@ -189,12 +210,16 @@ fn fallback_chain_passes_covered_glyphs_and_only_refuses_truly_missing_ones() {
     assert!(
         builtin_ok.report.ok(),
         "{:#?}",
-        builtin_ok.report.diagnostics()
+        builtin_ok.report.findings().diagnostics.as_slice()
     );
 
     let math_only_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Grad ∇ field\"\n";
     let ok = run_with_kit(math_only_src, Some(&kit), Want::ReportOnly);
-    assert!(ok.report.ok(), "{:#?}", ok.report.diagnostics());
+    assert!(
+        ok.report.ok(),
+        "{:#?}",
+        ok.report.findings().diagnostics.as_slice()
+    );
 
     // Without math fallback (built-in kit), ∇ is T001.
     let builtin_err = run_with_kit(math_only_src, None, Want::ReportOnly);
@@ -204,7 +229,7 @@ fn fallback_chain_passes_covered_glyphs_and_only_refuses_truly_missing_ones() {
     let missing_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Grad ∇ and 中\"\n";
     let missing = run_with_kit(missing_src, Some(&kit), Want::ReportOnly);
     assert_eq!(codes(&missing), [Code::T001]);
-    let msg = &missing.report.diagnostics()[0].message;
+    let msg = &missing.report.findings().diagnostics[0].message;
     assert!(msg.contains("'中'"), "{msg}");
     assert!(!msg.contains("'∇'"), "{msg}");
 }
@@ -251,7 +276,7 @@ fn t007_unpaired_backtick_refuses_and_offers_tried_escape_fix() {
             "{name}: {:?}",
             outcome.report
         );
-        let diag = &outcome.report.diagnostics()[0];
+        let diag = &outcome.report.findings().diagnostics[0];
         assert!(
             !diag.fixes.is_empty(),
             "{name}: expected tried fix for T007"
@@ -317,7 +342,7 @@ text = "plain_upright"
 "#;
     let group_out = run_with_kit(no_italic_src, Some(&NoItalicKit), Want::ReportOnly);
     assert_eq!(codes(&group_out), [Code::T008], "{:?}", group_out.report);
-    let group_fix = &group_out.report.diagnostics()[0].fixes[0];
+    let group_fix = &group_out.report.findings().diagnostics[0].fixes[0];
     assert!(group_fix.ok());
     let group_repaired = fixes::apply(no_italic_src, group_fix.edits()).expect("apply");
     assert!(group_repaired.contains("**framed**"), "{group_repaired}");
@@ -389,7 +414,7 @@ to_label = "0..*"
             assert!(
                 outcome.report.ok(),
                 "{theme} {want:?}: {:#?}",
-                outcome.report.diagnostics()
+                outcome.report.findings().diagnostics.as_slice()
             );
             assert!(outcome.artifact.is_some());
         }

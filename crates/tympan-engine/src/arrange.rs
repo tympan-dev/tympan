@@ -120,17 +120,18 @@ pub fn arrange(
         let (rewritten, written_paths) = rewrite_source(source_text, &unarranged, &candidate.grids);
         let outcome = run_with(file_name, rewritten.as_bytes(), kit, data, &config.check);
         let report = outcome.report;
-        let counts = report.counts();
+        let counts = report.findings().counts;
         let blocking_warnings = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.severity() == Severity::Warning && d.blocks)
             .count();
-        let crossings = match report.reading() {
+        let crossings = match report.content.reading.as_ref() {
             Some(Reading::Diagram(d)) => d.crossings,
             _ => 0,
         };
-        let canvas_area = report.canvas().map(|c| {
+        let canvas_area = report.run().canvas.map(|c| {
             let w = u64::try_from(c.width.0.max(0)).unwrap_or(0) / 1024;
             let h = u64::try_from(c.height.0.max(0)).unwrap_or(0) / 1024;
             w.saturating_mul(h)
@@ -167,29 +168,25 @@ pub fn arrange(
         let fixed_source = config
             .dry_run
             .then(|| (winning_text != source_text).then(|| winning_text.clone()));
-        report.set_arranged(
-            ArrangedSummary {
-                scored: stage1.scored,
-                checked,
-                written,
-                finalists: summaries,
-            },
-            fixed_source,
-        );
+        report.edits.arranged = Some(ArrangedSummary {
+            scored: stage1.scored,
+            checked,
+            written,
+            finalists: summaries,
+        });
+        report.edits.fix.fixed_source = fixed_source;
         Arranged {
             report,
             source: Some(winning_text),
         }
     } else if let Some((_, mut report)) = best_unsound {
-        report.set_arranged(
-            ArrangedSummary {
-                scored: stage1.scored,
-                checked,
-                written: Vec::new(),
-                finalists: summaries,
-            },
-            config.dry_run.then_some(None),
-        );
+        report.edits.arranged = Some(ArrangedSummary {
+            scored: stage1.scored,
+            checked,
+            written: Vec::new(),
+            finalists: summaries,
+        });
+        report.edits.fix.fixed_source = config.dry_run.then_some(None);
         Arranged {
             report,
             source: None,

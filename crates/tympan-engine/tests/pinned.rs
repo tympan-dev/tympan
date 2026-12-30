@@ -65,7 +65,7 @@ fn columns_pinned_at_their_reported_widths_draw_as_before() {
 #[test]
 fn the_size_a_refusal_names_is_accepted() {
     let short = report(&pinned(TIMETABLE, "[box.service]", "rows = [30]"));
-    let [refused] = short.diagnostics() else {
+    let [refused] = short.findings().diagnostics.as_slice() else {
         panic!("{short:?}");
     };
     assert_eq!(refused.code(), Code::G010);

@@ -18,7 +18,7 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{Figure, UnarrangedFigure};
+use tympan_model::figure::{Body, Charts, Figure, UnarrangedFigure};
 use tympan_model::id::Name;
 use tympan_model::pack::PackFiles;
 use tympan_model::span::Span;
@@ -428,13 +428,9 @@ fn read_diagram(
         no_boxes,
     };
     let figure = checked::check(sink, parts, &written, revealed)?;
-    let embedded_charts = charts.embedded;
+    let embedded = Body::Charts(Charts::Embedded(charts.embedded));
     Ok(ParsedDiagram::Complete(Box::new(
-        if embedded_charts.is_empty() {
-            figure
-        } else {
-            figure.with_embedded_charts(embedded_charts)
-        },
+        figure.with_body(embedded),
     )))
 }
 

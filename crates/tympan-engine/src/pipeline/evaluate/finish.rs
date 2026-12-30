@@ -115,10 +115,10 @@ pub(super) fn finish(
     }
     found.extend(also);
     let mut report = build(info, found);
-    report.set_texts(texts);
-    report.set_reading(words::words(case.figure, placed));
-    report.set_judged(review.sizes);
-    report.set_excused(excused, |code| catalogue::slug(code).to_owned());
+    report.texts = Some(texts);
+    report.content.reading = Some(words::words(case.figure, placed));
+    report.content.judged = review.sizes;
+    report.amend(|found| found.excuse(excused, |code| catalogue::slug(code).to_owned()));
     if wants_plan {
         report.set_plan(drawn);
     }
@@ -126,13 +126,13 @@ pub(super) fn finish(
     // Where warnings are given and no other: a ratio under what it needs never stands without
     // its W002.
     if warned {
-        report.set_contrast(review.contrast);
+        report.looks.contrast = review.contrast;
     }
     if let Some(summary) = frames::summary(case.figure) {
-        report.set_frames(summary);
+        report.content.frames = Some(summary);
     }
     if case.asked.options.geometry {
-        report.set_geometry(geometry(case.figure, placed));
+        report.content.geometry = Some(geometry(case.figure, placed));
     }
     let artifact = artifact.filter(|_| report.ok());
     earlier.truncate(if artifact.is_some() { earlier.len() } else { 0 });
@@ -157,7 +157,7 @@ fn crowded(
     pixels: u32,
     found: &mut Vec<Diagnostic>,
 ) {
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         found.extend(tympan_chart::crowded(
             figure,
             chart,
@@ -166,7 +166,7 @@ fn crowded(
         ));
         return;
     }
-    for (chart, (_, cp)) in figure.embedded_charts().iter().zip(embedded) {
+    for (chart, (_, cp)) in figure.charts().embedded().iter().zip(embedded) {
         found.extend(tympan_chart::crowded_in(
             figure,
             chart,
@@ -288,23 +288,24 @@ fn file(
 /// What the report says of the figure's charts, sequence and colours.
 fn describe(case: &Case, placed: &Placed, embedded: &[(Name, Placed)], report: &mut Report) {
     let figure = case.figure;
-    if let Some(chart) = figure.chart() {
-        report.set_charts(vec![tympan_chart::summary(chart, placed)]);
-    } else if !figure.embedded_charts().is_empty() {
+    if let Some(chart) = figure.charts().standalone() {
+        report.content.charts = Some(vec![tympan_chart::summary(chart, placed)]);
+    } else if !figure.charts().embedded().is_empty() {
         let summaries: Vec<_> = figure
-            .embedded_charts()
+            .charts()
+            .embedded()
             .iter()
             .zip(embedded)
             .map(|(chart, (_, cp))| tympan_chart::summary(chart, cp))
             .collect();
-        report.set_charts(summaries);
+        report.content.charts = Some(summaries);
     }
     if let Some(sequence) = figure.sequence() {
-        report.set_sequence(SequenceSummary {
+        report.content.sequence = Some(SequenceSummary {
             participants: sequence.participants.len(),
             steps: sequence.steps.len(),
             tested_only: Vec::new(),
         });
     }
-    report.set_colors(colors::moves(figure, case.kit));
+    report.looks.colors = colors::moves(figure, case.kit);
 }

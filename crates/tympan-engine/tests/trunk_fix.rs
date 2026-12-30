@@ -21,7 +21,8 @@ fn a_trunk_that_cannot_be_had_is_offered_as_separate_lines_after_a_fix_that_keep
     let source = include_str!("fixtures/trunk-fix.toml");
     let found = report(source);
     let offered = found
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| &d.fixes)
         .find(|f| !f.is_empty())
@@ -40,6 +41,6 @@ fn a_trunk_that_cannot_be_had_is_offered_as_separate_lines_after_a_fix_that_keep
 fn a_trunk_is_not_taken_out_where_that_would_not_help() {
     let found = report(include_str!("fixtures/trunk-no-fix.toml"));
     assert!(!found.ok());
-    let mut every = found.diagnostics().iter().flat_map(|d| &d.fixes);
+    let mut every = found.findings().diagnostics.iter().flat_map(|d| &d.fixes);
     assert!(!every.any(unbundles), "{found:?}");
 }

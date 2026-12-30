@@ -99,8 +99,7 @@ impl Measured<'_> {
                 else {
                     continue;
                 };
-                let headroom = self.headroom(&area.name);
-                let frame = in_cell(b, size, area, &placed, headroom);
+                let frame = in_cell(b, size, area, &placed);
                 let band = sized.get(&Some(&area.name)).and_then(|inner| {
                     let (origin, band) = within(self, b, inner, frame);
                     origins.insert(Some(&b.decl.name.value), origin);
@@ -164,7 +163,7 @@ pub(crate) fn header(measured: &Measured<'_>, margin: Sides) -> Header {
 }
 
 /// The frame of a box in its cell of the tracks `placed`.
-fn in_cell(b: &MeasuredBox<'_>, size: Size, area: &Area, placed: &Tracks, headroom: i64) -> Rect {
+fn in_cell(b: &MeasuredBox<'_>, size: Size, area: &Area, placed: &Tracks) -> Rect {
     let (left, right) = cell(&placed.columns, area.column, area.columns);
     let (top, bottom) = cell(&placed.rows, area.row, area.rows);
     let container = b.decl.inside.container.is_some();
@@ -210,11 +209,7 @@ fn in_cell(b: &MeasuredBox<'_>, size: Size, area: &Area, placed: &Tracks, headro
         match down {
             Some(Align::Start | Align::Stretch) => top,
             Some(Align::End) => sub(bottom, h),
-            // A person's body, not its whole box, stands on the middle of the row.
-            Some(Align::Center) | None => {
-                let above = floor_whole(half(headroom));
-                sub(centred(&placed.rows, area, h), above).max(top)
-            }
+            Some(Align::Center) | None => centred(&placed.rows, area, h),
         }
     };
     rect(x, y, add(x, w), add(y, h))

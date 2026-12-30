@@ -82,7 +82,7 @@ fn a_route_written_through_the_symbol_is_refused_and_names_it() {
     );
     let outcome = drawn(&through);
     assert!(!outcome.report.ok() && outcome.artifact.is_none());
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     assert!(
         found
             .iter()

@@ -34,7 +34,11 @@ pub(crate) fn carried_out(
     };
     let mut run = evaluated(&asked, every_frame, also);
     let report = &mut run.outcome.report;
-    let fixes = report.diagnostics().iter().any(|d| !d.fixes.is_empty());
+    let fixes = report
+        .findings()
+        .diagnostics
+        .iter()
+        .any(|d| !d.fixes.is_empty());
     // A source that does not parse may hold exceptions all the same.
     let excepting = fixes && std::str::from_utf8(source).is_ok_and(|s| s.contains("allow"));
     let Some(text) = std::str::from_utf8(source).ok().filter(|_| excepting) else {
@@ -42,7 +46,7 @@ pub(crate) fn carried_out(
     };
     // The exceptions that are unused as the source stands are not a fix's doing.
     let unused = |report: &Report| -> Vec<Option<String>> {
-        let found = report.diagnostics().iter();
+        let found = report.findings().diagnostics.iter();
         found
             .filter(|d| d.code() == Code::A001)
             .filter_map(|d| d.subjects.first().map(|s| s.path.clone()))
@@ -54,23 +58,25 @@ pub(crate) fn carried_out(
         want: Want::ReportOnly,
         geometry: false,
     };
-    report.retain_fixes(|fix| {
-        // A fix of a kit's own file leaves the figure as it is.
-        if fix.edits().iter().any(|edit| edit.file.is_some()) {
-            return true;
-        }
-        let Some(fixed) = fixes::apply(text, fix.edits()) else {
-            return true;
-        };
-        let retried = Asked {
-            source: fixed.as_bytes(),
-            options: &plain,
-            ..asked
-        };
-        let after = evaluated(&retried, false, Vec::new());
-        unused(&after.outcome.report)
-            .iter()
-            .all(|path| had.contains(path))
+    report.amend(|found| {
+        found.retain_fixes(|fix| {
+            // A fix of a kit's own file leaves the figure as it is.
+            if fix.edits().iter().any(|edit| edit.file.is_some()) {
+                return true;
+            }
+            let Some(fixed) = fixes::apply(text, fix.edits()) else {
+                return true;
+            };
+            let retried = Asked {
+                source: fixed.as_bytes(),
+                options: &plain,
+                ..asked
+            };
+            let after = evaluated(&retried, false, Vec::new());
+            unused(&after.outcome.report)
+                .iter()
+                .all(|path| had.contains(path))
+        })
     });
     run
 }

@@ -41,7 +41,7 @@ fn any_two_loops_of_one_box_are_drawn() {
             assert!(
                 outcome.report.sound(),
                 "{first:?} and {second:?}: {:?}",
-                outcome.report.diagnostics()
+                outcome.report.findings().diagnostics.as_slice()
             );
         }
     }
@@ -98,5 +98,9 @@ fn a_loop_takes_another_corner_when_the_first_is_shut() {
         geometry: false,
     };
     let outcome = run("f.toml", CROWDED.as_bytes(), None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
 }

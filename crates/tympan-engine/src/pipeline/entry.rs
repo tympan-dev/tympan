@@ -188,7 +188,7 @@ pub fn run_against_with(
         }
         _ => Comparison::Impossible,
     };
-    outcome.report.set_changes(changes);
+    outcome.report.edits.changes = changes;
     outcome
 }
 

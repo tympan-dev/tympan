@@ -56,7 +56,8 @@ fn outcome(name: &str) -> Outcome {
 fn said(outcome: &Outcome) -> Vec<(String, String)> {
     outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| (d.code().to_string(), d.message.clone()))
         .collect()

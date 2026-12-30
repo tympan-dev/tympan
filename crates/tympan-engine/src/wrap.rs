@@ -93,7 +93,7 @@ fn width(fonts: &dyn Measure, line: &str, style: &TextStyle) -> Option<i32> {
 
 /// Every label of the figure. A chart's are placed by Tympan and are not here.
 fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
-    if figure.chart().is_some() {
+    if figure.charts().standalone().is_some() {
         return Vec::new();
     }
     let mut out = Vec::new();

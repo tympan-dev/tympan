@@ -45,7 +45,10 @@ fn duplicate_groups(entries: &[(usize, String)]) -> Vec<(usize, usize, usize, St
 
 /// W023: boxes in a diagram of boxes that share identical plain label text.
 pub(crate) fn findings(figure: &Figure) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
     let entries: Vec<(usize, String)> = figure

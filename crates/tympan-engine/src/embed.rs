@@ -171,7 +171,7 @@ fn drawn(
         let run = if every_frame { run_frames } else { run_with };
         let outcome = run(file_name, source, kit_files, &data, &options);
         let earlier = outcome.earlier.iter().enumerate().filter_map(|(n, image)| {
-            let kit = outcome.report.kit()?;
+            let kit = outcome.report.run().kit.as_ref()?;
             let Some(kind) = kind.as_deref() else {
                 return Some(image.clone());
             };
@@ -182,7 +182,9 @@ fn drawn(
         let earlier: Vec<Vec<u8>> = earlier.collect();
         let digest = outcome
             .report
-            .kit()
+            .run()
+            .kit
+            .as_ref()
             .zip(kind.as_deref())
             .map(|(kit, kind)| digest(&data.drawn_from(source), &kit.digest, theme, kind));
         let bytes = match (&outcome.artifact, &digest) {
@@ -223,36 +225,33 @@ fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
     let mut report = reports.get(chosen)?.1.clone();
     for (n, (theme, other)) in reports.iter().enumerate() {
         if n != chosen {
-            report.add_warnings(other.diagnostics(), theme);
-            report.add_excused(other.excused(), theme);
+            let found = other.findings();
+            report.amend(|own| {
+                own.add_warnings(&found.diagnostics, theme);
+                own.add_excused(&found.excused, theme);
+            });
         }
     }
-    report.set_colors(
-        reports
-            .iter()
-            .flat_map(|(_, r)| r.colors().to_vec())
-            .collect(),
-    );
+    report.looks.colors = reports
+        .iter()
+        .flat_map(|(_, r)| r.looks.colors.to_vec())
+        .collect();
     // Each run checks the whole kit. Keep the first measurement per theme, even if a
     // requested theme failed before it could contribute any measurements of its own.
     let mut grids = BTreeSet::new();
-    report.set_judged(
-        reports
-            .iter()
-            .flat_map(|(_, r)| r.judged())
-            .filter(|g| grids.insert(&g.theme))
-            .cloned()
-            .collect(),
-    );
+    report.content.judged = reports
+        .iter()
+        .flat_map(|(_, r)| &r.content.judged)
+        .filter(|g| grids.insert(&g.theme))
+        .cloned()
+        .collect();
     let mut measured = BTreeSet::new();
-    report.set_contrast(
-        reports
-            .iter()
-            .flat_map(|(_, r)| r.contrast())
-            .filter(|c| measured.insert(&c.theme))
-            .cloned()
-            .collect(),
-    );
+    report.looks.contrast = reports
+        .iter()
+        .flat_map(|(_, r)| &r.looks.contrast)
+        .filter(|c| measured.insert(&c.theme))
+        .cloned()
+        .collect();
     Some(report)
 }
 

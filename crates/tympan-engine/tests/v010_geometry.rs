@@ -23,7 +23,7 @@ fn foundry_showcase_passes_010_kernel_curves_scallop_and_framed_floating_key() {
     assert!(
         outcome.report.ok(),
         "expected foundry.toml to pass all 0.10.0 checks cleanly, diagnostics: {:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
     let checked = checked.expect("ok report must produce CheckedDrawing");
     let svg = outcome.artifact.expect("must emit SVG");
@@ -91,7 +91,7 @@ fn herbarium_and_signalbox_showcases_pass_all_010_checks() {
         assert!(
             out.report.ok(),
             "{name} failed 0.10.0 checks: {:?}",
-            out.report.diagnostics()
+            out.report.findings().diagnostics.as_slice()
         );
     }
 }
@@ -136,7 +136,7 @@ slots = '''
     assert!(
         outcome.report.ok(),
         "multi-slot figure must pass cleanly: {:?}",
-        outcome.report.diagnostics()
+        outcome.report.findings().diagnostics.as_slice()
     );
     let checked = checked.expect("checked drawing");
     // Both straight routes from a and b into distinct slot rows of hub should be 2-point straight lines!

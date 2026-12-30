@@ -76,7 +76,7 @@ impl Subject {
         let kit = tympan_kit::resolve(files, theme).ok()?;
         let fonts = tympan_text::Fonts::new(&kit.typography.fonts)
             .with_math(kit.typography.math.filter(|_| figure.settings.math));
-        let placed = match (figure.chart(), figure.sequence()) {
+        let placed = match (figure.charts().standalone(), figure.sequence()) {
             (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             (None, Some(sequence)) => {
                 tympan_sequence::place(&figure, sequence, &kit, &fonts).ok()?
@@ -125,7 +125,7 @@ pub fn before_snap(source: &[u8]) -> Report {
     }
     let svg = render(source, Want::Svg).report;
     if svg.ok() {
-        let grid = check.judged().first().expect("the page was checked");
+        let grid = check.content.judged.first().expect("the page was checked");
         assert!(!grid.ok);
         let snapped = render(
             source,
@@ -138,7 +138,8 @@ pub fn before_snap(source: &[u8]) -> Report {
         assert!(!snapped.ok());
         let errors = |report: &Report| {
             report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .filter(|d| d.severity() == Severity::Error)
                 .cloned()
@@ -543,7 +544,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 way.end = Some(*end);
             }
             // A chart's fills, bars and bands, are asked about in the pixel audit.
-            Shape::Head { .. } if subject.figure.chart().is_some() => {}
+            Shape::Head { .. } if subject.figure.charts().standalone().is_some() => {}
             // The band of a timeline is its chart's, and lies under everything.
             Shape::Head { .. } if matches!(what, ItemRef::Box(_)) => {}
             Shape::Head { corners } => {

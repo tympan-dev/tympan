@@ -82,13 +82,14 @@ fn checked(source: &str) -> Report {
 }
 
 fn codes(report: &Report) -> Vec<String> {
-    let found = report.diagnostics().iter();
+    let found = report.findings().diagnostics.iter();
     found.map(|d| d.code().to_string()).collect()
 }
 
 fn non_reading_codes(report: &Report) -> Vec<String> {
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .map(|d| d.code().to_string())
@@ -96,7 +97,7 @@ fn non_reading_codes(report: &Report) -> Vec<String> {
 }
 
 fn excused(report: &Report) -> Vec<String> {
-    let found = report.excused().iter();
+    let found = report.findings().excused.iter();
     found.map(|e| e.finding.code().to_string()).collect()
 }
 
@@ -119,7 +120,8 @@ fn each_warning_can_be_accepted() {
         let theme = theme_of(code);
         let had = report(without_allow(source), theme, Want::ReportOnly);
         let warned: Vec<_> = had
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.code().to_string() == code)
             .collect();
@@ -143,9 +145,17 @@ fn each_warning_can_be_accepted() {
             excused(&found).contains(&code.to_owned()),
             "{code}: {found:?}"
         );
-        assert_eq!(found.counts().warning, found.diagnostics().len(), "{code}");
-        assert_eq!(found.counts().excused, found.excused().len(), "{code}");
-        for entry in found.excused() {
+        assert_eq!(
+            found.findings().counts.warning,
+            found.findings().diagnostics.len(),
+            "{code}"
+        );
+        assert_eq!(
+            found.findings().counts.excused,
+            found.findings().excused.len(),
+            "{code}"
+        );
+        for entry in found.findings().excused.as_slice() {
             assert!(entry.finding.fixes.is_empty(), "{code}");
             assert!(
                 warned.iter().any(|d| d.message == entry.finding.message),
@@ -235,7 +245,7 @@ fn an_exception_names_the_code_and_every_subject() {
             let found = report(&written(wrong, code), theme, Want::ReportOnly);
             assert_eq!(codes(&found), ["S015"], "{code} {wrong:?}: {found:?}");
             let takes = ["one", "two", "three"][named.len() - 1];
-            let said = &found.diagnostics()[0].message;
+            let said = &found.findings().diagnostics[0].message;
             assert!(said.contains(&format!("{code} takes {takes}: ")), "{said}");
         }
     }
@@ -299,7 +309,8 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
     assert!(codes(&used).contains(&"X002".to_owned()));
     let before = report(without_allow(source), "", want);
     let warning = before
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W028")
         .unwrap();
@@ -308,7 +319,8 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
     let old = include_str!("fixtures/accept/w005.toml");
     let stale = report(old, "", want);
     let unused = stale
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "A001")
         .unwrap();
@@ -316,7 +328,7 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
     let after = report(&apply(old, fix.edits()).unwrap(), "", want);
     assert_eq!(non_reading_codes(&after), ["X002"]);
     assert!(!fix.ok());
-    assert_eq!(fix.errors(), after.counts().error);
+    assert_eq!(fix.errors(), after.findings().counts.error);
 }
 
 #[test]
@@ -327,7 +339,8 @@ fn a_retired_exception_is_migrated_only_when_the_replacement_applies() {
         let report = checked(source);
         assert!(!report.ok(), "{report:?}");
         let unused = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find(|d| d.code().to_string() == "A001")
             .unwrap();
@@ -355,7 +368,10 @@ fn a_width_asked_is_warned_of_beside_what_is_excused() {
     );
     assert_eq!(excused(&narrow), ["W014"]);
     assert_eq!(non_reading_codes(&narrow), ["W014"]);
-    assert_eq!(narrow.counts().warning, narrow.diagnostics().len());
+    assert_eq!(
+        narrow.findings().counts.warning,
+        narrow.findings().diagnostics.len()
+    );
 }
 
 /// A chart states its page as a diagram does: its own W014 is excused, and a narrower width
@@ -380,7 +396,7 @@ fn a_timeline_accepts_no_error() {
     let source = ACCEPTED[21].1.replace("code = \"W001\"", "code = \"G007\"");
     let found = checked(&source);
     assert_eq!(codes(&found), ["S015"], "{found:?}");
-    let said = &found.diagnostics()[0].message;
+    let said = &found.findings().diagnostics[0].message;
     assert!(
         said.contains("an error of a timeline is not excused"),
         "{said}"
@@ -404,7 +420,7 @@ fn a_warning_of_the_runs_own_width_is_refused() {
     ] {
         let found = checked(&source);
         assert_eq!(codes(&found), ["S015"], "{found:?}");
-        let message = &found.diagnostics()[0].message;
+        let message = &found.findings().diagnostics[0].message;
         assert!(message.contains(said), "{message}");
     }
 }
@@ -422,7 +438,7 @@ fn an_exception_of_a_warning_is_not_judged_beside_an_error() {
         had.iter().all(|c| !c.starts_with('W') && c != "A001"),
         "{found:?}"
     );
-    assert!(found.excused().is_empty());
+    assert!(found.findings().excused.is_empty());
 }
 
 /// One exception covers every finding about its items, a warning past the number shown too, and
@@ -435,7 +451,8 @@ fn an_excused_finding_hides_no_other() {
     assert_eq!(non_reading_codes(&had), ["W003"]);
     // Its one fix would level the excused run too.
     let w003 = had
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W003")
         .unwrap();
@@ -446,7 +463,8 @@ fn an_excused_finding_hides_no_other() {
         (vec!["W003".to_owned()], vec!["W003".to_owned()])
     );
     let second_w003 = found
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code().to_string() == "W003")
         .unwrap();
@@ -468,7 +486,7 @@ fn an_excused_finding_hides_no_other() {
     let had = checked(&crossed);
     assert!(had.ok(), "{had:?}");
     let shown = |report: &Report| {
-        let found = report.diagnostics().iter();
+        let found = report.findings().diagnostics.iter();
         let crossing = found.filter(|d| d.code().to_string() == "W001");
         crossing
             .map(|d| [0, 1].map(|n| d.subjects[n].id.clone().unwrap_or_default()))
@@ -494,7 +512,7 @@ fn a_fix_that_would_leave_an_exception_unused_is_not_offered() {
     let source = include_str!("fixtures/accept/stale-fix.toml");
     let fixes = |source: &str| {
         let report = checked(source);
-        let found = report.diagnostics().iter().flat_map(|d| &d.fixes);
+        let found = report.findings().diagnostics.iter().flat_map(|d| &d.fixes);
         found.cloned().collect::<Vec<_>>()
     };
     let gap = |fix: &tympan_engine::Fix| fix.title().contains("column_gap");
@@ -534,7 +552,8 @@ fn a_colour_warning_is_judged_over_every_theme_of_the_kit() {
         assert!(warned.ok(), "{theme}: {warned:?}");
         assert_eq!(non_reading_codes(&warned), ["W002"], "{theme}");
         let message = &warned
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find(|d| d.code().to_string() == "W002")
             .unwrap()
@@ -547,7 +566,11 @@ fn a_colour_warning_is_judged_over_every_theme_of_the_kit() {
             "{theme}: {found:?}"
         );
         assert_eq!(excused(&found), ["W002"], "{theme}");
-        assert_eq!(&found.excused()[0].finding.message, message, "{theme}");
+        assert_eq!(
+            &found.findings().excused[0].finding.message,
+            message,
+            "{theme}"
+        );
     }
 }
 
@@ -561,7 +584,8 @@ fn retired_w004_and_w006_allows_offer_rewrite_fixes() {
         let found = report(source, "", Want::ReportOnly);
         assert!(!found.ok(), "{old}: {found:?}");
         let a001 = found
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find(|d| d.code().to_string() == "A001")
             .unwrap_or_else(|| panic!("{old}: expected A001: {found:?}"));

@@ -27,8 +27,8 @@ fn changes(old: &str, new: &str) -> Changes {
         source: Ok(old.as_bytes()),
     };
     let report = run_against("new.toml", new.as_bytes(), before, None, &options).report;
-    let Comparison::Made(changes) = report.changes() else {
-        panic!("{:?}", report.diagnostics());
+    let Comparison::Made(changes) = &report.edits.changes else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     (**changes).clone()
 }
@@ -89,8 +89,8 @@ fn label_on_list_edge_offers_tried_fix_that_expands_and_copies_other_keys() {
     let source = format!("{WELL}label = \"water\"\nstyle = \"dashed\"\n");
     let report = check(&source);
     assert!(!report.ok());
-    let [diag] = report.diagnostics() else {
-        panic!("{:?}", report.diagnostics());
+    let [diag] = report.findings().diagnostics.as_slice() else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     assert_eq!(diag.code(), Code::S013);
     assert_eq!(diag.subjects[0].path.as_deref(), Some("edge[0].label"));
@@ -122,8 +122,8 @@ fn label_on_from_list_and_inline_edge_offer_tried_fixes() {
         "from = [\"barn\", \"house\", \"mill\"]\nto = \"well\"\nlabel = \"drain\"",
     );
     let report = check(&from_list);
-    let [diag] = report.diagnostics() else {
-        panic!("{:?}", report.diagnostics());
+    let [diag] = report.findings().diagnostics.as_slice() else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     assert_eq!(diag.code(), Code::S013);
     let [fix] = diag.fixes.as_slice() else {
@@ -138,8 +138,8 @@ fn label_on_from_list_and_inline_edge_offer_tried_fixes() {
         WELL.split("[[edge]]").next().unwrap()
     );
     let report = check(&inline);
-    let [diag] = report.diagnostics() else {
-        panic!("{:?}", report.diagnostics());
+    let [diag] = report.findings().diagnostics.as_slice() else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     let [fix] = diag.fixes.as_slice() else {
         panic!("{diag:?}");
@@ -154,8 +154,8 @@ fn fix_edits_name_the_list_entry() {
     // Typo in `to[1]` -> S012 fix edit path is `edge[0].to[1]`.
     let typo_to = WELL.replace("\"house\"", "\"hoose\"");
     let report = check(&typo_to);
-    let [diag] = report.diagnostics() else {
-        panic!("{:?}", report.diagnostics());
+    let [diag] = report.findings().diagnostics.as_slice() else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     assert_eq!(diag.code(), Code::S012);
     assert_eq!(diag.subjects[0].path.as_deref(), Some("edge[0].to[1]"));
@@ -172,8 +172,8 @@ fn fix_edits_name_the_list_entry() {
         "from = [\"barn\", \"House\", \"mill\"]\nto = \"well\"",
     );
     let report = check(&bad_from);
-    let [diag] = report.diagnostics() else {
-        panic!("{:?}", report.diagnostics());
+    let [diag] = report.findings().diagnostics.as_slice() else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     assert_eq!(diag.code(), Code::S005);
     assert_eq!(diag.subjects[0].path.as_deref(), Some("edge[0].from[1]"));
@@ -267,7 +267,8 @@ fn reveal_repair_on_list_edge_emits_one_valid_edit() {
     let report = check(&source);
     assert!(!report.ok());
     let d = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S030)
         .expect("S030");

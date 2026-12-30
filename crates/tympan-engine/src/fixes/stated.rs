@@ -192,7 +192,8 @@ pub(crate) fn offer_math(
     .map(|text| text.span.end())
     .chain(
         figure
-            .chart()
+            .charts()
+            .standalone()
             .is_none()
             .then(|| figure.grid.areas.span.end()),
     )

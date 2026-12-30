@@ -6,7 +6,7 @@
 use tympan_kernel::{Finding, Rule, Scene};
 use tympan_model::diag::FrameSummary;
 use tympan_model::drawing::Drawing;
-use tympan_model::figure::Figure;
+use tympan_model::figure::{Figure, Frames};
 use tympan_model::id::ItemRef;
 
 /// A frame's scene, and what in the whole each of its items and exceptions is.
@@ -135,7 +135,7 @@ pub(crate) fn drawing_of(whole: &Drawing, of: &[u8], frame: u8) -> Drawing {
 /// For each frame the ids that first appear in it, the boxes' and then the edges', in the order
 /// written; `None` for a figure that states no `reveal`.
 pub(crate) fn summary(figure: &Figure) -> Option<Vec<FrameSummary>> {
-    let frames = figure.frames()?;
+    let frames = Frames::in_figure(figure)?;
     let summary = |frame: u8| {
         let boxes = figure.boxes.iter().map(|b| &b.name.value);
         let boxes = boxes

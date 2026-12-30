@@ -31,7 +31,7 @@ fn report(source: &str) -> (bool, String) {
 fn fills(source: &str) -> Vec<(Rect, Rgb8)> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     placed
@@ -185,7 +185,7 @@ fn golden_svg_in_both_themes() {
 fn baselines(source: &str, wanted: impl Fn(&str) -> bool) -> Vec<i32> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let items = placed.items();
@@ -239,7 +239,7 @@ fn zero_is_written_without_the_decimals_of_the_others() {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let glyphs: Vec<usize> = placed
         .drawing()
@@ -266,7 +266,7 @@ fn names(hill: &str) -> Vec<Rect> {
     );
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
+    let chart = figure.charts().standalone().expect("a chart");
     let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     (0..placed.scene().items.len())
@@ -347,7 +347,7 @@ fn a_title_does_not_put_the_gridlines_under_a_band() {
             let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
             let kit = tympan_kit::builtin("light").expect("a kit");
             let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
-            let chart = figure.chart().expect("a chart");
+            let chart = figure.charts().standalone().expect("a chart");
             let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
             let ops = &placed.drawing().ops;
             let tints = if kind.contains("panels") { 2 } else { 1 };

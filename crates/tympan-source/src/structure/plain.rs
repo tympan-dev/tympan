@@ -4,7 +4,7 @@ use toml::Spanned;
 use toml::de::DeTable;
 use tympan_model::chart::{DataFiles, Kind};
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{Figure, FigureParts};
+use tympan_model::figure::{Body, Charts, Figure, FigureParts};
 use tympan_model::span::Span;
 
 use super::colors::colors;
@@ -119,7 +119,9 @@ pub(super) fn chart_figure(
         if read.is_some() {
             excused(&mut sink, &mut parts, &top, edges::Named::Timeline, false);
         }
-        return of_one_kind(sink, parts, read, Figure::with_timeline);
+        return of_one_kind(sink, parts, read, |figure, timeline| {
+            figure.with_body(Body::Timeline(Box::new(timeline)))
+        });
     }
     let chart = only.and_then(|(table, name)| crate::chart::chart(&mut sink, &table, name, data));
     if let Some(name) = chart.as_ref().map(|c| &c.name.value) {
@@ -127,7 +129,9 @@ pub(super) fn chart_figure(
         let scatter = chart.as_ref().is_some_and(|c| c.kind == Kind::Scatter);
         excused(&mut sink, &mut parts, &top, named, scatter);
     }
-    of_one_kind(sink, parts, chart, Figure::with_chart)
+    of_one_kind(sink, parts, chart, |figure, chart| {
+        figure.with_body(Body::Charts(Charts::Standalone(Box::new(chart))))
+    })
 }
 
 /// The `[[allow]]` tables of a figure that is one chart.
