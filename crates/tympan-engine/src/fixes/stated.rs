@@ -257,6 +257,70 @@ pub(super) fn caused(found: &[Diagnostic], before: &BTreeMap<Key, usize>, path: 
         })
 }
 
+/// The edits a finding's own words ask for.
+struct Written {
+    edits: Vec<Edit>,
+    /// The path they edit.
+    path: String,
+    /// Whether the first is the name the finding says was meant.
+    names: bool,
+}
+
+fn written_edits(trial: &Trial<'_>, source: &str, diagnostic: &Diagnostic) -> Option<Written> {
+    let message = &diagnostic.message;
+    let word = suggested(message, "did you mean `")
+        .or_else(|| suggested(message, "; write `"))
+        .or_else(|| {
+            let its = message.split_once("; its ")?.1;
+            suggested(its, " is `")
+        });
+    let span = diagnostic
+        .subjects
+        .first()
+        .and_then(|s| s.location)
+        .map(|l| l.span());
+    let path = diagnostic.subjects.first().and_then(|s| s.path.clone());
+    let (Some(span), Some(path)) = (span, path) else {
+        return None;
+    };
+    // A key that is left out is added under the header of its table.
+    let added = suggested(message, "; add `sha256 = \"")
+        .filter(|_| diagnostic.code() == Code::K005)
+        .map(|digest| digest.trim_end_matches('"'))
+        .and_then(|digest| trial.add(&path, span.end(), format!("\"{digest}\"")));
+    let quoted = source
+        .get(span.start()..span.end())
+        .is_some_and(|old| old.starts_with(['"', '\'']));
+    // A lane or a port that cannot be read is one of four.
+    let choices: &[&str] = match (diagnostic.code(), path.rsplit('.').next()) {
+        (Code::S014, Some("lane")) => &["above", "below", "left", "right"],
+        (Code::S014, Some("from_port" | "to_port")) => &["n", "e", "s", "w"],
+        _ => &[],
+    };
+    let names = word.is_some();
+    let mut edits: Vec<Edit> = word
+        .into_iter()
+        .chain(choices.iter().copied())
+        .map(|word| {
+            let value = if quoted {
+                format!("\"{word}\"")
+            } else {
+                word.to_owned()
+            };
+            trial.set(&path, span, value)
+        })
+        .collect();
+    // A style that was a box before `text` was a shape stays one.
+    if diagnostic.code() == Code::K010 {
+        edits.extend(trial.add(&path, span.end(), "\"rectangle\"".to_owned()));
+    }
+    if !choices.is_empty() {
+        edits.extend(trial.remove(&path, span));
+    }
+    edits.extend(added);
+    Some(Written { edits, path, names })
+}
+
 /// The fixes that a diagnostic's own words suggest, each tried. `stopped` says that the run
 /// computed no scene.
 /// Tries what a message suggests at the value or key it points to. With `file`, only for the
@@ -294,57 +358,11 @@ pub(super) fn suggestions(
         if file.is_some_and(|f| diagnostic.subjects.first().is_none_or(|s| s.file != f)) {
             continue;
         }
-        let message = &diagnostic.message;
-        let word = suggested(message, "did you mean `")
-            .or_else(|| suggested(message, "; write `"))
-            .or_else(|| {
-                let its = message.split_once("; its ")?.1;
-                suggested(its, " is `")
-            });
-        let span = diagnostic
-            .subjects
-            .first()
-            .and_then(|s| s.location)
-            .map(|l| l.span());
-        let path = diagnostic.subjects.first().and_then(|s| s.path.clone());
-        let (Some(span), Some(path)) = (span, path) else {
+        let Some(written) = written_edits(&trial, source, diagnostic) else {
             continue;
         };
-        // A key that is left out is added under the header of its table.
-        let added = suggested(message, "; add `sha256 = \"")
-            .filter(|_| diagnostic.code() == Code::K005)
-            .map(|digest| digest.trim_end_matches('"'))
-            .and_then(|digest| trial.add(&path, span.end(), format!("\"{digest}\"")));
-        let quoted = source
-            .get(span.start()..span.end())
-            .is_some_and(|old| old.starts_with(['"', '\'']));
-        // A lane or a port that cannot be read is one of four.
-        let choices: &[&str] = match (diagnostic.code(), path.rsplit('.').next()) {
-            (Code::S014, Some("lane")) => &["above", "below", "left", "right"],
-            (Code::S014, Some("from_port" | "to_port")) => &["n", "e", "s", "w"],
-            _ => &[],
-        };
+        let Written { edits, path, names } = written;
         let target = [key(diagnostic)];
-        let mut edits: Vec<Edit> = word
-            .into_iter()
-            .chain(choices.iter().copied())
-            .map(|word| {
-                let value = if quoted {
-                    format!("\"{word}\"")
-                } else {
-                    word.to_owned()
-                };
-                trial.set(&path, span, value)
-            })
-            .collect();
-        // A style that was a box before `text` was a shape stays one.
-        if diagnostic.code() == Code::K010 {
-            edits.extend(trial.add(&path, span.end(), "\"rectangle\"".to_owned()));
-        }
-        if !choices.is_empty() {
-            edits.extend(trial.remove(&path, span));
-        }
-        edits.extend(added);
         let mut worked = Vec::new();
         for (n, edit) in edits.into_iter().enumerate() {
             if worked.len() >= MAX_OFFERED {
@@ -355,7 +373,7 @@ pub(super) fn suggestions(
             };
             // A suggested name is what the author meant to write, whatever a run that goes
             // further then finds.
-            let meant = n == 0 && word.is_some();
+            let meant = n == 0 && names;
             let hidden = meant && trial.stopped && outcome.gone(&target);
             if outcome.solves(&target) || (hidden && !caused(&ran.found, &trial.before, &path)) {
                 worked.push((vec![edit], outcome));

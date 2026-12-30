@@ -173,22 +173,10 @@ pub(crate) fn offer(
     let size = Sizes { boxes, labels };
     let knobs = knobs(figure);
     let (mut groups, without) = grouped(&mut trial, figure, &knobs, found, &open);
-    let root = |group: &Group| {
-        let first = group.knobs.first().and_then(|&n| knobs.get(n));
-        group
-            .members
-            .iter()
-            .copied()
-            .min_by_key(|&i| {
-                let Some(d) = found.get(i) else {
-                    return (u8::MAX, true, i);
-                };
-                let named = first.is_some_and(|k| bears(figure, k, d) == 3);
-                (basic(d.code()), !named, i)
-            })
-            .unwrap_or_default()
-    };
-    let roots: Vec<usize> = groups.iter().map(root).collect();
+    let roots: Vec<usize> = groups
+        .iter()
+        .map(|group| root_of(figure, &knobs, found, group))
+        .collect();
     // In the order of the report, so that the budget goes to what is read first.
     let mut ordered: Vec<(usize, Group)> = roots.into_iter().zip(groups.drain(..)).collect();
     ordered.sort_by_key(|(root, _)| *root);
@@ -213,25 +201,55 @@ pub(crate) fn offer(
             let Some(diagnostic) = found.get_mut(i) else {
                 continue;
             };
-            if i == *root {
-                diagnostic.fixes.clone_from(&fixes);
-                if let Some(knob) = explained {
-                    for &n in &group.knobs {
-                        if let Some(other) = knobs.get(n)
-                            && (other.span == knob.span || matches!(other.kind, Kind::Nudge(_)))
-                        {
-                            name_cause(figure, source, other, diagnostic);
-                        }
-                    }
-                }
-            } else {
+            if i != *root {
                 diagnostic.cause = Some(*root);
+                continue;
+            }
+            diagnostic.fixes.clone_from(&fixes);
+            if let Some(knob) = explained {
+                name_causes(figure, source, &knobs, group, knob, diagnostic);
             }
         }
     }
     // Last: no override accounts for a label, so what the groups found for it is nothing.
     broken(figure, source, pipeline, found);
     both_sizes(figure, source, pipeline, found);
+}
+
+/// The member of a group that carries its fixes: the most basic, one that names the override
+/// before one that does not.
+fn root_of(figure: &Figure, knobs: &[Knob], found: &[Diagnostic], group: &Group) -> usize {
+    let first = group.knobs.first().and_then(|&n| knobs.get(n));
+    group
+        .members
+        .iter()
+        .copied()
+        .min_by_key(|&i| {
+            let Some(d) = found.get(i) else {
+                return (u8::MAX, true, i);
+            };
+            let named = first.is_some_and(|k| bears(figure, k, d) == 3);
+            (basic(d.code()), !named, i)
+        })
+        .unwrap_or_default()
+}
+
+/// Says on `diagnostic` which overrides of its group are at fault.
+fn name_causes(
+    figure: &Figure,
+    source: &str,
+    knobs: &[Knob],
+    group: &Group,
+    knob: &Knob,
+    diagnostic: &mut Diagnostic,
+) {
+    for &n in &group.knobs {
+        if let Some(other) = knobs.get(n)
+            && (other.span == knob.span || matches!(other.kind, Kind::Nudge(_)))
+        {
+            name_cause(figure, source, other, diagnostic);
+        }
+    }
 }
 
 /// The word a message offers: what is between the backticks after `lead`.

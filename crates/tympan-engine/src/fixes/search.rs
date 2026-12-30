@@ -221,6 +221,18 @@ pub(super) fn best_of(trial: &mut Trial<'_>, candidates: Vec<Edit>, target: &[Ke
     found
 }
 
+/// The waypoints of `via` as written, the one numbered `moved` displaced by `(dx, dy)`.
+fn shifted(via: &[Point], moved: usize, (dx, dy): (i64, i64)) -> Vec<String> {
+    let written = |(n, p): (usize, &Point)| {
+        let (dx, dy) = if n == moved { (dx, dy) } else { (0, 0) };
+        pair(
+            i64::from(p.x).saturating_add(dx),
+            i64::from(p.y).saturating_add(dy),
+        )
+    };
+    via.iter().enumerate().map(written).collect()
+}
+
 /// Waypoints moved by the distance a message gives, one coordinate of one point at a time.
 pub(super) fn moved_waypoints(
     trial: &Trial<'_>,
@@ -239,17 +251,7 @@ pub(super) fn moved_waypoints(
         for &distance in &by {
             let back = distance.saturating_neg();
             for (dx, dy) in [(distance, 0), (back, 0), (0, distance), (0, back)] {
-                let points: Vec<String> = via
-                    .iter()
-                    .enumerate()
-                    .map(|(n, p)| {
-                        let (dx, dy) = if n == moved { (dx, dy) } else { (0, 0) };
-                        pair(
-                            i64::from(p.x).saturating_add(dx),
-                            i64::from(p.y).saturating_add(dy),
-                        )
-                    })
-                    .collect();
+                let points = shifted(via, moved, (dx, dy));
                 let value = format!("[{}]", points.join(", "));
                 out.push(trial.set(&knob.path, knob.span, value));
             }

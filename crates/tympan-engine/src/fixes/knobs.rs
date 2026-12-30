@@ -86,15 +86,17 @@ pub(super) fn grid_knobs(out: &mut Vec<Knob>, grid: &Grid, name: Option<&Name>) 
                 continue;
             };
             // A scalar `gap` stands in every entry: it is one override.
-            if out.iter().all(|k| k.span != entry.span) {
-                knob(out, Some(entry), &owner, |_| {
-                    if gap {
-                        Kind::Gap(size)
-                    } else {
-                        Kind::Track(size)
-                    }
-                });
+            if out.iter().any(|k| k.span == entry.span) {
+                continue;
             }
+            let of = |_: &TrackSpec| {
+                if gap {
+                    Kind::Gap(size)
+                } else {
+                    Kind::Track(size)
+                }
+            };
+            knob(out, Some(entry), &owner, of);
         }
     }
     knob(out, grid.padding.as_ref(), &owner, |_| Kind::Padding);
@@ -165,6 +167,35 @@ pub(super) fn knobs(figure: &Figure) -> Vec<Knob> {
     out
 }
 
+/// Adds the numbers of the edges that the table or list entry of `path` states.
+fn edges_at(figure: &Figure, path: &str, edges: &mut BTreeSet<usize>) {
+    let Some((table_num, after)) = path
+        .strip_prefix("edge[")
+        .and_then(|rest| rest.split_once(']'))
+    else {
+        return;
+    };
+    let table = format!("edge[{table_num}]");
+    let listed = after.starts_with(".to[") || after.starts_with(".from[");
+    let states = |edge: &tympan_model::figure::EdgeDecl| {
+        if listed {
+            edge.list_entry() == Some(path)
+        } else {
+            edge.table_path() == Some(table.as_str())
+        }
+    };
+    let mut matched = false;
+    for (i, edge) in figure.edges.iter().enumerate() {
+        if states(edge) {
+            edges.insert(i);
+            matched = true;
+        }
+    }
+    if !matched && let Ok(n) = table_num.parse::<usize>() {
+        edges.insert(n);
+    }
+}
+
 /// The boxes and edges a diagnostic is about, by its subjects' paths.
 pub(super) fn about<'a>(
     figure: &Figure,
@@ -175,30 +206,7 @@ pub(super) fn about<'a>(
         if let Some(rest) = path.strip_prefix("box.") {
             boxes.insert(rest.split('.').next().unwrap_or(rest));
         }
-        if let Some(rest) = path.strip_prefix("edge[")
-            && let Some((table_num, after)) = rest.split_once(']')
-        {
-            let table = format!("edge[{table_num}]");
-            let mut matched = false;
-            if after.starts_with(".to[") || after.starts_with(".from[") {
-                for (i, edge) in figure.edges.iter().enumerate() {
-                    if edge.list_entry() == Some(path) {
-                        edges.insert(i);
-                        matched = true;
-                    }
-                }
-            } else {
-                for (i, edge) in figure.edges.iter().enumerate() {
-                    if edge.table_path() == Some(table.as_str()) {
-                        edges.insert(i);
-                        matched = true;
-                    }
-                }
-            }
-            if !matched && let Ok(n) = table_num.parse::<usize>() {
-                edges.insert(n);
-            }
-        }
+        edges_at(figure, path, &mut edges);
     }
     (boxes, edges)
 }

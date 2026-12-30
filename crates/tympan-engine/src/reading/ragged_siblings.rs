@@ -96,114 +96,95 @@ fn check_grid(
         }
     }
 
-    for (row, mut members) in by_row {
-        if members.len() < 2 {
-            continue;
-        }
-        members.sort_by_key(|&(col, name, _)| (col, name.as_str()));
-        let row_track = sizes.and_then(|s| s.rows.get(row).copied());
-        for pair in members.windows(2) {
-            let [(_, name_a, rect_a), (_, name_b, rect_b)] = *pair else {
-                continue;
-            };
-            let container_a = figure
-                .box_named(name_a)
-                .is_some_and(|d| d.container.is_some());
-            let container_b = figure
-                .box_named(name_b)
-                .is_some_and(|d| d.container.is_some());
-            if container_a != container_b {
-                continue;
-            }
-            let track = row_track.unwrap_or_else(|| {
-                rect_a
-                    .y1
-                    .saturating_sub(rect_a.y0)
-                    .max(rect_b.y1.saturating_sub(rect_b.y0))
-            });
-            let Some(diff) = ragged_offset((rect_a.y0, rect_a.y1), (rect_b.y0, rect_b.y1), track)
-            else {
-                continue;
-            };
-            let diff_u = ceil_whole_units(diff);
-            let mut diagnostic = Diagnostic::new(
-                Code::W033,
-                format!(
-                    "Siblings '{}' and '{}' in the same row have tops {} units apart without \
-                     sharing a middle or bottom (limit 0). No cure was found.",
-                    name_a.as_str(),
-                    name_b.as_str(),
-                    number(diff_u.0),
-                ),
-            );
-            for name in [name_a, name_b] {
-                if let Some(decl) = figure.box_named(name) {
-                    diagnostic.subjects.push(figure.subject(
-                        Some(&ItemRef::Box(name.clone())),
-                        &decl.name.path,
-                        decl.name.span,
-                    ));
-                }
-            }
-            diagnostic.measurements.set("diff", diff_u);
-            diagnostic.measurements.set("limit", Units(0));
-            found.push(diagnostic);
-        }
+    for (row, members) in by_row {
+        let track = sizes.and_then(|s| s.rows.get(row).copied());
+        check_line(figure, &Line::ROW, members, track, found);
     }
+    for (col, members) in by_col {
+        let track = sizes.and_then(|s| s.columns.get(col).copied());
+        check_line(figure, &Line::COLUMN, members, track, found);
+    }
+}
 
-    for (col, mut members) in by_col {
-        if members.len() < 2 {
+/// A row or a column of siblings, as it is judged and named.
+struct Line {
+    /// The extent of a box across the line: its height in a row, its width in a column.
+    across: fn(Rect) -> (i32, i32),
+    name: &'static str,
+    sides: &'static str,
+    far: &'static str,
+}
+
+impl Line {
+    const ROW: Line = Line {
+        across: |r| (r.y0, r.y1),
+        name: "row",
+        sides: "tops",
+        far: "bottom",
+    };
+    const COLUMN: Line = Line {
+        across: |r| (r.x0, r.x1),
+        name: "column",
+        sides: "lefts",
+        far: "right",
+    };
+}
+
+/// W033 for the neighbours of one row or column, whose members are numbered along it.
+fn check_line(
+    figure: &Figure,
+    line: &Line,
+    mut members: Vec<(usize, &Name, Rect)>,
+    stated: Option<i32>,
+    found: &mut Vec<Diagnostic>,
+) {
+    if members.len() < 2 {
+        return;
+    }
+    members.sort_by_key(|&(along, name, _)| (along, name.as_str()));
+    let is_container = |name: &Name| {
+        figure
+            .box_named(name)
+            .is_some_and(|d| d.container.is_some())
+    };
+    for pair in members.windows(2) {
+        let [(_, name_a, rect_a), (_, name_b, rect_b)] = *pair else {
+            continue;
+        };
+        if is_container(name_a) != is_container(name_b) {
             continue;
         }
-        members.sort_by_key(|&(row, name, _)| (row, name.as_str()));
-        let col_track = sizes.and_then(|s| s.columns.get(col).copied());
-        for pair in members.windows(2) {
-            let [(_, name_a, rect_a), (_, name_b, rect_b)] = *pair else {
-                continue;
-            };
-            let container_a = figure
-                .box_named(name_a)
-                .is_some_and(|d| d.container.is_some());
-            let container_b = figure
-                .box_named(name_b)
-                .is_some_and(|d| d.container.is_some());
-            if container_a != container_b {
-                continue;
+        let (a, b) = ((line.across)(rect_a), (line.across)(rect_b));
+        let track = stated.unwrap_or_else(|| a.1.saturating_sub(a.0).max(b.1.saturating_sub(b.0)));
+        let Some(diff) = ragged_offset(a, b, track) else {
+            continue;
+        };
+        let diff_u = ceil_whole_units(diff);
+        let mut diagnostic = Diagnostic::new(
+            Code::W033,
+            format!(
+                "Siblings '{}' and '{}' in the same {} have {} {} units apart without \
+                 sharing a middle or {} (limit 0). No cure was found.",
+                name_a.as_str(),
+                name_b.as_str(),
+                line.name,
+                line.sides,
+                number(diff_u.0),
+                line.far,
+            ),
+        );
+        for name in [name_a, name_b] {
+            if let Some(decl) = figure.box_named(name) {
+                diagnostic.subjects.push(figure.subject(
+                    Some(&ItemRef::Box(name.clone())),
+                    &decl.name.path,
+                    decl.name.span,
+                ));
             }
-            let track = col_track.unwrap_or_else(|| {
-                rect_a
-                    .x1
-                    .saturating_sub(rect_a.x0)
-                    .max(rect_b.x1.saturating_sub(rect_b.x0))
-            });
-            let Some(diff) = ragged_offset((rect_a.x0, rect_a.x1), (rect_b.x0, rect_b.x1), track)
-            else {
-                continue;
-            };
-            let diff_u = ceil_whole_units(diff);
-            let mut diagnostic = Diagnostic::new(
-                Code::W033,
-                format!(
-                    "Siblings '{}' and '{}' in the same column have lefts {} units apart without \
-                     sharing a middle or right (limit 0). No cure was found.",
-                    name_a.as_str(),
-                    name_b.as_str(),
-                    number(diff_u.0),
-                ),
-            );
-            for name in [name_a, name_b] {
-                if let Some(decl) = figure.box_named(name) {
-                    diagnostic.subjects.push(figure.subject(
-                        Some(&ItemRef::Box(name.clone())),
-                        &decl.name.path,
-                        decl.name.span,
-                    ));
-                }
-            }
-            diagnostic.measurements.set("diff", diff_u);
-            diagnostic.measurements.set("limit", Units(0));
-            found.push(diagnostic);
         }
+        diagnostic.measurements.set("diff", diff_u);
+        diagnostic.measurements.set("limit", Units(0));
+        found.push(diagnostic);
     }
 }
 
