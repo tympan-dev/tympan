@@ -242,133 +242,250 @@ pub fn between(
     wanted: &Ends<'_>,
     steps: &mut usize,
 ) -> Option<(Vec<Point>, i64)> {
-    let (nx, ny) = (xs.len(), ys.len());
-    let count = nx.saturating_mul(ny);
+    let count = xs.len().saturating_mul(ys.len());
     if count == 0 || count > POINTS {
         return None;
     }
+    let lattice = Lattice { xs, ys, mx, my };
     let find = |lines: &[i64], at: i64| lines.binary_search(&at).ok();
     let found = |&(p, heading): &(Point, usize)| Some((find(xs, p.0)?, find(ys, p.1)?, heading));
     let goals: Vec<(usize, usize, usize)> = wanted.goals.iter().filter_map(found).collect();
-    // A state is a point, the heading it was reached with, and whether `via` has been run.
-    let state = |x: usize, y: usize, heading: usize, seen: usize| {
-        y.saturating_mul(nx)
-            .saturating_add(x)
-            .saturating_mul(8)
-            .saturating_add(heading.saturating_mul(2))
-            .saturating_add(seen)
-    };
-    let mut best = vec![i64::MAX; count.saturating_mul(8)];
-    let mut before = vec![usize::MAX; count.saturating_mul(8)];
+    let mut frontier = Frontier::new(count.saturating_mul(8));
     let seen = usize::from(wanted.via.is_none());
-    let mut queue = BinaryHeap::new();
     for (x, y, heading) in wanted.starts.iter().filter_map(found) {
-        let first = state(x, y, heading, seen);
-        *best.get_mut(first)? = 0;
-        queue.push(Reverse((0_i64, first)));
+        let first = lattice.number(State {
+            x,
+            y,
+            heading,
+            seen,
+        });
+        *frontier.best.get_mut(first)? = 0;
+        frontier.queue.push(Reverse((0_i64, first)));
     }
     if goals.is_empty() {
         return None;
     }
-    let decode = |s: usize| {
-        let point = s.checked_div(8).unwrap_or(0);
-        (
-            point.checked_rem(nx).unwrap_or(0),
-            point.checked_div(nx).unwrap_or(0),
-            s.checked_rem(8).and_then(|r| r.checked_div(2)).unwrap_or(0),
-            s.checked_rem(2).unwrap_or(0),
-        )
-    };
-    let at = |x: usize, y: usize| Some((*xs.get(x)?, *ys.get(y)?));
     // Which side of another edge a lane edge passes would follow that edge's every move.
-    let (level, upright) = ground.steps(xs, ys, wanted.via.is_none());
-    while let Some(Reverse((cost, s))) = queue.pop() {
-        if best.get(s).is_some_and(|&b| cost > b) {
-            continue;
-        }
+    let charges = ground.steps(xs, ys, wanted.via.is_none());
+    let search = Search {
+        lattice,
+        charges,
+        goals,
+        turn: ground.costs.turn,
+        via: wanted.via,
+    };
+    while let Some((cost, s)) = frontier.pop() {
         *steps = steps.checked_sub(1)?;
-        let (x, y, heading, seen) = decode(s);
-        if goals.contains(&(x, y, heading)) && seen == 1 {
-            let mut points = Vec::new();
-            let mut here = s;
-            while here != usize::MAX {
-                let (x, y, ..) = decode(here);
-                points.push(at(x, y)?);
-                here = *before.get(here)?;
-            }
-            points.reverse();
-            return Some((corners(&points), cost));
+        let here = search.lattice.state(s);
+        if search.arrives(here) {
+            return Some((corners(&search.lattice.trace(&frontier.before, s)?), cost));
         }
-        let from = at(x, y)?;
+        search.expand(here, (cost, s), &mut frontier)?;
+    }
+    None
+}
+
+/// The lines a search runs on, and the measures that give a leg its length.
+#[derive(Clone, Copy)]
+struct Lattice<'a> {
+    xs: &'a [i64],
+    ys: &'a [i64],
+    mx: &'a [i64],
+    my: &'a [i64],
+}
+
+/// A point, the heading it was reached with, and whether `via` has been run (0 or 1).
+#[derive(Clone, Copy)]
+struct State {
+    x: usize,
+    y: usize,
+    heading: usize,
+    seen: usize,
+}
+
+impl Lattice<'_> {
+    fn number(&self, at: State) -> usize {
+        at.y.saturating_mul(self.xs.len())
+            .saturating_add(at.x)
+            .saturating_mul(8)
+            .saturating_add(at.heading.saturating_mul(2))
+            .saturating_add(at.seen)
+    }
+
+    fn state(&self, s: usize) -> State {
+        let point = s.checked_div(8).unwrap_or(0);
+        State {
+            x: point.checked_rem(self.xs.len()).unwrap_or(0),
+            y: point.checked_div(self.xs.len()).unwrap_or(0),
+            heading: s.checked_rem(8).and_then(|r| r.checked_div(2)).unwrap_or(0),
+            seen: s.checked_rem(2).unwrap_or(0),
+        }
+    }
+
+    fn point(&self, x: usize, y: usize) -> Option<Point> {
+        Some((*self.xs.get(x)?, *self.ys.get(y)?))
+    }
+
+    /// The length of a leg between two points of the lattice.
+    fn length(&self, (x, y): (usize, usize), (tx, ty): (usize, usize)) -> i64 {
+        let along = |m: &[i64], a: usize, b: usize| {
+            let at = |i: usize| m.get(i).copied().unwrap_or(0);
+            at(b).saturating_sub(at(a)).saturating_abs()
+        };
+        along(self.mx, x, tx).saturating_add(along(self.my, y, ty))
+    }
+
+    /// The points of the way to `last`, from its start.
+    fn trace(&self, before: &[usize], last: usize) -> Option<Vec<Point>> {
+        let mut points = Vec::new();
+        let mut here = last;
+        while here != usize::MAX {
+            let State { x, y, .. } = self.state(here);
+            points.push(self.point(x, y)?);
+            here = *before.get(here)?;
+        }
+        points.reverse();
+        Some(points)
+    }
+}
+
+/// What the search has found so far: the cheapest way to each state, and what is left to take up.
+struct Frontier {
+    best: Vec<i64>,
+    before: Vec<usize>,
+    queue: BinaryHeap<Reverse<(i64, usize)>>,
+}
+
+impl Frontier {
+    fn new(states: usize) -> Frontier {
+        Frontier {
+            best: vec![i64::MAX; states],
+            before: vec![usize::MAX; states],
+            queue: BinaryHeap::new(),
+        }
+    }
+
+    /// The cheapest state not yet taken up, passing over those since reached more cheaply.
+    fn pop(&mut self) -> Option<(i64, usize)> {
+        while let Some(Reverse((cost, s))) = self.queue.pop() {
+            if self.best.get(s).is_none_or(|&b| cost <= b) {
+                return Some((cost, s));
+            }
+        }
+        None
+    }
+
+    /// Takes the way through `from` to `to` if it is cheaper than any so far.
+    fn relax(&mut self, from: usize, to: usize, total: i64) {
+        if self.best.get(to).is_some_and(|&b| total < b) {
+            if let Some(b) = self.best.get_mut(to) {
+                *b = total;
+            }
+            if let Some(b) = self.before.get_mut(to) {
+                *b = from;
+            }
+            self.queue.push(Reverse((total, to)));
+        }
+    }
+}
+
+/// One search over a lattice.
+struct Search<'a> {
+    lattice: Lattice<'a>,
+    /// What each level step costs beyond its length, and each upright one.
+    charges: (Steps<'a>, Steps<'a>),
+    /// The goals as `(x, y, heading)`.
+    goals: Vec<(usize, usize, usize)>,
+    turn: i64,
+    via: Option<(bool, i64)>,
+}
+
+impl Search<'_> {
+    fn arrives(&self, at: State) -> bool {
+        self.goals.contains(&(at.x, at.y, at.heading)) && at.seen == 1
+    }
+
+    /// Takes every way on from a state reached at `cost`; `None` off the lattice.
+    fn expand(&self, here: State, (cost, s): (i64, usize), frontier: &mut Frontier) -> Option<()> {
+        let State { x, y, heading, .. } = here;
+        let from = self.lattice.point(x, y)?;
         for next in 0..4_usize {
             // Never straight back.
             if next == heading.saturating_add(2).checked_rem(4).unwrap_or(0) {
                 continue;
             }
-            let turn = if next == heading {
-                0
-            } else {
-                ground.costs.turn
-            };
+            let turn = if next == heading { 0 } else { self.turn };
             // At the goal only the arriving heading is left to take, by turning in place.
-            let (dx, dy) = HEADINGS.get(next).copied()?;
-            let step = |i: usize, d: i64| match d {
-                1 => i.checked_add(1),
-                -1 => i.checked_sub(1),
-                _ => Some(i),
-            };
-            let mut relax = |to: usize, total: i64| {
-                if best.get(to).is_some_and(|&b| total < b) {
-                    if let Some(b) = best.get_mut(to) {
-                        *b = total;
-                    }
-                    if let Some(b) = before.get_mut(to) {
-                        *b = s;
-                    }
-                    queue.push(Reverse((total, to)));
-                }
-            };
-            if next != heading && goals.contains(&(x, y, next)) {
-                relax(state(x, y, next, seen), i64::saturating_add(cost, turn));
+            let towards = HEADINGS.get(next).copied()?;
+            if next != heading && self.goals.contains(&(x, y, next)) {
+                let turned = State {
+                    heading: next,
+                    ..here
+                };
+                frontier.relax(
+                    s,
+                    self.lattice.number(turned),
+                    i64::saturating_add(cost, turn),
+                );
                 // The way on stays open: another goal may lie further along.
-                if goals.len() == 1 {
+                if self.goals.len() == 1 {
                     continue;
                 }
             }
-            let (Some(tx), Some(ty)) = (step(x, dx), step(y, dy)) else {
+            let Some((tx, ty, charge)) = self.step(x, y, towards) else {
                 continue;
             };
-            let Some(to) = at(tx, ty) else { continue };
-            let charge = if dy == 0 {
-                level.get(y, x.min(tx))
-            } else {
-                upright.get(x, y.min(ty))
-            };
-            let Some(charge) = charge else {
+            let Some(to) = self.lattice.point(tx, ty) else {
                 continue;
             };
-            let along = |m: &[i64], a: usize, b: usize| {
-                let at = |i: usize| m.get(i).copied().unwrap_or(0);
-                at(b).saturating_sub(at(a)).saturating_abs()
+            let length = self.lattice.length((x, y), (tx, ty));
+            let reached = State {
+                x: tx,
+                y: ty,
+                heading: next,
+                seen: here.seen.max(usize::from(self.runs_via(from, to))),
             };
-            let length = along(mx, x, tx).saturating_add(along(my, y, ty));
-            let ran = wanted.via.is_some_and(|(level, line)| {
-                if level {
-                    from.1 == line && to.1 == line
-                } else {
-                    from.0 == line && to.0 == line
-                }
-            });
-            relax(
-                state(tx, ty, next, seen.max(usize::from(ran))),
+            frontier.relax(
+                s,
+                self.lattice.number(reached),
                 i64::saturating_add(
                     cost,
                     i64::saturating_add(length, i64::saturating_add(turn, charge)),
                 ),
             );
         }
+        Some(())
     }
-    None
+
+    /// The next point towards `(dx, dy)` and what the step to it costs beyond its length, where
+    /// it may be taken.
+    fn step(&self, x: usize, y: usize, (dx, dy): (i64, i64)) -> Option<(usize, usize, i64)> {
+        let step = |i: usize, d: i64| match d {
+            1 => i.checked_add(1),
+            -1 => i.checked_sub(1),
+            _ => Some(i),
+        };
+        let (tx, ty) = (step(x, dx)?, step(y, dy)?);
+        self.lattice.point(tx, ty)?;
+        let (level, upright) = &self.charges;
+        let charge = if dy == 0 {
+            level.get(y, x.min(tx))
+        } else {
+            upright.get(x, y.min(ty))
+        };
+        Some((tx, ty, charge?))
+    }
+
+    /// Whether the leg runs along the line the path was asked to run.
+    fn runs_via(&self, from: Point, to: Point) -> bool {
+        self.via.is_some_and(|(level, line)| {
+            if level {
+                from.1 == line && to.1 == line
+            } else {
+                from.0 == line && to.0 == line
+            }
+        })
+    }
 }
 
 /// The path without the points it goes straight through.
