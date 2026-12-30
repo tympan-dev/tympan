@@ -1,4 +1,4 @@
-# tauten 2.2.0 configuration for the Tympan workspace.
+# tauten 2.3.0 configuration for the Tympan workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one

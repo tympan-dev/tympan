@@ -1,7 +1,7 @@
 # Proofs for `tympan-kernel`
 
 Lean 4 theorems about the Charon/Aeneas translation of `crates/tympan-kernel`,
-verified by Tauten 2.2 (`v2.2.0`, `ghcr.io/tauten-dev/tauten-lean:v2.2.0`).
+verified by Tauten 2.3 (`v2.3.0`, `ghcr.io/tauten-dev/tauten-lean:v2.3.0`).
 `TRUST.md` lists what is trusted rather than proved; `docs/spec/kernel.md` is
 the statement of record for what is proved vs. tested.
 
@@ -14,7 +14,7 @@ the statement of record for what is proved vs. tested.
 
 `scripts/proofs` caps the container at 4 CPUs and 8 GB at low priority and
 uses the prebuilt offline `/opt/tauten-machine` and `/work/proofs/.lake/packages`
-inside `ghcr.io/tauten-dev/tauten-lean:v2.2.0` (zero network fetches for Lake).
+inside `ghcr.io/tauten-dev/tauten-lean:v2.3.0` (zero network fetches for Lake).
 Any change to `crates/tympan-kernel/`, `proofs/`, or `rust-toolchain.toml`
 makes `proofs/claims.json` stale, and `scripts/gate` fails until `scripts/proofs`
 has run and recorded again. The rules for kernel code that translates are in
@@ -69,7 +69,7 @@ the kernel's own fields arrive quoted (`«from»`).
 ## Workflow
 
 1. Pull the image:
-   `docker pull ghcr.io/tauten-dev/tauten-lean:v2.2.0`.
+   `docker pull ghcr.io/tauten-dev/tauten-lean:v2.3.0`.
 2. `cargo fmt`, then `scripts/proofs refresh` and commit `proofs/Extracted/`.
 3. Write theorems in `Proofs/`, stated over `tympan_kernel.<function>`, and
    import each module from `Proofs.lean`.

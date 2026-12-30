@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end proof gate for Tympan (tauten 2.2 / v2.2.0):
+# End-to-end proof gate for Tympan (tauten 2.3 / v2.3.0):
 # 1. Charon + Aeneas extraction of crates/tympan-kernel with -abort-on-error
 #    and zero-drift check against proofs/Extracted/.
 # 2. `lake build TautenMachine.Calibrate Extracted Proofs Audit` (full axiom
@@ -8,7 +8,7 @@
 # 3. Single-session in-Lean kernel calibration (`proofs/Calibrate.lean`),
 #    emitting `CALIBRATE_SUMMARY ... failures=0` checked by `cargo-tauten proofs`.
 #
-# Usage inside ghcr.io/tauten-dev/tauten-lean:v2.2.0:
+# Usage inside ghcr.io/tauten-dev/tauten-lean:v2.3.0:
 #   cargo-tauten proofs --script /workspace/proofs/gate.sh
 #   bash proofs/gate.sh [--extract-only]
 set -euo pipefail
