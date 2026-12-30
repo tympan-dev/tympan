@@ -46,7 +46,14 @@ pub(crate) fn open_read_dir(root: &Path) -> Result<ReadDir, CapError> {
 /// Mints a read-write directory capability at the CLI startup boundary (`TAU-S050`).
 #[tauten::startup]
 pub(crate) fn open_write_dir(root: &Path) -> Result<WriteDir, CapError> {
-    WriteDir::open(root)
+    WriteDir::open_existing(root)
+}
+
+/// Opens a file that a person named on the command line. It may be a pipe (`/dev/stdin`, or what
+/// a shell makes of `<(...)`), which has no directory that a [`ReadDir`] could be of.
+#[tauten::startup]
+pub(crate) fn open_named(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::File::open(path)
 }
 
 #[tauten::startup]

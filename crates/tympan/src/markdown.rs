@@ -7,7 +7,6 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -22,7 +21,7 @@ use tympan_engine::{
 
 use crate::args::{self, Command, Format, Settings};
 use crate::command::Printed;
-use crate::files::{self, DirData, DirKit};
+use crate::files::{self, DirData, DirKit, Place};
 use crate::human;
 use crate::options;
 
@@ -191,16 +190,17 @@ impl<'a> Page<'a> {
     ) -> Result<(), String> {
         let unreadable = |e: io::Error| format!("The Markdown file could not be read: {e}.");
         let real = files::real(self.path).map_err(unreadable)?;
-        let metadata = fs::metadata(&real).map_err(unreadable)?;
-        if !metadata.is_file() || metadata.len() > MOST {
+        let place = Place::of(&real).map_err(unreadable)?;
+        let found = place.info().map_err(unreadable)?;
+        if !found.is_file || found.len > MOST {
             return Err("A Markdown file is a plain file of at most 32 MiB.".to_owned());
         }
         let directory = real.parent().unwrap_or(Path::new("/"));
-        let text = String::from_utf8(files::read_whole(&real).map_err(unreadable)?)
+        let text = String::from_utf8(place.read().map_err(unreadable)?)
             .map_err(|e| format!("The Markdown file is not valid UTF-8: {e}."))?;
         let root = directory
             .ancestors()
-            .find(|dir| dir.join(".git").exists())
+            .find(|dir| files::is_there(&dir.join(".git")))
             .unwrap_or(directory);
         let lines = LineIndex::new(&text);
         let found = markdown::scan(&text);
@@ -216,11 +216,14 @@ impl<'a> Page<'a> {
         if !blocks.is_empty() {
             let new = markdown::splice(&text, &blocks);
             let unwritten = |e: io::Error| format!("The Markdown file could not be written: {e}.");
-            if files::read_whole(&real).map_err(unreadable)? != text.as_bytes() {
+            if place.read().map_err(unreadable)? != text.as_bytes() {
                 return Err("The Markdown file changed during the run; run it again.".to_owned());
             }
+            // The new file is another one; it is left as open to others as the old one was.
+            let open_to = crate::open_named(&real).and_then(|old| old.metadata());
+            let open_to = open_to.map_err(unreadable)?.permissions();
             files::write_atomic(&real, new.as_bytes())
-                .and_then(|()| fs::set_permissions(&real, metadata.permissions()))
+                .and_then(|()| crate::open_named(&real)?.set_permissions(open_to))
                 .map_err(unwritten)?;
         }
         Ok(())
@@ -251,8 +254,9 @@ impl<'a> Page<'a> {
             return Err(format!("A figure is a .toml file, and '{written}' is not."));
         }
         let source = inside(written)?;
-        let source =
-            files::read_source(&source).map_err(|e| format!("'{written}' cannot be read: {e}."))?;
+        let source = Place::of(&source)
+            .and_then(|place| place.read())
+            .map_err(|e| format!("'{written}' cannot be read: {e}."))?;
         let kit = match &marker.kit {
             None => None,
             Some(written) => {
@@ -472,12 +476,17 @@ impl<'a> Page<'a> {
 
 /// How the file at `path` stands against the image that would be written there.
 fn state_of(path: &Path, image: &Image) -> State {
-    match fs::symlink_metadata(path) {
+    let place = match Place::of(path) {
+        Ok(place) => place,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return State::Missing,
-        Ok(metadata) if metadata.is_file() => {}
+        Err(_) => return State::Foreign,
+    };
+    match place.itself() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return State::Missing,
+        Ok(found) if found.is_file => {}
         Ok(_) | Err(_) => return State::Foreign,
     }
-    let Ok(there) = files::read_source(path) else {
+    let Ok(there) = place.read() else {
         return State::Foreign;
     };
     let Some(digest) = stamp::read(&there) else {

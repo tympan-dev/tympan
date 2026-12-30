@@ -84,12 +84,10 @@ allowed_deps = [
 deny_join_handle_drop = true
 deny_extern_c_unwind = true
 
-# No new ambient I/O: what is left outside `#[tauten::startup]` is counted per function in the
-# ratchet, which may only shrink.
+# No ambient I/O outside `#[tauten::startup]`, and no ratchet: there is no debt to record.
 [startup]
 enabled = true
 strict_ambient = true
-ratchet_file = "tauten-startup-ratchet.toml"
 deny_test_mocks_in_prod = true
 
 [persisted]
