@@ -152,6 +152,7 @@ pub(super) fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>
     let (mut ways, mut taken) = (BTreeMap::new(), BTreeSet::new());
     for (number, edge) in measured.figure.edges.iter().enumerate() {
         let Some(lane) = edge
+            .routing
             .lane
             .as_ref()
             .filter(|_| edge.from.value == edge.to.value)
@@ -163,8 +164,8 @@ pub(super) fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>
         };
         let name = &edge.from.value;
         let asked = |w: &Way| {
-            fits(&edge.from_port, w.leave)
-                && fits(&edge.to_port, w.enter)
+            fits(&edge.from_end.port, w.leave)
+                && fits(&edge.to_end.port, w.enter)
                 && allows_loop(measured, name, *w)
         };
         let way = loop_candidates(measured, name, Some(lane.value))

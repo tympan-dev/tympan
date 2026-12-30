@@ -16,9 +16,9 @@ allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 wildcards = "deny"
 allow-wildcard-paths = true
 multiple-versions = "deny"
-# tauten-macros v2.2.0 pins syn 2 while serde_derive/bytemuck_derive use syn 3;
+# tauten-macros v2.4.0 pins syn 2 while serde_derive/bytemuck_derive use syn 3;
 # syn is a proc-macro build dependency only and is never linked into tympan.
-skip = [{ crate = "syn@2.0.119", reason = "proc-macro-only dependency of tauten-macros v2.2.0" }]
+skip = [{ crate = "syn@2.0.119", reason = "proc-macro-only dependency of tauten-macros v2.4.0" }]
 # Tympan compiles files to files. Nothing in it may open a connection.
 deny = ["openssl", "openssl-sys", "native-tls", "reqwest", "ureq", "curl", "curl-sys", "hyper"]
 

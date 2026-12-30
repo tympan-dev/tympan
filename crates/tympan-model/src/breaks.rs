@@ -2,6 +2,10 @@
 //! the caller's to measure, so that a line is judged by what it takes and not by its letters. No
 //! word is cut and nothing but a space becomes a break.
 
+mod emphasis;
+
+use emphasis::{EmphasisSpan, close_marks, emphasis_spans, open_marks};
+
 /// The most places to break at, and the most bytes, that [`balanced`] looks at. Every line
 /// between two places is measured once, so these bound the work on one text: at most 1225 lines
 /// of at most 400 bytes. A longer one is not broken.
@@ -244,283 +248,6 @@ fn apply_breaks_with(text: &str, emphasis: &[EmphasisSpan], breaks: &[usize]) ->
     out
 }
 
-/// One paired emphasis span within a single `\n`-separated line, outside math and code spans.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct EmphasisSpan {
-    bold: bool,
-    start: usize,
-    end: usize,
-}
-
-fn open_marks(spans: &[EmphasisSpan], at: usize) -> String {
-    let mut out = String::new();
-    for span in spans {
-        if span.start < at && at < span.end {
-            out.push_str(if span.bold { "**" } else { "*" });
-        }
-    }
-    out
-}
-
-fn close_marks(spans: &[EmphasisSpan], at: usize) -> String {
-    let mut out = String::new();
-    for span in spans.iter().rev() {
-        if span.start < at && at < span.end {
-            out.push_str(if span.bold { "**" } else { "*" });
-        }
-    }
-    out
-}
-
-fn emphasis_spans(text: &str, math: bool) -> Vec<EmphasisSpan> {
-    if !text.contains('*') {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
-    let mut offset = 0_usize;
-    for line in text.split('\n') {
-        collect_emphasis(line, offset, math, false, false, &mut out);
-        offset = offset.saturating_add(line.len()).saturating_add(1);
-    }
-    out
-}
-
-fn skip_escaped(s: &str, i: usize, math: bool) -> Option<usize> {
-    let rest = s.get(i..)?;
-    if !rest.starts_with('\\') {
-        return None;
-    }
-    let next = rest.get(1..)?.chars().next()?;
-    if next == '`' || next == '*' || (math && next == '$') {
-        Some(i.saturating_add(1).saturating_add(next.len_utf8()))
-    } else {
-        None
-    }
-}
-
-fn skip_math(s: &str, i: usize) -> Option<usize> {
-    let rest = s.get(i..)?;
-    if !rest.starts_with('$') {
-        return None;
-    }
-    let after = rest.get(1..)?;
-    let mut escaped = false;
-    for (rel, c) in after.char_indices() {
-        if c == '$' && !escaped {
-            return Some(i.saturating_add(1).saturating_add(rel).saturating_add(1));
-        }
-        escaped = c == '\\' && !escaped;
-    }
-    None
-}
-
-fn skip_code(s: &str, i: usize) -> Option<usize> {
-    let rest = s.get(i..)?;
-    if !rest.starts_with('`') {
-        return None;
-    }
-    let close = rest.get(1..)?.find('`')?;
-    Some(i.saturating_add(1).saturating_add(close).saturating_add(1))
-}
-
-fn non_space_before(s: &str, at: usize) -> bool {
-    s.get(..at)
-        .and_then(|head| head.chars().next_back())
-        .is_some_and(|c| !c.is_whitespace())
-}
-
-fn non_space_after(s: &str, at: usize) -> bool {
-    s.get(at..)
-        .and_then(|tail| tail.chars().next())
-        .is_some_and(|c| !c.is_whitespace())
-}
-
-fn find_close_bold(s: &str, from: usize, math: bool) -> Option<usize> {
-    let mut pos = from;
-    let mut inner_italic = false;
-    while let Some(rest) = s.get(pos..) {
-        let Some(c) = rest.chars().next() else {
-            break;
-        };
-        if let Some(next) = skip_escaped(s, pos, math) {
-            pos = next;
-            continue;
-        }
-        if math && let Some(next) = skip_math(s, pos) {
-            pos = next;
-            continue;
-        }
-        if let Some(next) = skip_code(s, pos) {
-            pos = next;
-            continue;
-        }
-        if rest.starts_with("***") && pos > from && non_space_before(s, pos) {
-            if inner_italic {
-                return Some(pos.saturating_add(1));
-            }
-            return Some(pos);
-        }
-        if rest.starts_with("**") {
-            if pos > from && non_space_before(s, pos) {
-                return Some(pos);
-            }
-            pos = pos.saturating_add(2);
-            continue;
-        }
-        if c == '*' {
-            if inner_italic {
-                if non_space_before(s, pos) {
-                    inner_italic = false;
-                }
-            } else if non_space_after(s, pos.saturating_add(1)) {
-                inner_italic = true;
-            }
-            pos = pos.saturating_add(1);
-            continue;
-        }
-        pos = pos.saturating_add(c.len_utf8());
-    }
-    None
-}
-
-fn find_close_italic(s: &str, from: usize, math: bool, in_bold: bool) -> Option<usize> {
-    let mut pos = from;
-    let mut inner_bold = false;
-    while let Some(rest) = s.get(pos..) {
-        let Some(c) = rest.chars().next() else {
-            break;
-        };
-        if let Some(next) = skip_escaped(s, pos, math) {
-            pos = next;
-            continue;
-        }
-        if math && let Some(next) = skip_math(s, pos) {
-            pos = next;
-            continue;
-        }
-        if let Some(next) = skip_code(s, pos) {
-            pos = next;
-            continue;
-        }
-        if !in_bold && rest.starts_with("***") && pos > from && non_space_before(s, pos) {
-            if inner_bold {
-                return Some(pos.saturating_add(2));
-            }
-            return Some(pos);
-        }
-        if !in_bold && rest.starts_with("**") {
-            if inner_bold {
-                if non_space_before(s, pos) {
-                    inner_bold = false;
-                }
-                pos = pos.saturating_add(2);
-                continue;
-            }
-            let after = pos.saturating_add(2);
-            if non_space_after(s, after) && find_close_bold(s, after, math).is_some() {
-                inner_bold = true;
-                pos = after;
-                continue;
-            }
-            if pos > from && non_space_before(s, pos) {
-                return Some(pos);
-            }
-            pos = after;
-            continue;
-        }
-        if c == '*' {
-            if pos > from && non_space_before(s, pos) && !inner_bold {
-                return Some(pos);
-            }
-            pos = pos.saturating_add(1);
-            continue;
-        }
-        pos = pos.saturating_add(c.len_utf8());
-    }
-    None
-}
-
-fn collect_emphasis(
-    s: &str,
-    base: usize,
-    math: bool,
-    in_bold: bool,
-    in_italic: bool,
-    out: &mut Vec<EmphasisSpan>,
-) {
-    let mut i = 0_usize;
-    while let Some(rest) = s.get(i..) {
-        let Some(c) = rest.chars().next() else {
-            break;
-        };
-        if let Some(next) = skip_escaped(s, i, math) {
-            i = next;
-            continue;
-        }
-        if math && let Some(next) = skip_math(s, i) {
-            i = next;
-            continue;
-        }
-        if let Some(next) = skip_code(s, i) {
-            i = next;
-            continue;
-        }
-        if !in_bold && rest.starts_with("**") {
-            let content = i.saturating_add(2);
-            if non_space_after(s, content)
-                && let Some(close) = find_close_bold(s, content, math)
-                && close > content
-                && let Some(inner) = s.get(content..close)
-            {
-                out.push(EmphasisSpan {
-                    bold: true,
-                    start: base.saturating_add(content),
-                    end: base.saturating_add(close),
-                });
-                collect_emphasis(
-                    inner,
-                    base.saturating_add(content),
-                    math,
-                    true,
-                    in_italic,
-                    out,
-                );
-                i = close.saturating_add(2);
-                continue;
-            }
-            i = content;
-            continue;
-        }
-        if !in_italic && c == '*' && !rest.starts_with("**") {
-            let content = i.saturating_add(1);
-            if non_space_after(s, content)
-                && let Some(close) = find_close_italic(s, content, math, in_bold)
-                && close > content
-                && let Some(inner) = s.get(content..close)
-            {
-                out.push(EmphasisSpan {
-                    bold: false,
-                    start: base.saturating_add(content),
-                    end: base.saturating_add(close),
-                });
-                collect_emphasis(
-                    inner,
-                    base.saturating_add(content),
-                    math,
-                    in_bold,
-                    true,
-                    out,
-                );
-                i = close.saturating_add(1);
-                continue;
-            }
-            i = content;
-            continue;
-        }
-        i = i.saturating_add(c.len_utf8());
-    }
-}
-
 /// The widest line and break offsets for `more` breaks, as [`balanced`] says.
 fn even_widest(ends: &[End], lines: &[Vec<Option<i64>>], more: usize) -> Option<(i64, Vec<usize>)> {
     let widest = best(ends, lines, more, &|so_far: i64, line| {
@@ -550,32 +277,44 @@ fn best(
     // For each end, by the number of new breaks up to and with it.
     let mut found: Vec<Vec<Taken>> = Vec::with_capacity(ends.len());
     for (end, from_each) in ends.iter().zip(lines) {
-        let mut here: Vec<Taken> = vec![None; more.saturating_add(1)];
-        for (i, line) in from_each.iter().enumerate() {
-            let Some(line) = *line else { continue };
-            for used in 0..=more {
-                let before = match i.checked_sub(1) {
-                    Some(i) => found.get(i).and_then(|f| f.get(used)).cloned().flatten(),
-                    None => (used == 0).then(|| (0, Vec::new())),
-                };
-                let Some((cost, mut taken)) = before else {
-                    continue;
-                };
-                let used = used.saturating_add(usize::from(!end.kept));
-                let (Some(slot), Some(cost)) = (here.get_mut(used), add(cost, line)) else {
-                    continue;
-                };
-                if slot.as_ref().is_none_or(|(had, _)| cost < *had) {
-                    if !end.kept {
-                        taken.push(end.at);
-                    }
-                    *slot = Some((cost, taken));
-                }
-            }
-        }
-        found.push(here);
+        found.push(ending_at(*end, from_each, &found, more, add));
     }
     found.pop()?.pop()?
+}
+
+/// [`best`] for the lines that end at `end`, by the number of new breaks up to and with it, given
+/// what was found for each end before it.
+fn ending_at(
+    end: End,
+    from_each: &[Option<i64>],
+    found: &[Vec<Taken>],
+    more: usize,
+    add: &dyn Fn(i64, i64) -> Option<i64>,
+) -> Vec<Taken> {
+    let mut here: Vec<Taken> = vec![None; more.saturating_add(1)];
+    for (i, line) in from_each.iter().enumerate() {
+        let Some(line) = *line else { continue };
+        for used in 0..=more {
+            let before = match i.checked_sub(1) {
+                Some(i) => found.get(i).and_then(|f| f.get(used)).cloned().flatten(),
+                None => (used == 0).then(|| (0, Vec::new())),
+            };
+            let Some((cost, mut taken)) = before else {
+                continue;
+            };
+            let used = used.saturating_add(usize::from(!end.kept));
+            let (Some(slot), Some(cost)) = (here.get_mut(used), add(cost, line)) else {
+                continue;
+            };
+            if slot.as_ref().is_none_or(|(had, _)| cost < *had) {
+                if !end.kept {
+                    taken.push(end.at);
+                }
+                *slot = Some((cost, taken));
+            }
+        }
+    }
+    here
 }
 
 #[cfg(test)]

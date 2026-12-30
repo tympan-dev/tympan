@@ -5,15 +5,19 @@
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
+mod gradient;
 mod ink;
 mod path;
+mod style;
 mod xml;
 
 use tympan_model::geom::{PathCommand, Point, Rect};
-use tympan_model::kit::{Paint, Rgb8, Shape, Stop, Stroke, Tone};
+use tympan_model::kit::{Paint, Shape, Stroke, Tone};
 
+use gradient::Gradient;
 use ink::Ends;
 use path::{Affine, MOST_STEPS, Numbers, P, Step, p};
+use style::{Brush, State, inherit};
 use xml::Element;
 
 /// Sub-units in one scene unit.
@@ -22,8 +26,6 @@ const SUBUNITS: f64 = 1024.0;
 const MOST_COORDINATE: f64 = 16_384.0;
 /// How far rounding to sub-units and curve approximation may put ink past the bounds.
 const SLACK: f64 = 2.0;
-/// The most colours one gradient may have.
-const MOST_STOPS: usize = 16;
 
 const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 /// What any element that paints or groups may state.
@@ -36,32 +38,6 @@ const PRESENTATION: &[&str] = &[
     "stroke-linecap",
     "stroke-linejoin",
 ];
-
-/// A `fill` or `stroke` value.
-#[derive(Clone, Debug)]
-enum Brush {
-    None,
-    Tone(Tone),
-    Gradient(String),
-}
-
-/// What an element inherits from those around it.
-#[derive(Clone, Debug)]
-struct State {
-    transform: Affine,
-    fill: Option<Brush>,
-    stroke: Brush,
-    width: f64,
-    ends: Ends,
-}
-
-/// A `linearGradient`, in the user space of whatever uses it.
-struct Gradient {
-    id: String,
-    from: P,
-    to: P,
-    stops: Vec<Stop<Tone>>,
-}
 
 struct Reader {
     gradients: Vec<Gradient>,
@@ -160,92 +136,6 @@ fn number(element: &Element, key: &str, default: f64) -> Result<f64, String> {
         .ok_or_else(|| bad(element, key))
 }
 
-fn hex(text: &str) -> Option<Rgb8> {
-    let digits = text.strip_prefix('#')?;
-    if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let channel = |at: usize| {
-        digits
-            .get(at..at.saturating_add(2))
-            .and_then(|pair| u8::from_str_radix(pair, 16).ok())
-    };
-    Some(Rgb8 {
-        r: channel(0)?,
-        g: channel(2)?,
-        b: channel(4)?,
-    })
-}
-
-/// `#RRGGBB`, `var(--tone)` with an optional `#RRGGBB` for viewers of the file itself, or
-/// `currentColor`, which is the box's line.
-fn tone(text: &str) -> Option<Tone> {
-    if text == "currentColor" {
-        return Some(Tone::Line);
-    }
-    if let Some(colour) = hex(text) {
-        return Some(Tone::Fixed(colour));
-    }
-    let inner = text.strip_prefix("var(--")?.strip_suffix(')')?;
-    let name = match inner.split_once(',') {
-        None => inner,
-        Some((name, fallback)) => {
-            hex(fallback.trim_ascii())?;
-            name
-        }
-    };
-    match name.trim_ascii_end() {
-        "fill" => Some(Tone::Fill),
-        "line" => Some(Tone::Line),
-        "text" => Some(Tone::Text),
-        "paper" => Some(Tone::Paper),
-        "ink" => Some(Tone::Ink),
-        _ => None,
-    }
-}
-
-fn brush(element: &Element, key: &str) -> Result<Option<Brush>, String> {
-    let Some(text) = element.attribute(key) else {
-        return Ok(None);
-    };
-    let found = if text == "none" {
-        Some(Brush::None)
-    } else if let Some(id) = text
-        .strip_prefix("url(#")
-        .and_then(|rest| rest.strip_suffix(')'))
-    {
-        Some(Brush::Gradient(id.to_owned()))
-    } else {
-        tone(text).map(Brush::Tone)
-    };
-    found.map(Some).ok_or_else(|| bad(element, key))
-}
-
-/// The state inside `element`.
-fn inherit(element: &Element, mut state: State) -> Result<State, String> {
-    if let Some(text) = element.attribute("transform") {
-        let own = path::transform(text).ok_or_else(|| bad(element, "transform"))?;
-        state.transform = state.transform.then(own);
-    }
-    if let Some(fill) = brush(element, "fill")? {
-        state.fill = Some(fill);
-    }
-    if let Some(stroke) = brush(element, "stroke")? {
-        state.stroke = stroke;
-    }
-    state.width = number(element, "stroke-width", state.width)?;
-    if state.width < 0.0 {
-        return Err(bad(element, "stroke-width"));
-    }
-    if let Some(round) = one_of(element, "stroke-linecap", "butt")? {
-        state.ends.caps = round;
-    }
-    if let Some(round) = one_of(element, "stroke-linejoin", "miter")? {
-        state.ends.joins = round;
-    }
-    Ok(state)
-}
-
 /// Whether an attribute says `round`, not `other`; `None` where it is not stated.
 fn one_of(element: &Element, key: &str, other: &str) -> Result<Option<bool>, String> {
     match element.attribute(key) {
@@ -296,87 +186,6 @@ fn rounded(command: PathCommand) -> Step {
 }
 
 impl Reader {
-    /// Every gradient of the file, wherever its `defs` stand, since a shape may come first.
-    fn gradients(&mut self, element: &Element) -> Result<(), String> {
-        for child in &element.children {
-            if child.name == "defs" {
-                only(child, &["id"])?;
-                for gradient in &child.children {
-                    let gradient = self.gradient(gradient)?;
-                    self.gradients.push(gradient);
-                }
-            } else {
-                self.gradients(child)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn gradient(&self, element: &Element) -> Result<Gradient, String> {
-        if element.name != "linearGradient" {
-            return Err(format!(
-                "`{}` in `defs` is not supported: only `linearGradient` is",
-                element.name
-            ));
-        }
-        only(element, &["id", "x1", "y1", "x2", "y2", "gradientUnits"])?;
-        if element.attribute("gradientUnits") != Some("userSpaceOnUse") {
-            return Err("`linearGradient` must state gradientUnits=\"userSpaceOnUse\"".to_owned());
-        }
-        let id = element
-            .attribute("id")
-            .ok_or("`linearGradient` has no `id`")?;
-        if self.gradients.iter().any(|g| g.id == id) {
-            return Err(format!("two `linearGradient` have the id `{id}`"));
-        }
-        let from = p(number(element, "x1", 0.0)?, number(element, "y1", 0.0)?);
-        let to = p(number(element, "x2", 0.0)?, number(element, "y2", 0.0)?);
-        let mut stops: Vec<Stop<Tone>> = Vec::new();
-        for stop in &element.children {
-            if stop.name != "stop" || !stop.children.is_empty() {
-                return Err(format!(
-                    "`{}` in a `linearGradient` is not supported",
-                    stop.name
-                ));
-            }
-            only(stop, &["offset", "stop-color"])?;
-            let at = stop
-                .attribute("offset")
-                .and_then(|text| {
-                    let (text, whole) = match text.strip_suffix('%') {
-                        Some(percent) => (percent, 100.0),
-                        None => (text, 1.0),
-                    };
-                    let mut input = Numbers::new(text);
-                    let value = input.number().filter(|_| input.done())? / whole;
-                    (0.0..=1.0)
-                        .contains(&value)
-                        .then(|| {
-                            format!("{:.0}", (value * SUBUNITS).round())
-                                .parse::<u16>()
-                                .ok()
-                        })
-                        .flatten()
-                })
-                .filter(|at| stops.last().is_none_or(|last| last.at <= *at))
-                .ok_or_else(|| bad(stop, "offset"))?;
-            let color = stop
-                .attribute("stop-color")
-                .and_then(tone)
-                .ok_or_else(|| bad(stop, "stop-color"))?;
-            stops.push(Stop { at, color });
-        }
-        if !(2..=MOST_STOPS).contains(&stops.len()) {
-            return Err(format!("`linearGradient` needs 2 to {MOST_STOPS} stops"));
-        }
-        Ok(Gradient {
-            id: id.to_owned(),
-            from,
-            to,
-            stops,
-        })
-    }
-
     fn element(&mut self, element: &Element, state: &State) -> Result<(), String> {
         let geometry: &[&str] = match element.name.as_str() {
             "defs" => return Ok(()),
@@ -476,44 +285,6 @@ impl Reader {
             round_joins: ends.joins,
         });
         Ok(())
-    }
-
-    /// A gradient as painted under `transform`. Its colour stays constant across the lines it
-    /// was constant across, which a stretch or shear turns, so the far end is found from the
-    /// gradient's normal rather than by mapping the point.
-    fn paint(&self, id: &str, transform: Affine) -> Result<Paint<Tone>, String> {
-        let gradient = self
-            .gradients
-            .iter()
-            .find(|g| g.id == id)
-            .ok_or_else(|| format!("there is no `linearGradient` with the id `{id}`"))?;
-        let flat = || format!("`linearGradient` `{id}` has no direction");
-        let (dx, dy) = (
-            gradient.to.x - gradient.from.x,
-            gradient.to.y - gradient.from.y,
-        );
-        let square = dx * dx + dy * dy;
-        let Affine { a, b, c, d, .. } = transform;
-        let det = a * d - b * c;
-        if square < 1e-12 || det.abs() < 1e-12 {
-            return Err(flat());
-        }
-        // The inverse transpose of the linear part, applied to d / |d|^2.
-        let (nx, ny) = (
-            (d * dx - b * dy) / det / square,
-            (a * dy - c * dx) / det / square,
-        );
-        let normal = nx * nx + ny * ny;
-        let from = transform.point(gradient.from);
-        let to = p(from.x + nx / normal, from.y + ny / normal);
-        match (point(from), point(to)) {
-            (Some(from), Some(to)) if from != to => Ok(Paint::Linear {
-                from,
-                to,
-                stops: gradient.stops.clone(),
-            }),
-            _ => Err(flat()),
-        }
     }
 }
 

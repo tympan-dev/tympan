@@ -30,10 +30,11 @@
 //! 1. [`ways`] and [`loops`] enumerate candidate shapes and self-loop corners from grid areas.
 //! 2. [`plans`] builds per-edge routing plans, steers waypoints and advances blocked plans.
 //! 3. [`room`] distributes ports along box sides and states gap and margin demands.
-//! 4. [`coords`] computes concrete polylines and segment rectangles for one arrangement.
-//! 5. [`paint`] emits scene items, drawing operations, shared stems and edge labels.
-//! 6. [`choose`] drives iterative way selection, conflict resolution, stem fallback and settling.
-//! 7. [`refused`] builds diagnostics when an edge has no route, no place, or exceeds limits.
+//! 4. [`straighten`] and [`nudge`] move those ports to where the lines run best.
+//! 5. [`coords`] computes concrete polylines and segment rectangles for one arrangement.
+//! 6. [`paint`] emits scene items, drawing operations, shared stems and edge labels.
+//! 7. [`choose`] drives iterative way selection, conflict resolution, stem fallback and settling.
+//! 8. [`refused`] builds diagnostics when an edge has no route, no place, or exceeds limits.
 
 mod assign;
 mod choose;
@@ -41,10 +42,12 @@ mod coords;
 mod curve;
 mod curve_label;
 mod loops;
+mod nudge;
 mod paint;
 mod plans;
 mod refused;
 mod room;
+mod straighten;
 mod types;
 mod ways;
 

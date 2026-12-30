@@ -43,14 +43,17 @@ pub(crate) fn mix_rgb(from: Rgb8, to: Rgb8, percent: u8) -> Rgb8 {
 
 /// Tightest APCA `|L^c|` required for text painted directly inside `decl`.
 fn required_box_text_lc(kit: &Kit, decl: &BoxDecl) -> u32 {
-    let label_style = if decl.container.is_some() {
-        &kit.text.group
+    let label_style = if decl.inside.container.is_some() {
+        &kit.typography.text.group
     } else {
-        &kit.text.label
+        &kit.typography.text.label
     };
     let mut need = apca_threshold(label_style.size, label_style.weight);
-    if decl.note.is_some() || decl.footer.is_some() || decl.slots.is_some() {
-        need = need.max(apca_threshold(kit.text.note.size, kit.text.note.weight));
+    if decl.note.is_some() || decl.inside.footer.is_some() || decl.inside.slots.is_some() {
+        need = need.max(apca_threshold(
+            kit.typography.text.note.size,
+            kit.typography.text.note.weight,
+        ));
     }
     need
 }
@@ -67,12 +70,12 @@ pub(crate) fn box_paint(
     is_panel: bool,
 ) -> BoxPaint {
     let mut color = match depth {
-        Some(0) => kit.panel_depths[0],
-        Some(1) => kit.panel_depths[1],
-        Some(_) => kit.panel_depths[2],
+        Some(0) => kit.palette.panel_depths[0],
+        Some(1) => kit.palette.panel_depths[1],
+        Some(_) => kit.palette.panel_depths[2],
         None => base,
     };
-    let surface = decl.surface.as_ref().map(|s| s.value);
+    let surface = decl.look.surface.as_ref().map(|s| s.value);
     let mut muted_text = false;
     let mut is_solid = false;
     if let Some(sf) = surface {
@@ -85,39 +88,39 @@ pub(crate) fn box_paint(
                 is_solid = true;
                 color.fill = color.solid;
                 color.border = color.line;
-                color.text = solid_ink(kit.paper, kit.ink, color.solid);
+                color.text = solid_ink(kit.palette.paper, kit.palette.ink, color.solid);
             }
             Surface::Wash => {
-                color.fill = mix_rgb(kit.paper, color.fill, 50);
-                color.border = mix_rgb(kit.paper, color.border, 68);
+                color.fill = mix_rgb(kit.palette.paper, color.fill, 50);
+                color.border = mix_rgb(kit.palette.paper, color.border, 68);
             }
             Surface::None => {
-                color.fill = kit.paper;
+                color.fill = kit.palette.paper;
             }
         }
     }
-    let role = decl.role.as_ref().map(|r| r.value);
+    let role = decl.look.role.as_ref().map(|r| r.value);
     if let Some(role) = role {
         let rs = match role {
-            BoxRole::Primary => kit.role_styles.primary,
-            BoxRole::Quiet => kit.role_styles.quiet,
+            BoxRole::Primary => kit.boxes.roles.primary,
+            BoxRole::Quiet => kit.boxes.roles.quiet,
         };
         if rs.solid || is_solid {
             is_solid = true;
             color.fill = color.solid;
             color.border = color.line;
-            color.text = solid_ink(kit.paper, kit.ink, color.solid);
+            color.text = solid_ink(kit.palette.paper, kit.palette.ink, color.solid);
         } else {
             // Do not double-apply positive fill deepening on top of `surface = "tint"`.
             if rs.fill_shift > 0 && surface != Some(Surface::Tint) {
                 color.fill = mix_rgb(color.fill, color.line, rs.fill_shift.unsigned_abs());
             } else if rs.fill_shift < 0 {
-                color.fill = mix_rgb(color.fill, kit.paper, rs.fill_shift.unsigned_abs());
+                color.fill = mix_rgb(color.fill, kit.palette.paper, rs.fill_shift.unsigned_abs());
             }
             color.border = if rs.border_strength >= 100 {
                 color.line
             } else {
-                mix_rgb(kit.paper, color.line, rs.border_strength)
+                mix_rgb(kit.palette.paper, color.line, rs.border_strength)
             };
             muted_text |= rs.muted_text;
         }
@@ -148,28 +151,46 @@ fn clamp_box_paint(
     ) || role.is_some();
     let derived_border = matches!(surface, Some(Surface::Solid | Surface::Wash))
         || role.is_some()
-        || ground != kit.paper;
+        || ground != kit.palette.paper;
 
     let req_lc = required_box_text_lc(kit, decl);
     if derived_fill && is_solid {
-        color.fill = ensure_solid_fill_lc(color.fill, color.text, kit.paper, kit.ink, req_lc);
+        color.fill = ensure_solid_fill_lc(
+            color.fill,
+            color.text,
+            kit.palette.paper,
+            kit.palette.ink,
+            req_lc,
+        );
     } else if derived_fill && surface != Some(Surface::None) {
-        let label_fg = if muted_text { kit.muted } else { color.text };
-        let (next_fg, next_fill) =
-            ensure_text_on_fill(label_fg, color.fill, kit.paper, kit.ink, req_lc);
+        let label_fg = if muted_text {
+            kit.palette.muted
+        } else {
+            color.text
+        };
+        let (next_fg, next_fill) = ensure_text_on_fill(
+            label_fg,
+            color.fill,
+            kit.palette.paper,
+            kit.palette.ink,
+            req_lc,
+        );
         color.fill = next_fill;
         color.text = next_fg;
-        if muted_text && next_fg != kit.muted {
+        if muted_text && next_fg != kit.palette.muted {
             muted_text = false;
         }
     }
 
     if !is_panel && derived_border && surface != Some(Surface::None) {
-        let fallback = solid_ink(kit.paper, kit.ink, ground);
+        let fallback = solid_ink(kit.palette.paper, kit.palette.ink, ground);
         color.border = ensure_border_lc(color.border, ground, color.line, fallback, APCA_NON_TEXT);
     }
 
-    let note_lc = apca_threshold(kit.text.note.size, kit.text.note.weight);
+    let note_lc = apca_threshold(
+        kit.typography.text.note.size,
+        kit.typography.text.note.weight,
+    );
     let note_bg = if surface == Some(Surface::None) {
         ground
     } else {
@@ -178,9 +199,9 @@ fn clamp_box_paint(
     let note_color = if is_solid {
         color.text
     } else if derived_fill {
-        ensure_pair_lc(kit.muted, note_bg, kit.ink, note_lc)
+        ensure_pair_lc(kit.palette.muted, note_bg, kit.palette.ink, note_lc)
     } else {
-        kit.muted
+        kit.palette.muted
     };
 
     BoxPaint {
@@ -205,12 +226,12 @@ pub(crate) fn apply_surface(
         Surface::Solid => {
             color.fill = color.solid;
             color.border = color.line;
-            color.text = solid_ink(kit.paper, kit.ink, color.solid);
+            color.text = solid_ink(kit.palette.paper, kit.palette.ink, color.solid);
             (color, true)
         }
         Surface::Wash => {
-            color.fill = mix_rgb(kit.paper, color.fill, 50);
-            color.border = mix_rgb(kit.paper, color.border, 68);
+            color.fill = mix_rgb(kit.palette.paper, color.fill, 50);
+            color.border = mix_rgb(kit.palette.paper, color.border, 68);
             (color, true)
         }
         Surface::None => (color, false),
@@ -227,14 +248,25 @@ pub(crate) fn slot_row_surface(
 ) -> (Option<Rgb8>, Option<Stroke<Rgb8>>, Rgb8, Rgb8) {
     match surface {
         Surface::Solid => {
-            let ink = solid_ink(kit.paper, kit.ink, row_role.solid);
-            let bg = ensure_solid_fill_lc(row_role.solid, ink, kit.paper, kit.ink, note_lc);
+            let ink = solid_ink(kit.palette.paper, kit.palette.ink, row_role.solid);
+            let bg = ensure_solid_fill_lc(
+                row_role.solid,
+                ink,
+                kit.palette.paper,
+                kit.palette.ink,
+                note_lc,
+            );
             (Some(bg), None, ink, ink)
         }
         Surface::Tint => {
             let raw_fill = mix_rgb(row_role.fill, row_role.line, 12);
-            let (fg, bg) =
-                ensure_text_on_fill(row_role.text, raw_fill, kit.paper, kit.ink, note_lc);
+            let (fg, bg) = ensure_text_on_fill(
+                row_role.text,
+                raw_fill,
+                kit.palette.paper,
+                kit.palette.ink,
+                note_lc,
+            );
             (
                 Some(bg),
                 Some(Stroke {
@@ -246,22 +278,27 @@ pub(crate) fn slot_row_surface(
             )
         }
         Surface::Wash => {
-            let raw_fill = mix_rgb(kit.paper, row_role.fill, 60);
-            let (fg, bg) =
-                ensure_text_on_fill(row_role.text, raw_fill, kit.paper, kit.ink, note_lc);
-            let meta = ensure_pair_lc(kit.muted, bg, kit.ink, note_lc);
+            let raw_fill = mix_rgb(kit.palette.paper, row_role.fill, 60);
+            let (fg, bg) = ensure_text_on_fill(
+                row_role.text,
+                raw_fill,
+                kit.palette.paper,
+                kit.palette.ink,
+                note_lc,
+            );
+            let meta = ensure_pair_lc(kit.palette.muted, bg, kit.palette.ink, note_lc);
             (Some(bg), None, fg, meta)
         }
         Surface::Card => (
             Some(row_role.fill),
             Some(Stroke {
-                color: mix_rgb(kit.paper, row_role.border, 55),
+                color: mix_rgb(kit.palette.paper, row_role.border, 55),
                 width: 1024,
             }),
             row_role.text,
-            ensure_pair_lc(kit.muted, row_role.fill, kit.ink, note_lc),
+            ensure_pair_lc(kit.palette.muted, row_role.fill, kit.palette.ink, note_lc),
         ),
-        Surface::None => (None, None, row_role.text, kit.muted),
+        Surface::None => (None, None, row_role.text, kit.palette.muted),
     }
 }
 
@@ -365,7 +402,7 @@ pub(crate) fn symbol(
     color: ColorRole,
     kit: &Kit,
 ) -> Op {
-    let shapes = symbol.painted(color, kit.paper, kit.ink);
+    let shapes = symbol.painted(color, kit.palette.paper, kit.palette.ink);
     Op {
         item,
         parts: false,

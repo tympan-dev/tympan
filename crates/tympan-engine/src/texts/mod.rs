@@ -13,8 +13,8 @@ mod charts;
 
 use tympan_model::diag::{Location, Report};
 use tympan_model::figure::{
-    BoxContentKind, BoxDecl, CalloutDecl, EdgeDecl, Figure, FigureParts, KeyCard, KeyDecl, SlotRow,
-    SlotsCard, ZoneDecl,
+    BoxContentKind, BoxDecl, BoxInside, CalloutDecl, Decor, EdgeDecl, EdgeLabels, Figure,
+    FigureParts, Header, KeyCard, KeyDecl, SlotRow, SlotsCard, SourceFile, ZoneDecl,
 };
 use tympan_model::id::ItemRef;
 use tympan_model::sequence::{Message, Sequence, Step, StepKind};
@@ -28,7 +28,7 @@ use tympan_model::texts::{
 /// Attaches collected texts to `report` when present.
 pub(crate) fn attach(report: &mut Report, texts: Option<Vec<TextEntry>>) {
     if let Some(texts) = texts {
-        report.set_texts(texts);
+        report.texts = Some(texts);
     }
 }
 
@@ -36,31 +36,26 @@ pub(crate) fn attach(report: &mut Report, texts: Option<Vec<TextEntry>>) {
 #[tauten::pure]
 pub(crate) fn collect(figure: &Figure) -> Vec<TextEntry> {
     let FigureParts {
-        file: _,
-        lines,
-        title,
-        subtitle,
-        alt,
-        kit: _,
-        theme: _,
-        edge_color: _,
+        source: SourceFile { name: _, lines },
+        header: Header {
+            title,
+            subtitle,
+            alt,
+        },
+        style: _,
         grid: _,
         boxes,
         edges,
-        zones,
-        callouts,
-        key,
-        key_card,
+        decor:
+            Decor {
+                zones,
+                callouts,
+                key,
+                key_card,
+            },
         allows: _,
-        warning_allows: _,
-        target: _,
-        math: _,
-        colors: _,
-        wrap: _,
-        flow: _,
+        settings: _,
         imports: _,
-        shapes: _,
-        imports_digest: _,
     } = &**figure;
 
     let mut ctx = Collector {
@@ -106,7 +101,7 @@ pub(crate) fn collect(figure: &Figure) -> Vec<TextEntry> {
     if let Some(timeline) = figure.timeline() {
         charts::collect_timeline(&mut ctx, timeline);
     }
-    for chart in figure.charts() {
+    for chart in figure.charts().all() {
         charts::collect_chart(&mut ctx, chart);
     }
     ctx.out
@@ -169,35 +164,20 @@ fn collect_box(ctx: &mut Collector<'_>, decl: &BoxDecl) {
         name,
         label,
         note,
-        symbol: _,
-        color: _,
-        style: _,
-        by_shape: _,
-        border: _,
-        role: _,
-        surface: _,
-        accent: _,
-        heading_mode: _,
-        footer,
-        copies: _,
-        kind,
-        slots,
-        custom_shape: _,
-        text: _,
-        container: _,
-        table,
-        width: _,
-        height: _,
-        min_width: _,
-        min_height: _,
-        align: _,
-        align_with: _,
-        offset: _,
+        look: _,
+        geometry: _,
+        arranging: _,
+        inside:
+            BoxInside {
+                container: _,
+                table,
+                slots,
+                kind,
+                heading_mode: _,
+                footer,
+            },
         reveal: _,
         wrap: _,
-        rank: _,
-        holds: _,
-        holds_span: _,
         is_chart,
         is_key,
     } = decl;
@@ -303,41 +283,30 @@ fn collect_edge(ctx: &mut Collector<'_>, edge: &EdgeDecl, subject: &str) {
         id: _,
         from: _,
         to: _,
-        from_row: _,
-        to_row: _,
+        from_end: _,
+        to_end: _,
         by_row: _,
-        label,
-        from_label,
-        to_label,
-        color: _,
-        style: _,
-        text: _,
-        from_port: _,
-        to_port: _,
-        from_head: _,
-        to_head: _,
-        lane: _,
-        trunk: _,
-        via: _,
-        label_at: _,
-        label_offset: _,
+        labels:
+            EdgeLabels {
+                main,
+                from,
+                to,
+                role: _,
+                at: _,
+                offset: _,
+                wrap: _,
+            },
+        look: _,
+        routing: _,
         reveal: _,
-        wrap: _,
-        route: _,
-        join: _,
-        quiet: _,
     } = edge;
-    ctx.push_opt(label.as_ref(), TextRole::Edge(EdgeTextRole::Label), subject);
+    ctx.push_opt(main.as_ref(), TextRole::Edge(EdgeTextRole::Label), subject);
     ctx.push_opt(
-        from_label.as_ref(),
+        from.as_ref(),
         TextRole::Edge(EdgeTextRole::FromLabel),
         subject,
     );
-    ctx.push_opt(
-        to_label.as_ref(),
-        TextRole::Edge(EdgeTextRole::ToLabel),
-        subject,
-    );
+    ctx.push_opt(to.as_ref(), TextRole::Edge(EdgeTextRole::ToLabel), subject);
 }
 
 fn collect_zone(ctx: &mut Collector<'_>, zone: &ZoneDecl) {

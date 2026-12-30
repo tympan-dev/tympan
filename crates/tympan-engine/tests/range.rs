@@ -65,8 +65,8 @@ fn placed(source: &str) -> Placed {
 
 fn draw(figure: &Figure) -> Placed {
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
-    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
     tympan_chart::place(figure, chart, &kit, &fonts).expect("placed")
 }
 
@@ -318,7 +318,11 @@ const STEP: &str = ", label = \"Step #\"";
 #[test]
 fn ranges_inside_one_another_are_painted_widest_first_each_deeper() {
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let blue = kit.colors.iter().find(|(n, _)| n.as_str() == "blue");
+    let blue = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "blue");
     let blue = *blue.expect("blue").1;
     for steps in 1..=3 {
         let placed = placed(&fan(steps, "blue", STEP));
@@ -333,7 +337,7 @@ fn ranges_inside_one_another_are_painted_widest_first_each_deeper() {
             .collect();
         assert!(fills.windows(2).all(|w| w[0].0 > w[1].0), "widest first");
         let drawn: Vec<_> = fills.iter().map(|f| f.1).collect();
-        assert_eq!(drawn, tympan_chart::tints(kit.paper, blue, steps));
+        assert_eq!(drawn, tympan_chart::tints(kit.palette.paper, blue, steps));
     }
     refused(&fan(4, "blue", STEP), "S016", "inside 3 other ranges");
 }
@@ -360,12 +364,12 @@ fn contrast(a: Rgb8, b: Rgb8) -> f64 {
 fn quiet_text_reads_on_every_step_and_the_steps_are_apart() {
     for theme in ["light", "dark"] {
         let kit = tympan_kit::builtin(theme).expect("a kit");
-        for (name, hue) in &kit.colors {
+        for (name, hue) in &kit.palette.colors {
             for steps in 1..=3 {
-                let mut fills = vec![kit.paper];
-                fills.extend(tympan_chart::tints(kit.paper, *hue, steps));
+                let mut fills = vec![kit.palette.paper];
+                fills.extend(tympan_chart::tints(kit.palette.paper, *hue, steps));
                 for fill in &fills {
-                    for text in [kit.muted, hue.text] {
+                    for text in [kit.palette.muted, hue.text] {
                         let ratio = contrast(text, *fill);
                         assert!(ratio >= 4.5, "{theme} {name}: {ratio}");
                     }
@@ -517,7 +521,12 @@ fn numbers_in_quotes_are_still_a_band() {
 #[test]
 fn a_name_on_its_range_reads_in_every_hue_and_theme() {
     for theme in ["light", "dark"] {
-        for hue in tympan_kit::builtin(theme).expect("a kit").colors.keys() {
+        for hue in tympan_kit::builtin(theme)
+            .expect("a kit")
+            .palette
+            .colors
+            .keys()
+        {
             let band = format!(", label = \"Usual\", color = \"{}\"", hue.as_str());
             let source = figure("", &band, ["5, 5", "1, 1", "90, 90"]);
             let (ok, json) = report(&source, theme);

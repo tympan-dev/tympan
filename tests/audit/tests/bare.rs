@@ -132,7 +132,7 @@ fn patches(
         on_grid.width / PIXEL,
     )
     .expect("snaps");
-    let on_canvas = subject.figure.chart().is_some()
+    let on_canvas = subject.figure.charts().standalone().is_some()
         || subject.figure.timeline().is_some()
         || subject.figure.sequence().is_some();
     // One with an inside: the frame of a group in a sequence is only its line.
@@ -196,8 +196,12 @@ fn on_grid(subject: &Subject) -> Drawing {
 }
 
 fn fonts(subject: &Subject) -> Fonts {
-    let math = subject.kit.math.filter(|_| subject.figure.math);
-    Fonts::new(&subject.kit.fonts).with_math(math)
+    let math = subject
+        .kit
+        .typography
+        .math
+        .filter(|_| subject.figure.settings.math);
+    Fonts::new(&subject.kit.typography.fonts).with_math(math)
 }
 
 fn channels(c: Rgb8) -> [u8; 3] {

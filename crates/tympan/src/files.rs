@@ -1,100 +1,127 @@
 //! The files of a run.
 //!
-//! Directory reads are confined with [`tauten::cap::ReadDir`] and atomic writes publish through
-//! [`tauten::durable::publish_atomic`] backed by [`tauten::cap::WriteDir`] (write temp -> fsync
-//! temp -> rename -> fsync dir) so partial writes never leave stale or truncated figures.
-//!
-//! What a capability cannot do yet (a bounded read, a file's identity, resolving links, the
-//! steps of a publish) goes through the small functions at the top, one call to the system each.
-//! `tauten-startup-ratchet.toml` counts them, and the count may only shrink: call these, do not
-//! reach for `std::fs` again.
+//! Everything goes through the capabilities of [`tauten::cap`], which `main` hands out: what is
+//! read, through a [`ReadDir`]; what is written, staged and synced beside its target by a
+//! [`WriteDir`] and then moved into place, so that no figure is ever left half written. Nothing
+//! here calls the system by itself, and `scripts/tauten-check` refuses it.
 
-use std::collections::BTreeSet;
-use std::fs::{self, File};
-use std::io::{self, Read, Write};
-use std::os::unix::fs::MetadataExt;
-use std::path::{Component, Path, PathBuf};
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
 
-use tauten::cap::{CapError, ReadDir, WriteDir};
-use tauten::durable::{PublishStorage, StorageError, publish_atomic};
+use tauten::cap::{CapError, FileId, FileInfo, ReadDir, StagedWrite};
 use tympan_engine::{DataFiles, KitFiles};
 
 /// More than a figure or a kit file may be, so that what is too large is still told apart, and
 /// an endless input ends.
 const MOST: u64 = 32 << 20;
 
-fn read(path: &Path) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    File::open(path)?.take(MOST).read_to_end(&mut bytes)?;
-    Ok(bytes)
+/// The error of a capability as one of the system, its message without a prefix.
+fn io_error(error: CapError) -> io::Error {
+    match error {
+        CapError::Io { kind, message } => io::Error::new(kind, message),
+        CapError::PathEscape(_)
+        | CapError::PolicyDenied(_)
+        | CapError::ProgramNotAllowed(_)
+        | CapError::TooLarge { .. } => io::Error::other(error.to_string()),
+    }
+}
+
+/// The directory a file lies in, `.` for a bare name.
+fn parent_of(path: &Path) -> &Path {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+
+/// A path that a person or a figure named, wherever it leads. What may not be left (a kit, the
+/// repository of a figure) is checked on the [`Place::real`] path, by who knows the bounds.
+pub struct Place {
+    disk: ReadDir,
+    /// From the root of the disk, links followed in all but the last component.
+    path: PathBuf,
+}
+
+impl Place {
+    /// The place of `path`, whose directory has to be there.
+    pub fn of(path: &Path) -> io::Result<Place> {
+        let whole = match path.file_name() {
+            Some(name) => crate::open_read_dir(parent_of(path)).map(|dir| dir.root().join(name)),
+            // `..`, `.` and `/` name a directory, which has no name of its own here.
+            None => crate::open_read_dir(path).map(|dir| dir.root().to_owned()),
+        };
+        let whole = whole.map_err(io_error)?;
+        let root = Path::new("/");
+        Ok(Place {
+            disk: crate::open_read_dir(root).map_err(io_error)?,
+            path: whole.strip_prefix(root).unwrap_or(&whole).to_owned(),
+        })
+    }
+
+    /// What is there, links followed.
+    pub fn info(&self) -> io::Result<FileInfo> {
+        self.disk.metadata(&self.path).map_err(io_error)
+    }
+
+    /// What is there, a link as itself.
+    pub fn itself(&self) -> io::Result<FileInfo> {
+        self.disk.symlink_metadata(&self.path).map_err(io_error)
+    }
+
+    /// The path with every link followed, of something that is there.
+    pub fn real(&self) -> io::Result<PathBuf> {
+        self.info()?;
+        self.disk.resolve(&self.path).map_err(io_error)
+    }
+
+    /// All its bytes; an error when they are more than [`MOST`].
+    pub fn read(&self) -> io::Result<Vec<u8>> {
+        self.disk.read_bounded(&self.path, MOST).map_err(io_error)
+    }
 }
 
 /// The path with every link followed.
 pub fn real(path: &Path) -> io::Result<PathBuf> {
-    fs::canonicalize(path)
+    Place::of(path)?.real()
 }
 
-/// The device and inode of what is at `path`, links followed.
-fn identity_of(path: &Path) -> Option<(u64, u64)> {
-    let found = fs::metadata(path).ok()?;
-    Some((found.dev(), found.ino()))
+/// Whether anything is at `path`, links followed.
+pub fn is_there(path: &Path) -> bool {
+    Place::of(path).is_ok_and(|place| place.info().is_ok())
 }
 
 fn is_directory(path: &Path) -> bool {
-    fs::metadata(path).is_ok_and(|found| found.is_dir())
+    Place::of(path).is_ok_and(|place| place.info().is_ok_and(|found| found.is_dir))
 }
 
-/// Flushes a file or a directory to the disk.
-fn sync(path: &Path) -> io::Result<()> {
-    File::open(path)?.sync_all()
+/// The bytes of the plain file at `path`, or `None`.
+fn read_plain(path: &Path) -> Option<Vec<u8>> {
+    let place = Place::of(path).ok()?;
+    place.info().ok()?.is_file.then(|| place.read().ok())?
 }
 
-/// Moves a finished file into place, never onto a directory.
-fn move_into_place(from: &Path, to: &Path) -> io::Result<()> {
-    if is_directory(to) {
-        return Err(io::Error::from(io::ErrorKind::IsADirectory));
-    }
-    fs::rename(from, to)
+/// Which file is at `path`, links followed.
+fn identity_of(path: &Path) -> Option<FileId> {
+    Place::of(path).ok()?.info().ok()?.id
 }
 
-/// Writes a file that did not exist: never one that is there, nor the target of a link.
-fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    File::create_new(path)?.write_all(bytes)
-}
-
-/// Removes a temporary file after a failed write. That failure is the one to report; a leftover
-/// file is harmless.
-fn discard(path: &Path) {
-    drop(fs::remove_file(path));
-}
-
-/// The error of a capability as one of the system, its message without a prefix.
-fn io_error(error: CapError) -> io::Error {
-    match error {
-        CapError::Io(message) => io::Error::other(message),
-        CapError::PathEscape(_) | CapError::PolicyDenied(_) | CapError::ProgramNotAllowed(_) => {
-            io::Error::other(error.to_string())
-        }
-    }
-}
-
-/// All the bytes of a plain file, however many, read through its directory's [`ReadDir`].
-pub fn read_whole(path: &Path) -> io::Result<Vec<u8>> {
-    let directory = path.parent().unwrap_or(Path::new("/"));
-    crate::open_read_dir(directory)
-        .and_then(|dir| dir.read(path.file_name().unwrap_or_default()))
-        .map_err(io_error)
+/// The start of a file named on the command line, which may be a pipe.
+fn read_named(path: &Path) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    crate::open_named(path)?
+        .take(MOST)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 /// The bytes of the figure. A pipe is read like a file.
 pub fn read_source(path: &Path) -> io::Result<Vec<u8>> {
-    read(path)
+    read_named(path)
 }
 
 /// The bytes of the earlier version: a file, or standard input for `-`.
 pub fn read_earlier(path: &Path) -> io::Result<Vec<u8>> {
     if path != Path::new("-") {
-        return read(path);
+        return read_named(path);
     }
     let mut bytes = Vec::new();
     io::stdin().lock().take(MOST).read_to_end(&mut bytes)?;
@@ -134,7 +161,6 @@ impl KitFiles for DirKit {
 pub struct DirData {
     directory: PathBuf,
     root: Option<PathBuf>,
-    root_cap: Option<ReadDir>,
     /// The directory as reports name it: none for a figure that Markdown names.
     shown: PathBuf,
 }
@@ -146,7 +172,6 @@ impl DirData {
         DirData {
             directory: parent.unwrap_or(Path::new(".")).to_owned(),
             root: None,
-            root_cap: None,
             shown: parent.map(Path::to_owned).unwrap_or_default(),
         }
     }
@@ -154,11 +179,9 @@ impl DirData {
     /// The resolved `directory` of a figure that a Markdown file names: nothing outside `root`
     /// is read.
     pub fn within(directory: PathBuf, root: &Path) -> DirData {
-        let root_cap = crate::open_read_dir(root).ok();
         DirData {
             directory,
             root: Some(root.to_owned()),
-            root_cap,
             shown: PathBuf::new(),
         }
     }
@@ -167,39 +190,32 @@ impl DirData {
     /// above the figure's that holds `.git`, else the figure's own.
     fn kits_within(&self) -> Option<PathBuf> {
         let directory = real(&self.directory).ok()?;
-        let repository = directory.ancestors().find(|d| d.join(".git").exists());
+        let repository = directory.ancestors().find(|d| is_there(&d.join(".git")));
         Some(repository.unwrap_or(&directory).to_owned())
     }
 }
 
 impl DataFiles for DirData {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        let mut resolved = self.directory.join(path);
+        let mut path = self.directory.join(path);
         if let Some(root) = &self.root {
-            resolved = real(&resolved).ok()?;
-            if !resolved.starts_with(root) {
+            path = real(&path).ok()?;
+            if !path.starts_with(root) {
                 return None;
             }
-            if let Some(cap) = &self.root_cap
-                && let Ok(rel) = resolved.strip_prefix(cap.root())
-            {
-                let bytes = cap.read(rel).ok()?;
-                let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-                return (len <= MOST).then_some(bytes);
-            }
         }
-        resolved.is_file().then(|| read(&resolved).ok()).flatten()
+        read_plain(&path)
     }
 
     fn identity(&self, path: &str) -> Option<String> {
-        let (device, inode) = identity_of(&self.directory.join(path))?;
-        Some(format!("{device}:{inode}"))
+        let id = identity_of(&self.directory.join(path))?;
+        Some(format!("{id:?}"))
     }
 
     fn kit(&self, kit: &str) -> Result<(), String> {
         let real = real(&self.directory.join(kit))
             .ok()
-            .filter(|p| p.is_dir())
+            .filter(|p| is_directory(p))
             .ok_or("there is no such directory beside the figure.")?;
         if !self
             .kits_within()
@@ -211,7 +227,7 @@ impl DataFiles for DirData {
                     .to_owned(),
             );
         }
-        if !real.join("kit.toml").is_file() {
+        if read_plain(&real.join("kit.toml")).is_none() {
             return Err("that directory has no kit.toml.".to_owned());
         }
         Ok(())
@@ -222,9 +238,7 @@ impl DataFiles for DirData {
         let inside = self
             .kits_within()
             .is_some_and(|root| path.starts_with(root));
-        (inside && path.is_file())
-            .then(|| read(&path).ok())
-            .flatten()
+        if inside { read_plain(&path) } else { None }
     }
 
     fn kit_file_name(&self, kit: &str, path: &str) -> String {
@@ -238,162 +252,41 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
     identity_of(a).is_some_and(|a| identity_of(b) == Some(a))
 }
 
-/// Rejects any path component other than a single plain filename inside a [`WriteDir`] root.
-fn plain_file_name(name: &str) -> Result<&Path, StorageError> {
-    let p = Path::new(name);
-    let mut comps = p.components();
-    match (comps.next(), comps.next()) {
-        (Some(Component::Normal(_)), None) => Ok(p),
-        _ => Err(StorageError::Io(format!(
-            "refused non-local file name `{name}`"
-        ))),
-    }
-}
-
-/// Real filesystem [`PublishStorage`] backed by a [`WriteDir`] capability.
-///
-/// Implements the four crash-safe atomic publish steps (`write_temp` -> `sync_temp` -> `rename`
-/// -> `sync_dir`) confined strictly within `dir.root()`.
-struct DirPublishStorage {
-    dir: WriteDir,
-}
-
-impl DirPublishStorage {
-    fn new(dir: WriteDir) -> Self {
-        Self { dir }
-    }
-
-    fn path_of(&self, name: &str) -> Result<PathBuf, StorageError> {
-        let rel = plain_file_name(name)?;
-        Ok(self.dir.root().join(rel))
-    }
-}
-
-impl PublishStorage for DirPublishStorage {
-    fn write_temp(&self, temp_name: &str, bytes: &[u8]) -> Result<(), StorageError> {
-        let path = self.path_of(temp_name)?;
-        write_new(&path, bytes).map_err(|e| StorageError::Io(e.to_string()))
-    }
-
-    fn sync_temp(&self, temp_name: &str) -> Result<(), StorageError> {
-        let path = self.path_of(temp_name)?;
-        sync(&path).map_err(|e| StorageError::Io(e.to_string()))
-    }
-
-    fn rename(&self, temp_name: &str, target_name: &str) -> Result<(), StorageError> {
-        let from = self.path_of(temp_name)?;
-        let to = self.path_of(target_name)?;
-        move_into_place(&from, &to).map_err(|e| StorageError::Io(e.to_string()))
-    }
-
-    fn sync_dir(&self) -> Result<(), StorageError> {
-        sync(self.dir.root()).map_err(|e| StorageError::Io(e.to_string()))
-    }
-
-    fn read(&self, name: &str) -> Result<Vec<u8>, StorageError> {
-        let rel = plain_file_name(name)?;
-        self.dir
-            .read(rel)
-            .map_err(|e| StorageError::Io(e.to_string()))
-    }
-}
-
-fn open_existing_write_dir(directory: &Path) -> io::Result<WriteDir> {
-    if !directory.is_dir() {
-        return Err(io::Error::from(io::ErrorKind::NotFound));
-    }
-    crate::open_write_dir(directory).map_err(|e| io::Error::other(e.to_string()))
-}
-
-fn reserve_temp_name(directory: &Path) -> io::Result<String> {
-    let mut attempt = 0_u32;
-    loop {
-        let name = format!(".tympan-{}-{attempt}.tmp", std::process::id());
-        if !directory.join(&name).exists() {
-            return Ok(name);
-        }
-        if attempt >= 100 {
-            return Err(io::Error::from(io::ErrorKind::AlreadyExists));
-        }
-        attempt = attempt.saturating_add(1);
-    }
-}
-
-/// Writes `bytes` to a new file beside `dest`, fsyncs the temporary file, atomically renames it
-/// into place, and fsyncs the parent directory via [`tauten::durable::publish_atomic`].
-pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
-    let directory = dest
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let target_name = dest
+/// `bytes` beside `dest`, whole and on the disk, but not yet in its place. Dropped, it is gone.
+fn staged(dest: &Path, bytes: &[u8]) -> io::Result<StagedWrite> {
+    let name = dest
         .file_name()
-        .and_then(|n| n.to_str())
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid output file name"))?;
-    let write_dir = open_existing_write_dir(directory)?;
-    let root = write_dir.root().to_path_buf();
-    let temp_name = reserve_temp_name(&root)?;
-    let storage = DirPublishStorage::new(write_dir);
-    let published = publish_atomic(&storage, &temp_name, target_name, bytes);
-    if let Err(err) = published {
-        discard(&root.join(&temp_name));
-        return Err(io::Error::other(err.to_string()));
+    crate::open_write_dir(parent_of(dest))
+        .and_then(|dir| dir.stage(name, bytes))
+        .map_err(io_error)
+}
+
+/// Writes `bytes` to `dest`, which is as it was until they are all on the disk.
+pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
+    staged(dest, bytes)?.commit().map_err(io_error)
+}
+
+/// Writes `bytes` over the file at `dest`, which stays as open to others as it was. A rename puts
+/// another file there, so its permissions are copied to it.
+pub fn rewrite(dest: &Path, bytes: &[u8]) -> io::Result<()> {
+    let open_to = crate::open_named(dest)?.metadata()?.permissions();
+    write_atomic(dest, bytes)?;
+    crate::open_named(dest)?.set_permissions(open_to)
+}
+
+/// Writes several files as one: none is moved into its place until all are on the disk beside
+/// theirs. On failure, the path that failed and why.
+pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Error)> {
+    let mut ready = Vec::with_capacity(files.len());
+    for (dest, bytes) in files {
+        ready.push(staged(dest, bytes).map_err(|error| (dest.clone(), error))?);
+    }
+    for ((dest, _), file) in files.iter().zip(ready) {
+        file.commit()
+            .map_err(|error| (dest.clone(), io_error(error)))?;
     }
     Ok(())
-}
-
-/// Writes several files as one: each is written and fsynced beside its target through a
-/// [`WriteDir`] capability first, none is moved into place until all are ready, and each
-/// touched directory is fsynced after rename. On failure, the path that failed and why.
-pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Error)> {
-    let mut staged: Vec<(PathBuf, PathBuf)> = Vec::with_capacity(files.len());
-    let mut dirs_to_sync: BTreeSet<PathBuf> = BTreeSet::new();
-    let mut failed = None;
-    for (dest, bytes) in files {
-        let directory = dest
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let done = open_existing_write_dir(directory).and_then(|write_dir| {
-            let root = write_dir.root().to_path_buf();
-            let temporary = write_beside(&root, bytes)?;
-            staged.push((temporary.clone(), dest.clone()));
-            dirs_to_sync.insert(root);
-            sync(&temporary)?;
-            // A directory in the way would stop the moving half way.
-            if is_directory(dest) {
-                return Err(io::Error::from(io::ErrorKind::IsADirectory));
-            }
-            Ok(())
-        });
-        if let Err(error) = done {
-            failed = Some((dest.clone(), error));
-            break;
-        }
-    }
-    if failed.is_none() {
-        for (temporary, dest) in &staged {
-            if let Err(error) = move_into_place(temporary, dest) {
-                failed = Some((dest.clone(), error));
-                break;
-            }
-        }
-    }
-    if failed.is_none() {
-        for dir in &dirs_to_sync {
-            if let Err(error) = sync(dir) {
-                failed = Some((dir.clone(), error));
-                break;
-            }
-        }
-    }
-    let Some(failed) = failed else {
-        return Ok(());
-    };
-    for (temporary, _) in &staged {
-        discard(temporary);
-    }
-    Err(failed)
 }
 
 /// The file of one frame: `f.png` gives `f.2.png`.
@@ -402,53 +295,11 @@ pub fn framed(out: &Path, frame: usize) -> PathBuf {
     out.with_extension(format!("{frame}.{extension}"))
 }
 
-/// Writes `bytes` to a new temporary file in `directory` and gives its path. Of a file that could
-/// not be written whole, nothing is left.
-fn write_beside(directory: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
-    let mut attempt = 0_u32;
-    loop {
-        let path = directory.join(format!(".tympan-{}-{attempt}.tmp", std::process::id()));
-        match write_new(&path, bytes) {
-            Ok(()) => return Ok(path),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                if attempt >= 100 {
-                    return Err(error);
-                }
-                attempt = attempt.saturating_add(1);
-            }
-            Err(error) => {
-                discard(&path);
-                return Err(error);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tauten::durable::{FailPoint, FakeFs};
-
-    #[test]
-    fn durable_publish_passes_fake_fs_conformance_and_fault_injection() {
-        let fake = FakeFs::new();
-        publish_atomic(&fake, "out.svg.tmp", "out.svg", b"<svg/>").unwrap();
-        assert_eq!(fake.verify_publish_conformance(true), Ok(()));
-        assert_eq!(fake.read("out.svg").unwrap(), b"<svg/>");
-
-        for point in [
-            FailPoint::WriteTemp,
-            FailPoint::SyncTemp,
-            FailPoint::Rename,
-            FailPoint::SyncDir,
-        ] {
-            let f = FakeFs::new();
-            f.fail_next(point);
-            let res = publish_atomic(&f, "out.svg.tmp", "out.svg", b"<svg/>");
-            assert!(res.is_err());
-            assert_eq!(f.verify_publish_conformance(false), Ok(()));
-        }
-    }
+    use std::fs;
+    use std::os::unix::fs::symlink;
 
     #[test]
     fn dir_kit_and_write_atomic_confine_to_capabilities() {
@@ -494,6 +345,36 @@ mod tests {
         assert!(same_file(&a, &base.join("taken/../a.svg")));
         assert!(!same_file(&a, &b));
         assert!(!same_file(&base.join("no"), &base.join("no")));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    /// What a run writes takes the place of a link; what the link leads to is not touched, and is
+    /// never outside the directory by surprise.
+    #[test]
+    fn a_link_in_the_way_is_replaced_and_not_followed() {
+        let base = std::env::temp_dir().join(format!("tympan-links-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("out/sub")).unwrap();
+        fs::write(base.join("theirs"), b"theirs").unwrap();
+        fs::write(base.join("out/sub/ours"), b"ours").unwrap();
+        for (name, to) in [
+            ("escaping", "../theirs"),
+            ("within", "sub/ours"),
+            ("dangling", "nowhere"),
+        ] {
+            let link = base.join("out").join(name);
+            symlink(to, &link).unwrap();
+            assert!(
+                Place::of(&link).unwrap().itself().unwrap().is_symlink,
+                "{name}"
+            );
+            write_atomic(&link, b"new").unwrap();
+            assert!(!link.is_symlink(), "{name}");
+            assert_eq!(fs::read(&link).unwrap(), b"new");
+        }
+        assert_eq!(fs::read(base.join("theirs")).unwrap(), b"theirs");
+        assert_eq!(fs::read(base.join("out/sub/ours")).unwrap(), b"ours");
+        assert!(!base.join("out/nowhere").exists());
         let _ = fs::remove_dir_all(&base);
     }
 }

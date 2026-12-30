@@ -68,10 +68,15 @@ impl Subject {
     #[must_use]
     pub fn reading(source: &[u8], files: &dyn KitFiles, data: &dyn DataFiles) -> Option<Subject> {
         let figure = tympan_source::parse_with("figure.toml", source, data).ok()?;
-        let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let theme = figure
+            .style
+            .theme
+            .as_ref()
+            .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
-        let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
-        let placed = match (figure.chart(), figure.sequence()) {
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts)
+            .with_math(kit.typography.math.filter(|_| figure.settings.math));
+        let placed = match (figure.charts().standalone(), figure.sequence()) {
             (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             (None, Some(sequence)) => {
                 tympan_sequence::place(&figure, sequence, &kit, &fonts).ok()?
@@ -120,7 +125,7 @@ pub fn before_snap(source: &[u8]) -> Report {
     }
     let svg = render(source, Want::Svg).report;
     if svg.ok() {
-        let grid = check.judged().first().expect("the page was checked");
+        let grid = check.content.judged.first().expect("the page was checked");
         assert!(!grid.ok);
         let snapped = render(
             source,
@@ -133,7 +138,8 @@ pub fn before_snap(source: &[u8]) -> Report {
         assert!(!snapped.ok());
         let errors = |report: &Report| {
             report
-                .diagnostics()
+                .findings()
+                .diagnostics
                 .iter()
                 .filter(|d| d.severity() == Severity::Error)
                 .cloned()
@@ -434,7 +440,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 // round corners at the top are the frame's, a square strip is lower, and the
                 // border again is a ring, read without its radius.
                 let table = subject.figure.box_named(name);
-                if table.is_some_and(|b| b.table.is_some())
+                if table.is_some_and(|b| b.inside.table.is_some())
                     && let Some(first) = parts.boxes.iter().find(|b| b.name == name)
                     && first.rect.holds(*rect, TOUCH)
                     && (rect.y0 - first.rect.y0 >= first.radius - TOUCH
@@ -538,7 +544,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 way.end = Some(*end);
             }
             // A chart's fills, bars and bands, are asked about in the pixel audit.
-            Shape::Head { .. } if subject.figure.chart().is_some() => {}
+            Shape::Head { .. } if subject.figure.charts().standalone().is_some() => {}
             // The band of a timeline is its chart's, and lies under everything.
             Shape::Head { .. } if matches!(what, ItemRef::Box(_)) => {}
             Shape::Head { corners } => {
@@ -845,7 +851,7 @@ fn boxes(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
 
 fn of_container(subject: &Subject, name: &Name) -> &'static str {
     match subject.figure.box_named(name) {
-        Some(b) if b.container.is_some() => "container ",
+        Some(b) if b.inside.container.is_some() => "container ",
         _ => "",
     }
 }
@@ -1070,7 +1076,11 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             for (p, piece) in way.pieces.iter().enumerate() {
                 // A head lies on the leg it ends: the last one, unless the edge asks for a head
                 // at `from` too and this is the one there.
-                let asked = edge.from_head.as_ref().is_some_and(|h| h.value.is_some());
+                let asked = edge
+                    .from_end
+                    .head
+                    .as_ref()
+                    .is_some_and(|h| h.value.is_some());
                 let own = if asked && nearer(head, way.start, way.end) {
                     first
                 } else {
@@ -1641,12 +1651,12 @@ fn shared_runs(subject: &Subject, parts: &Parts, one: &Way, other: &Way) -> Vec<
     let edges = &subject.figure.edges;
     let (a, b) = (&edges[one.edge], &edges[other.edge]);
     let same = |p: Option<(f64, f64)>, q: Option<(f64, f64)>| matches!((p, q), (Some(p), Some(q)) if (p.0 - q.0).hypot(p.1 - q.1) < TOUCH);
-    let trunk = a.trunk.as_ref().map(|t| &t.value);
-    let trunked = trunk.is_some() && trunk == b.trunk.as_ref().map(|t| &t.value);
+    let trunk = a.routing.trunk.as_ref().map(|t| &t.value);
+    let trunked = trunk.is_some() && trunk == b.routing.trunk.as_ref().map(|t| &t.value);
     let leaving = a.from.value == b.from.value
         && same(one.start, other.start)
         && (trunked || may_fork(parts, a, b));
-    let head = |e: &EdgeDecl| e.to_head.as_ref().map(|h| h.value);
+    let head = |e: &EdgeDecl| e.to_end.head.as_ref().map(|h| h.value);
     let refer = a.by_row && b.by_row && a.row(true) == b.row(true) && head(a) == head(b);
     let arriving = (trunked || refer) && a.to.value == b.to.value && same(one.end, other.end);
     let mut runs = Vec::new();
@@ -1664,17 +1674,17 @@ fn shared_runs(subject: &Subject, parts: &Parts, one: &Way, other: &Way) -> Vec<
 /// way, one style and the same heads, and both targets beyond one side of the box.
 fn may_fork(parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> bool {
     let told = |e: &EdgeDecl| {
-        e.trunk.is_some()
-            || e.lane.is_some()
-            || e.via.is_some()
-            || e.from_port.is_some()
-            || e.to_port.is_some()
+        e.routing.trunk.is_some()
+            || e.routing.lane.is_some()
+            || e.routing.via.is_some()
+            || e.from_end.port.is_some()
+            || e.to_end.port.is_some()
     };
     let drawn = |e: &EdgeDecl| {
         (
-            e.style.as_ref().map(|s| s.value.clone()),
-            e.from_head.as_ref().map(|h| h.value),
-            e.to_head.as_ref().map(|h| h.value),
+            e.look.style.as_ref().map(|s| s.value.clone()),
+            e.from_end.head.as_ref().map(|h| h.value),
+            e.to_end.head.as_ref().map(|h| h.value),
         )
     };
     let rect = |name: &Name| parts.boxes.iter().find(|p| p.name == name).map(|p| p.rect);

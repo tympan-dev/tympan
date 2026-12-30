@@ -37,8 +37,8 @@ fn report(source: &str) -> (bool, String) {
 fn named(source: &str) -> Vec<String> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     placed
         .scene()
@@ -139,7 +139,11 @@ fn across(keys: &str, id: &str) -> (f64, f64) {
         geometry: true,
     };
     let outcome = tympan_engine::run("c.toml", source.as_bytes(), None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
     let item = json.split_once(&format!("\"{id}\"")).expect("the item").1;
     let number = |key: &str| {

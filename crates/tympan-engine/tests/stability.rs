@@ -120,7 +120,11 @@ fn rerouted(before: &str, after: &str) -> Vec<String> {
         source: Ok(before.as_bytes()),
     };
     let outcome = run_against("after.toml", after.as_bytes(), earlier, None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let report: serde_json::Value = serde_json::from_slice(&encode(&outcome.report)).unwrap();
     report["changes"]["routes"]
         .as_array()

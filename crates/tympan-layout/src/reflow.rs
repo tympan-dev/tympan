@@ -100,23 +100,24 @@ pub(crate) fn wrapped<'a>(
 pub(crate) fn stretches_x(b: &MeasuredBox<'_>) -> bool {
     let (ax, _) = overrides::alignment(b.decl);
     b.style.shape.stretches()
-        && b.decl.width.is_none()
+        && b.decl.geometry.width.is_none()
         && match ax {
             Some(Align::Stretch) => true,
-            None => b.decl.container.is_some(),
+            None => b.decl.inside.container.is_some(),
             Some(Align::Start | Align::Center | Align::End) => false,
         }
 }
 
 fn label_text_style<'a>(kit: &'a Kit, decl: &BoxDecl) -> &'a TextStyle {
-    let default_text = if decl.container.is_some() {
-        &kit.text.group
-    } else if decl.table.is_some() {
-        &kit.table.head_text
+    let default_text = if decl.inside.container.is_some() {
+        &kit.typography.text.group
+    } else if decl.inside.table.is_some() {
+        &kit.boxes.table.head_text
     } else {
-        &kit.text.label
+        &kit.typography.text.label
     };
-    decl.text
+    decl.look
+        .text
         .as_ref()
         .and_then(|name| kit.text_style(name.value.as_str()))
         .unwrap_or(default_text)
@@ -168,15 +169,25 @@ pub(crate) fn reflow_stretched(
         ));
         let label_style = label_text_style(kit, b.decl);
         let label_limit = label_style.wrap_width.map(|w| w.max(avail_room));
-        let note_limit = kit.text.note.wrap_width.map(|w| w.max(avail_room));
+        let note_limit = kit
+            .typography
+            .text
+            .note
+            .wrap_width
+            .map(|w| w.max(avail_room));
         let grew_label = label_style.wrap_width.is_some_and(|w| avail_room > w);
-        let grew_note = kit.text.note.wrap_width.is_some_and(|w| avail_room > w);
+        let grew_note = kit
+            .typography
+            .text
+            .note
+            .wrap_width
+            .is_some_and(|w| avail_room > w);
         if !grew_label && !grew_note {
             continue;
         }
         let label_text = wrapped(
             &b.decl.label.value,
-            figure.math,
+            figure.settings.math,
             label_limit,
             label_style,
             measure,
@@ -185,15 +196,15 @@ pub(crate) fn reflow_stretched(
         let note_text = b.decl.note.as_ref().map(|n| {
             wrapped(
                 &n.value,
-                figure.math,
+                figure.settings.math,
                 note_limit,
-                &kit.text.note,
+                &kit.typography.text.note,
                 measure,
                 wraps,
             )
         });
         let label = Some((label_text.as_ref(), label_style));
-        let note = note_text.as_deref().map(|n| (n, &kit.text.note));
+        let note = note_text.as_deref().map(|n| (n, &kit.typography.text.note));
         if let Ok(next) = Caption::shape(label, note, b.caption.flush, measure) {
             b.caption = next;
         }

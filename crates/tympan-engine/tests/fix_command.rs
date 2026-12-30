@@ -153,16 +153,34 @@ fn broken_fixture_fixes_in_one_step_and_supports_pick() {
     );
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
-    assert_eq!(fixed.report.counts().error, 0);
-    assert_eq!(fixed.report.counts().warning, 0);
-    let applied = fixed.report.applied().unwrap();
+    assert_eq!(fixed.report.findings().counts.error, 0);
+    assert_eq!(fixed.report.findings().counts.warning, 0);
+    let applied = fixed.report.edits.fix.applied.as_deref().unwrap();
     assert_eq!(applied.len(), 1);
     assert_eq!(applied[0].code, Code::G004);
     assert!(applied[0].title.contains("box.desk.width"));
-    assert!(fixed.report.not_kept().unwrap().is_empty());
+    assert!(
+        fixed
+            .report
+            .edits
+            .fix
+            .not_kept
+            .as_deref()
+            .unwrap()
+            .is_empty()
+    );
     let new_text = fixed.source.as_deref().unwrap();
     assert!(new_text.contains("width = 194"));
-    assert_eq!(fixed.report.fixed_source(), Some(Some(new_text)));
+    assert_eq!(
+        fixed
+            .report
+            .edits
+            .fix
+            .fixed_source
+            .as_ref()
+            .map(Option::as_deref),
+        Some(Some(new_text))
+    );
 
     // --code G004 --fix 2 chooses the label wrap instead of widening the box.
     let second = fix(
@@ -174,7 +192,7 @@ fn broken_fixture_fixes_in_one_step_and_supports_pick() {
     );
     validate_report(&second.report);
     assert!(second.report.ok());
-    assert_eq!(second.report.counts().error, 0);
+    assert_eq!(second.report.findings().counts.error, 0);
     let wrapped = second.source.as_deref().unwrap();
     assert!(wrapped.contains("width = 120"));
     assert!(wrapped.contains("\\n"));
@@ -188,7 +206,7 @@ fn broken_fixture_fixes_in_one_step_and_supports_pick() {
         &fix_options(vec![Code::G004], Some(9), false),
     );
     assert!(!missing.report.ok());
-    assert_eq!(missing.report.diagnostics()[0].code(), Code::S019);
+    assert_eq!(missing.report.findings().diagnostics[0].code(), Code::S019);
     assert!(missing.source.is_none());
 }
 
@@ -203,8 +221,8 @@ fn two_fixes_on_one_line_recheck_and_apply_both() {
     );
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
-    assert_eq!(fixed.report.counts().error, 0);
-    let applied = fixed.report.applied().unwrap();
+    assert_eq!(fixed.report.findings().counts.error, 0);
+    let applied = fixed.report.edits.fix.applied.as_deref().unwrap();
     assert_eq!(applied.len(), 2);
     assert_eq!(applied[0].code, Code::S005);
     assert_eq!(applied[1].code, Code::S005);
@@ -224,7 +242,7 @@ fn first_fix_not_kept_and_second_kept() {
         &check_options(),
     );
     assert!(initial.report.ok());
-    let before_warnings = initial.report.counts().warning;
+    let before_warnings = initial.report.findings().counts.warning;
     assert!(before_warnings >= 5, "{before_warnings}");
 
     let fixed = fix(
@@ -236,22 +254,31 @@ fn first_fix_not_kept_and_second_kept() {
     );
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
-    assert_eq!(fixed.report.counts().error, 0);
+    assert_eq!(fixed.report.findings().counts.error, 0);
     assert!(
-        fixed.report.counts().warning < before_warnings,
+        fixed.report.findings().counts.warning < before_warnings,
         "expected fewer warnings after fix: {} vs {before_warnings}",
-        fixed.report.counts().warning
+        fixed.report.findings().counts.warning
     );
-    let not_kept = fixed.report.not_kept().unwrap();
+    let not_kept = fixed.report.edits.fix.not_kept.as_deref().unwrap();
     assert_eq!(not_kept.len(), 1);
     assert_eq!(not_kept[0].code, Code::W028);
     assert_eq!(not_kept[0].errors, 0);
     assert_eq!(not_kept[0].warnings, before_warnings);
-    let applied = fixed.report.applied().unwrap();
+    let applied = fixed.report.edits.fix.applied.as_deref().unwrap();
     assert_eq!(applied.len(), 2);
     assert!(applied[0].title.contains("box 'q'"));
     assert!(applied[1].title.contains("box 'l'"));
-    assert!(fixed.report.fixed_source().is_none());
+    assert!(
+        fixed
+            .report
+            .edits
+            .fix
+            .fixed_source
+            .as_ref()
+            .map(Option::as_deref)
+            .is_none()
+    );
 }
 
 #[test]
@@ -262,8 +289,8 @@ fn newsroom_18_drops_warnings_in_one_command() {
 
     let before = run_with("newsroom-18.toml", &bytes, None, &data, &check_options());
     assert!(before.report.ok());
-    assert_eq!(before.report.counts().error, 0);
-    let before_warnings = before.report.counts().warning;
+    assert_eq!(before.report.findings().counts.error, 0);
+    let before_warnings = before.report.findings().counts.warning;
     assert!(before_warnings >= 3, "{before_warnings}");
 
     let fixed = fix(
@@ -275,13 +302,22 @@ fn newsroom_18_drops_warnings_in_one_command() {
     );
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
-    assert_eq!(fixed.report.counts().error, 0);
+    assert_eq!(fixed.report.findings().counts.error, 0);
     assert!(
-        fixed.report.counts().warning < before_warnings,
+        fixed.report.findings().counts.warning < before_warnings,
         "expected warnings to drop: {} vs {before_warnings}",
-        fixed.report.counts().warning
+        fixed.report.findings().counts.warning
     );
-    assert!(!fixed.report.applied().unwrap().is_empty());
+    assert!(
+        !fixed
+            .report
+            .edits
+            .fix
+            .applied
+            .as_deref()
+            .unwrap()
+            .is_empty()
+    );
     assert!(fixed.source.is_some());
 }
 
@@ -303,12 +339,22 @@ fn existing_allow_migrations_are_applied() {
         );
         validate_report(&fixed.report);
         assert!(
-            fixed.report.counts().error < before.report.counts().error,
+            fixed.report.findings().counts.error < before.report.findings().counts.error,
             "{rel}: before={} after={}",
-            before.report.counts().error,
-            fixed.report.counts().error
+            before.report.findings().counts.error,
+            fixed.report.findings().counts.error
         );
-        assert!(!fixed.report.applied().unwrap().is_empty(), "{rel}");
+        assert!(
+            !fixed
+                .report
+                .edits
+                .fix
+                .applied
+                .as_deref()
+                .unwrap()
+                .is_empty(),
+            "{rel}"
+        );
     }
 }
 
@@ -324,11 +370,38 @@ fn invalid_toml_writes_nothing_and_leaves_fixed_source_null() {
     );
     validate_report(&fixed.report);
     assert!(!fixed.report.ok());
-    assert_eq!(fixed.report.diagnostics()[0].code(), Code::S002);
+    assert_eq!(fixed.report.findings().diagnostics[0].code(), Code::S002);
     assert!(fixed.source.is_none());
-    assert_eq!(fixed.report.fixed_source(), Some(None));
-    assert!(fixed.report.applied().unwrap().is_empty());
-    assert!(fixed.report.not_kept().unwrap().is_empty());
+    assert_eq!(
+        fixed
+            .report
+            .edits
+            .fix
+            .fixed_source
+            .as_ref()
+            .map(Option::as_deref),
+        Some(None)
+    );
+    assert!(
+        fixed
+            .report
+            .edits
+            .fix
+            .applied
+            .as_deref()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        fixed
+            .report
+            .edits
+            .fix
+            .not_kept
+            .as_deref()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 fn collect_figures(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -368,12 +441,13 @@ fn property_fix_never_makes_any_gallery_or_fixture_worse_for_any_code_subset() {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let data = Beside(path.parent().unwrap().to_owned());
         let initial = run_with(&name, &bytes, None, &data, &check_options());
-        let before_counts = initial.report.counts();
+        let before_counts = initial.report.findings().counts;
         let before_ok = initial.report.ok();
 
         let fixable_codes: Vec<Code> = initial
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.cause.is_none() && !d.fixes.is_empty())
             .map(tympan_engine::Diagnostic::code)
@@ -403,7 +477,7 @@ fn property_fix_never_makes_any_gallery_or_fixture_worse_for_any_code_subset() {
             checked_runs += 1;
             validate_report(&fixed.report);
 
-            let after_counts = fixed.report.counts();
+            let after_counts = fixed.report.findings().counts;
             assert!(
                 !(before_ok && !fixed.report.ok()),
                 "{} (codes={codes:?}): ok went true -> false",
@@ -425,8 +499,8 @@ fn property_fix_never_makes_any_gallery_or_fixture_worse_for_any_code_subset() {
                 let recheck = run_with(&name, new_text.as_bytes(), None, &data, &check_options());
                 assert_eq!(recheck.report.ok(), fixed.report.ok(), "{}", path.display());
                 assert_eq!(
-                    recheck.report.counts(),
-                    fixed.report.counts(),
+                    recheck.report.findings().counts,
+                    fixed.report.findings().counts,
                     "{}",
                     path.display()
                 );

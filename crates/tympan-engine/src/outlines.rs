@@ -20,7 +20,8 @@ const UNIT: i32 = 1024;
 
 /// The shape of a box: that of its style. A container is a rectangle.
 fn shape_of(kit: &Kit, decl: &BoxDecl) -> BoxShape {
-    decl.style
+    decl.look
+        .style
         .as_ref()
         .and_then(|name| kit.box_style(name.value.as_str()))
         .map_or(BoxShape::Rectangle, |style: &BoxStyle| style.shape)
@@ -54,6 +55,7 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                 let shape = match placed.items().get(op.item) {
                     Some(ItemRef::Box(name)) => named(figure, kit, name),
                     Some(ItemRef::Key(n, KeyPart::Swatch)) => figure
+                        .decor
                         .key
                         .get(*n)
                         .and_then(|k| k.shape.as_ref())
@@ -193,7 +195,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
             let Some((edge, along)) = at.and_then(|p| side(rect, p)) else {
                 continue;
             };
-            if shape.attaches(rect, edge, along) {
+            if shape.span(rect, edge).admits(along) {
                 continue;
             }
             let mut diagnostic = Diagnostic::new(

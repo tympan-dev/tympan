@@ -7,17 +7,23 @@
 //! [diagnostics RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md
 
 use std::collections::BTreeMap;
-use std::fmt;
 
-use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Serialize, Serializer};
-use tympan_kernel::{Rect, Rule, SUBUNITS_PER_UNIT};
 
-use crate::diag_fix::FixOutcome;
-pub use crate::diag_fix::{AppliedFix, ArrangedFinalist, ArrangedSummary, NotKeptFix};
+pub use crate::diag_fix::{AppliedFix, ArrangedFinalist, ArrangedSummary, FixOutcome, NotKeptFix};
 use crate::plan::Plan;
-use crate::span::{LineIndex, Span};
+use crate::span::Span;
 use crate::texts::TextEntry;
+
+mod codes;
+mod finding;
+mod report;
+mod serial;
+mod standing;
+
+pub use report::{Content, Edits, Looks};
+use standing::Verdict;
+pub use standing::{Amendment, Findings, Run};
 
 /// The schema name of the report ([diagnostics RFC, "The report"]).
 ///
@@ -30,18 +36,6 @@ pub const SCHEMA: &str = "tympan.report/v1";
 /// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
 pub struct Units(pub i32);
-
-impl Serialize for Units {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // The divisor is a positive constant, so neither operation can fail or saturate.
-        if self.0.checked_rem(SUBUNITS_PER_UNIT) == Some(0) {
-            serializer.serialize_i32(self.0.saturating_div(SUBUNITS_PER_UNIT))
-        } else {
-            // Every i32 over 1024 is exact in a double.
-            serializer.serialize_f64(f64::from(self.0) / f64::from(SUBUNITS_PER_UNIT))
-        }
-    }
-}
 
 /// The classes of codes ([diagnostics RFC, "The report"], the table of classes).
 ///
@@ -68,63 +62,6 @@ pub enum Class {
     Export,
 }
 
-impl Class {
-    const ALL: [Class; 9] = [
-        Class::Allow,
-        Class::Geometry,
-        Class::Internal,
-        Class::Kit,
-        Class::Markdown,
-        Class::Source,
-        Class::Text,
-        Class::Taste,
-        Class::Export,
-    ];
-
-    /// The letter.
-    #[must_use]
-    pub fn letter(self) -> char {
-        match self {
-            Class::Allow => 'A',
-            Class::Geometry => 'G',
-            Class::Internal => 'I',
-            Class::Kit => 'K',
-            Class::Markdown => 'M',
-            Class::Source => 'S',
-            Class::Text => 'T',
-            Class::Taste => 'W',
-            Class::Export => 'X',
-        }
-    }
-
-    /// Whether findings of this class block the figure: all but taste (decision D4).
-    #[must_use]
-    pub fn severity(self) -> Severity {
-        match self {
-            Class::Taste => Severity::Warning,
-            Class::Allow
-            | Class::Geometry
-            | Class::Internal
-            | Class::Kit
-            | Class::Markdown
-            | Class::Source
-            | Class::Text
-            | Class::Export => Severity::Error,
-        }
-    }
-
-    /// The exit status of a run with an error of this class: 2 when the input could not be
-    /// used, 1 when a figure has findings.
-    #[must_use]
-    pub fn exit_status(self) -> u8 {
-        match self {
-            Class::Source | Class::Kit | Class::Markdown | Class::Text | Class::Internal => 2,
-            Class::Allow | Class::Geometry | Class::Export => 1,
-            Class::Taste => 0,
-        }
-    }
-}
-
 /// A stable code: a class letter and three digits ([diagnostics RFC, "The report"]). A code is
 /// never reused or given another meaning. The ones reserved so far are constants here; the
 /// catalogue describes them.
@@ -134,294 +71,6 @@ impl Class {
 pub struct Code {
     class: Class,
     number: u16,
-}
-
-macro_rules! codes {
-    ($($name:ident = $class:ident $number:literal $what:literal;)*) => {
-        impl Code {
-            $(
-                #[doc = $what]
-                pub const $name: Code = Code { class: Class::$class, number: $number };
-            )*
-
-            /// Every code named above.
-            pub const RESERVED: &'static [Code] = &[$(Code::$name),*];
-        }
-    };
-}
-
-codes! {
-    S001 = Source 1 "Invalid UTF-8.";
-    S002 = Source 2 "TOML syntax.";
-    S003 = Source 3 "Unknown key.";
-    S004 = Source 4 "Wrong type.";
-    S005 = Source 5 "Bad id.";
-    S006 = Source 6 "Duplicate id.";
-    S007 = Source 7 "Areas rows differ in length.";
-    S008 = Source 8 "An area is not a rectangle.";
-    S009 = Source 9 "A box named in areas is not declared.";
-    S010 = Source 10 "A declared box is never placed.";
-    S011 = Source 11 "A box is placed twice.";
-    S012 = Source 12 "Unknown edge endpoint.";
-    S013 = Source 13 "Value out of range or with more than three decimal places.";
-    S014 = Source 14 "Bad port or lane.";
-    S015 = Source 15 "An allow without a reason or with an unknown code.";
-    S016 = Source 16 "Input too large.";
-    S017 = Source 17 "Waypoints that make a route that is not orthogonal.";
-    S018 = Source 18 "A file that cannot be read or written.";
-    S019 = Source 19 "A command line that cannot be used.";
-    S020 = Source 20 "A data file that cannot be read.";
-    S021 = Source 21 "A value of the data that cannot be used.";
-    S022 = Source 22 "A column that the data does not have.";
-    S023 = Source 23 "An earlier version that cannot be compared with.";
-    S024 = Source 24 "A colour name the kit already has.";
-    S025 = Source 25 "A line of a sequence's steps that cannot be read.";
-    S026 = Source 26 "Groups or bars of a sequence that do not balance.";
-    S027 = Source 27 "A line of a table that cannot be read.";
-    S028 = Source 28 "Unknown row.";
-    S029 = Source 29 "An exception that names an edge by its place in the file.";
-    S030 = Source 30 "A `reveal` that cannot hold, or a frame in which nothing new appears.";
-    S031 = Source 31 "An item of a timeline whose dates deny that it comes after what it is said to.";
-    S032 = Source 32 "An import path reaches outside the workspace root or uses a disallowed scheme.";
-    S033 = Source 33 "Imports form a cycle or exceed the maximum depth or size budget.";
-    S034 = Source 34 "An imported pack does not match its pinned SHA-256 digest.";
-    S035 = Source 35 "A box declares holds without areas; run tympan arrange.";
-    K001 = Kit 1 "Missing file.";
-    K002 = Kit 2 "Font digest mismatch.";
-    K003 = Kit 3 "Unknown role.";
-    K004 = Kit 4 "Bad colour.";
-    K005 = Kit 5 "Unsupported kit version.";
-    K006 = Kit 6 "Unknown theme.";
-    K007 = Kit 7 "Unsafe symbol.";
-    K008 = Kit 8 "Math in a kit without a math font.";
-    K009 = Kit 9 "A round corner reaches into a box's padding.";
-    K010 = Kit 10 "A box style named text that states no shape.";
-    K011 = Kit 11 "A parametric shape template's content slot reaches outside its interior or onto its boundary.";
-    K012 = Kit 12 "A parametric shape template declares a port span that does not lie on its boundary.";
-    T001 = Text 1 "Missing glyph.";
-    T002 = Text 2 "Unknown math command.";
-    T003 = Text 3 "Math outside what is supported.";
-    T004 = Text 4 "Math that cannot be read.";
-    T005 = Text 5 "A dollar sign that does not open or close math.";
-    T006 = Text 6 "A control character in math.";
-    T007 = Text 7 "A backtick with no closing partner on the same line.";
-    T008 = Text 8 "Inline italic markup in a text role whose kit style names no italic font.";
-    G001 = Geometry 1 "Outside the canvas.";
-    G002 = Geometry 2 "Outside the enclosing box.";
-    G003 = Geometry 3 "Boxes closer than the clearance.";
-    G004 = Geometry 4 "A label does not fit its slot.";
-    G005 = Geometry 5 "A label meets another label or a foreign box.";
-    G006 = Geometry 6 "An edge goes through a box, or runs along the border of its container.";
-    G007 = Geometry 7 "Two edges run along each other.";
-    G008 = Geometry 8 "An edge meets a label.";
-    G009 = Geometry 9 "A route is broken.";
-    G010 = Geometry 10 "A fixed track is smaller than its content.";
-    G011 = Geometry 11 "The declared type size is not met.";
-    G012 = Geometry 12 "No route without a lane.";
-    G013 = Geometry 13 "A label touches a line or a point of a chart.";
-    G014 = Geometry 14 "A value outside the stated range of an axis.";
-    G015 = Geometry 15 "Bars that do not start at zero.";
-    G016 = Geometry 16 "A leader of a chart runs over a point or another leader.";
-    G017 = Geometry 17 "A line ends where the outline of its box is not.";
-    G018 = Geometry 18 "An arrow of a timeline that has no way to its item.";
-    G019 = Geometry 19 "An anchored exterior caption sits farther than the allowed gap from its anchor box.";
-    A001 = Allow 1 "An exception that matches nothing.";
-    A002 = Allow 2 "A key entry that matches nothing drawn.";
-    W001 = Taste 1 "Edges cross.";
-    W002 = Taste 2 "Low contrast.";
-    W003 = Taste 3 "Uneven gaps.";
-    W004 = Taste 4 "A long detour.";
-    W005 = Taste 5 "Type too small on a page.";
-    W006 = Taste 6 "A bend that a move removes.";
-    W007 = Taste 7 "Two reference levels of a chart too close to tell apart.";
-    W008 = Taste 8 "Two series given colours that look alike.";
-    W009 = Taste 9 "More data points than pixels to show them.";
-    W010 = Taste 10 "A series of a chart hidden under another.";
-    W011 = Taste 11 "A stated colour drawn other than written.";
-    W012 = Taste 12 "Letters of a word set as math.";
-    W013 = Taste 13 "Math in a figure that does not say it has math.";
-    W014 = Taste 14 "Type too small at the size shown.";
-    W015 = Taste 15 "A value of a bar chart left out.";
-    W016 = Taste 16 "Numbers along x that look like Unix time.";
-    W017 = Taste 17 "A straight line off the middle of a box.";
-    W018 = Taste 18 "A line crowds words that are not its own.";
-    W019 = Taste 19 "A total stacked on its own parts.";
-    W020 = Taste 20 "A range inside another, or round one, without a name.";
-    W021 = Taste 21 "An arrow of a timeline with too many corners to follow.";
-    W022 = Taste 22 "An edge says again what another edge says.";
-    W023 = Taste 23 "Two boxes carry the same words.";
-    W024 = Taste 24 "A leaf box has no edge joining it or any container around it.";
-    W025 = Taste 25 "A side of a box is crowded by its line ends.";
-    W026 = Taste 26 "Faint line.";
-    W027 = Taste 27 "A hand offset is redundant or replaceable by align_with.";
-    W028 = Taste 28 "An edge has more bends than the least for the two sides it joins.";
-    W029 = Taste 29 "An edge runs a long way round.";
-    W030 = Taste 30 "An edge leaves or enters a side that faces away from its other box.";
-    W031 = Taste 31 "An edge passes through a container that holds neither of its ends.";
-    W032 = Taste 32 "A reciprocal pair of edges meets its boxes on different sides.";
-    W033 = Taste 33 "Sibling boxes in one row or column are slightly misaligned.";
-    W034 = Taste 34 "A leaf box is mostly empty, or a diamond is wider than 2.2 to 1.";
-    W035 = Taste 35 "A fork parent is off the middle of its children.";
-    W036 = Taste 36 "Labels of level lines in one row sit on different sides of their lines.";
-    W037 = Taste 37 "A gap between tracks is nearly filled by labels or routes.";
-    W038 = Taste 38 "A quarter of the diagram holds no boxes.";
-    W039 = Taste 39 "Sibling boxes in one column differ in width by over 2 to 1.";
-    W040 = Taste 40 "The diagram uses over 4 chromatic hues, or a hue not explained by the key.";
-    W041 = Taste 41 "Edges run against the dominant flow of the diagram.";
-    X001 = Export 1 "Output too large.";
-    X002 = Export 2 "Snapping made a finding at this size.";
-    X003 = Export 3 "An embedded image or its markup is missing or out of date.";
-    X004 = Export 4 "A figure that has no drawing plan.";
-    M001 = Markdown 1 "A Markdown marker that cannot be used.";
-    M002 = Markdown 2 "A figure path that cannot be used.";
-    M003 = Markdown 3 "Writing would overwrite what Tympan did not write.";
-    I001 = Internal 1 "Tympan could not finish.";
-}
-
-impl Code {
-    /// The code written `text`, or `None` when it is not a class letter and three digits, or
-    /// the digits are `000`.
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Code> {
-        let mut chars = text.chars();
-        let letter = chars.next()?;
-        let class = Class::ALL.into_iter().find(|c| c.letter() == letter)?;
-        let digits = chars.as_str();
-        if digits.len() != 3 || !digits.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        let number = digits.parse().ok()?;
-        (number > 0).then_some(Code { class, number })
-    }
-
-    /// The code of a kernel finding.
-    #[must_use]
-    pub fn of_rule(rule: Rule) -> Code {
-        match rule {
-            Rule::OutsideCanvas => Code::G001,
-            Rule::OutsideParent => Code::G002,
-            Rule::BoxOverlap => Code::G003,
-            Rule::LabelOverflow => Code::G004,
-            Rule::LabelCollision => Code::G005,
-            Rule::EdgeThroughBox => Code::G006,
-            Rule::EdgeOverlap => Code::G007,
-            Rule::EdgeOverLabel => Code::G008,
-            Rule::RouteBroken => Code::G009,
-            Rule::StrokeOutsideCanvas => Code::G001,
-            Rule::StrokeOutsideParent => Code::G002,
-            Rule::LabelOnStroke => Code::G013,
-            Rule::StrokeThroughBox => Code::G006,
-            Rule::StrokeBroken => Code::G009,
-            Rule::UnusedAllow => Code::A001,
-        }
-    }
-
-    /// How many subjects a warning of this code has, and what they are: what an `[[allow]]` of it
-    /// names. `None` for a code that is not a warning's ([accepted warnings RFC]).
-    ///
-    /// [accepted warnings RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-accepted-warnings.md
-    #[must_use]
-    pub fn warning_items(self) -> Option<(usize, &'static str)> {
-        if self.class != Class::Taste {
-            return None;
-        }
-        Some(match self.number {
-            1 => (2, "the two edges that cross"),
-            2 => (1, "the text that is faint"),
-            3 => (3, "the three boxes whose spaces differ"),
-            4 => (1, "the edge that goes the long way"),
-            5 => (1, "`figure`"),
-            6 => (1, "the edge that bends"),
-            7 => (
-                2,
-                "the `y` keys of the two levels, or the `x` keys of a timeline",
-            ),
-            8 => (2, "the two `color` keys"),
-            9 => (1, "the chart"),
-            10 => (1, "the column of the hidden series"),
-            11 => (1, "the colour"),
-            12 | 13 => (1, "the label"),
-            14 => (
-                1,
-                "`figure.target.width_px`, or `figure` for the default page",
-            ),
-            15 => (1, "the chart"),
-            16 => (1, "the x column"),
-            17 => (1, "the edge"),
-            18 => (2, "the words and the edge whose line crowds them"),
-            19 => (1, "the column of the total"),
-            20 => (1, "the low column of the range"),
-            21 => (1, "the arrow"),
-            22 => (1, "the duplicate edge"),
-            23 => (1, "the box with repeated words"),
-            24 => (1, "the box with no edges"),
-            25 => (1, "the box side, such as `hub.s`"),
-            26 => (1, "the box, edge or line that is faint"),
-            27 => (1, "the box with a replaceable offset"),
-            28 => (1, "the edge with excess bends"),
-            29 => (1, "the edge that goes the long way round"),
-            30 => (1, "the edge that turns away"),
-            31 => (1, "the edge passing through a stranger container"),
-            32 => (2, "the two reciprocal edges"),
-            33 => (2, "the two sibling boxes"),
-            34 => (1, "the box"),
-            35 => (1, "the fork parent box"),
-            36 => (2, "the two level edges whose labels sit on opposite sides"),
-            37 => (1, "the crowded gap, such as `column_gap[0]`"),
-            38 => (1, "`figure`"),
-            39 => (2, "the narrowest and widest sibling boxes in the column"),
-            40 => (1, "`figure`"),
-            41 => (1, "`figure`"),
-            _ => return None,
-        })
-    }
-
-    /// Whether this code is a reading rule ([reading rules RFC]), whose `[[allow]]` requires
-    /// `max` and whose findings mark a report as not `clean`.
-    ///
-    /// [reading rules RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-reading-rules.md
-    #[must_use]
-    pub fn is_reading_rule(self) -> bool {
-        matches!(
-            self,
-            Code::W022
-                | Code::W023
-                | Code::W024
-                | Code::W025
-                | Code::W028
-                | Code::W029
-                | Code::W030
-                | Code::W031
-                | Code::W032
-                | Code::W033
-                | Code::W034
-                | Code::W035
-                | Code::W036
-                | Code::W037
-                | Code::W038
-                | Code::W039
-                | Code::W040
-                | Code::W041
-        )
-    }
-
-    /// The class.
-    #[must_use]
-    pub fn class(self) -> Class {
-        self.class
-    }
-}
-
-impl fmt::Display for Code {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}{:03}", self.class.letter(), self.number)
-    }
-}
-
-impl Serialize for Code {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
-    }
 }
 
 /// Whether a diagnostic blocks the figure ([diagnostics RFC, "The report"]; decision D4). It
@@ -447,37 +96,6 @@ pub struct Location {
     span: Span,
 }
 
-impl Location {
-    /// The location of a span: the line and column of its start.
-    #[must_use]
-    pub fn new(lines: &LineIndex, span: Span) -> Location {
-        let start = lines.position(span.start());
-        Location {
-            line: start.line,
-            column: start.column,
-            span,
-        }
-    }
-
-    /// The 1-based line.
-    #[must_use]
-    pub fn line(&self) -> usize {
-        self.line
-    }
-
-    /// The 1-based column, in characters.
-    #[must_use]
-    pub fn column(&self) -> usize {
-        self.column
-    }
-
-    /// The bytes.
-    #[must_use]
-    pub fn span(&self) -> Span {
-        self.span
-    }
-}
-
 /// What a diagnostic is about and where it was written ([diagnostics RFC, "The report"]). A
 /// fault of a whole file, such as TOML syntax, has no id or path.
 ///
@@ -494,56 +112,12 @@ pub struct Subject {
     pub location: Option<Location>,
 }
 
-impl Serialize for Subject {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("Subject", 6)?;
-        s.serialize_field("id", &self.id)?;
-        s.serialize_field("path", &self.path)?;
-        s.serialize_field("file", &self.file)?;
-        s.serialize_field("line", &self.location.map(|l| l.line))?;
-        s.serialize_field("column", &self.location.map(|l| l.column))?;
-        s.serialize_field("span", &self.location.map(|l| l.span))?;
-        s.end()
-    }
-}
-
 /// Named exact numbers, serialised as one object in the order they were added
 /// ([diagnostics RFC, "Observable behaviour"]).
 ///
 /// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Measurements(Vec<(&'static str, Units)>);
-
-impl Measurements {
-    /// Adds a number, or replaces the one of the same name.
-    pub fn set(&mut self, name: &'static str, value: Units) {
-        match self.0.iter_mut().find(|(n, _)| *n == name) {
-            Some(entry) => entry.1 = value,
-            None => self.0.push((name, value)),
-        }
-    }
-
-    /// The number of this name.
-    #[must_use]
-    pub fn get(&self, name: &str) -> Option<Units> {
-        self.0.iter().find(|(n, _)| *n == name).map(|&(_, v)| v)
-    }
-
-    /// Every number with its name, in the order added.
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, Units)> {
-        self.0.iter().copied()
-    }
-}
-
-impl Serialize for Measurements {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_map(Some(self.0.len()))?;
-        for (name, value) in &self.0 {
-            map.serialize_entry(name, value)?;
-        }
-        map.end()
-    }
-}
 
 /// What an edit does to its key ([diagnostics RFC, "The report"]).
 ///
@@ -614,68 +188,6 @@ pub struct Fix {
     result: FixResult,
 }
 
-impl Fix {
-    /// A fix whose edits the caller has applied and run: the targeted diagnostic was gone and
-    /// no new error appeared. `errors` is how many errors the figure then still has (`ok` is
-    /// that it has none and a scene), `canvas` its size then, if it had a scene.
-    #[must_use]
-    pub fn tried(
-        title: impl Into<String>,
-        edits: Vec<Edit>,
-        errors: usize,
-        canvas: Option<Size>,
-    ) -> Fix {
-        Fix {
-            title: title.into(),
-            edits,
-            tried: true,
-            result: FixResult {
-                ok: errors == 0 && canvas.is_some(),
-                errors,
-                canvas,
-            },
-        }
-    }
-
-    /// Says that the edits are of `file`, not of the figure, in the edits and the title.
-    pub fn edit_file(&mut self, file: &str) {
-        for edit in &mut self.edits {
-            edit.file = Some(file.to_owned());
-        }
-        self.title = format!("{} in {file}", self.title);
-    }
-
-    /// What the change is, in words.
-    #[must_use]
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-
-    /// The edits.
-    #[must_use]
-    pub fn edits(&self) -> &[Edit] {
-        &self.edits
-    }
-
-    /// Whether the figure passes with the fix applied.
-    #[must_use]
-    pub fn ok(&self) -> bool {
-        self.result.ok
-    }
-
-    /// How many errors the figure has with the fix applied.
-    #[must_use]
-    pub fn errors(&self) -> usize {
-        self.result.errors
-    }
-
-    /// The figure's size with the fix applied, if it then has a scene.
-    #[must_use]
-    pub fn canvas(&self) -> Option<Size> {
-        self.result.canvas
-    }
-}
-
 /// One problem ([diagnostics RFC, "The report"]). Its severity follows from its code; its slug
 /// is the catalogue's and is filled in by [`Report::new`], so a stage never writes one.
 ///
@@ -698,65 +210,6 @@ pub struct Diagnostic {
     pub cause: Option<usize>,
     /// Changes that were tried and worked.
     pub fixes: Vec<Fix>,
-}
-
-impl Diagnostic {
-    /// A diagnostic with nothing but its code and sentence.
-    #[must_use]
-    pub fn new(code: Code, message: impl Into<String>) -> Diagnostic {
-        Diagnostic {
-            code,
-            slug: String::new(),
-            blocks: code.class().severity() == Severity::Error,
-            message: message.into(),
-            subjects: Vec::new(),
-            measurements: Measurements::default(),
-            cause: None,
-            fixes: Vec::new(),
-        }
-    }
-
-    /// The code.
-    #[must_use]
-    pub fn code(&self) -> Code {
-        self.code
-    }
-
-    /// The severity of the code's class.
-    #[must_use]
-    pub fn severity(&self) -> Severity {
-        self.code.class().severity()
-    }
-
-    /// The readable name; empty until the diagnostic is in a report.
-    #[must_use]
-    pub fn slug(&self) -> &str {
-        &self.slug
-    }
-
-    fn order(&self) -> (bool, Severity, Option<(&str, Span)>, Code) {
-        let place = self
-            .subjects
-            .first()
-            .and_then(|s| Some((s.file.as_str(), s.location?.span)));
-        (!self.blocks, self.severity(), place, self.code)
-    }
-}
-
-impl Serialize for Diagnostic {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("Diagnostic", 9)?;
-        s.serialize_field("code", &self.code)?;
-        s.serialize_field("slug", &self.slug)?;
-        s.serialize_field("severity", &self.severity())?;
-        s.serialize_field("blocks", &self.blocks)?;
-        s.serialize_field("message", &self.message)?;
-        s.serialize_field("subjects", &self.subjects)?;
-        s.serialize_field("measurements", &self.measurements)?;
-        s.serialize_field("cause", &self.cause)?;
-        s.serialize_field("fixes", &self.fixes)?;
-        s.end()
-    }
 }
 
 /// The kit a run used ([diagnostics RFC, "The report"]).
@@ -804,21 +257,6 @@ pub struct Excused {
     pub finding: Diagnostic,
     /// The exception.
     pub allow: Excuse,
-}
-
-impl Serialize for Excused {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let finding = &self.finding;
-        let mut s = serializer.serialize_struct("Excused", 7)?;
-        s.serialize_field("code", &finding.code)?;
-        s.serialize_field("slug", &finding.slug)?;
-        s.serialize_field("severity", &finding.severity())?;
-        s.serialize_field("message", &finding.message)?;
-        s.serialize_field("subjects", &finding.subjects)?;
-        s.serialize_field("measurements", &finding.measurements)?;
-        s.serialize_field("allow", &self.allow)?;
-        s.end()
-    }
 }
 
 /// The form of a written file ([export RFC, "Observable behaviour"]).
@@ -924,17 +362,6 @@ pub struct Bounds {
     pub width: Units,
     /// Height.
     pub height: Units,
-}
-
-impl From<Rect> for Bounds {
-    fn from(r: Rect) -> Bounds {
-        Bounds {
-            x: Units(r.x0),
-            y: Units(r.y0),
-            width: Units(r.x1.saturating_sub(r.x0)),
-            height: Units(r.y1.saturating_sub(r.y0)),
-        }
-    }
 }
 
 /// One placed item ([diagnostics RFC, "Observable behaviour"], `--geometry`).
@@ -1611,38 +1038,6 @@ pub struct RunInfo {
     pub canvas: Option<Size>,
 }
 
-/// By severity, source position and code, each diagnostic followed by those it causes.
-fn sort(diagnostics: &mut Vec<Diagnostic>) {
-    let root = |i: usize| {
-        diagnostics
-            .get(i)
-            .and_then(|d| d.cause)
-            .filter(|&c| c != i && diagnostics.get(c).is_some_and(|c| c.cause.is_none()))
-    };
-    let key = |i: usize| {
-        let at = root(i).unwrap_or(i);
-        (
-            diagnostics.get(at).map(Diagnostic::order),
-            at,
-            root(i).is_some(),
-            diagnostics.get(i).map(Diagnostic::order),
-        )
-    };
-    let mut order: Vec<usize> = (0..diagnostics.len()).collect();
-    order.sort_by(|&a, &b| key(a).cmp(&key(b)));
-    let causes: Vec<Option<usize>> = order
-        .iter()
-        .map(|&old| root(old).and_then(|c| order.iter().position(|&o| o == c)))
-        .collect();
-    let mut left: Vec<Option<Diagnostic>> = diagnostics.drain(..).map(Some).collect();
-    for (old, cause) in order.into_iter().zip(causes) {
-        if let Some(mut diagnostic) = left.get_mut(old).and_then(Option::take) {
-            diagnostic.cause = cause;
-            diagnostics.push(diagnostic);
-        }
-    }
-}
-
 /// The report of one run ([diagnostics RFC, "The report"]).
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
@@ -1651,39 +1046,25 @@ fn sort(diagnostics: &mut Vec<Diagnostic>) {
 pub struct Report {
     schema: &'static str,
     tympan: String,
-    ok: bool,
-    sound: bool,
-    clean: bool,
-    figure: String,
-    kit: Option<KitInfo>,
-    canvas: Option<Size>,
-    counts: Counts,
-    diagnostics: Vec<Diagnostic>,
-    excused: Vec<Excused>,
-    artifacts: Vec<Artifact>,
-    reading: Option<Reading>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    judged: Vec<JudgedSize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    geometry: Option<Geometry>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    charts: Option<Vec<ChartSummary>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    sequence: Option<SequenceSummary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    frames: Option<Vec<FrameSummary>>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    colors: Vec<ColorMove>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    contrast: Vec<Contrast>,
-    #[serde(skip_serializing_if = "Comparison::not_asked")]
-    changes: Comparison,
     #[serde(flatten)]
-    fix: FixOutcome,
+    verdict: Verdict,
+    #[serde(flatten)]
+    run: Run,
+    #[serde(flatten)]
+    findings: Findings,
+    artifacts: Vec<Artifact>,
+    /// What the placed figure holds.
+    #[serde(flatten)]
+    pub content: Content,
+    /// What its colours came to.
+    #[serde(flatten)]
+    pub looks: Looks,
+    /// What changed, or was tried, in the source.
+    #[serde(flatten)]
+    pub edits: Edits,
+    /// Every text drawn by the figure (plus `figure.alt`), when the figure parsed.
     #[serde(skip_serializing_if = "Option::is_none")]
-    arranged: Option<ArrangedSummary>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    texts: Option<Vec<TextEntry>>,
+    pub texts: Option<Vec<TextEntry>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Option<Box<Plan>>>,
 }
@@ -1720,17 +1101,6 @@ pub struct ColorMove {
 /// Perceptual contrast `|L^c|` (APCA-W3), in tenths.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ratio(pub u32);
-
-impl Serialize for Ratio {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // The divisor is a positive constant, so neither operation can fail or saturate.
-        if self.0.checked_rem(10) == Some(0) {
-            serializer.serialize_u32(self.0.saturating_div(10))
-        } else {
-            serializer.serialize_f64(f64::from(self.0) / 10.0)
-        }
-    }
-}
 
 /// The text or line of one measure that is nearest to being too faint.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
@@ -1788,381 +1158,5 @@ impl Serialize for Comparison {
             Comparison::NotAsked | Comparison::Impossible => serializer.serialize_none(),
             Comparison::Made(changes) => changes.serialize(serializer),
         }
-    }
-}
-
-impl Report {
-    /// Builds a report: names each diagnostic from the catalogue, sorts them by severity,
-    /// source position and code, counts them, and decides `ok`.
-    ///
-    /// `ok` is true only when there is no error **and** a scene was computed with a kit. A run
-    /// that computed a scene must have put every finding of `check` into `diagnostics`.
-    pub fn new(
-        run: RunInfo,
-        mut diagnostics: Vec<Diagnostic>,
-        slug: impl Fn(Code) -> String,
-    ) -> Report {
-        for diagnostic in &mut diagnostics {
-            diagnostic.slug = slug(diagnostic.code);
-            if diagnostic.severity() == Severity::Error {
-                diagnostic.blocks = true;
-            }
-        }
-        sort(&mut diagnostics);
-        let error = diagnostics
-            .iter()
-            .filter(|d| d.severity() == Severity::Error)
-            .count();
-        let counts = Counts {
-            error,
-            warning: diagnostics.len().saturating_sub(error),
-            excused: 0,
-        };
-        let mut report = Report {
-            schema: SCHEMA,
-            tympan: run.tympan,
-            ok: false,
-            sound: false,
-            clean: false,
-            figure: run.figure,
-            kit: run.kit,
-            canvas: run.canvas,
-            counts,
-            diagnostics,
-            excused: Vec::new(),
-            artifacts: Vec::new(),
-            reading: None,
-            judged: Vec::new(),
-            geometry: None,
-            charts: None,
-            sequence: None,
-            frames: None,
-            colors: Vec::new(),
-            contrast: Vec::new(),
-            changes: Comparison::NotAsked,
-            fix: FixOutcome::default(),
-            arranged: None,
-            texts: None,
-            plan: None,
-        };
-        report.refresh();
-        report
-    }
-
-    fn refresh(&mut self) {
-        self.sound = self.counts.error == 0 && self.canvas.is_some() && self.kit.is_some();
-        let has_blocking = self.diagnostics.iter().any(|d| d.blocks);
-        self.ok = self.sound && !has_blocking;
-        let has_reading = self.diagnostics.iter().any(|d| d.code.is_reading_rule())
-            || self
-                .excused
-                .iter()
-                .any(|e| e.finding.code.is_reading_rule());
-        self.clean = self.sound && !has_reading;
-    }
-
-    /// Whether the figure passed: `sound`, with no unexcused finding of a promoted rule.
-    #[must_use]
-    pub fn ok(&self) -> bool {
-        self.ok
-    }
-
-    /// Whether the figure has no error and a scene was computed with a kit.
-    #[must_use]
-    pub fn sound(&self) -> bool {
-        self.sound
-    }
-
-    /// Whether the figure is `sound` and has no finding of a reading rule, excused or not.
-    #[must_use]
-    pub fn clean(&self) -> bool {
-        self.clean
-    }
-
-    /// The counts by severity.
-    #[must_use]
-    pub fn counts(&self) -> Counts {
-        self.counts
-    }
-
-    /// The diagnostics, in report order.
-    #[must_use]
-    pub fn diagnostics(&self) -> &[Diagnostic] {
-        &self.diagnostics
-    }
-
-    /// What the figure's exceptions excuse, in the order of the diagnostics.
-    #[must_use]
-    pub fn excused(&self) -> &[Excused] {
-        &self.excused
-    }
-
-    /// Says what the figure's exceptions excuse: names each from the catalogue, sorts them and
-    /// counts them. Updates `clean`, while changing neither `sound` nor `ok`.
-    pub fn set_excused(&mut self, mut excused: Vec<Excused>, slug: impl Fn(Code) -> String) {
-        for entry in &mut excused {
-            entry.finding.slug = slug(entry.finding.code);
-        }
-        excused.sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
-        self.counts.excused = excused.len();
-        self.excused = excused;
-        self.refresh();
-    }
-
-    /// The figure's file.
-    #[must_use]
-    pub fn figure(&self) -> &str {
-        &self.figure
-    }
-
-    /// Tympan's version.
-    #[must_use]
-    pub fn tympan(&self) -> &str {
-        &self.tympan
-    }
-
-    /// The kit, when one was resolved.
-    #[must_use]
-    pub fn kit(&self) -> Option<&KitInfo> {
-        self.kit.as_ref()
-    }
-
-    /// The canvas, when a scene was computed.
-    #[must_use]
-    pub fn canvas(&self) -> Option<Size> {
-        self.canvas
-    }
-
-    /// The files written.
-    #[must_use]
-    pub fn artifacts(&self) -> &[Artifact] {
-        &self.artifacts
-    }
-
-    /// Records a written file. A report that is not `ok` takes none and returns `false`: a
-    /// failed run writes nothing (hard rule 1).
-    #[must_use]
-    pub fn add_artifact(&mut self, artifact: Artifact) -> bool {
-        if self.ok {
-            self.artifacts.push(artifact);
-        }
-        self.ok
-    }
-
-    /// Says what the figure's charts hold.
-    pub fn set_charts(&mut self, charts: Vec<ChartSummary>) {
-        self.charts = Some(charts);
-    }
-
-    /// Says what the figure's sequence holds.
-    pub fn set_sequence(&mut self, sequence: SequenceSummary) {
-        self.sequence = Some(sequence);
-    }
-
-    /// Says what each frame of the figure adds.
-    pub fn set_frames(&mut self, frames: Vec<FrameSummary>) {
-        self.frames = Some(frames);
-    }
-
-    /// What each frame adds, for a figure with `reveal`.
-    #[must_use]
-    pub fn frames(&self) -> Option<&[FrameSummary]> {
-        self.frames.as_deref()
-    }
-
-    /// Drops the warnings that `keep` does not; errors stay.
-    pub fn retain_warnings(&mut self, keep: impl Fn(&Diagnostic) -> bool) {
-        self.diagnostics
-            .retain(|d| d.severity() == Severity::Error || keep(d));
-        self.counts.warning = self.diagnostics.len().saturating_sub(self.counts.error);
-        self.refresh();
-    }
-
-    /// Adds the warnings of the same figure in another theme, each one that no diagnostic here
-    /// is about already: by its code and subjects. `theme` is named in a message that names none.
-    /// Errors are left to the report of their own theme.
-    pub fn add_warnings(&mut self, more: &[Diagnostic], theme: &str) {
-        for diagnostic in more {
-            let known = self
-                .diagnostics
-                .iter()
-                .any(|d| d.code == diagnostic.code && d.subjects == diagnostic.subjects);
-            if diagnostic.severity() != Severity::Warning || known {
-                continue;
-            }
-            let mut diagnostic = diagnostic.clone();
-            diagnostic.cause = None;
-            if !diagnostic.message.contains(" theme") {
-                diagnostic.message = format!("In the {theme} theme: {}", diagnostic.message);
-            }
-            self.diagnostics.push(diagnostic);
-            self.counts.warning = self.counts.warning.saturating_add(1);
-        }
-        sort(&mut self.diagnostics);
-        self.refresh();
-    }
-
-    /// Adds what the exceptions excuse in another theme, each entry that none here is about
-    /// already, as [`Report::add_warnings`] does with warnings.
-    pub fn add_excused(&mut self, more: &[Excused], theme: &str) {
-        for entry in more {
-            let (finding, had) = (&entry.finding, &self.excused);
-            let known = had
-                .iter()
-                .any(|d| d.finding.code == finding.code && d.finding.subjects == finding.subjects);
-            if finding.severity() != Severity::Warning || known {
-                continue;
-            }
-            let mut entry = entry.clone();
-            if !entry.finding.message.contains(" theme") {
-                let message = &entry.finding.message;
-                entry.finding.message = format!("In the {theme} theme: {message}");
-            }
-            self.excused.push(entry);
-        }
-        self.excused
-            .sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
-        self.counts.excused = self.excused.len();
-        self.refresh();
-    }
-
-    /// Takes away each fix that `keep` refuses.
-    pub fn retain_fixes(&mut self, mut keep: impl FnMut(&Fix) -> bool) {
-        for diagnostic in &mut self.diagnostics {
-            diagnostic.fixes.retain(&mut keep);
-        }
-    }
-
-    /// The stated colours drawn other than written.
-    #[must_use]
-    pub fn colors(&self) -> &[ColorMove] {
-        &self.colors
-    }
-
-    /// Says which stated colours are drawn other than written.
-    pub fn set_colors(&mut self, colors: Vec<ColorMove>) {
-        self.colors = colors;
-    }
-
-    /// The sizes and themes checked on the pixel grid.
-    #[must_use]
-    pub fn judged(&self) -> &[JudgedSize] {
-        &self.judged
-    }
-
-    /// Records the attempted sizes. A failed attempt also has its error in the diagnostics.
-    pub fn set_judged(&mut self, judged: Vec<JudgedSize>) {
-        self.judged = judged;
-    }
-
-    /// The contrast measured in each kit theme, selected theme first.
-    #[must_use]
-    pub fn contrast(&self) -> &[Contrast] {
-        &self.contrast
-    }
-
-    /// Says what contrast was measured.
-    pub fn set_contrast(&mut self, contrast: Vec<Contrast>) {
-        self.contrast = contrast;
-    }
-
-    /// The comparison with an earlier version.
-    #[must_use]
-    pub fn changes(&self) -> &Comparison {
-        &self.changes
-    }
-
-    /// Records the comparison an author asked for. It says nothing about the figure: `ok`, the
-    /// counts and the diagnostics stay as they are.
-    pub fn set_changes(&mut self, changes: Comparison) {
-        self.changes = changes;
-    }
-
-    /// Fixes applied and kept by `tympan fix`; `None` outside a `fix` run.
-    #[must_use]
-    pub fn applied(&self) -> Option<&[AppliedFix]> {
-        self.fix.applied.as_deref()
-    }
-
-    /// Fixes tried by `tympan fix` and not kept; `None` outside a `fix` run.
-    #[must_use]
-    pub fn not_kept(&self) -> Option<&[NotKeptFix]> {
-        self.fix.not_kept.as_deref()
-    }
-
-    /// Records the `tympan fix` outcomes (`applied`, `not_kept`, and optional `--dry-run` source).
-    pub fn set_fix_outcomes(
-        &mut self,
-        applied: Vec<AppliedFix>,
-        not_kept: Vec<NotKeptFix>,
-        fixed_source: Option<Option<String>>,
-    ) {
-        self.fix = FixOutcome {
-            applied: Some(applied),
-            not_kept: Some(not_kept),
-            fixed_source,
-        };
-    }
-
-    /// The rewritten figure source under `tympan fix --dry-run` or `tympan arrange --dry-run`:
-    /// `None` outside `--dry-run`, `Some(None)` when unchanged, `Some(Some(text))` when changed.
-    #[must_use]
-    pub fn fixed_source(&self) -> Option<Option<&str>> {
-        self.fix.fixed_source.as_ref().map(Option::as_deref)
-    }
-
-    /// Summary of a `tympan arrange` run; `None` outside `arrange`.
-    #[must_use]
-    pub fn arranged(&self) -> Option<&ArrangedSummary> {
-        self.arranged.as_ref()
-    }
-
-    /// Records the summary of a `tympan arrange` run and optional `--dry-run` source.
-    pub fn set_arranged(&mut self, summary: ArrangedSummary, fixed_source: Option<Option<String>>) {
-        self.arranged = Some(summary);
-        self.fix.fixed_source = fixed_source;
-    }
-
-    /// Every text drawn by the figure (plus `figure.alt`), when the figure parsed.
-    #[must_use]
-    pub fn texts(&self) -> Option<&[TextEntry]> {
-        self.texts.as_deref()
-    }
-
-    /// Records the drawn texts collected from the parsed figure.
-    pub fn set_texts(&mut self, texts: Vec<TextEntry>) {
-        self.texts = Some(texts);
-    }
-
-    /// The drawing plan: `None` when none was asked for, `Some(None)` when there is none.
-    #[must_use]
-    pub fn plan(&self) -> Option<Option<&Plan>> {
-        self.plan.as_ref().map(Option::as_deref)
-    }
-
-    /// Records the drawing plan that was asked for ([plan RFC]). A report that is not `ok`
-    /// takes none and says `null`.
-    ///
-    /// [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
-    pub fn set_plan(&mut self, plan: Option<Plan>) {
-        self.plan = Some(plan.filter(|_| self.ok).map(Box::new));
-    }
-
-    /// The figure in words, when a scene was placed.
-    #[must_use]
-    pub fn reading(&self) -> Option<&Reading> {
-        self.reading.as_ref()
-    }
-
-    /// Records the placed figure in words ([figure in words RFC]).
-    ///
-    /// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
-    pub fn set_reading(&mut self, reading: Reading) {
-        self.reading = Some(reading);
-    }
-
-    /// Adds the geometry an author asked for.
-    pub fn set_geometry(&mut self, geometry: Geometry) {
-        self.geometry = Some(geometry);
     }
 }

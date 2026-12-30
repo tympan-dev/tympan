@@ -51,7 +51,12 @@ pub(crate) fn files<'a>(
     if let Some(given) = given {
         return Ok(Files::Given(given));
     }
-    let Some(declared) = figure.kit.as_ref().filter(|k| k.value != BUILTIN_NAME) else {
+    let Some(declared) = figure
+        .style
+        .kit
+        .as_ref()
+        .filter(|k| k.value != BUILTIN_NAME)
+    else {
         return Ok(Files::Builtin);
     };
     let directory = declared.value.as_str();

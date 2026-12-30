@@ -11,7 +11,7 @@ const STACKED: &str = "gy\\nZ\\u0302\\u0301\\u0308\\u030a";
 fn placed(source: &str) -> Placed {
     let figure = tympan_source::parse("f.toml", source.as_bytes()).expect("parsed");
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
-    tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).expect("placed")
+    tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.typography.fonts)).expect("placed")
 }
 
 /// The top and bottom of the ink of each line of each text, by item.
@@ -84,5 +84,8 @@ fn ordinary_lines_keep_their_line_height() {
         })
         .collect();
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
-    assert_eq!(baselines[1] - baselines[0], kit.text.label.line_height);
+    assert_eq!(
+        baselines[1] - baselines[0],
+        kit.typography.text.label.line_height
+    );
 }

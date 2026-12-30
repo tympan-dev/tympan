@@ -23,7 +23,7 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
     let container = |name: &Name| {
         figure
             .box_named(name)
-            .is_some_and(|b| b.container.is_some())
+            .is_some_and(|b| b.inside.container.is_some())
     };
     let mut found: BTreeMap<TypeKind, i32> = BTreeMap::new();
     for op in &drawing.ops {
@@ -32,7 +32,7 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
         };
         let kind = match placed.items().get(op.item) {
             Some(ItemRef::Chart(..)) => TypeKind::Chart,
-            _ if figure.chart().is_some() => TypeKind::Chart,
+            _ if figure.charts().standalone().is_some() => TypeKind::Chart,
             Some(ItemRef::Figure) => TypeKind::Title,
             Some(ItemRef::BoxLabel(name)) if container(name) => TypeKind::Heading,
             Some(
@@ -135,7 +135,7 @@ pub(crate) fn offer(
     let Some(diagnostic) = found.iter_mut().find(|d| of_page(d)) else {
         return;
     };
-    if let Some(chart) = figure.chart() {
+    if let Some(chart) = figure.charts().standalone() {
         return narrower(chart, source, tried, diagnostic);
     }
     if figure.grid.column_gaps.is_some() {
@@ -197,7 +197,7 @@ fn narrower(chart: &Chart, source: &str, tried: &Tried<'_>, diagnostic: &mut Dia
     let Some((canvas, widest)) = measured("canvas_width").zip(measured("widest_canvas")) else {
         return;
     };
-    let (width, height) = match &chart.size {
+    let (width, height) = match &chart.layout.size {
         Some(stated) => stated.value,
         None => tympan_chart::default_size(chart),
     };
@@ -209,7 +209,7 @@ fn narrower(chart: &Chart, source: &str, tried: &Tried<'_>, diagnostic: &mut Dia
     }
     let path = format!("chart.{}.size", chart.name.value);
     let value = format!("[{narrow}, {}]", height >> 10);
-    let stated = chart.size.as_ref().map(|s| s.span);
+    let stated = chart.layout.size.as_ref().map(|s| s.span);
     let after = chart.name.span.end();
     let Some(edit) = assign(source, &path, stated, after, value.clone()) else {
         return;

@@ -19,7 +19,7 @@ use tympan_model::span::Span;
 
 fn kit() -> Kit {
     let mut kit: KitParts = kit_parts();
-    kit.edge.head = Some(ArrowHead {
+    kit.edges.default.head = Some(ArrowHead {
         length: 6 * U,
         width: 6 * U,
     });
@@ -41,7 +41,7 @@ fn six(change: impl Fn(&mut FigureParts)) -> FigureParts {
         .iter()
         .map(|(a, b)| {
             let mut edge = edge(a, b);
-            edge.label = Some(at("go".to_owned(), "edge.label"));
+            edge.labels.main = Some(at("go".to_owned(), "edge.label"));
             edge
         })
         .collect();
@@ -95,7 +95,7 @@ fn half_a_unit_moves_one_box_by_512_and_nothing_else() {
     let plain = place(six(|_| {}));
     let nudged = place(six(|parts| {
         change_box(parts, "b", |b| {
-            b.offset = Some(at(Point { x: 512, y: 0 }, "box.b.offset"));
+            b.geometry.offset = Some(at(Point { x: 512, y: 0 }, "box.b.offset"));
         });
     }));
     assert_eq!(findings(&nudged), []);
@@ -121,7 +121,7 @@ fn half_a_unit_moves_one_box_by_512_and_nothing_else() {
 fn a_nudged_label_moves_alone() {
     let plain = place(six(|_| {}));
     let nudged = place(six(|parts| {
-        parts.edges[0].label_offset = Some(at(Point { x: 512, y: -1024 }, "edge.label_offset"));
+        parts.edges[0].labels.offset = Some(at(Point { x: 512, y: -1024 }, "edge.label_offset"));
     }));
     let first = ItemRef::EdgeLabel(0);
     let (was, is) = (rects(&plain, &first)[0], rects(&nudged, &first)[0]);
@@ -137,11 +137,11 @@ fn a_nudged_label_moves_alone() {
 fn a_nudged_container_takes_its_children() {
     let made = |offset: Option<Point>| {
         let mut outer = leaf("o", "");
-        outer.container = Some(Container {
+        outer.inside.container = Some(Container {
             grid: grid(&["a b"]),
             heading: None,
         });
-        outer.offset = offset.map(|o| at(o, "box.o.offset"));
+        outer.geometry.offset = offset.map(|o| at(o, "box.o.offset"));
         place(parts(
             &["o c"],
             vec![outer, leaf("a", "ab"), leaf("b", "ab"), leaf("c", "ab")],
@@ -163,7 +163,7 @@ fn align_places_a_box_in_its_cell_at_its_own_size() {
             at(TrackSpec::Fit, "rows[1]"),
         ]);
         change_box(&mut parts, "a", |a| {
-            a.align = Some(at(Alignment { x, y }, "box.a.align"));
+            a.geometry.align = Some(at(Alignment { x, y }, "box.a.align"));
         });
         place(parts)
     };
@@ -186,8 +186,9 @@ fn ports_stand_where_they_are_put() {
     let placed = place(six(|parts| {
         let port = |side, at_side| Port { side, at: at_side };
         let third = PortAt::Fraction(Fraction::new(1, 3).expect("a third"));
-        parts.edges[0].from_port = Some(at(port(Side::E, third), "edge.from_port"));
-        parts.edges[0].to_port = Some(at(port(Side::W, PortAt::Offset(-4 * U)), "edge.to_port"));
+        parts.edges[0].from_end.port = Some(at(port(Side::E, third), "edge.from_port"));
+        parts.edges[0].to_end.port =
+            Some(at(port(Side::W, PortAt::Offset(-4 * U)), "edge.to_port"));
     }));
     let (a, b) = (boxed(&placed, "a"), boxed(&placed, "b"));
     let route = &routes(&placed)[0];
@@ -202,7 +203,7 @@ fn a_route_runs_through_its_waypoints() {
         let mut parts = parts(&["a b"], vec![leaf("a", "ab"), leaf("b", "ab")]);
         let mut wire = edge("a", "b");
         let points = points.iter().map(|&(x, y)| Point { x: x * U, y: y * U });
-        wire.via = Some(at(points.collect(), "edge.via"));
+        wire.routing.via = Some(at(points.collect(), "edge.via"));
         parts.edges = vec![wire];
         parts
     };
@@ -236,7 +237,7 @@ fn a_self_loop_cannot_leave_by_a_side() {
         side: Side::W,
         at: PortAt::Auto,
     };
-    wire.from_port = Some(at(port, "edge.from_port"));
+    wire.from_end.port = Some(at(port, "edge.from_port"));
     parts.edges = vec![wire];
     let found = refused(parts);
     assert_eq!(found[0].code(), Code::G012);
@@ -251,14 +252,14 @@ fn a_port_offset_and_a_waypoint_are_exact_to_the_sub_unit() {
         side,
         at: PortAt::Offset(by),
     };
-    wire.from_port = Some(at(port(Side::E, 512), "edge.from_port"));
-    wire.to_port = Some(at(port(Side::W, 512), "edge.to_port"));
+    wire.from_end.port = Some(at(port(Side::E, 512), "edge.from_port"));
+    wire.to_end.port = Some(at(port(Side::W, 512), "edge.to_port"));
     parts.edges = vec![wire.clone()];
     let placed = place(parts.clone());
     let a = boxed(&placed, "a");
     assert_eq!(routes(&placed)[0][0].1, (a.y0 + a.y1) / 2 + 512);
-    wire.from_port = None;
-    wire.to_port = None;
+    wire.from_end.port = None;
+    wire.to_end.port = None;
     let through = [Point {
         x: 40 * U + 512,
         y: 100 * U,
@@ -267,7 +268,7 @@ fn a_port_offset_and_a_waypoint_are_exact_to_the_sub_unit() {
         x: 150 * U,
         y: 100 * U,
     };
-    wire.via = Some(at(vec![through[0], back], "edge.via"));
+    wire.routing.via = Some(at(vec![through[0], back], "edge.via"));
     parts.edges = vec![wire];
     let placed = place(parts);
     assert_eq!(routes(&placed)[0][0].0, 40 * U + 512);

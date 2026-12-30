@@ -195,6 +195,26 @@ fn a_failed_report_takes_no_artifact() {
 }
 
 #[test]
+fn amending_the_findings_decides_the_verdict_again_and_cannot_lift_an_error() {
+    let mut report = Report::new(run_info(), vec![overflow()], slug);
+    report.amend(|found| {
+        found.retain_warnings(|_| false);
+        found.excuse(Vec::new(), slug);
+    });
+    assert_eq!(report.findings().counts.error, 1);
+    assert!(!report.ok() && !report.sound() && !report.clean());
+    assert!(!report.add_artifact(artifact()));
+
+    // A promoted reading rule blocks, though it is a warning: the verdict follows it in.
+    let mut report = Report::new(run_info(), Vec::new(), slug);
+    let mut blocking = Diagnostic::new(Code::W022, "A line turns away.");
+    blocking.blocks = true;
+    report.amend(|found| found.add_warnings(&[blocking], "dark"));
+    assert!(!report.ok() && report.sound() && !report.clean());
+    assert!(!report.add_artifact(artifact()));
+}
+
+#[test]
 fn ok_needs_a_scene_and_no_error() {
     let warning = Diagnostic::new(Code::W001, "Two edges cross.");
     assert!(Report::new(run_info(), vec![warning], slug).ok());
@@ -230,12 +250,19 @@ fn diagnostics_sort_by_severity_then_position_then_code() {
         slug,
     );
     let order: Vec<String> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.code().to_string())
         .collect();
     assert_eq!(order, ["I001", "G006", "G003", "G005", "W001"]);
-    assert_eq!((report.counts().error, report.counts().warning), (4, 1));
+    assert_eq!(
+        (
+            report.findings().counts.error,
+            report.findings().counts.warning
+        ),
+        (4, 1)
+    );
 }
 
 #[test]
@@ -276,7 +303,7 @@ fn absent_values_are_null_and_geometry_is_left_out() {
         "{json}"
     );
 
-    report.set_geometry(Geometry {
+    report.content.geometry = Some(Geometry {
         items: vec![PlacedItem {
             id: "badge".into(),
             role: "box",

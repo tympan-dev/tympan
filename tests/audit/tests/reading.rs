@@ -90,10 +90,10 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
         let Ok(figure) = tympan_source::parse(&name, &source) else {
             continue;
         };
-        if figure.chart().is_some()
+        if figure.charts().standalone().is_some()
             || figure.sequence().is_some()
             || figure.timeline().is_some()
-            || figure.kit.is_some()
+            || figure.style.kit.is_some()
         {
             continue;
         }
@@ -103,17 +103,22 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
             geometry: false,
         };
         let report = run(&name, &source, None, &options).report;
-        let Some(Reading::Diagram(reading)) = report.reading() else {
+        let Some(Reading::Diagram(reading)) = report.content.reading.as_ref() else {
             panic!(
                 "{name}: expected diagram reading, got {:?}",
-                report.reading()
+                report.content.reading.as_ref()
             );
         };
 
         // Independently place the figure through `tympan_layout`.
-        let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let theme = figure
+            .style
+            .theme
+            .as_ref()
+            .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("kit");
-        let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
+        let fonts = Fonts::new(&kit.typography.fonts)
+            .with_math(kit.typography.math.filter(|_| figure.settings.math));
         let Ok(placed) = tympan_engine::place_diagram(&figure, &kit, &fonts) else {
             continue;
         };

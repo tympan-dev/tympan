@@ -77,8 +77,8 @@ fn against(old: &str, new: &str) -> Report {
 
 fn changes(old: &str, new: &str) -> Changes {
     let report = against(old, new);
-    let Comparison::Made(changes) = report.changes() else {
-        panic!("{:?}", report.diagnostics());
+    let Comparison::Made(changes) = &report.edits.changes else {
+        panic!("{:?}", report.findings().diagnostics.as_slice());
     };
     (**changes).clone()
 }
@@ -194,14 +194,17 @@ fn the_comparison_leaves_the_verdict_alone() {
     let plain = run("new.toml", narrow.as_bytes(), None, &OPTIONS).report;
     let compared = against(CAFE, &narrow);
     assert!(!compared.ok());
-    assert_eq!(compared.diagnostics(), plain.diagnostics());
+    assert_eq!(
+        compared.findings().diagnostics.as_slice(),
+        plain.findings().diagnostics.as_slice()
+    );
     // An earlier version with findings is still laid out and compared.
     let repaired = against(&narrow, CAFE);
     assert!(repaired.ok());
-    assert!(matches!(repaired.changes(), Comparison::Made(c) if !c.same));
+    assert!(matches!(repaired.edits.changes, Comparison::Made(c) if !c.same));
     // A figure that does not parse has nothing to compare.
     let broken = against(CAFE, "nonsense =");
-    assert_eq!(broken.changes(), &Comparison::Impossible);
+    assert_eq!(&broken.edits.changes, &Comparison::Impossible);
 }
 
 #[test]
@@ -218,14 +221,15 @@ fn an_earlier_version_that_cannot_be_used_is_s020() {
         };
         let report = run_against("new.toml", CAFE.as_bytes(), before, None, &OPTIONS).report;
         let codes: Vec<String> = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| !d.code().is_reading_rule())
             .map(|d| d.code().to_string())
             .collect();
         assert_eq!(codes, ["S023"], "{source:?}");
         assert!(!report.ok());
-        assert_eq!(report.changes(), &Comparison::Impossible);
+        assert_eq!(&report.edits.changes, &Comparison::Impossible);
         validate(std::str::from_utf8(&encode(&report)).unwrap()).unwrap();
     }
 }
@@ -258,7 +262,11 @@ fn chart_edited(edits: &[(&str, &str)]) -> String {
 fn chart_changes(old: &str, new: &str) -> Changes {
     let report = against(old, new);
     validate(std::str::from_utf8(&encode(&report)).unwrap()).unwrap();
-    assert!(report.ok(), "{:?}", report.diagnostics());
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
     changes(old, new)
 }
 
@@ -364,13 +372,14 @@ fn a_chart_and_boxes_are_not_compared() {
     for (old, new) in [(CHART, CAFE), (CAFE, CHART)] {
         let report = against(old, new);
         let codes: Vec<String> = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| !d.code().is_reading_rule())
             .map(|d| d.code().to_string())
             .collect();
         assert_eq!(codes, ["S023"]);
-        assert_eq!(report.changes(), &Comparison::Impossible);
+        assert_eq!(&report.edits.changes, &Comparison::Impossible);
     }
 }
 
@@ -404,8 +413,12 @@ const TIMELINE_ADDED_REMOVED: &str = include_str!("fixtures/timeline-before-adde
 #[test]
 fn a_timeline_against_itself_has_no_changes() {
     let report = against(TIMELINE_BASE, TIMELINE_BASE);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Comparison::Made(found) = report.changes() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Comparison::Made(found) = &report.edits.changes else {
         panic!("expected changes");
     };
     assert!(found.same, "{found:?}");
@@ -419,8 +432,12 @@ fn a_timeline_against_itself_has_no_changes() {
 #[test]
 fn a_timeline_reports_moved_dates_and_what_followed() {
     let report = against(TIMELINE_BASE, TIMELINE_MOVED);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Comparison::Made(found) = report.changes() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Comparison::Made(found) = &report.edits.changes else {
         panic!("expected changes");
     };
     assert!(!found.same);
@@ -454,8 +471,12 @@ fn a_timeline_reports_moved_dates_and_what_followed() {
 #[test]
 fn a_timeline_reports_added_removed_row_and_unnamed_item_changes() {
     let report = against(TIMELINE_BASE, TIMELINE_ADDED_REMOVED);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Comparison::Made(found) = report.changes() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Comparison::Made(found) = &report.edits.changes else {
         panic!("expected changes");
     };
     assert!(!found.same);
@@ -491,8 +512,12 @@ fn a_timeline_reports_added_removed_row_and_unnamed_item_changes() {
         "  { id = \"prep\", lane = \"Bakers\", label = \"Prep\", from = \"2027-03-15\", to = \"2027-03-26\" },\n  { id = \"learn\",",
     );
     let row_report = against(TIMELINE_BASE, &pushed);
-    assert!(row_report.ok(), "{:?}", row_report.diagnostics());
-    let Comparison::Made(row_found) = row_report.changes() else {
+    assert!(
+        row_report.ok(),
+        "{:?}",
+        row_report.findings().diagnostics.as_slice()
+    );
+    let Comparison::Made(row_found) = &row_report.edits.changes else {
         panic!("expected changes");
     };
     let row_tl = row_found.timeline.as_ref().expect("timeline changes");
@@ -508,11 +533,12 @@ fn a_timeline_reports_added_removed_row_and_unnamed_item_changes() {
 fn a_timeline_and_diagram_are_not_compared() {
     let report = against(TIMELINE_BASE, CAFE);
     let codes: Vec<String> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .map(|d| d.code().to_string())
         .collect();
     assert_eq!(codes, ["S023"]);
-    assert_eq!(report.changes(), &Comparison::Impossible);
+    assert_eq!(&report.edits.changes, &Comparison::Impossible);
 }

@@ -145,7 +145,7 @@ fn kit(seed: u64) -> String {
 fn charts() -> Vec<(String, Vec<u8>)> {
     let mut all = passing();
     all.retain(|(_, source)| {
-        tympan_source::parse("figure.toml", source).is_ok_and(|f| f.chart().is_some())
+        tympan_source::parse("figure.toml", source).is_ok_and(|f| f.charts().standalone().is_some())
     });
     assert!(all.len() >= 2, "only {} charts", all.len());
     all
@@ -166,7 +166,7 @@ fn look(seed: u64, n: usize, charts: &[(String, Vec<u8>)]) -> Looked {
         return looked;
     };
     looked.valid = true;
-    let fonts = Fonts::new(&resolved.fonts);
+    let fonts = Fonts::new(&resolved.typography.fonts);
     let mut figures: Vec<(String, Vec<u8>)> = (0..4)
         .map(|i| {
             let number = (n * 4 + i) as u64;
@@ -189,7 +189,7 @@ fn look(seed: u64, n: usize, charts: &[(String, Vec<u8>)]) -> Looked {
             looked.faults.push(format!("{name}: ok, and not placed"));
             continue;
         };
-        if subject.figure.theme.is_some() {
+        if subject.figure.style.theme.is_some() {
             continue;
         }
         looked.drawn += 1;
@@ -350,7 +350,12 @@ symbol = "bell"
 "#;
     let kit = Fixture("round-ends");
     let subject = Subject::in_kit(source, &kit).expect("placed");
-    let fonts = Fonts::new(&tympan_kit::resolve(&kit, "light").expect("a kit").fonts);
+    let fonts = Fonts::new(
+        &tympan_kit::resolve(&kit, "light")
+            .expect("a kit")
+            .typography
+            .fonts,
+    );
     let drawn = render_in(source, Want::Svg, Some(&kit));
     assert!(drawn.report.ok(), "{:?}", drawn.report);
     let file = drawn.artifact.expect("drawn");

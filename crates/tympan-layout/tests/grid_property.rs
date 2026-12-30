@@ -122,16 +122,16 @@ impl Build {
             decl.note = Some(at(self.rng.text(2, 24), "note"));
         }
         if self.rng.chance(20) {
-            decl.symbol = Some(at(name("store"), "symbol"));
+            decl.look.symbol = Some(at(name("store"), "symbol"));
         }
         if self.rng.chance(30) {
-            decl.color = Some(at(name("blue"), "color"));
+            decl.look.color = Some(at(name("blue"), "color"));
         }
         if self.rng.chance(10) {
-            decl.min_width = Some(at(self.rng.length(200), "min_width"));
+            decl.geometry.min_width = Some(at(self.rng.length(200), "min_width"));
         }
         if self.rng.chance(10) {
-            decl.min_height = Some(at(self.rng.length(150), "min_height"));
+            decl.geometry.min_height = Some(at(self.rng.length(150), "min_height"));
         }
         let index = self.boxes.len();
         self.boxes.push(decl);
@@ -146,7 +146,7 @@ impl Build {
                 Heading::S,
                 Heading::Se,
             ][usize::try_from(self.rng.below(6)).expect("small")];
-            self.boxes[index].container = Some(Container {
+            self.boxes[index].inside.container = Some(Container {
                 grid,
                 heading: Some(at(heading, "heading")),
             });
@@ -156,16 +156,16 @@ impl Build {
 
 fn a_kit(rng: &mut Rng) -> Kit {
     let mut kit: KitParts = kit_parts();
-    for style in [&mut kit.plain, &mut kit.container] {
+    for style in [&mut kit.boxes.plain, &mut kit.boxes.container] {
         style.padding = rng.insets(20);
         style.stroke = rng.length(3);
         style.heading_gap = rng.length(12);
     }
     for style in [
-        &mut kit.text.title,
-        &mut kit.text.label,
-        &mut kit.text.note,
-        &mut kit.text.group,
+        &mut kit.typography.text.title,
+        &mut kit.typography.text.label,
+        &mut kit.typography.text.note,
+        &mut kit.typography.text.group,
     ] {
         // Sometimes tighter than the font's ascent and descent.
         style.line_height = style.size / 2 + rng.length(24);
@@ -192,7 +192,7 @@ fn a_figure(seed: u64) -> (FigureParts, Kit) {
     let mut figure = parts(&["b0"], build.boxes);
     figure.grid = made;
     if build.rng.chance(50) {
-        figure.title = Some(at(build.rng.text(2, 90), "figure.title"));
+        figure.header.title = Some(at(build.rng.text(2, 90), "figure.title"));
     }
     (figure, kit)
 }
@@ -229,7 +229,7 @@ fn what_fixes_nothing_passes_the_check() {
             .boxes
             .iter()
             .flat_map(|b| std::iter::once(&b.label).chain(b.note.as_ref()))
-            .chain(parts.title.as_ref())
+            .chain(parts.header.title.as_ref())
             .flat_map(|text| text.value.split('\n'))
             .filter(|line| !line.trim().is_empty())
             .count();

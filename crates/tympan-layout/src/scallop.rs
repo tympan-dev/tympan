@@ -40,7 +40,7 @@ pub(crate) fn zone_outer_rect(
     if sh_name.value.as_str() == "cloud-backdrop" {
         return outer_hull(inner).0;
     }
-    let Some(tmpl) = measured.figure.shapes.get(&sh_name.value) else {
+    let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value) else {
         return inner;
     };
     let tympan_model::pack::ShapeSizing::Proportional { slot_permille, .. } = tmpl.sizing else {
@@ -81,7 +81,7 @@ pub(crate) fn zone_backdrop(
     let op = if is_scallop {
         scallop_op(0, zr, DEFAULT_MARGIN, zstyle, zone.color, zone.filled)
     } else if let Some(sh_name) = &zone.decl.shape
-        && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+        && let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value)
     {
         draw::custom_shape(0, zr, tmpl, zstyle, zone.color, zone.filled)
     } else if zone.filled || zstyle.stroke > 0 {
@@ -119,7 +119,7 @@ pub(crate) fn zone_backdrop(
             sub(i64::from(zr.y1), add(m, 4 * U)),
         );
     } else if let Some(sh_name) = &zone.decl.shape
-        && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+        && let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value)
         && let Some(compiled) = tympan_model::shape_pack::compile(tmpl, zr)
     {
         bounds = (
@@ -283,8 +283,8 @@ pub(crate) fn measured_zone<'a>(
     let base = decl
         .color
         .as_ref()
-        .and_then(|c| kit.colors.get(&c.value).copied())
-        .unwrap_or(kit.panel_depths[0]);
+        .and_then(|c| kit.palette.colors.get(&c.value).copied())
+        .unwrap_or(kit.palette.panel_depths[0]);
     let surface = decl.surface.as_ref().map_or(Surface::Wash, |s| s.value);
     let (color, filled) = draw::apply_surface(kit, base, surface);
     let border = decl
@@ -296,8 +296,8 @@ pub(crate) fn measured_zone<'a>(
             .map(|s| (s.value.as_str(), style))
     };
     let (label_part, note_part) = (
-        text_of(decl.label.as_ref(), &kit.text.group),
-        text_of(decl.note.as_ref(), &kit.text.note),
+        text_of(decl.label.as_ref(), &kit.typography.text.group),
+        text_of(decl.note.as_ref(), &kit.typography.text.note),
     );
     let label = if label_part.is_some() || note_part.is_some() {
         match Caption::shape(label_part, note_part, Flush::Left, measure) {
@@ -327,7 +327,7 @@ pub(crate) fn measured_zone<'a>(
     let footer = match &decl.footer {
         Some(f) if !f.value.trim().is_empty() => {
             match Caption::shape(
-                Some((f.value.as_str(), &kit.text.note)),
+                Some((f.value.as_str(), &kit.typography.text.note)),
                 None,
                 Flush::Left,
                 measure,

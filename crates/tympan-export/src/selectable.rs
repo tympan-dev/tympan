@@ -1,150 +1,19 @@
 //! Selectable SVG text: maps measured [`Run`] clusters to minimal subsetted WOFF2 fonts and
 //! emits `<text>` / `<tspan>` elements with explicit glyph positions.
 
+mod face;
+
 use std::collections::BTreeMap;
 
 use tympan_kernel::fit;
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::kit::Rgb8;
-use tympan_model::text::{FontInstance, Glyph, Outline, Outlines, Run};
+use tympan_model::text::{Glyph, Outline, Outlines, Run};
 
 use crate::decimal::decimal;
 use crate::svg::{SvgError, escape, hex_color};
-use crate::woff2::{self, SubsetFont, SubsetGlyph};
-
-/// Key identifying one static subsetted font face inside an SVG document.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct FaceKey {
-    instance: FontInstance,
-    upem: u16,
-    dark: bool,
-    fitted_size: Option<i32>,
-    /// Conflict slot: `0` normally; increments only when the same Unicode scalar maps to a
-    /// different glyph outline in the same cut (such as proportional vs tabular `tnum` digits).
-    slot: usize,
-}
-
-/// Key identifying one unique glyph outline inside a [`FaceBuilder`].
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct GlyphKey {
-    source_id: u16,
-    /// Present only when vertical pixel-fitting is active (`--snap-width`).
-    fitted_y_x: Option<(i32, bool)>,
-}
-
-/// Accumulates the glyphs, `cmap`, and ligatures for one embedded WOFF2 font.
-struct FaceBuilder {
-    family_name: String,
-    upem: u16,
-    ascender: i16,
-    descender: i16,
-    glyphs: Vec<SubsetGlyph>,
-    by_source: BTreeMap<GlyphKey, u16>,
-    cmap: BTreeMap<char, u16>,
-    cmap_source: BTreeMap<char, Option<GlyphKey>>,
-    ligatures: BTreeMap<Vec<u16>, u16>,
-    ligature_source: BTreeMap<Vec<u16>, GlyphKey>,
-}
-
-impl FaceBuilder {
-    fn new(family_name: String, upem: u16, ascender: i16, descender: i16) -> Self {
-        let notdef_advance = upem.checked_div(2).unwrap_or(500);
-        Self {
-            family_name,
-            upem,
-            ascender,
-            descender,
-            glyphs: vec![SubsetGlyph {
-                outline: Outline::default(),
-                advance: notdef_advance,
-            }],
-            by_source: BTreeMap::new(),
-            cmap: BTreeMap::new(),
-            cmap_source: BTreeMap::new(),
-            ligatures: BTreeMap::new(),
-            ligature_source: BTreeMap::new(),
-        }
-    }
-
-    fn update_metrics(&mut self, ascender: i16, descender: i16) {
-        self.ascender = self.ascender.max(ascender);
-        self.descender = self.descender.min(descender);
-    }
-
-    fn can_map_char(&self, ch: char, key: GlyphKey) -> bool {
-        match self.cmap_source.get(&ch) {
-            None => true,
-            Some(Some(existing)) => *existing == key,
-            Some(None) => false,
-        }
-    }
-
-    fn ensure_glyph(&mut self, key: GlyphKey, outline: Outline, advance: u16) -> u16 {
-        if let Some(&gid) = self.by_source.get(&key) {
-            return gid;
-        }
-        let gid = u16::try_from(self.glyphs.len()).unwrap_or(u16::MAX);
-        self.glyphs.push(SubsetGlyph { outline, advance });
-        self.by_source.insert(key, gid);
-        gid
-    }
-
-    fn insert_char(&mut self, ch: char, key: GlyphKey, outline: Outline, advance: u16) {
-        let gid = self.ensure_glyph(key, outline, advance);
-        self.cmap.insert(ch, gid);
-        self.cmap_source.insert(ch, Some(key));
-    }
-
-    fn can_map_ligature(&self, chars: &[char], key: GlyphKey) -> bool {
-        let mut comp_gids = Vec::with_capacity(chars.len());
-        for &ch in chars {
-            let Some(&gid) = self.cmap.get(&ch) else {
-                // Component not mapped yet: a new empty component glyph cannot conflict.
-                return true;
-            };
-            comp_gids.push(gid);
-        }
-        match self.ligature_source.get(&comp_gids) {
-            None => true,
-            Some(existing) => *existing == key,
-        }
-    }
-
-    fn insert_ligature(&mut self, chars: &[char], key: GlyphKey, outline: Outline, advance: u16) {
-        let mut comp_gids = Vec::with_capacity(chars.len());
-        for &ch in chars {
-            let gid = match self.cmap.get(&ch) {
-                Some(&existing) => existing,
-                None => {
-                    let placeholder = u16::try_from(self.glyphs.len()).unwrap_or(u16::MAX);
-                    self.glyphs.push(SubsetGlyph {
-                        outline: Outline::default(),
-                        advance: 0,
-                    });
-                    self.cmap.insert(ch, placeholder);
-                    self.cmap_source.insert(ch, None);
-                    placeholder
-                }
-            };
-            comp_gids.push(gid);
-        }
-        let lig_gid = self.ensure_glyph(key, outline, advance);
-        self.ligatures.insert(comp_gids.clone(), lig_gid);
-        self.ligature_source.insert(comp_gids, key);
-    }
-
-    fn to_subset_font(&self) -> SubsetFont {
-        SubsetFont {
-            family_name: self.family_name.clone(),
-            upem: self.upem,
-            ascender: self.ascender,
-            descender: self.descender,
-            glyphs: self.glyphs.clone(),
-            cmap: self.cmap.clone(),
-            ligatures: self.ligatures.clone(),
-        }
-    }
-}
+use crate::woff2;
+use face::{FaceBuilder, FaceKey, GlyphKey};
 
 /// One placed text cluster ready to be written into `<text>` / `<tspan>`.
 pub(crate) struct PlacedCluster {

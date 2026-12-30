@@ -95,7 +95,10 @@ fn to_units(count: usize) -> Units {
 
 /// W032: every reciprocal edge pair whose two edges leave/enter on different sides of their boxes.
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 

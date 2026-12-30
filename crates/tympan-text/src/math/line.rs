@@ -8,8 +8,9 @@ use tympan_model::text::{
 };
 
 use super::{Formula, MathError, MathStyle, Piece, split};
+use crate::Fonts;
 use crate::face::Located;
-use crate::{Fonts, ink_box, to_i32};
+use crate::units::{ink_box, to_i32};
 
 /// A label at least this heavy is bold, and its math takes the font's heavier forms.
 const BOLD: u16 = 600;
@@ -134,6 +135,90 @@ impl Pieces {
     }
 }
 
+/// A line being set, piece by piece. Once something is missing nothing more is added, and
+/// the pieces that follow are only read for what else they lack.
+struct Setting<'a> {
+    fonts: &'a Fonts,
+    style: &'a TextStyle,
+    face: MathFace,
+    made: Pieces,
+    missing: Vec<MissingChar>,
+    /// The character the next words follow; any letter after a formula.
+    prev_char: Option<char>,
+}
+
+impl Setting<'_> {
+    /// The words at byte `at` of the line.
+    fn words(&mut self, at: usize, words: &str) -> Result<(), TextError> {
+        match self
+            .fonts
+            .shape_markup_runs(words, self.style, self.prev_char)
+        {
+            Ok(runs) => {
+                if self.missing.is_empty() {
+                    for run in runs {
+                        self.made.words(run)?;
+                    }
+                }
+            }
+            Err(TextError::MissingGlyph { missing: found }) => {
+                merge_missing(&mut self.missing, found, at);
+            }
+            Err(TextError::UnpairedBacktick { at: rel }) => {
+                return Err(TextError::UnpairedBacktick {
+                    at: at.saturating_add(rel),
+                });
+            }
+            Err(TextError::NoItalicFont { at: rel }) => {
+                return Err(TextError::NoItalicFont {
+                    at: at.saturating_add(rel),
+                });
+            }
+            Err(other) => return Err(other),
+        }
+        self.prev_char = words.chars().last().or(self.prev_char);
+        Ok(())
+    }
+
+    /// The formula at byte `at` of the line.
+    fn math(&mut self, at: usize, source: &str) -> Result<(), TextError> {
+        let (style, face) = (self.style, self.face);
+        let math = MathStyle {
+            font: face.font,
+            size: style.size,
+            smallest: face.smallest,
+            bold: style.weight >= BOLD,
+        };
+        let font = FontInstance {
+            font: face.font,
+            weight: 400,
+            optical_size: style.size,
+        };
+        match self.fonts.formula(source, &math) {
+            Ok(formula) => {
+                if self.missing.is_empty() {
+                    let located = self.fonts.cuts.located(font)?;
+                    self.made.formula(&formula, source, at, &font, &located)?;
+                    // Tracking follows the last glyph of a formula as of a word.
+                    self.made.advance(style.tracking)?;
+                }
+            }
+            Err(MathError::MissingGlyph(c)) => {
+                let cluster = at.saturating_add(source.find(c).unwrap_or(0));
+                merge_missing(&mut self.missing, vec![MissingChar::new(cluster, c)], 0);
+            }
+            Err(MathError::Text(TextError::MissingGlyph { missing: found })) => {
+                merge_missing(&mut self.missing, found, at);
+            }
+            Err(MathError::Text(other)) => return Err(other),
+            Err(MathError::NoMathTable) => return Err(TextError::BadFont(face.font)),
+            Err(MathError::Refused(_)) => return Err(TextError::Math),
+        }
+        self.prev_char = Some('x');
+        Ok(())
+    }
+}
+
 impl Fonts {
     /// A line of a figure with math.
     pub(crate) fn mathed(
@@ -151,82 +236,30 @@ impl Fonts {
         }
         // The metrics of the style, which a line of math keeps as its least.
         let plain = self.run("", style)?;
-        let mut made = Pieces {
-            parts: Vec::new(),
-            pen: 0,
-            ascent: plain.ascent,
-            descent: plain.descent,
-            formula_ascent: plain.ascent,
-            formula_descent: plain.descent,
-            ink: None,
-            unfitted: None,
+        let mut setting = Setting {
+            fonts: self,
+            style,
+            face,
+            made: Pieces {
+                parts: Vec::new(),
+                pen: 0,
+                ascent: plain.ascent,
+                descent: plain.descent,
+                formula_ascent: plain.ascent,
+                formula_descent: plain.descent,
+                ink: None,
+                unfitted: None,
+            },
+            missing: Vec::new(),
+            prev_char: None,
         };
-        let math = MathStyle {
-            font: face.font,
-            size: style.size,
-            smallest: face.smallest,
-            bold: style.weight >= BOLD,
-        };
-        let font = FontInstance {
-            font: face.font,
-            weight: 400,
-            optical_size: style.size,
-        };
-        let mut missing = Vec::new();
-        let mut prev_char: Option<char> = None;
         for piece in pieces {
             match piece {
-                Piece::Text { at, words } => match self.shape_markup_runs(&words, style, prev_char)
-                {
-                    Ok(runs) => {
-                        if missing.is_empty() {
-                            for run in runs {
-                                made.words(run)?;
-                            }
-                        }
-                        prev_char = words.chars().last().or(prev_char);
-                    }
-                    Err(TextError::MissingGlyph { missing: found }) => {
-                        merge_missing(&mut missing, found, at);
-                        prev_char = words.chars().last().or(prev_char);
-                    }
-                    Err(TextError::UnpairedBacktick { at: rel }) => {
-                        return Err(TextError::UnpairedBacktick {
-                            at: at.saturating_add(rel),
-                        });
-                    }
-                    Err(TextError::NoItalicFont { at: rel }) => {
-                        return Err(TextError::NoItalicFont {
-                            at: at.saturating_add(rel),
-                        });
-                    }
-                    Err(other) => return Err(other),
-                },
-                Piece::Math { at, source } => match self.formula(source, &math) {
-                    Ok(formula) => {
-                        if missing.is_empty() {
-                            let located = self.located(font)?;
-                            made.formula(&formula, source, at, &font, &located)?;
-                            // Tracking follows the last glyph of a formula as of a word.
-                            made.advance(style.tracking)?;
-                        }
-                        prev_char = Some('x');
-                    }
-                    Err(MathError::MissingGlyph(c)) => {
-                        let cluster = at.saturating_add(source.find(c).unwrap_or(0));
-                        merge_missing(&mut missing, vec![MissingChar::new(cluster, c)], 0);
-                        prev_char = Some('x');
-                    }
-                    Err(MathError::Text(TextError::MissingGlyph { missing: found })) => {
-                        merge_missing(&mut missing, found, at);
-                        prev_char = Some('x');
-                    }
-                    Err(MathError::Text(other)) => return Err(other),
-                    Err(MathError::NoMathTable) => return Err(TextError::BadFont(face.font)),
-                    Err(MathError::Refused(_)) => return Err(TextError::Math),
-                },
+                Piece::Text { at, words } => setting.words(at, &words)?,
+                Piece::Math { at, source } => setting.math(at, source)?,
             }
         }
+        let Setting { made, missing, .. } = setting;
         if !missing.is_empty() {
             return Err(TextError::MissingGlyph { missing });
         }

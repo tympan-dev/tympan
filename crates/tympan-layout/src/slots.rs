@@ -2,19 +2,16 @@
 //! right-aligned `meta` tags, per-row `color`/`surface` highlights, `---` dividers, `...`
 //! omission rows, and optional `footer`, with row-level `w`/`e` edge ports via [`SetSlots::middle_of`].
 
-use tympan_kernel::Rect;
+mod paint;
+
 use tympan_model::diag::Diagnostic;
-use tympan_model::drawing::{Op, OpKind};
-use tympan_model::figure::{BoxDecl, Figure, HeadingMode, SlotRow, SlotsCard, Surface};
-use tympan_model::geom::Point;
+use tympan_model::figure::{BoxDecl, Figure, SlotRow, SlotsCard, Surface};
 use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::kit::{ColorRole, Kit};
 use tympan_model::text::Measure;
 
-use crate::block::{Caption, Flush, add, half, rect, sub, to_i32, up_whole};
-use crate::draw::{self, mix_rgb};
-use crate::place::{MeasuredBox, text_fault};
-use crate::scene::{Out, Side as TextSide, Spot, within_border};
+use crate::block::{Caption, Flush, add, half, up_whole};
+use crate::place::text_fault;
 
 const U: i64 = 1024;
 const ROW_PAD_X: i64 = 16 * U;
@@ -97,7 +94,7 @@ impl SetSlots {
                 } => {
                     let row_key = id.clone().unwrap_or_else(|| format!("row_{idx}"));
                     let lbl = match Caption::shape(
-                        Some((label.value.as_str(), &kit.text.label)),
+                        Some((label.value.as_str(), &kit.typography.text.label)),
                         None,
                         Flush::Left,
                         measure,
@@ -114,7 +111,7 @@ impl SetSlots {
                     let meta_cap = match meta {
                         Some(m) if !m.value.trim().is_empty() => {
                             match Caption::shape(
-                                Some((m.value.as_str(), &kit.text.note)),
+                                Some((m.value.as_str(), &kit.typography.text.note)),
                                 None,
                                 Flush::Right,
                                 measure,
@@ -134,7 +131,9 @@ impl SetSlots {
                         }
                         _ => None,
                     };
-                    let resolved_color = color.as_ref().and_then(|c| kit.colors.get(c).copied());
+                    let resolved_color = color
+                        .as_ref()
+                        .and_then(|c| kit.palette.colors.get(c).copied());
                     let text_h = lbl.height.max(meta_cap.as_ref().map_or(0, |m| m.height));
                     let row_h = up_whole(add(text_h, add(ROW_PAD_Y, ROW_PAD_Y)).max(22 * U));
                     let row_w = match &meta_cap {
@@ -162,7 +161,7 @@ impl SetSlots {
                 }
                 SlotRow::Ellipsis(text) => {
                     let cap = match Caption::shape(
-                        Some((text.value.as_str(), &kit.text.note)),
+                        Some((text.value.as_str(), &kit.typography.text.note)),
                         None,
                         Flush::Left,
                         measure,
@@ -196,8 +195,8 @@ impl SetSlots {
         let body_bottom = add(y, 6 * U);
         let total_h = up_whole(add(body_bottom, foot_height));
         let raw_w = up_whole(add(max_w, add(ROW_PAD_X, ROW_PAD_X)));
-        let total_w = decl.width.as_ref().map_or_else(
-            || crate::harmonize::snap_slots_width(raw_w, total_h, &kit.plain.widths),
+        let total_w = decl.geometry.width.as_ref().map_or_else(
+            || crate::harmonize::snap_slots_width(raw_w, total_h, &kit.boxes.plain.widths),
             |_| raw_w,
         );
         Some(SetSlots {
@@ -220,280 +219,5 @@ impl SetSlots {
             } if rid == id => Some(add(*y_offset, half(*height))),
             _ => None,
         })
-    }
-
-    /// Draws the slots card frame, header band, slot rows, dividers, and optional footer.
-    pub(crate) fn draw(
-        &self,
-        kit: &Kit,
-        b: &MeasuredBox<'_>,
-        outer: Rect,
-        index: usize,
-        painted_color: ColorRole,
-        out: &mut Out,
-    ) {
-        let name = &b.decl.name.value;
-        out.ops
-            .push(draw::frame(index, outer, &b.style, painted_color));
-
-        let inner = within_border(outer, b.style.stroke);
-        let accent_side = b.decl.accent.as_ref().map(|a| a.value);
-        let left_inset = if accent_side == Some(tympan_model::figure::Side::W) {
-            ROW_PAD_X + 4 * U
-        } else {
-            ROW_PAD_X
-        };
-        let right_inset = if accent_side == Some(tympan_model::figure::Side::E) {
-            ROW_PAD_X + 4 * U
-        } else {
-            ROW_PAD_X
-        };
-        let top = i64::from(outer.y0);
-        let left = add(i64::from(outer.x0), left_inset);
-        let right = sub(i64::from(outer.x1), right_inset);
-        let inner_x0 = i64::from(inner.x0);
-        let inner_x1 = i64::from(inner.x1);
-
-        // Header band (rounded top matching inner radius, square bottom above 1u divider rule).
-        if self.head_height > 0 {
-            let head_y1 = add(top, self.head_height).min(i64::from(inner.y1));
-            let is_banner = matches!(
-                b.decl.heading_mode.as_ref().map(|m| m.value),
-                Some(HeadingMode::Banner)
-            );
-            let head_bg = if is_banner {
-                mix_rgb(painted_color.fill, painted_color.line, 18)
-            } else {
-                mix_rgb(kit.paper, painted_color.fill, 65)
-            };
-            crate::chrome::header_band_ops(
-                index,
-                outer,
-                b.style.radius,
-                b.style.stroke,
-                to_i32(head_y1),
-                head_bg,
-                painted_color.border,
-                &mut out.ops,
-            );
-            if let Some(lbl) = &b.caption.label {
-                let mid_y = add(top, half(self.head_height));
-                let slot = rect(left, i64::from(inner.y0), right, head_y1);
-                let spot = Spot {
-                    anchor: add(left, b.caption.left),
-                    top: add(b.caption.centred(mid_y), b.caption.label_top),
-                    room: add(sub(mid_y, half(b.caption.height)), b.caption.label_top),
-                    edge: Some(TextSide::Left(left)),
-                };
-                out.text(
-                    lbl,
-                    spot,
-                    slot,
-                    Some(index),
-                    ItemRef::BoxLabel(name.clone()),
-                    painted_color.text,
-                );
-            }
-        }
-        // Paint accent bar AFTER header band so the stripe stays visible along the full side.
-        if let Some(side) = accent_side {
-            out.ops.push(draw::accent_bar(
-                index,
-                outer,
-                b.style.stroke,
-                b.style.radius,
-                side,
-                painted_color.line,
-            ));
-        }
-
-        // Slot rows.
-        for (idx, row) in self.rows.iter().enumerate() {
-            match row {
-                SetRow::Item {
-                    id,
-                    label,
-                    meta,
-                    color,
-                    surface,
-                    height,
-                    y_offset,
-                } => {
-                    let y0 = add(top, *y_offset);
-                    let y1 = add(y0, *height);
-                    let row_role = color.unwrap_or(painted_color);
-                    let mut text_color = row_role.text;
-                    let note_lc = tympan_model::contrast::apca_threshold(
-                        kit.text.note.size,
-                        kit.text.note.weight,
-                    );
-                    let mut meta_color = tympan_model::color_clamp::ensure_pair_lc(
-                        kit.muted,
-                        painted_color.fill,
-                        kit.ink,
-                        note_lc,
-                    );
-
-                    if let Some(sf) = surface {
-                        let (fill, stroke, fg, meta_fg) =
-                            draw::slot_row_surface(kit, row_role, *sf, note_lc);
-                        text_color = fg;
-                        meta_color = meta_fg;
-                        if fill.is_some() || stroke.is_some() {
-                            let pill = rect(
-                                add(inner_x0, 4 * U),
-                                add(y0, U),
-                                sub(inner_x1, 4 * U),
-                                sub(y1, U),
-                            );
-                            out.ops.push(Op {
-                                item: index,
-                                parts: false,
-                                kind: OpKind::Rect {
-                                    rect: pill,
-                                    radius: to_i32(4 * U),
-                                    fill,
-                                    stroke,
-                                    dash: None,
-                                    gaps: Vec::new(),
-                                },
-                            });
-                        }
-                    } else if color.is_some() {
-                        let pill = rect(
-                            add(inner_x0, 4 * U),
-                            add(y0, U),
-                            sub(inner_x1, 4 * U),
-                            sub(y1, U),
-                        );
-                        out.ops.push(Op {
-                            item: index,
-                            parts: false,
-                            kind: OpKind::Rect {
-                                rect: pill,
-                                radius: to_i32(4 * U),
-                                fill: Some(row_role.fill),
-                                stroke: None,
-                                dash: None,
-                                gaps: Vec::new(),
-                            },
-                        });
-                    }
-
-                    let row_key = id.clone().unwrap_or_else(|| format!("row_{idx}"));
-                    let mid_y = add(y0, half(*height));
-                    let lbl_right = match meta {
-                        Some(m) => sub(right, add(m.width, META_GAP)).max(left),
-                        None => right,
-                    };
-                    if let Some(blk) = &label.label {
-                        let lbl_slot = rect(left, y0, lbl_right, y1);
-                        let lbl_spot = Spot {
-                            anchor: add(left, label.left),
-                            top: add(label.centred(mid_y), label.label_top),
-                            room: add(sub(mid_y, half(label.height)), label.label_top),
-                            edge: Some(TextSide::Left(left)),
-                        };
-                        out.text(
-                            blk,
-                            lbl_spot,
-                            lbl_slot,
-                            Some(index),
-                            ItemRef::Row(name.clone(), row_key.clone(), RowPart::Name),
-                            text_color,
-                        );
-                    }
-
-                    if let Some(m) = meta
-                        && let Some(mblk) = &m.label
-                    {
-                        let m_left = sub(right, m.width).max(left);
-                        let m_slot = rect(m_left, y0, right, y1);
-                        let m_spot = Spot {
-                            anchor: add(m_left, m.left),
-                            top: add(m.centred(mid_y), m.label_top),
-                            room: add(sub(mid_y, half(m.height)), m.label_top),
-                            edge: Some(TextSide::Right(right)),
-                        };
-                        out.text(
-                            mblk,
-                            m_spot,
-                            m_slot,
-                            Some(index),
-                            ItemRef::Row(name.clone(), row_key, RowPart::Kind),
-                            meta_color,
-                        );
-                    }
-                }
-                SetRow::Divider { height, y_offset } => {
-                    let y_mid = to_i32(add(top, add(*y_offset, half(*height))));
-                    out.ops.push(Op {
-                        item: index,
-                        parts: false,
-                        kind: OpKind::Rule {
-                            from: Point {
-                                x: to_i32(add(inner_x0, 6 * U)),
-                                y: y_mid,
-                            },
-                            to: Point {
-                                x: to_i32(sub(inner_x1, 6 * U)),
-                                y: y_mid,
-                            },
-                            width: to_i32(U),
-                            color: painted_color.border,
-                            group: 0,
-                            dash: None,
-                        },
-                    });
-                }
-                SetRow::Ellipsis {
-                    text,
-                    height,
-                    y_offset,
-                } => {
-                    let y0 = add(top, *y_offset);
-                    let y1 = add(y0, *height);
-                    let mid_y = add(y0, half(*height));
-                    if let Some(blk) = &text.label {
-                        let slot = rect(left, y0, right, y1);
-                        let spot = Spot {
-                            anchor: add(left, text.left),
-                            top: add(text.centred(mid_y), text.label_top),
-                            room: add(sub(mid_y, half(text.height)), text.label_top),
-                            edge: Some(TextSide::Left(left)),
-                        };
-                        out.text(
-                            blk,
-                            spot,
-                            slot,
-                            Some(index),
-                            ItemRef::BoxNote(name.clone()),
-                            kit.muted,
-                        );
-                    }
-                }
-            }
-        }
-
-        // Optional footer band at bottom with 1u hairline divider rule (#436).
-        if self.foot_height > 0
-            && let Some(foot) = &b.footer
-        {
-            let rule_color = mix_rgb(painted_color.border, kit.paper, 45);
-            crate::harmonize::draw_slots_footer(
-                out,
-                index,
-                name,
-                foot,
-                self.foot_height,
-                inner_x0,
-                inner_x1,
-                i64::from(inner.y1),
-                left,
-                right,
-                rule_color,
-                kit.muted,
-            );
-        }
     }
 }

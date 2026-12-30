@@ -31,8 +31,8 @@ fn report(source: &str) -> (bool, String) {
 fn fills(source: &str) -> Vec<(Rect, Rgb8)> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     placed
         .drawing()
@@ -82,6 +82,7 @@ fn a_pile_reaches_the_height_of_its_total_however_it_is_cut() {
 fn bars_are_vivid_until_a_value_is_written_inside_one() {
     let kit = tympan_kit::builtin("light").expect("a kit");
     let jade = *kit
+        .palette
         .colors
         .get(&tympan_model::id::Name::new("jade").expect("a name"))
         .expect("jade");
@@ -184,8 +185,8 @@ fn golden_svg_in_both_themes() {
 fn baselines(source: &str, wanted: impl Fn(&str) -> bool) -> Vec<i32> {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let items = placed.items();
     placed
@@ -237,8 +238,8 @@ fn zero_is_written_without_the_decimals_of_the_others() {
     );
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
-    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     let glyphs: Vec<usize> = placed
         .drawing()
@@ -265,8 +266,8 @@ fn names(hill: &str) -> Vec<Rect> {
     );
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let chart = figure.chart().expect("a chart");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
     let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
     (0..placed.scene().items.len())
         .filter(|&n| {
@@ -326,4 +327,42 @@ fn values_with_no_room_are_named_and_a_tried_fix_is_offered() {
         "{json}"
     );
     assert!(json.contains("Set chart.c.horizontal to true"), "{json}");
+}
+
+/// The gridlines lie over a band whether or not a title is drawn before it (#449).
+#[test]
+fn a_title_does_not_put_the_gridlines_under_a_band() {
+    let days: Vec<String> = (1..=30).map(|n| n.to_string()).collect();
+    let days = days.join(", ");
+    let series =
+        "series = [{ column = \"n\", label = \"Rye\" }, { column = \"m\", label = \"Oat\" }]";
+    let bars = "kind = \"bar\"".to_owned();
+    for kind in [bars, "kind = \"line\"\npanels = true".to_owned()] {
+        for title in ["", "title = \"Loaves\"\n"] {
+            let source = format!(
+                "[figure]\nalt = \"Loaves.\"\n{title}[chart.c]\n{kind}\nx = \"day\"\n{series}\n\
+                 bands = [{{ y = [10, 20], label = \"Fair\" }}]\n[chart.c.data]\n\
+                 day = [{days}]\nn = [{days}]\nm = [{days}]\n"
+            );
+            let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+            let kit = tympan_kit::builtin("light").expect("a kit");
+            let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+            let chart = figure.charts().standalone().expect("a chart");
+            let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+            let ops = &placed.drawing().ops;
+            let tints = if kind.contains("panels") { 2 } else { 1 };
+            let tint = ops
+                .iter()
+                .enumerate()
+                .filter(|(_, op)| matches!(op.kind, OpKind::Polygon { .. }))
+                .nth(tints - 1)
+                .expect("a band")
+                .0;
+            let line = ops
+                .iter()
+                .position(|op| matches!(op.kind, OpKind::Rule { .. }))
+                .expect("a gridline");
+            assert!(line > tint, "{kind} {title}: {line} under {tint}");
+        }
+    }
 }

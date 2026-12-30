@@ -19,7 +19,7 @@ use tympan_model::span::Span;
 /// The test kit with an arrowhead 6 long and 6 wide.
 fn kit_with_head() -> KitParts {
     let mut kit = kit_parts();
-    kit.edge.head = Some(ArrowHead {
+    kit.edges.default.head = Some(ArrowHead {
         length: 6 * U,
         width: 6 * U,
     });
@@ -43,7 +43,7 @@ fn with(rows: &[&str], boxes: Vec<BoxDecl>, edges: &[(&str, &str)]) -> FigurePar
 
 fn container(id: &str, rows: &[&str]) -> BoxDecl {
     let mut decl = leaf(id, "ab");
-    decl.container = Some(Container {
+    decl.inside.container = Some(Container {
         grid: grid(rows),
         heading: None,
     });
@@ -224,7 +224,7 @@ fn the_two_halves_of_a_fork_turn_on_one_line() {
 fn ports_move_to_make_a_line_straight() {
     // The store is taller than its neighbour; the lines still run level.
     let mut tall = leaf("a", "ab");
-    tall.min_height = Some(at(120 * U, "min_height"));
+    tall.geometry.min_height = Some(at(120 * U, "min_height"));
     let placed = place(with(
         &["a b", "a c"],
         vec![tall, leaf("b", "ab"), leaf("c", "ab")],
@@ -267,15 +267,15 @@ fn an_edge_between_boxes_in_sibling_containers_crosses_both_borders() {
 fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
     let run = |mode: Option<EdgeColor>| {
         let mut blue = leaf("b", "ab");
-        blue.color = Some(at(name("blue"), "color"));
+        blue.look.color = Some(at(name("blue"), "color"));
         let mut parts = with(
             &["a b c"],
             vec![leaf("a", "ab"), blue, leaf("c", "ab")],
             &[],
         );
-        parts.edge_color = mode.map(|m| at(m, "figure.edge_color"));
+        parts.style.edge_color = mode.map(|m| at(m, "figure.edge_color"));
         let mut jade = edge("b", "c");
-        jade.color = Some(at(name("jade"), "edge[2].color"));
+        jade.look.color = Some(at(name("jade"), "edge[2].color"));
         parts.edges = vec![edge("a", "b"), edge("b", "a"), jade];
         let placed = place(parts);
         let colors: Vec<u8> = placed
@@ -307,7 +307,7 @@ fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
 #[test]
 fn a_port_leaves_from_the_side_and_place_it_names() {
     let mut parts = with(&[". b", "a ."], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].from_port = Some(at(
+    parts.edges[0].from_end.port = Some(at(
         Port {
             side: Side::E,
             at: PortAt::Offset(-10 * U),
@@ -358,7 +358,7 @@ fn a_fixed_gap_too_small_to_turn_in_is_a_misfit() {
 #[test]
 fn an_unknown_edge_style_is_refused() {
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].style = Some(at(name("bold"), "edge[0].style"));
+    parts.edges[0].look.style = Some(at(name("bold"), "edge[0].style"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }
 
@@ -377,9 +377,9 @@ fn a_line_round_the_outside_keeps_the_margin() {
             "port",
         ));
         if at_from {
-            parts.edges[0].from_port = asked;
+            parts.edges[0].from_end.port = asked;
         } else {
-            parts.edges[0].to_port = asked;
+            parts.edges[0].to_end.port = asked;
         }
         let placed = place(parts);
         let canvas = placed.scene().canvas;
@@ -406,12 +406,12 @@ fn a_line_round_the_outside_keeps_the_margin() {
 #[test]
 fn a_square_box_keeps_its_lines_off_its_corners() {
     let mut kit = kit_with_head();
-    kit.plain.radius = 0;
-    for style in kit.box_styles.values_mut() {
+    kit.boxes.plain.radius = 0;
+    for style in kit.boxes.named.values_mut() {
         style.radius = 0;
     }
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.boxes[1].offset = Some(at(Point { x: 0, y: 46 * U }, "offset"));
+    parts.boxes[1].geometry.offset = Some(at(Point { x: 0, y: 46 * U }, "offset"));
     let kit = Kit::new(kit).expect("a kit");
     let placed = layout(&figure(parts), &kit, &Fake).expect("placed");
     let ends = placed
@@ -433,9 +433,9 @@ fn a_stem_of_two_colours_is_neutral() {
     let stems = |second: &str| {
         let mut parts = with(&[". a .", "b . c"], boxes("abc"), &[("a", "b"), ("a", "c")]);
         for (edge, color) in parts.edges.iter_mut().zip(["blue", second]) {
-            edge.trunk = Some(at(name("t"), "trunk"));
-            edge.color = Some(at(name(color), "color"));
-            edge.from_port = Some(at(
+            edge.routing.trunk = Some(at(name("t"), "trunk"));
+            edge.look.color = Some(at(name(color), "color"));
+            edge.from_end.port = Some(at(
                 Port {
                     side: Side::S,
                     at: PortAt::Auto,
@@ -454,6 +454,10 @@ fn a_stem_of_two_colours_is_neutral() {
             .collect::<Vec<_>>()
     };
     assert_eq!(stems("blue"), [None, None]);
-    let neutral = Kit::new(kit_with_head()).expect("a kit").neutral.line;
+    let neutral = Kit::new(kit_with_head())
+        .expect("a kit")
+        .palette
+        .neutral
+        .line;
     assert_eq!(stems("jade"), [Some(neutral), Some(neutral)]);
 }

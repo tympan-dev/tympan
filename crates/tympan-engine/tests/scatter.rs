@@ -59,8 +59,8 @@ fn refused(source: &str, code: Code, said: &str) {
 fn placed(source: &str, theme: &str) -> Placed {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin(theme).expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
-    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
     tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed")
 }
 
@@ -519,7 +519,11 @@ fn a_few_points_more_never_make_another_chart() {
 #[test]
 fn a_crowd_is_deeper_where_more_lie_and_a_lone_point_keeps_its_hue() {
     let kit = tympan_kit::builtin("light").expect("a kit");
-    let blue = kit.colors.iter().find(|(n, _)| n.as_str() == "blue");
+    let blue = kit
+        .palette
+        .colors
+        .iter()
+        .find(|(n, _)| n.as_str() == "blue");
     let blue = blue.expect("blue").1.line;
     let drawn = points(&placed(&cloud(3000), "light"));
     let left = drawn.iter().min_by_key(|p| p.0.x).expect("a point");
@@ -534,8 +538,8 @@ fn a_crowd_is_deeper_where_more_lie_and_a_lone_point_keeps_its_hue() {
 fn the_tones_of_a_crowd_are_apart_in_every_hue_and_theme() {
     for theme in ["light", "dark"] {
         let kit = tympan_kit::builtin(theme).expect("a kit");
-        for (name, role) in &kit.colors {
-            for pair in tympan_chart::tones(*role, kit.ink).windows(2) {
+        for (name, role) in &kit.palette.colors {
+            for pair in tympan_chart::tones(*role, kit.palette.ink).windows(2) {
                 let apart = tympan_chart::distance_to_the_eye(pair[0], pair[1]);
                 assert!(apart >= 70, "{theme} {name}: {apart}");
             }

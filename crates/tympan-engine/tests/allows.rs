@@ -237,7 +237,7 @@ fn an_edge_named_by_its_place_is_refused_with_its_id() {
     };
     let check = |source: &str| run("f.toml", source.as_bytes(), None, &options).report;
     let report = check(source);
-    let first = &report.diagnostics()[0];
+    let first = &report.findings().diagnostics[0];
     assert_eq!(first.code().to_string(), "S029", "{report:?}");
     assert!(first.message.contains("'desk>shelf'"), "{}", first.message);
     let [fix] = first.fixes.as_slice() else {
@@ -279,7 +279,8 @@ fn a_table_that_was_not_read_never_names_the_wrong_edge() {
         };
         let report = run("f.toml", text.as_bytes(), None, &options).report;
         let found = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find(|d| d.code().to_string() == "S029");
         let found = found.expect("S029").clone();
@@ -351,20 +352,21 @@ fn an_excused_finding_is_listed_as_it_would_have_been_reported() {
     let source = include_str!("../../../examples/overrides/allow.toml");
     let (without, table) = source.split_once("[[allow]]").expect("its exception");
     let had = report_of("f.toml", without);
-    let [refused] = had.diagnostics() else {
+    let [refused] = had.findings().diagnostics.as_slice() else {
         panic!("one finding: {had:?}");
     };
 
     let report = report_of("f.toml", source);
     let non_reading: Vec<_> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .collect();
     assert!(report.ok() && non_reading.is_empty(), "{report:?}");
-    let counts = report.counts();
+    let counts = report.findings().counts;
     assert_eq!((counts.error, counts.excused), (0, 1));
-    let [entry] = report.excused() else {
+    let [entry] = report.findings().excused.as_slice() else {
         panic!("one excused: {report:?}");
     };
     assert_eq!(entry.finding.code().to_string(), "G003");
@@ -382,10 +384,10 @@ fn an_excused_finding_is_listed_as_it_would_have_been_reported() {
 
     // Without an exception there is nothing to list, and a second one is A001 and excuses
     // nothing more.
-    assert!(had.excused().is_empty() && had.counts().excused == 0);
+    assert!(had.findings().excused.is_empty() && had.findings().counts.excused == 0);
     let twice = format!("{source}\n[[allow]]{table}");
     let report = report_of("f.toml", &twice);
-    let [entry] = report.excused() else {
+    let [entry] = report.findings().excused.as_slice() else {
         panic!("one excused: {report:?}");
     };
     assert_eq!(entry.allow.index, 0, "the first that names it");

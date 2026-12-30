@@ -76,15 +76,19 @@ pub fn check(name: &str, files: &dyn KitFiles, want: Want) -> Checked {
             canvas: None,
         };
         let named = Report::new(run, found, |code| catalogue::slug(code).to_owned());
-        drawn.report.add_warnings(named.diagnostics(), &kit.theme);
+        drawn
+            .report
+            .amend(|found| found.add_warnings(&named.findings().diagnostics, &kit.identity.theme));
     }
     // The specimen's own W002 and W026 say again, of a box or edge, what was said of the kit,
     // and reading rules do not apply to the synthetic kit showcase.
-    drawn.report.retain_warnings(|d| {
-        !d.code().is_reading_rule()
-            && (!matches!(d.code(), Code::W002 | Code::W026)
-                || d.subjects.iter().any(|s| s.id.is_none())
-                || !pairs.iter().any(|pair| d.message.contains(pair.as_str())))
+    drawn.report.amend(|found| {
+        found.retain_warnings(|d| {
+            !d.code().is_reading_rule()
+                && (!matches!(d.code(), Code::W002 | Code::W026)
+                    || d.subjects.iter().any(|s| s.id.is_none())
+                    || !pairs.iter().any(|pair| d.message.contains(pair.as_str())))
+        })
     });
     Checked { source, drawn }
 }
@@ -92,12 +96,21 @@ pub fn check(name: &str, files: &dyn KitFiles, want: Want) -> Checked {
 /// W002 and W026 for every colour of one theme that reads too faintly on what it is painted on.
 /// The pairs that are reported are added to `pairs`, as `#rrggbb on #rrggbb`.
 fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnostic> {
-    let theme = kit.theme.as_str();
-    let label_least = apca_threshold(kit.text.label.size, kit.text.label.weight);
-    let note_least = apca_threshold(kit.text.note.size, kit.text.note.weight);
-    let edge_least = apca_threshold(kit.text.edge.size, kit.text.edge.weight);
+    let theme = kit.identity.theme.as_str();
+    let label_least = apca_threshold(
+        kit.typography.text.label.size,
+        kit.typography.text.label.weight,
+    );
+    let note_least = apca_threshold(
+        kit.typography.text.note.size,
+        kit.typography.text.note.weight,
+    );
+    let edge_least = apca_threshold(
+        kit.typography.text.edge.size,
+        kit.typography.text.edge.weight,
+    );
     let solid_least = label_least.max(APCA_BODY);
-    let paper = kit.paper;
+    let paper = kit.palette.paper;
     let mut found = Vec::new();
     let mut measure =
         |code: Code, path: String, ground: String, what: &str, on: (Rgb8, Rgb8), least: u32| {
@@ -127,8 +140,8 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
     let base = format!("theme.{theme}");
     let sheet = format!("{base}.paper");
     for (key, colour, least) in [
-        ("ink", kit.ink, label_least),
-        ("muted", kit.muted, note_least),
+        ("ink", kit.palette.ink, label_least),
+        ("muted", kit.palette.muted, note_least),
     ] {
         let what = format!("`{key}` on paper");
         measure(
@@ -140,7 +153,7 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
             least,
         );
     }
-    for (name, role) in &kit.colors {
+    for (name, role) in &kit.palette.colors {
         let name = name.as_str();
         let path = format!("{base}.color.{name}");
         let ColorRole {
@@ -166,7 +179,7 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
             (text, paper),
             edge_least,
         );
-        let on_solid = solid_ink(paper, kit.ink, solid);
+        let on_solid = solid_ink(paper, kit.palette.ink, solid);
         let (solid_ground, solid_what) = if on_solid == paper {
             (sheet.clone(), format!("Paper on the solid of `{name}`"))
         } else {
@@ -222,7 +235,7 @@ fn specimen(kit: &Kit) -> String {
     let mut add = |kind: &str, at: usize, keys: String| {
         boxes.push((format!("{kind}{at}"), keys));
     };
-    for (n, name) in kit.colors.keys().enumerate() {
+    for (n, name) in kit.palette.colors.keys().enumerate() {
         add(
             "c",
             n,
@@ -230,7 +243,8 @@ fn specimen(kit: &Kit) -> String {
         );
     }
     let styles = kit
-        .box_styles
+        .boxes
+        .named
         .keys()
         .filter(|n| !matches!(n.as_str(), "plain" | "container"));
     for (n, name) in styles.enumerate() {
@@ -240,7 +254,7 @@ fn specimen(kit: &Kit) -> String {
         let keys = format!("label = \"{name}\"\nborder = \"{name}\"\n");
         add("d", n, keys);
     }
-    for (n, name) in kit.text_styles.keys().enumerate() {
+    for (n, name) in kit.typography.text_styles.keys().enumerate() {
         add("t", n, format!("label = \"{name}\"\ntext = \"{name}\"\n"));
     }
     for (n, name) in kit.symbols.keys().enumerate() {
@@ -256,7 +270,7 @@ fn specimen(kit: &Kit) -> String {
     row(&mut areas, &["rows".to_owned(), "rows".to_owned()]);
     // One pair of boxes to each edge style.
     let edges: Vec<&str> = std::iter::once("default")
-        .chain(kit.edge_styles.keys().map(|n| n.as_str()))
+        .chain(kit.edges.named.keys().map(|n| n.as_str()))
         .collect();
     let mut arrows = String::new();
     for (n, style) in edges.iter().enumerate() {
@@ -273,7 +287,7 @@ fn specimen(kit: &Kit) -> String {
 
     let mut source = format!(
         "[figure]\ntitle = \"Specimen of {}\"\nareas = \"\"\"\n{areas}\"\"\"\n",
-        kit.name
+        kit.identity.name
     );
     source.push_str("\n[box.group]\nlabel = \"a container\"\nareas = \"g0 g1\"\n");
     boxes.push(("g0".to_owned(), "label = \"one\"\n".to_owned()));

@@ -29,9 +29,16 @@ fn checked(source: &str) -> tympan_engine::Report {
 #[test]
 fn print_shop_reading_matches_the_placed_scene() {
     let report = checked(PRINT);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Diagram(reading)) = report.reading() else {
-        panic!("expected diagram reading: {:?}", report.reading());
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Diagram(reading)) = report.content.reading.as_ref() else {
+        panic!(
+            "expected diagram reading: {:?}",
+            report.content.reading.as_ref()
+        );
     };
     assert_eq!(
         reading.rows,
@@ -70,7 +77,8 @@ fn print_shop_reading_matches_the_placed_scene() {
 fn reversed_edge_differs_in_that_line() {
     let base = checked(PRINT);
     let rev = checked(PRINT_REVERSED);
-    let (Some(Reading::Diagram(a)), Some(Reading::Diagram(b))) = (base.reading(), rev.reading())
+    let (Some(Reading::Diagram(a)), Some(Reading::Diagram(b))) =
+        (base.content.reading.as_ref(), rev.content.reading.as_ref())
     else {
         panic!("expected diagram readings");
     };
@@ -93,8 +101,12 @@ fn reversed_edge_differs_in_that_line() {
 #[test]
 fn container_lists_its_scene_children_and_not_outside_boxes() {
     let report = checked(CONTAINER);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Diagram(reading)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Diagram(reading)) = report.content.reading.as_ref() else {
         panic!("expected diagram reading");
     };
     assert_eq!(reading.rows, vec![vec!["yard", "shed"]]);
@@ -107,8 +119,12 @@ fn container_lists_its_scene_children_and_not_outside_boxes() {
 #[test]
 fn thirty_line_diagram_lists_all_lines_in_json() {
     let report = checked(THIRTY);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Diagram(reading)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Diagram(reading)) = report.content.reading.as_ref() else {
         panic!("expected diagram reading");
     };
     assert_eq!(reading.lines.len(), 30);
@@ -122,12 +138,15 @@ fn failed_with_scene_has_reading_and_without_scene_is_null() {
     let overflow = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"Much too long for forty\"\nwidth = 40\n[box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
     let with_scene = checked(overflow);
     assert!(!with_scene.ok());
-    assert!(matches!(with_scene.reading(), Some(Reading::Diagram(_))));
+    assert!(matches!(
+        with_scene.content.reading.as_ref(),
+        Some(Reading::Diagram(_))
+    ));
 
     let broken = "[figure\n";
     let without_scene = checked(broken);
     assert!(!without_scene.ok());
-    assert!(without_scene.reading().is_none());
+    assert!(without_scene.content.reading.as_ref().is_none());
     let json = String::from_utf8(encode(&without_scene)).unwrap();
     assert!(json.contains("\"reading\": null"), "{json}");
 }
@@ -136,8 +155,12 @@ fn failed_with_scene_has_reading_and_without_scene_is_null() {
 fn sequence_chart_and_timeline_each_produce_a_reading() {
     let seq = "[figure]\ntitle = \"Flow\"\n[sequence]\nlifelines = [\"a\", \"b\", \"c\"]\nsteps = '''\na -> b: ask\nopt maybe\n  b -> c: check\n  c --> b: ok\nend\nb --> a: done\n'''\n";
     let report = checked(seq);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Sequence(r)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Sequence(r)) = report.content.reading.as_ref() else {
         panic!("expected sequence reading");
     };
     assert_eq!(r.lifelines, ["a", "b", "c"]);
@@ -146,8 +169,12 @@ fn sequence_chart_and_timeline_each_produce_a_reading() {
 
     let chart = "[figure]\ntitle = \"Visitors\"\nalt = \"A.\"\n[chart.v]\nx = \"m\"\ny = { from = 0 }\nseries = [{ column = \"p\", label = \"People\" }]\n[chart.v.data]\nm = [\"2026-01\", \"2026-02\"]\np = [10, 20]\n";
     let report = checked(chart);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Chart(r)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Chart(r)) = report.content.reading.as_ref() else {
         panic!("expected chart reading");
     };
     assert_eq!(r.kind, "line");
@@ -157,8 +184,12 @@ fn sequence_chart_and_timeline_each_produce_a_reading() {
 
     let tl = include_str!("fixtures/timeline-before-base.toml");
     let report = checked(tl);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Timeline(r)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Timeline(r)) = report.content.reading.as_ref() else {
         panic!("expected timeline reading");
     };
     assert_eq!(r.kind, "timeline");
@@ -175,8 +206,12 @@ fn sequence_chart_and_timeline_each_produce_a_reading() {
 fn duplicate_box_labels_are_disambiguated_and_stems_recorded() {
     let dup = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"Cache\"\n[box.b]\nlabel = \"Cache\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nfrom_head = \"triangle\"\nto_head = \"triangle\"\n";
     let report = checked(dup);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Diagram(r)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Diagram(r)) = report.content.reading.as_ref() else {
         panic!("expected diagram reading");
     };
     assert_eq!(r.labels.get("a").map(String::as_str), Some("Cache (a)"));
@@ -185,8 +220,12 @@ fn duplicate_box_labels_are_disambiguated_and_stems_recorded() {
 
     let stem = include_str!("fixtures/edge-list.toml");
     let report = checked(stem);
-    assert!(report.ok(), "{:?}", report.diagnostics());
-    let Some(Reading::Diagram(r)) = report.reading() else {
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
+    let Some(Reading::Diagram(r)) = report.content.reading.as_ref() else {
         panic!("expected diagram reading");
     };
     assert_eq!(r.lines.len(), 3);

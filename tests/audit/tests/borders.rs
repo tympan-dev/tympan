@@ -403,7 +403,7 @@ fn a_line_that_ends_at_a_dashed_border_meets_ink() {
 fn a_line_that_ends_in_a_gap_is_found() {
     let (_, source) = figures().swap_remove(0);
     let subject = Subject::new(&source).expect("placed");
-    let fonts = Fonts::new(&subject.kit.fonts);
+    let fonts = Fonts::new(&subject.kit.typography.fonts);
     let mut found = 0;
     for scale in SCALES {
         let (mut grid, _) = on_grid(&subject, scale);

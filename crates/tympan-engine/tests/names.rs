@@ -40,7 +40,8 @@ fn with(after: &str, line: &str) -> String {
 fn said(source: &str) -> (String, String, Option<String>) {
     let report = check(source);
     let mut errors = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.severity() == Severity::Error);
     let first = errors.next().expect("an error");
@@ -123,7 +124,8 @@ fn a_name_is_offered_though_the_figure_has_another_fault() {
     let after = check(&fixed.expect("the name is still offered"));
     assert!(
         after
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().to_string() != "K003")
     );
@@ -175,7 +177,8 @@ fn mended(mut source: String) -> (usize, String) {
             return (round, source);
         }
         let fix = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .find_map(|d| d.fixes.first())
             .unwrap_or_else(|| panic!("no fix: {}", String::from_utf8_lossy(&encode(&report))));
@@ -208,7 +211,11 @@ fn a_name_that_would_be_refused_where_it_is_put_is_not_offered() {
     );
     let report = check(&source);
     assert!(
-        report.diagnostics().iter().all(|d| d.fixes.is_empty()),
+        report
+            .findings()
+            .diagnostics
+            .iter()
+            .all(|d| d.fixes.is_empty()),
         "{}",
         String::from_utf8_lossy(&encode(&report))
     );

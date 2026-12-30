@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use tauten::brand::{BrandedVec, Id, with_brand};
+use tauten::brand::{Brand, BrandedVec, Id, with_brand};
 use tympan_kernel::tracks::{Placed, Track, TrackError, size_tracks};
 use tympan_model::figure::TrackSpec;
 use tympan_model::geom::Insets;
@@ -192,68 +192,7 @@ pub(crate) fn axis(
     open: &[bool],
 ) -> Result<Vec<Placed>, AxisError> {
     let (mut tracks, final_gaps, mut misfits) = with_brand(|track_brand| {
-        with_brand(|gap_brand| {
-            let mut track_slots = BrandedVec::new(track_brand);
-            let mut track_ids = Vec::with_capacity(count);
-            for i in 0..count {
-                let fixed = specs
-                    .and_then(|list| list.get(i))
-                    .and_then(|spec| match spec.value {
-                        TrackSpec::Fixed(size) => Some(floor_whole(i64::from(size).max(0))),
-                        TrackSpec::Fit => None,
-                    });
-                track_ids.push(track_slots.push(TrackSlot { content: 0, fixed }));
-            }
-
-            let mut gap_slots = BrandedVec::new(gap_brand);
-            let mut gap_ids = Vec::with_capacity(gaps.len());
-            for (i, &size) in gaps.iter().enumerate() {
-                let is_open = open.get(i).copied().unwrap_or(false);
-                gap_ids.push(gap_slots.push(GapSlot {
-                    size,
-                    open: is_open,
-                }));
-            }
-
-            for extent in boxes.iter().filter(|e| e.span == 1) {
-                if let Some(&tid) = track_ids.get(extent.first) {
-                    let slot = track_slots.get_mut(tid);
-                    slot.content = slot.content.max(extent.size);
-                }
-            }
-            let mut spanning: Vec<&Extent> = boxes.iter().filter(|e| e.span > 1).collect();
-            spanning.sort_by_key(|e| e.span);
-            let mut misfits = Vec::new();
-            for extent in spanning {
-                widen(
-                    extent,
-                    &mut track_slots,
-                    &track_ids,
-                    &mut gap_slots,
-                    &gap_ids,
-                    &mut misfits,
-                );
-            }
-
-            for (slot_out, &gid) in gaps.iter_mut().zip(&gap_ids) {
-                *slot_out = gap_slots.get(gid).size;
-            }
-            let kernel_tracks: Vec<Track> = track_ids
-                .iter()
-                .map(|&tid| {
-                    let slot = track_slots.get(tid);
-                    Track {
-                        content: to_i32(slot.content),
-                        fixed: slot.fixed.map(to_i32),
-                    }
-                })
-                .collect();
-            let kernel_gaps: Vec<i32> = gap_ids
-                .iter()
-                .map(|&gid| to_i32(gap_slots.get(gid).size))
-                .collect();
-            (kernel_tracks, kernel_gaps, misfits)
-        })
+        with_brand(|gap_brand| spread((track_brand, gap_brand), count, specs, boxes, gaps, open))
     });
     // The kernel names one misfit at a time: release that track and ask again.
     loop {
@@ -279,6 +218,77 @@ pub(crate) fn axis(
             Err(_) => return Err(AxisError::TooLarge),
         }
     }
+}
+
+/// What each track of an axis must hold, and the gaps once every spanning box has its room.
+fn spread<'t, 'g>(
+    (track_brand, gap_brand): (Brand<'t>, Brand<'g>),
+    count: usize,
+    specs: Option<&[Located<TrackSpec>]>,
+    boxes: &[Extent],
+    gaps: &mut [i64],
+    open: &[bool],
+) -> (Vec<Track>, Vec<i32>, Vec<Misfit>) {
+    let mut track_slots = BrandedVec::new(track_brand);
+    let mut track_ids = Vec::with_capacity(count);
+    for i in 0..count {
+        let fixed = specs
+            .and_then(|list| list.get(i))
+            .and_then(|spec| match spec.value {
+                TrackSpec::Fixed(size) => Some(floor_whole(i64::from(size).max(0))),
+                TrackSpec::Fit => None,
+            });
+        track_ids.push(track_slots.push(TrackSlot { content: 0, fixed }));
+    }
+
+    let mut gap_slots = BrandedVec::new(gap_brand);
+    let mut gap_ids = Vec::with_capacity(gaps.len());
+    for (i, &size) in gaps.iter().enumerate() {
+        let is_open = open.get(i).copied().unwrap_or(false);
+        gap_ids.push(gap_slots.push(GapSlot {
+            size,
+            open: is_open,
+        }));
+    }
+
+    for extent in boxes.iter().filter(|e| e.span == 1) {
+        if let Some(&tid) = track_ids.get(extent.first) {
+            let slot = track_slots.get_mut(tid);
+            slot.content = slot.content.max(extent.size);
+        }
+    }
+    let mut spanning: Vec<&Extent> = boxes.iter().filter(|e| e.span > 1).collect();
+    spanning.sort_by_key(|e| e.span);
+    let mut misfits = Vec::new();
+    for extent in spanning {
+        widen(
+            extent,
+            &mut track_slots,
+            &track_ids,
+            &mut gap_slots,
+            &gap_ids,
+            &mut misfits,
+        );
+    }
+
+    for (slot_out, &gid) in gaps.iter_mut().zip(&gap_ids) {
+        *slot_out = gap_slots.get(gid).size;
+    }
+    let kernel_tracks: Vec<Track> = track_ids
+        .iter()
+        .map(|&tid| {
+            let slot = track_slots.get(tid);
+            Track {
+                content: to_i32(slot.content),
+                fixed: slot.fixed.map(to_i32),
+            }
+        })
+        .collect();
+    let kernel_gaps: Vec<i32> = gap_ids
+        .iter()
+        .map(|&gid| to_i32(gap_slots.get(gid).size))
+        .collect();
+    (kernel_tracks, kernel_gaps, misfits)
 }
 
 /// Gives a spanning box the room it lacks, evenly to the open gaps it spans, or else to the

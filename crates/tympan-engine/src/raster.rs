@@ -8,6 +8,10 @@
 //!
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
+mod said;
+
+use said::{advice, findings};
+
 use tympan_export::{
     ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size, snapped,
     snapped_scene,
@@ -58,7 +62,7 @@ pub(crate) fn snap(
     let attempted = attempt(figure, placed, across);
     // Snapping moves a chart's labels and rules, never its data: what a label must not touch is
     // asked again on the grid.
-    if let (Some(chart), Ok((drawing, _))) = (figure.chart(), &attempted)
+    if let (Some(chart), Ok((drawing, _))) = (figure.charts().standalone(), &attempted)
         && let Ok(on_grid) = grid_scene(placed.scene(), placed, drawing, across)
         && tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing)
             .iter()
@@ -87,7 +91,12 @@ pub(crate) fn snap(
 /// `[figure.target]` says, or else at one unit to a CSS pixel, 96 to the inch.
 fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
     let pixels = u64::try_from(pixels).unwrap_or(0);
-    match figure.target.as_ref().and_then(|t| t.print.as_ref()) {
+    match figure
+        .settings
+        .target
+        .as_ref()
+        .and_then(|t| t.print.as_ref())
+    {
         // The width is in 1024ths of a millimetre: ten times it, in 1024ths of a tenth.
         Some(target) => per_metre(
             pixels,
@@ -354,268 +363,12 @@ fn refused(
     }
 }
 
-/// Names a width that has been snapped and checked: the next one up that passes, else the next
-/// one down. Passing is not monotonic in the width, so only a width that was tried is named. With
-/// a scale, only widths the author can ask for at that scale are tried.
-fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: u32) -> String {
-    let canvas = placed.drawing();
-    let step = u64::from(scale.max(1));
-    let passes = |pixels: u64| {
-        size(canvas.width, canvas.height, pixels).is_ok()
-            && i32::try_from(pixels).is_ok_and(|across| {
-                attempt(figure, placed, across).is_ok_and(|(_, problems)| problems.is_empty())
-            })
-    };
-    // An eighth at a time, in multiples of the scale.
-    let next = |pixels: u64| {
-        let by = (pixels >> 3).checked_div(step).unwrap_or(0).max(1);
-        pixels.saturating_add(by.saturating_mul(step))
-    };
-    let mut up = next(asked.max(1));
-    while up <= u64::from(tympan_export::SIDE_LIMIT) {
-        if passes(up) {
-            return names(up, scale, whole_width(canvas.width));
-        }
-        up = next(up);
-    }
-    let mut down = asked.min(u64::from(tympan_export::SIDE_LIMIT));
-    while down > step {
-        let by = (down >> 3).checked_div(step).unwrap_or(0).max(1);
-        down = down.saturating_sub(by.saturating_mul(step));
-        if passes(down) {
-            return names(down, scale, whole_width(canvas.width));
-        }
-    }
-    "No width within the limits passes; leave more room in the figure.".to_owned()
-}
-
-fn names(pixels: u64, scale: u32, natural: u32) -> String {
-    match pixels.checked_div(u64::from(scale)) {
-        Some(width) if width > u64::from(natural) => {
-            format!("It passes {pixels} pixels wide (--width {width} --scale {scale} --upscale).")
-        }
-        Some(width) if scale > 1 => {
-            format!("It passes {pixels} pixels wide (--width {width} --scale {scale}).")
-        }
-        _ => format!("It passes {pixels} pixels wide."),
-    }
-}
-
-fn findings(
-    figure: &Figure,
-    placed: &Placed,
-    (pixels, height): (u32, u32),
-    scale: u32,
-    problems: &[Problem],
-) -> Vec<Diagnostic> {
-    let advice = advice(figure, placed, u64::from(pixels), scale);
-    let mut found: Vec<Diagnostic> = Vec::new();
-    for problem in problems {
-        let (a, b, what, amounts) = match *problem {
-            Problem::Merged(a, b) | Problem::Corner(a, b) => (a, Some(b), None, None),
-            Problem::Symbol(a) => (a, None, None, None),
-            Problem::Finding(f) => (f.a, f.b, Some(f.rule), Some((f.dx, f.dy))),
-        };
-        let items = placed.items();
-        let name = |index: usize| {
-            items
-                .get(index)
-                .map_or_else(|| "an item".to_owned(), |item| named(figure, item))
-        };
-        let first = name(a);
-        let second = b.map_or_else(String::new, name);
-        let happens = match (problem, what) {
-            (Problem::Symbol(n), _) => format!(
-                "brings the symbol of {} onto its border or its text",
-                name(*n)
-            ),
-            (Problem::Corner(..), _) => {
-                format!("draws {first} across the round corner of {second}")
-            }
-            (_, Some(Rule::RouteBroken))
-                if b.is_some() && matches!(items.get(a), Some(ItemRef::EdgeMark(_))) =>
-            {
-                format!("makes a G009 finding: puts {first} onto a bend of its own line")
-            }
-            (_, Some(Rule::RouteBroken))
-                if b.is_some_and(|other| {
-                    matches!(items.get(other), Some(ItemRef::EdgeMark(_)))
-                }) =>
-            {
-                format!("makes a G009 finding: puts {second} onto a bend of its own line")
-            }
-            (_, Some(rule)) => format!(
-                "makes a {} finding: {}",
-                Code::of_rule(rule),
-                happened(
-                    rule,
-                    &first,
-                    &second,
-                    if figure.sequence().is_some() {
-                        "sequence"
-                    } else {
-                        "chart"
-                    }
-                )
-            ),
-            (Problem::Merged(..) | Problem::Finding(_), None) => {
-                format!("closes the gap between {first} and {second}, so they would merge")
-            }
-        };
-        let message =
-            format!("At {pixels} x {height} pixels, snapping to whole pixels {happens}. {advice}");
-        if found.iter().any(|d| d.message == message) {
-            continue;
-        }
-        let mut diagnostic = Diagnostic::new(Code::X002, message);
-        // A stroke rule's group is not an item, nor is what such a rule names first.
-        let named_items = match what {
-            Some(Rule::LabelOnStroke | Rule::StrokeThroughBox) => [Some(a), None],
-            Some(Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::StrokeBroken) => {
-                [None, None]
-            }
-            Some(
-                Rule::OutsideCanvas
-                | Rule::OutsideParent
-                | Rule::BoxOverlap
-                | Rule::LabelOverflow
-                | Rule::LabelCollision
-                | Rule::EdgeThroughBox
-                | Rule::EdgeOverlap
-                | Rule::EdgeOverLabel
-                | Rule::RouteBroken
-                | Rule::UnusedAllow,
-            )
-            | None => [Some(a), b],
-        };
-        for index in named_items.into_iter().flatten() {
-            if let Some(subject) = items.get(index).and_then(|item| subject(figure, item)) {
-                diagnostic.subjects.push(subject);
-            }
-        }
-        let wide = units(i32::try_from(pixels).unwrap_or(i32::MAX));
-        diagnostic.measurements.set("pixels_wide", wide);
-        if let Some((dx, dy)) = amounts {
-            diagnostic.measurements.set("pixels_x", Units(dx));
-            diagnostic.measurements.set("pixels_y", Units(dy));
-        }
-        found.push(diagnostic);
-        if found.len() == SHOWN {
-            break;
-        }
-    }
-    found
-}
-
-fn happened(rule: Rule, a: &str, b: &str, of: &str) -> String {
-    match rule {
-        Rule::OutsideCanvas => format!("{a} reaches outside the canvas"),
-        Rule::OutsideParent => format!("{a} reaches outside {b}"),
-        Rule::BoxOverlap => format!("{a} and {b} are closer than the clearance"),
-        Rule::LabelOverflow => format!("{a} runs out of its room"),
-        Rule::LabelCollision => format!("{a} meets {b}"),
-        Rule::EdgeThroughBox => format!("{a} goes through {b}"),
-        Rule::EdgeOverlap => format!("{a} and {b} run into each other"),
-        Rule::EdgeOverLabel => format!("{a} runs through {b}"),
-        Rule::RouteBroken => {
-            format!("{a} no longer joins up, a leg being too short for its width")
-        }
-        // A stroke's index is its group, which names no item.
-        Rule::StrokeOutsideCanvas => format!("a line of the {of} reaches outside the canvas"),
-        Rule::StrokeOutsideParent => format!("a line of the {of} leaves it"),
-        Rule::LabelOnStroke => format!("{a} meets a line of the {of}"),
-        Rule::StrokeThroughBox => format!("a line of the {of} goes through {a}"),
-        Rule::StrokeBroken => format!("a line of the {of} does not reach its ends"),
-        Rule::UnusedAllow => format!("an exception about {a} excuses nothing"),
-    }
-}
-
-/// An item as a message names it.
-fn named(figure: &Figure, item: &ItemRef) -> String {
-    let id = figure.report_id(item);
-    match item {
-        ItemRef::Box(_) | ItemRef::Chart(..) if figure.timeline().is_some() => {
-            crate::findings::timed(figure, item).map_or_else(|| item.to_string(), |t| t.0)
-        }
-        ItemRef::Chart(..) => format!("the label {id}"),
-        ItemRef::Step(_) => format!("the words of {id}"),
-        ItemRef::Sequence => "the sequence".to_owned(),
-        ItemRef::Box(name) if figure.chart_named(name).is_some() => format!("chart '{name}'"),
-        ItemRef::Figure => "the title".to_owned(),
-        ItemRef::Box(name) => format!("box '{name}'"),
-        ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
-        ItemRef::BoxNote(name) => format!("the note of box '{name}'"),
-        ItemRef::Row(name, row, part) => match part {
-            RowPart::Name => format!("the row '{row}' of box '{name}'"),
-            RowPart::Kind => format!("the type of '{row}' in box '{name}'"),
-            RowPart::Keys => format!("the key of '{row}' in box '{name}'"),
-        },
-        ItemRef::Edge(_) => format!("the line of '{id}'"),
-        ItemRef::EdgeLabel(n) => format!("the label of '{}'", figure.report_id(&ItemRef::Edge(*n))),
-        ItemRef::EndLabel(n, to) => format!(
-            "the {} of '{}'",
-            if *to { "to_label" } else { "from_label" },
-            figure.report_id(&ItemRef::Edge(*n))
-        ),
-        ItemRef::EdgeMark(n) => format!(
-            "the arrowhead of '{}'",
-            figure.report_id(&ItemRef::Edge(*n))
-        ),
-        ItemRef::Key(n, tympan_model::id::KeyPart::Swatch) => format!("key[{n}]"),
-        ItemRef::Key(n, tympan_model::id::KeyPart::Label) => format!("the label of key[{n}]"),
-    }
-}
-
-/// Where an item was written.
-fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subject> {
-    let (path, span) = match item {
-        ItemRef::Figure => {
-            let title = figure.title.as_ref()?;
-            (title.path.clone(), title.span)
-        }
-        ItemRef::Box(_) | ItemRef::Chart(..) if figure.timeline().is_some() => {
-            let (_, path, span) = crate::findings::timed(figure, item)?;
-            (path, span)
-        }
-        ItemRef::Box(name) | ItemRef::Chart(name, _) if figure.chart_named(name).is_some() => {
-            let name = &figure.chart_named(name)?.name;
-            (name.path.clone(), name.span)
-        }
-        ItemRef::Step(n) => (
-            "sequence.steps".to_owned(),
-            figure.sequence()?.steps.get(*n)?.span,
-        ),
-        ItemRef::Chart(..) | ItemRef::Sequence => return None,
-        ItemRef::Row(name, row, part) => {
-            let table = figure.box_named(name)?.table.as_ref()?;
-            let (_, at) = table.word(row, *part)?;
-            (at.path.clone(), at.span)
-        }
-        ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
-            let decl = figure.box_named(name)?;
-            (decl.name.path.clone(), decl.name.span)
-        }
-        ItemRef::Edge(n)
-        | ItemRef::EdgeLabel(n)
-        | ItemRef::EndLabel(n, _)
-        | ItemRef::EdgeMark(n) => (figure.edge_path(*n), figure.edges.get(*n)?.span),
-        ItemRef::Key(n, tympan_model::id::KeyPart::Swatch) => {
-            (format!("key[{n}]"), figure.key.get(*n)?.span)
-        }
-        ItemRef::Key(n, tympan_model::id::KeyPart::Label) => {
-            let label = &figure.key.get(*n)?.label;
-            (label.path.clone(), label.span)
-        }
-    };
-    Some(figure.subject(Some(item), &path, span))
-}
-
 fn of_file(figure: &Figure, code: Code, message: String) -> Diagnostic {
     let mut diagnostic = Diagnostic::new(code, message);
     diagnostic.subjects.push(tympan_model::diag::Subject {
         id: None,
         path: None,
-        file: figure.file.clone(),
+        file: figure.source.name.clone(),
         location: None,
     });
     diagnostic
@@ -765,11 +518,11 @@ most = [10, 20, 20, 20, 20]
 
     fn exports(charts: &[(&str, &'static str)], from: u32, past: u32) {
         let kit = tympan_kit::builtin("light").expect("a kit");
-        let fonts = Fonts::new(&kit.fonts);
+        let fonts = Fonts::new(&kit.typography.fonts);
         for &(source, data) in charts {
             let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &Beside(data))
                 .expect("parses");
-            let chart = figure.chart().expect("a chart");
+            let chart = figure.charts().standalone().expect("a chart");
             let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
             let failed: Vec<u32> = (from..past)
                 .filter(|&w| {

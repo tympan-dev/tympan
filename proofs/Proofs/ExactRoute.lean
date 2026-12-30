@@ -464,21 +464,21 @@ theorem overlapped_after_exact (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (item : scene.Item) (hit : s.items.val[i.val]? = some item) (painted : Painted item)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.overlapped_after s i item out
+    route.overlap.overlapped_after s i item out
       ⦃ r => Adds (fun f => f.rule = .EdgeOverlap ∧ ClaimsEdgeOverlap s f)
         s.items.val.length out.val r.val ⦄ := by
   have hi : i.val < s.items.val.length := (List.getElem?_eq_some_iff.mp hit).1
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
   have ri := (w.items _ _ hit).rectInRange
-  unfold route.overlapped_after route.overlapped_after_loop
+  unfold route.overlap.overlapped_after route.overlap.overlapped_after_loop
   apply WP.spec_bind (sat_add_spec i 1#usize)
   intro k hk
   have hk' : k.val = i.val + 1 := by scalar_tac
-  refine WP.spec_mono (scan_only_carry item (route.overlapped_after_loop.body s i) out k
+  refine WP.spec_mono (scan_only_carry item (route.overlap.overlapped_after_loop.body s i) out k
     s.items.val.length 1 (fun f => f.rule = .EdgeOverlap ∧ ClaimsEdgeOverlap s f) (by omega)
     (by omega) ?_) (fun r hr => ⟨by have := hr.1; omega, hr.2⟩)
   intro o j hkj hj ho
-  unfold route.overlapped_after_loop.body
+  unfold route.overlap.overlapped_after_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -530,16 +530,16 @@ theorem overlapped_after_exact (s : scene.Scene) (w : WellFormed s) (i : Usize)
 theorem edge_overlap_exact (s : scene.Scene) (w : WellFormed s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
-    route.edge_overlap s out
+    route.overlap.edge_overlap s out
       ⦃ r => Adds (fun f => f.rule = .EdgeOverlap ∧ ClaimsEdgeOverlap s f)
         (s.items.val.length * s.items.val.length) out.val r.val ⦄ := by
-  unfold route.edge_overlap route.edge_overlap_loop
-  refine WP.spec_mono (scan_only (route.edge_overlap_loop.body s) out 0#usize
+  unfold route.overlap.edge_overlap route.overlap.edge_overlap_loop
+  refine WP.spec_mono (scan_only (route.overlap.edge_overlap_loop.body s) out 0#usize
     s.items.val.length s.items.val.length
     (fun f => f.rule = .EdgeOverlap ∧ ClaimsEdgeOverlap s f) (by simp)
     (by simpa using room) ?_) (fun r hr => by simpa using hr)
   intro o i _ hi ho
-  unfold route.edge_overlap_loop.body
+  unfold route.overlap.edge_overlap_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -629,10 +629,10 @@ theorem push_broken_exact (s : scene.Scene) (a : Usize) (b : Option Usize)
     (claim : ClaimsRouteBroken s
       { rule := .RouteBroken, a := a, b := b, dx := 0#i32, dy := 0#i32 }) :
     (do
-      let f ← route.broken a b
+      let f ← route.chain.broken a b
       alloc.vec.Vec.push out f)
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) 1 out.val r.val ⦄ := by
-  unfold route.broken
+  unfold route.chain.broken
   simp only [Std.bind_ok]
   apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
   intro r hr
@@ -643,7 +643,7 @@ theorem break_between_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEa
     (hseg : item.role = .Segment) (edge : scene.Edge) (hedge : edgeOf s item = some edge)
     (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.break_between s i item edge j other out
+    route.chain.break_between s i item edge j other out
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) 1
         out.val r.val ⦄ := by
   have ri := (w.items _ _ hit).rectInRange
@@ -666,7 +666,7 @@ theorem break_between_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEa
   have quiet : (ok out : Result (alloc.vec.Vec scene.Finding))
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) 1 out.val r.val ⦄ :=
     (WP.spec_ok _).mpr (Adds.refl _ _ _)
-  unfold route.break_between
+  unfold route.chain.break_between
   simp only [lift, Std.bind_ok]
   have next : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 := by
     rw [sat_add_val]; have : (1#usize).val = 1 := by simp
@@ -707,7 +707,7 @@ theorem break_between_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEa
     have starts := starts_on_spec s w hs item.rect ri edge run
     have ends := ends_on_spec s w hs item.rect ri edge run
     have first : (if af = true then do
-          let b ← route.starts_on s item.rect edge
+          let b ← route.chain.starts_on s item.rect edge
           ok (item, decide ¬(b = true))
         else ok (item, false)) ⦃ p => p.1 = item ∧
           (p.2 = true ↔ af = true ∧ ¬StartsAt s item.rect edge) ⦄ := by
@@ -722,7 +722,7 @@ theorem break_between_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEa
     dsimp only at e1 hloose ⊢
     subst item1
     have second : (if at_ = true then do
-          let b ← route.ends_on s item.rect edge
+          let b ← route.chain.ends_on s item.rect edge
           ok (decide ¬(b = true))
         else ok false) ⦃ q => (q = true ↔ at_ = true ∧ ¬EndsAt s item.rect edge) ⦄ := by
       split
@@ -802,15 +802,15 @@ theorem breaks_of_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlie
     (hseg : item.role = .Segment) (edge : scene.Edge) (hedge : edgeOf s item = some edge)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.breaks_of s i item edge out
+    route.chain.breaks_of s i item edge out
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f)
         s.items.val.length out.val r.val ⦄ := by
-  unfold route.breaks_of route.breaks_of_loop
-  refine WP.spec_mono (scan_only (route.breaks_of_loop.body s i item edge) out 0#usize
+  unfold route.chain.breaks_of route.chain.breaks_of_loop
+  refine WP.spec_mono (scan_only (route.chain.breaks_of_loop.body s i item edge) out 0#usize
     s.items.val.length 1 (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) (by simp)
     (by simpa using room) ?_) (fun r hr => by simpa using hr)
   intro o j _ hj ho
-  unfold route.breaks_of_loop.body
+  unfold route.chain.breaks_of_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -824,11 +824,11 @@ theorem loose_mark_exact (s : scene.Scene) (i : Usize) (item : scene.Item)
     (hedge : edgeOf s item = some edge)
     (run : edge.first.val + edge.count.val ≤ s.items.val.length)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.loose_mark s i item.rect edge out
+    route.chain.loose_mark s i item.rect edge out
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) 1
         out.val r.val ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
-  unfold route.loose_mark route.loose_mark_loop
+  unfold route.chain.loose_mark route.chain.loose_mark_loop
   simp only [lift, Std.bind_ok]
   have hend : (core.num.Usize.saturating_add edge.first edge.count).val =
       edge.first.val + edge.count.val := by
@@ -839,7 +839,7 @@ theorem loose_mark_exact (s : scene.Scene) (i : Usize) (item : scene.Item)
     (inv := fun k : Usize => edge.first.val ≤ k.val ∧ ∀ (n : Nat) segment, edge.first.val ≤ n →
       n < k.val → n < last.val → s.items.val[n]? = some segment → ¬Meet item.rect segment.rect)
   · intro k ⟨hk, hinv⟩
-    unfold route.loose_mark_loop.body
+    unfold route.chain.loose_mark_loop.body
     have one : (1#usize).val = 1 := by simp
     split
     swap
@@ -850,7 +850,7 @@ theorem loose_mark_exact (s : scene.Scene) (i : Usize) (item : scene.Item)
           by simp [NoAmount]⟩)
         exact hinv n segment h1 (by omega) (by omega) h3
       have push := push_broken_exact s i none out room claim
-      unfold route.broken at push ⊢
+      unfold route.chain.broken at push ⊢
       simp only [Std.bind_ok] at push ⊢
       exact WP.spec_bind push (fun r hr => (WP.spec_ok _).mpr hr)
     have below : k.val < last.val := by scalar_tac
@@ -896,7 +896,7 @@ theorem mark_break_between_exact (s : scene.Scene) (w : WellFormed s) (i : Usize
     (hlo : lo.val + 1 ≤ Usize.max) (j : Usize) (other : scene.Item)
     (hother : s.items.val[j.val]? = some other) (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + 1 ≤ Usize.max) :
-    route.mark_break_between s (i, item) edge (lo, hi) (j, other) out
+    route.chain.mark_break_between s (i, item) edge (lo, hi) (j, other) out
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) 1
         out.val r.val ⦄ := by
   have ri := (w.items _ _ hit).rectInRange
@@ -919,7 +919,7 @@ theorem mark_break_between_exact (s : scene.Scene) (w : WellFormed s) (i : Usize
       cases hit.symm.trans h1
       cases hother.symm.trans h2
       exact ⟨hsh, hno⟩
-  unfold route.mark_break_between
+  unfold route.chain.mark_break_between
   apply WP.spec_bind (same_index_iff other.edge item.edge)
   intro b hb'
   cases b with
@@ -965,15 +965,15 @@ theorem own_mark_breaks_exact (s : scene.Scene) (w : WellFormed s) (i : Usize) (
     (hstand : StandsOn s i.val item edge lo.val hi.val) (hlo : lo.val + 1 ≤ Usize.max)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.own_mark_breaks s i item edge (lo, hi) out
+    route.chain.own_mark_breaks s i item edge (lo, hi) out
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f)
         s.items.val.length out.val r.val ⦄ := by
-  unfold route.own_mark_breaks route.own_mark_breaks_loop
-  refine WP.spec_mono (scan_only (route.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
+  unfold route.chain.own_mark_breaks route.chain.own_mark_breaks_loop
+  refine WP.spec_mono (scan_only (route.chain.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
     s.items.val.length 1 (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) (by simp)
     (by simpa using room) ?_) (fun r hr => by simpa using hr)
   intro o j _ hj ho
-  unfold route.own_mark_breaks_loop.body
+  unfold route.chain.own_mark_breaks_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -986,16 +986,16 @@ theorem own_mark_breaks_exact (s : scene.Scene) (w : WellFormed s) (i : Usize) (
 theorem route_broken_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
-    route.route_broken s out
+    route.chain.route_broken s out
       ⦃ r => Adds (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f)
         (s.items.val.length * s.items.val.length) out.val r.val ⦄ := by
-  unfold route.route_broken route.route_broken_loop
-  refine WP.spec_mono (scan_only (route.route_broken_loop.body s) out 0#usize
+  unfold route.chain.route_broken route.chain.route_broken_loop
+  refine WP.spec_mono (scan_only (route.chain.route_broken_loop.body s) out 0#usize
     s.items.val.length s.items.val.length
     (fun f => f.rule = .RouteBroken ∧ ClaimsRouteBroken s f) (by simp)
     (by simpa using room) ?_) (fun r hr => by simpa using hr)
   intro o i _ hi ho
-  unfold route.route_broken_loop.body
+  unfold route.chain.route_broken_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac

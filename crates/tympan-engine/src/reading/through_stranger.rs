@@ -67,7 +67,10 @@ fn to_units(count: usize) -> Units {
 
 /// W031: every edge whose route passes through a container that holds neither of its ends.
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 
@@ -90,7 +93,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
         .boxes
         .iter()
         .enumerate()
-        .filter(|(_, decl)| decl.container.is_some())
+        .filter(|(_, decl)| decl.inside.container.is_some())
         .filter_map(|(i, decl)| Some((i, *box_rects.get(&decl.name.value)?)))
         .collect();
     if containers.is_empty() {

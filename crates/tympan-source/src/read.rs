@@ -1,5 +1,7 @@
 //! Typed access to the TOML tree, reporting what does not fit.
 
+use std::rc::Rc;
+
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::diag::Code;
@@ -45,6 +47,8 @@ pub(crate) struct Table<'a, 'i> {
     pub(crate) path: String,
     /// The item: `a`, `edge[3]`.
     pub(crate) id: Option<String>,
+    /// The same, for the fields to hold.
+    item: Option<Rc<str>>,
     /// The table's header.
     pub(crate) span: Span,
     entries: Vec<(&'a str, Span, Node<'a, 'i>)>,
@@ -52,6 +56,8 @@ pub(crate) struct Table<'a, 'i> {
 
 /// A value found under a key.
 pub(crate) struct Field<'a, 'i> {
+    /// The item its findings are reported against.
+    item: Option<Rc<str>>,
     pub(crate) node: Node<'a, 'i>,
     pub(crate) path: String,
 }
@@ -65,6 +71,7 @@ impl<'a, 'i> Table<'a, 'i> {
     ) -> Table<'a, 'i> {
         Table {
             path,
+            item: id.as_deref().map(Rc::from),
             id,
             span,
             entries: entries(table),
@@ -77,6 +84,7 @@ impl<'a, 'i> Table<'a, 'i> {
             .iter()
             .map(|(key, _, node)| {
                 let field = Field {
+                    item: self.item.clone(),
                     node: *node,
                     path: self.path_of(key),
                 };
@@ -96,6 +104,7 @@ impl<'a, 'i> Table<'a, 'i> {
     pub(crate) fn get(&self, key: &str) -> Option<Field<'a, 'i>> {
         let (_, _, node) = self.entries.iter().find(|(k, _, _)| *k == key)?;
         Some(Field {
+            item: self.item.clone(),
             node: *node,
             path: self.path_of(key),
         })
@@ -147,60 +156,10 @@ impl<'a, 'i> Table<'a, 'i> {
         found
     }
 
-    /// Reports a value of this table.
-    pub(crate) fn error(
-        &self,
-        sink: &mut Sink,
-        code: Code,
-        field: &Field<'_, '_>,
-        message: impl FnOnce() -> String,
-    ) {
-        let id = self.id.as_deref();
-        sink.error(code, id, Some(&field.path), field.node.span, message);
-    }
-
-    pub(crate) fn wrong_type(&self, sink: &mut Sink, field: &Field<'_, '_>, expected: &str) {
-        self.error(sink, Code::S004, field, || {
-            format!(
-                "{} must be {expected}, not {}.",
-                field.path,
-                kind(field.node.value)
-            )
-        });
-    }
-
-    pub(crate) fn text(&self, sink: &mut Sink, field: &Field<'a, 'i>) -> Option<&'a str> {
-        let text = field.node.value.as_str();
-        if text.is_none() {
-            self.wrong_type(sink, field, "a string");
-        }
-        text
-    }
-
-    pub(crate) fn array(
-        &self,
-        sink: &mut Sink,
-        field: &Field<'a, 'i>,
-        expected: &str,
-    ) -> Option<Vec<Field<'a, 'i>>> {
-        let Some(array) = field.node.value.as_array() else {
-            self.wrong_type(sink, field, expected);
-            return None;
-        };
-        let elements = array.iter().enumerate().map(|(i, value)| Field {
-            node: Node {
-                value: value.get_ref(),
-                span: span_of(value),
-            },
-            path: format!("{}[{i}]", field.path),
-        });
-        Some(elements.collect())
-    }
-
     /// The optional string under `key`, located.
     pub(crate) fn string(&self, sink: &mut Sink, key: &str) -> Option<Located<String>> {
         let field = self.get(key)?;
-        let text = self.text(sink, &field)?;
+        let text = field.text(sink)?;
         Some(Located::new(text.to_owned(), field.node.span, field.path))
     }
 
@@ -215,58 +174,24 @@ impl<'a, 'i> Table<'a, 'i> {
             | DeValue::Datetime(_)
             | DeValue::Array(_)
             | DeValue::Table(_) => {
-                self.wrong_type(sink, &field, "true or false");
+                field.wrong_type(sink, "true or false");
                 None
             }
         }
     }
 
-    /// A name matching `[a-z][a-z0-9_-]*`.
-    pub(crate) fn name(&self, sink: &mut Sink, field: &Field<'a, 'i>) -> Option<Located<Name>> {
-        let text = self.text(sink, field)?;
-        let name = Name::new(text);
-        if name.is_none() {
-            self.error(sink, Code::S005, field, || bad_name(&field.path, text));
-        }
-        Some(Located::new(name?, field.node.span, field.path.clone()))
-    }
-
     pub(crate) fn optional_name(&self, sink: &mut Sink, key: &str) -> Option<Located<Name>> {
-        let field = self.get(key)?;
-        self.name(sink, &field)
+        self.get(key)?.name(sink)
     }
 
-    /// `reveal`: the first frame the thing is in.
-    pub(crate) fn reveal(&self, sink: &mut Sink) -> Option<Located<u8>> {
-        let field = self.get("reveal")?;
-        let Some(written) = field.node.value.as_integer() else {
-            self.wrong_type(sink, &field, "a whole number from 1 to 64");
-            return None;
-        };
-        let value = u8::from_str_radix(written.as_str(), written.radix())
-            .ok()
-            .and_then(RevealFrame::try_new)
-            .map(RevealFrame::get);
-        if value.is_none() {
-            self.error(sink, Code::S013, &field, || {
-                format!("{} must be a whole number from 1 to 64.", field.path)
-            });
-        }
-        Some(Located::new(value?, field.node.span, field.path))
-    }
-
-    /// `color`: the name of a colour. A value written there is told where values go.
-    pub(crate) fn color(&self, sink: &mut Sink) -> Option<Located<Name>> {
-        self.color_key(sink, "color")
-    }
-
-    /// A colour name under `key` (such as `color`, `low_color`, `high_color`).
+    /// A colour name under `key` (such as `color`, `low_color`, `high_color`). A value written
+    /// there is told where values go.
     pub(crate) fn color_key(&self, sink: &mut Sink, key: &str) -> Option<Located<Name>> {
         let field = self.get(key)?;
         if let Some(text) = field.node.value.as_str()
             && is_value(text)
         {
-            self.error(sink, Code::S005, &field, || {
+            field.error(sink, Code::S005, || {
                 format!(
                     "{} takes the name of a colour, not a value: put the value under [colors] \
                      and name it.",
@@ -275,17 +200,95 @@ impl<'a, 'i> Table<'a, 'i> {
             });
             return None;
         }
-        self.name(sink, &field)
+        field.name(sink)
+    }
+
+    pub(crate) fn optional_length(
+        &self,
+        sink: &mut Sink,
+        key: &str,
+        least: Least,
+    ) -> Option<Located<i32>> {
+        let field = self.get(key)?;
+        let value = field.length(sink, least)?;
+        Some(Located::new(value, field.node.span, field.path))
+    }
+}
+
+/// The readers of one value, each of which reports what does not fit.
+impl<'a, 'i> Field<'a, 'i> {
+    /// Reports this value.
+    pub(crate) fn error(&self, sink: &mut Sink, code: Code, message: impl FnOnce() -> String) {
+        let id = self.item.as_deref();
+        sink.error(code, id, Some(&self.path), self.node.span, message);
+    }
+
+    pub(crate) fn wrong_type(&self, sink: &mut Sink, expected: &str) {
+        self.error(sink, Code::S004, || {
+            format!(
+                "{} must be {expected}, not {}.",
+                self.path,
+                kind(self.node.value)
+            )
+        });
+    }
+
+    pub(crate) fn text(&self, sink: &mut Sink) -> Option<&'a str> {
+        let text = self.node.value.as_str();
+        if text.is_none() {
+            self.wrong_type(sink, "a string");
+        }
+        text
+    }
+
+    /// The elements of an array, each reported against the same item.
+    pub(crate) fn array(&self, sink: &mut Sink, expected: &str) -> Option<Vec<Field<'a, 'i>>> {
+        let Some(array) = self.node.value.as_array() else {
+            self.wrong_type(sink, expected);
+            return None;
+        };
+        let elements = array.iter().enumerate().map(|(i, value)| Field {
+            item: self.item.clone(),
+            node: Node {
+                value: value.get_ref(),
+                span: span_of(value),
+            },
+            path: format!("{}[{i}]", self.path),
+        });
+        Some(elements.collect())
+    }
+
+    /// A name matching `[a-z][a-z0-9_-]*`.
+    pub(crate) fn name(&self, sink: &mut Sink) -> Option<Located<Name>> {
+        let text = self.text(sink)?;
+        let name = Name::new(text);
+        if name.is_none() {
+            self.error(sink, Code::S005, || bad_name(&self.path, text));
+        }
+        Some(Located::new(name?, self.node.span, self.path.clone()))
+    }
+
+    /// `reveal`: the first frame the thing is in.
+    pub(crate) fn frame(&self, sink: &mut Sink) -> Option<Located<u8>> {
+        let Some(written) = self.node.value.as_integer() else {
+            self.wrong_type(sink, "a whole number from 1 to 64");
+            return None;
+        };
+        let value = u8::from_str_radix(written.as_str(), written.radix())
+            .ok()
+            .and_then(RevealFrame::try_new)
+            .map(RevealFrame::get);
+        if value.is_none() {
+            self.error(sink, Code::S013, || {
+                format!("{} must be a whole number from 1 to 64.", self.path)
+            });
+        }
+        Some(Located::new(value?, self.node.span, self.path.clone()))
     }
 
     /// A length in sub-units, at least `least`.
-    pub(crate) fn length(
-        &self,
-        sink: &mut Sink,
-        field: &Field<'a, 'i>,
-        least: Least,
-    ) -> Option<i32> {
-        let (text, held) = match field.node.value {
+    pub(crate) fn length(&self, sink: &mut Sink, least: Least) -> Option<i32> {
+        let (text, held) = match self.node.value {
             DeValue::Integer(n) => (n.as_str(), number::integer(n.as_str(), n.radix())),
             DeValue::Float(n) => (n.as_str(), number::decimal(n.as_str())),
             DeValue::String(_)
@@ -293,7 +296,7 @@ impl<'a, 'i> Table<'a, 'i> {
             | DeValue::Datetime(_)
             | DeValue::Array(_)
             | DeValue::Table(_) => {
-                self.wrong_type(sink, field, "a number");
+                self.wrong_type(sink, "a number");
                 return None;
             }
         };
@@ -310,38 +313,22 @@ impl<'a, 'i> Table<'a, 'i> {
             Err(Refusal::TooLarge) => Refusal::TooLarge.explain(""),
             Err(refusal) => refusal.explain(text),
         };
-        self.error(sink, Code::S013, field, || {
+        self.error(sink, Code::S013, || {
             let shown: String = text.chars().take(24).collect();
-            format!("{} = {shown} {broken}.", field.path)
+            format!("{} = {shown} {broken}.", self.path)
         });
         None
     }
 
-    pub(crate) fn optional_length(
-        &self,
-        sink: &mut Sink,
-        key: &str,
-        least: Least,
-    ) -> Option<Located<i32>> {
-        let field = self.get(key)?;
-        let value = self.length(sink, &field, least)?;
-        Some(Located::new(value, field.node.span, field.path))
-    }
-
     /// One of a fixed set of words.
-    pub(crate) fn word<T: Copy>(
-        &self,
-        sink: &mut Sink,
-        field: &Field<'a, 'i>,
-        words: &[(&str, T)],
-    ) -> Option<T> {
-        let text = self.text(sink, field)?;
+    pub(crate) fn word<T: Copy>(&self, sink: &mut Sink, words: &[(&str, T)]) -> Option<T> {
+        let text = self.text(sink)?;
         let found = words.iter().find(|(w, _)| *w == text).map(|&(_, v)| v);
         if found.is_none() {
-            self.error(sink, Code::S013, field, || {
+            self.error(sink, Code::S013, || {
                 format!(
                     "{} is {}; it must be one of {}.",
-                    field.path,
+                    self.path,
                     quote(text),
                     list(words.iter().map(|(w, _)| *w))
                 )

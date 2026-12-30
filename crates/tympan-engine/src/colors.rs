@@ -41,15 +41,19 @@ pub(crate) fn refused(figure: &Figure, entry: &StatedColor, why: &Refused) -> Op
 /// Every colour role a figure names: of boxes, edges, series, reference lines and bands
 /// of every kind.
 pub(crate) fn named(figure: &Figure) -> BTreeSet<&Name> {
-    let boxes = figure.boxes.iter().filter_map(|b| b.color.as_ref());
-    let edges = figure.edges.iter().filter_map(|e| e.color.as_ref());
-    let key = figure.key.iter().filter_map(|k| k.color.as_ref());
-    let chart = figure.charts().iter().flat_map(|chart| {
+    let boxes = figure.boxes.iter().filter_map(|b| b.look.color.as_ref());
+    let edges = figure.edges.iter().filter_map(|e| e.look.color.as_ref());
+    let key = figure.decor.key.iter().filter_map(|k| k.color.as_ref());
+    let chart = figure.charts().all().iter().flat_map(|chart| {
         let series = chart.series.iter().filter_map(|s| s.color.as_ref());
-        let lines = chart.lines.iter().filter_map(|l| l.color.as_ref());
-        let bands = chart.bands.iter().filter_map(|b| b.color.as_ref());
-        let spans = chart.spans.iter().filter_map(|s| s.color.as_ref());
-        let ranges = chart.ranges.iter().filter_map(|r| r.color.as_ref());
+        let lines = chart.overlays.lines.iter().filter_map(|l| l.color.as_ref());
+        let bands = chart.overlays.bands.iter().filter_map(|b| b.color.as_ref());
+        let spans = chart.overlays.spans.iter().filter_map(|s| s.color.as_ref());
+        let ranges = chart
+            .overlays
+            .ranges
+            .iter()
+            .filter_map(|r| r.color.as_ref());
         series.chain(lines).chain(bands).chain(spans).chain(ranges)
     });
     let timeline = figure.timeline().into_iter().flat_map(|timeline| {
@@ -75,7 +79,8 @@ pub(crate) fn hex(c: Rgb8) -> String {
 /// The colours the figure names that this theme of the kit draws other than written.
 pub(crate) fn moved<'k>(figure: &Figure, kit: &'k Kit) -> Vec<(&'k Name, Moved)> {
     let named = named(figure);
-    kit.moved
+    kit.palette
+        .moved
         .iter()
         .filter(|(name, _)| named.contains(name))
         .map(|(name, moved)| (name, *moved))
@@ -105,8 +110,12 @@ pub(crate) fn warnings(
     drawn: &dyn Fn(&[u8], &str) -> Option<Drawn>,
 ) -> Vec<Diagnostic> {
     // The run's own theme first, for the canvas a fix reports.
-    let others = kit.themes.iter().filter(|t| **t != kit.theme);
-    let themes: Vec<&str> = std::iter::once(&kit.theme)
+    let others = kit
+        .identity
+        .themes
+        .iter()
+        .filter(|t| **t != kit.identity.theme);
+    let themes: Vec<&str> = std::iter::once(&kit.identity.theme)
         .chain(others)
         .map(String::as_str)
         .collect();
@@ -117,7 +126,7 @@ pub(crate) fn warnings(
         if tympan_chart::alike_to_the_eye(from, to) {
             continue;
         }
-        let have = contrast::ratio(from, kit.paper);
+        let have = contrast::ratio(from, kit.palette.paper);
         // Which way the line went says what was wrong with the value.
         let darker = contrast::ratio(to, BLACK) < contrast::ratio(from, BLACK);
         let end = if darker { "too pale" } else { "too dark" };
@@ -125,12 +134,12 @@ pub(crate) fn warnings(
             "'{name}' ({}) is {end} for a line on the paper of the {} theme, {}.{:02} to 1; its \
              lines are drawn {}.",
             hex(from),
-            kit.theme,
+            kit.identity.theme,
             have.saturating_div(100),
             have.checked_rem(100).unwrap_or_default(),
             hex(to),
         );
-        let entry = figure.colors.iter().find(|c| c.name.value == *name);
+        let entry = figure.style.colors.iter().find(|c| c.name.value == *name);
         let fix = entry.and_then(|entry| rewrite(source, entry, to, &themes, drawn));
         // Without a fix there is nothing to do, and the warning says so.
         let message = match &fix {
@@ -161,7 +170,7 @@ pub(crate) fn moves(figure: &Figure, kit: &Kit) -> Vec<ColorMove> {
             name: name.to_string(),
             written: hex(from),
             drawn: hex(to),
-            theme: kit.theme.clone(),
+            theme: kit.identity.theme.clone(),
         })
         .collect()
 }

@@ -94,7 +94,10 @@ fn to_units(count: usize) -> Units {
 
 /// W038: empty quadrant(s) of the diagram's leaf-box bounding box (for figures with >= 4 boxes).
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 
@@ -110,7 +113,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     let mut leaf_rects: Vec<Rect> = figure
         .boxes
         .iter()
-        .filter(|decl| decl.container.is_none() && !decl.asks_words())
+        .filter(|decl| decl.inside.container.is_none() && !decl.asks_words())
         .filter_map(|decl| box_rects.get(&decl.name.value).copied())
         .collect();
     // Include placed legend entries in occupied visual mass (#424).

@@ -3,11 +3,10 @@
 //!
 //! [charts RFC, "Area"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#area
 
+use crate::place::geometry::mix;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::Point;
 use tympan_model::kit::{ColorRole, Kit, Rgb8};
-
-use super::mix;
 
 /// How much of a hue an area takes, in percent. Quiet `12px` note text on it clears APCA Lc 80
 /// with every hue of the built-in kit in both themes.
@@ -15,7 +14,7 @@ pub(super) const TINT: u32 = 18;
 
 /// The fill of an area under a line of this hue.
 pub(super) fn tint(kit: &Kit, hue: &ColorRole) -> Rgb8 {
-    mix(kit.paper, hue.line, TINT)
+    mix(kit.palette.paper, hue.line, TINT)
 }
 
 /// The area between one unbroken run of a line and `zero`; none for a single point.

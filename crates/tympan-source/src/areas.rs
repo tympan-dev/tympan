@@ -105,13 +105,13 @@ pub(crate) fn read(
 ) -> Option<Picture> {
     let (span, path) = (field.node.span, field.path.clone());
     let Some(value) = field.node.value.as_str() else {
-        table.wrong_type(sink, field, "a string with one grid row per line");
+        field.wrong_type(sink, "a string with one grid row per line");
         return nothing(span, path);
     };
     let rows = rows(source, value, span);
     let count = rows.iter().map(Vec::len).sum::<usize>();
     if count > *budget {
-        table.error(sink, Code::S016, field, || {
+        field.error(sink, Code::S016, || {
             format!("The areas of this figure have more than {MAX_CELLS} cells in all.")
         });
         *budget = 0;
@@ -120,7 +120,7 @@ pub(crate) fn read(
     *budget = budget.saturating_sub(count);
     let columns = rows.first().map_or(0, Vec::len);
     if columns == 0 {
-        table.error(sink, Code::S013, field, || {
+        field.error(sink, Code::S013, || {
             format!("{path} is empty; write one line per row, with `.` for an empty cell.")
         });
         return nothing(span, path);

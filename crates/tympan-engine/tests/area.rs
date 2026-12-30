@@ -41,8 +41,8 @@ fn report(source: &str, want: Want) -> (bool, String) {
 fn placed(source: &str, theme: &str) -> Placed {
     let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
     let kit = tympan_kit::builtin(theme).expect("a kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
-    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+    let chart = figure.charts().standalone().expect("a chart");
     tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed")
 }
 
@@ -196,7 +196,7 @@ fn the_kernel_finds_a_label_on_the_bare_side_of_a_fill() {
 fn text_on_a_fill_reads_in_every_hue_and_theme() {
     for theme in ["light", "dark"] {
         let kit = tympan_kit::builtin(theme).expect("a kit");
-        for name in kit.colors.keys() {
+        for name in kit.palette.colors.keys() {
             let keys = format!(
                 "series = [{{ column = \"v\", color = \"{0}\", end_label = false }}]\nlines = \
                  [{{ y = 2, label = \"Low\", color = \"{0}\" }}]\nmarks = [{{ x = 3, label = \
@@ -210,7 +210,7 @@ fn text_on_a_fill_reads_in_every_hue_and_theme() {
             };
             let source = figure(&keys, "9, 9, 9, 9, 9");
             let outcome = run("a.toml", source.as_bytes(), None, &options);
-            let found = outcome.report.diagnostics();
+            let found = outcome.report.findings().diagnostics.as_slice();
             assert!(
                 !found.iter().any(|d| d.code() == tympan_engine::Code::W002),
                 "{theme} {name:?}: {found:?}"

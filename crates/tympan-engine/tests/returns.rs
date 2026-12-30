@@ -75,7 +75,11 @@ fn route(source: &str, edge: &str) -> (Vec<(f64, f64)>, serde_json::Value) {
         geometry: true,
     };
     let outcome = run("f.toml", source.as_bytes(), None, &options);
-    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    assert!(
+        outcome.report.ok(),
+        "{:?}",
+        outcome.report.findings().diagnostics.as_slice()
+    );
     let report: serde_json::Value = serde_json::from_slice(&encode(&outcome.report)).unwrap();
     let points = report["geometry"]["routes"]
         .as_array()

@@ -244,7 +244,7 @@ impl Painter<'_> {
     fn style(&self, name: &str) -> Built<TextStyle> {
         let entry = &self.plan["type"][name];
         let digest = word(&entry["font_sha256"])?;
-        let mut fonts = self.kit.fonts.iter();
+        let mut fonts = self.kit.typography.fonts.iter();
         let font = fonts
             .position(|f| tympan_kit::font_digest(&f.bytes) == digest)
             .ok_or("no such font")?;
@@ -599,7 +599,7 @@ fn differs(plan: &Value, file: &str, kit: &Kit) -> Built<()> {
     let painter = Painter {
         plan,
         kit,
-        fonts: Fonts::new(&kit.fonts),
+        fonts: Fonts::new(&kit.typography.fonts),
         file: false,
         written: Cell::new(0),
     };
@@ -928,7 +928,7 @@ fn as_file(plan: &Value, kit: &Kit) -> Built<String> {
     let painter = Painter {
         plan,
         kit,
-        fonts: Fonts::new(&kit.fonts),
+        fonts: Fonts::new(&kit.typography.fonts),
         file: true,
         written: Cell::new(0),
     };
@@ -950,14 +950,18 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
     // refusal without --plan, then still rebuild this picture at its own width.
     if run
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .any(|d| d.code() == Code::X002)
     {
         assert_eq!(run.report.plan(), Some(None));
         let plain = outcome(source, theme, Want::ReportOnly);
-        assert_eq!(run.report.diagnostics(), plain.report.diagnostics());
-        let width = run.report.canvas().expect("a canvas").width.0;
+        assert_eq!(
+            run.report.findings().diagnostics.as_slice(),
+            plain.report.findings().diagnostics.as_slice()
+        );
+        let width = run.report.run().canvas.expect("a canvas").width.0;
         let width = u32::try_from((width + 512) / 1024).expect("a width");
         run = outcome(
             source,
@@ -971,7 +975,7 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
         );
     }
     if !run.report.ok() {
-        let all = run.report.diagnostics();
+        let all = run.report.findings().diagnostics.as_slice();
         let said: Vec<String> = all
             .iter()
             .map(|d| format!("{}: {}", d.code(), d.message))

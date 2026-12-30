@@ -56,7 +56,7 @@ fn off_the_grid(source: &[u8]) -> Option<Vec<i32>> {
     let moved = |what: &ItemRef| match what {
         ItemRef::EdgeLabel(edge) => {
             let decl = subject.figure.edges.get(*edge);
-            decl.is_some_and(|e| e.label_offset.is_some())
+            decl.is_some_and(|e| e.labels.offset.is_some())
         }
         _ => false,
     };
@@ -114,17 +114,19 @@ fn whole_units(write: generate::Figures, count: usize) {
 /// formula is taller is not read here, so a box with any formula is left out; the two ways
 /// are told apart by a test of the layout itself.
 fn plain(subject: &Subject) -> Vec<&Name> {
-    let math = subject.figure.math;
+    let math = subject.figure.settings.math;
     let formula = |text: &str| math && text.contains('$');
     let boxes = subject.figure.boxes.iter();
     boxes
-        .filter(|b| b.container.is_none() && b.symbol.is_none() && b.offset.is_none())
         .filter(|b| {
-            b.table.is_none()
-                && b.slots.is_none()
-                && b.text.is_none()
+            b.inside.container.is_none() && b.look.symbol.is_none() && b.geometry.offset.is_none()
+        })
+        .filter(|b| {
+            b.inside.table.is_none()
+                && b.inside.slots.is_none()
+                && b.look.text.is_none()
                 && !b.is_key
-                && b.kind != tympan_model::figure::BoxContentKind::Ellipsis
+                && b.inside.kind != tympan_model::figure::BoxContentKind::Ellipsis
         })
         .filter(|b| !formula(&b.label.value))
         .filter(|b| !b.note.as_ref().is_some_and(|note| formula(&note.value)))
@@ -135,15 +137,15 @@ fn plain(subject: &Subject) -> Vec<&Name> {
 #[test]
 fn a_plain_box_is_centred_by_the_capitals_of_its_text() {
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
-    let fonts = tympan_text::Fonts::new(&kit.fonts);
-    let capital = capitals(&fonts, &kit.text.label);
+    let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+    let capital = capitals(&fonts, &kit.typography.text.label);
     assert!(capital > 0);
     let mut seen = 0;
     for (name, source) in committed() {
         let Some(subject) = Subject::new(&source) else {
             continue;
         };
-        if subject.figure.chart().is_some() {
+        if subject.figure.charts().standalone().is_some() {
             continue;
         }
         for id in plain(&subject) {
@@ -180,20 +182,24 @@ fn flush_text_starts_with_its_ink_on_the_edge() {
             continue;
         };
         let figure = &subject.figure;
-        let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let theme = figure
+            .style
+            .theme
+            .as_ref()
+            .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the built-in kit");
         if let Some((ink, _)) = rect(&subject, &ItemRef::Figure) {
             assert_eq!(ink.x0, kit.spacing.margin.left, "{name}: the title");
             titles += 1;
         }
         for b in &figure.boxes {
-            let Some(container) = &b.container else {
+            let Some(container) = &b.inside.container else {
                 continue;
             };
             let at = container.heading.as_ref().map(|h| h.value);
             let left = matches!(at, None | Some(Heading::Nw | Heading::Sw));
             let found = rect(&subject, &ItemRef::BoxLabel(b.name.value.clone()));
-            if let (true, None, Some((ink, slot))) = (left, &b.symbol, found) {
+            if let (true, None, Some((ink, slot))) = (left, &b.look.symbol, found) {
                 assert_eq!(ink.x0, slot.x0, "{name}: the heading of {}", b.name.value);
                 headings += 1;
             }

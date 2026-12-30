@@ -87,10 +87,10 @@ fn check_grid(
         let Some(decl) = figure.box_named(&area.name) else {
             continue;
         };
-        if decl.container.is_some()
+        if decl.inside.container.is_some()
             || decl.asks_words()
             || decl.is_key
-            || decl.kind == tympan_model::figure::BoxContentKind::Ellipsis
+            || decl.inside.kind == tympan_model::figure::BoxContentKind::Ellipsis
         {
             continue;
         }
@@ -166,7 +166,10 @@ fn check_grid(
 
 /// W039: columns whose single-column leaf siblings differ in width by more than 2 to 1.
 pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    if figure.chart().is_some() || figure.sequence().is_some() || figure.timeline().is_some() {
+    if figure.charts().standalone().is_some()
+        || figure.sequence().is_some()
+        || figure.timeline().is_some()
+    {
         return Vec::new();
     }
 
@@ -182,7 +185,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     check_grid(figure, &figure.grid, &box_rects, &mut found);
     for decl in &figure.boxes {
-        if let Some(container) = &decl.container {
+        if let Some(container) = &decl.inside.container {
             check_grid(figure, &container.grid, &box_rects, &mut found);
         }
     }

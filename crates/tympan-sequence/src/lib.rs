@@ -50,7 +50,7 @@ fn internal(figure: &Figure, message: String) -> Vec<Diagnostic> {
     diagnostic.subjects.push(Subject {
         id: None,
         path: None,
-        file: figure.file.clone(),
+        file: figure.source.name.clone(),
         location: None,
     });
     vec![diagnostic]

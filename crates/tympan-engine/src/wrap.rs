@@ -93,7 +93,7 @@ fn width(fonts: &dyn Measure, line: &str, style: &TextStyle) -> Option<i32> {
 
 /// Every label of the figure. A chart's are placed by Tympan and are not here.
 fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
-    if figure.chart().is_some() {
+    if figure.charts().standalone().is_some() {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -105,9 +105,9 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
             style,
         });
     };
-    if let Some(title) = &figure.title {
+    if let Some(title) = &figure.header.title {
         let written = Written::Value(&title.value);
-        add(&title.path, title.span, written, &kit.text.title);
+        add(&title.path, title.span, written, &kit.typography.text.title);
     }
     let named = |name: Option<&str>, default: &'a TextStyle| {
         name.and_then(|n| kit.text_style(n)).unwrap_or(default)
@@ -118,14 +118,14 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
         if decl.is_chart {
             continue;
         }
-        let default = if decl.container.is_some() {
-            &kit.text.group
-        } else if decl.table.is_some() {
-            &kit.table.head_text
+        let default = if decl.inside.container.is_some() {
+            &kit.typography.text.group
+        } else if decl.inside.table.is_some() {
+            &kit.boxes.table.head_text
         } else {
-            &kit.text.label
+            &kit.typography.text.label
         };
-        let style = named(decl.text.as_ref().map(|t| t.value.as_str()), default);
+        let style = named(decl.look.text.as_ref().map(|t| t.value.as_str()), default);
         if decl.label.span != decl.name.span {
             let written = Written::Value(&decl.label.value);
             add(&decl.label.path, decl.label.span, written, style);
@@ -135,13 +135,16 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
                 &note.path,
                 note.span,
                 Written::Value(&note.value),
-                &kit.text.note,
+                &kit.typography.text.note,
             );
         }
     }
     for edge in &figure.edges {
-        let style = named(edge.text.as_ref().map(|t| t.value.as_str()), &kit.text.edge);
-        for said in [&edge.label, &edge.from_label, &edge.to_label]
+        let style = named(
+            edge.labels.role.as_ref().map(|t| t.value.as_str()),
+            &kit.typography.text.edge,
+        );
+        for said in [&edge.labels.main, &edge.labels.from, &edge.labels.to]
             .into_iter()
             .flatten()
         {
@@ -161,7 +164,7 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
             "sequence.steps",
             step.span,
             Written::Words(words),
-            &kit.text.edge,
+            &kit.typography.text.edge,
         );
     }
     out
@@ -184,7 +187,7 @@ fn timed<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
             span: label.span,
             written: Written::Value(&label.value),
             // The names of lines and bands are bold, which moves no break worth the name.
-            style: &kit.text.edge,
+            style: &kit.typography.text.edge,
         })
         .collect()
 }
@@ -221,7 +224,7 @@ pub(crate) fn labels(
     widest
         .iter()
         .take(MOST)
-        .filter_map(|(_, said)| label(said, figure.math, fonts, source))
+        .filter_map(|(_, said)| label(said, figure.settings.math, fonts, source))
         .collect()
 }
 

@@ -7,7 +7,9 @@ use tympan_model::chart::{Chart, Kind, Number};
 use tympan_model::geom::{Point, Rect};
 
 use super::range::Run;
-use super::{At, Obstacles, Set, Sheet, Spot, U, down};
+use crate::place::geometry::{U, down, stretches};
+use crate::place::sheet::obstacles::Obstacles;
+use crate::place::sheet::{At, Set, Sheet, Spot};
 
 /// The hairline of paper that parts two layers.
 const SEAM: i32 = 2 * U;
@@ -24,7 +26,7 @@ pub(crate) fn is(chart: &Chart) -> bool {
 
 /// The exact sum of each row.
 pub(super) fn totals(chart: &Chart) -> impl Iterator<Item = Number> + '_ {
-    (0..chart.x.len()).filter_map(|row| {
+    (0..chart.x.values.len()).filter_map(|row| {
         let of = |s: &tympan_model::chart::Series| s.values.get(row).copied().flatten();
         let parts = chart.series.iter().filter_map(of).map(Number::parts);
         Number::from_parts(parts.fold(0, i128::saturating_add))
@@ -97,7 +99,7 @@ pub(super) fn open(top: &[Point], y: i32, (x0, x1): (i32, i32)) -> Vec<(i32, i32
             (false, false) => {}
         }
     }
-    Sheet::open(x0, x1, taken)
+    stretches(x0, x1, taken)
 }
 
 /// Where a layer's name stands: of the places with most air, the first from the left, in the

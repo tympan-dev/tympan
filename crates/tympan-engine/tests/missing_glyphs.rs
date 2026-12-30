@@ -15,7 +15,8 @@ fn check(source: &str) -> Report {
 fn t001<'a>(report: &'a Report, path: &str) -> &'a Diagnostic {
     assert!(!report.ok(), "{report:?}");
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::T001 && d.subjects[0].path.as_deref() == Some(path))
         .unwrap_or_else(|| panic!("no T001 for {path}: {report:?}"))
@@ -34,7 +35,7 @@ fn slice_of<'a>(source: &'a str, diagnostic: &Diagnostic) -> &'a str {
 fn diagram_names_every_missing_character_and_narrows_spans() {
     let source = include_str!("fixtures/t001-missing-glyphs.toml");
     let report = check(source);
-    assert_eq!(report.counts().error, 2, "{report:?}");
+    assert_eq!(report.findings().counts.error, 2, "{report:?}");
 
     let a = t001(&report, "box.a.label");
     assert_eq!(
@@ -130,7 +131,7 @@ depot -> van: Checked 日 then م
 label = "שלום"
 "#;
     let report = check(source);
-    assert_eq!(report.counts().error, 2, "{report:?}");
+    assert_eq!(report.findings().counts.error, 2, "{report:?}");
 
     let head = t001(&report, "box.depot.label");
     assert_eq!(
@@ -171,7 +172,7 @@ north = [120, 135, 160]
 south = [90, 95, 100]
 "#;
     let report = check(source);
-    assert_eq!(report.counts().error, 1, "{report:?}");
+    assert_eq!(report.findings().counts.error, 1, "{report:?}");
     let d = t001(&report, "chart.visits.series[0].label");
     assert_eq!(
         d.message,
@@ -328,7 +329,7 @@ label = "✓ ✗"
             assert!(
                 outcome.report.ok(),
                 "{theme} {want:?}: {:?}",
-                outcome.report.diagnostics()
+                outcome.report.findings().diagnostics.as_slice()
             );
             assert!(outcome.artifact.is_some());
         }

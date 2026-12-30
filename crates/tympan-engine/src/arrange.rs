@@ -89,6 +89,7 @@ pub fn arrange(
     let sizes = estimate_box_sizes(&unarranged);
     let target_width = unarranged
         .parts
+        .settings
         .target
         .as_ref()
         .and_then(|t| t.screen.as_ref())
@@ -119,17 +120,18 @@ pub fn arrange(
         let (rewritten, written_paths) = rewrite_source(source_text, &unarranged, &candidate.grids);
         let outcome = run_with(file_name, rewritten.as_bytes(), kit, data, &config.check);
         let report = outcome.report;
-        let counts = report.counts();
+        let counts = report.findings().counts;
         let blocking_warnings = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.severity() == Severity::Warning && d.blocks)
             .count();
-        let crossings = match report.reading() {
+        let crossings = match report.content.reading.as_ref() {
             Some(Reading::Diagram(d)) => d.crossings,
             _ => 0,
         };
-        let canvas_area = report.canvas().map(|c| {
+        let canvas_area = report.run().canvas.map(|c| {
             let w = u64::try_from(c.width.0.max(0)).unwrap_or(0) / 1024;
             let h = u64::try_from(c.height.0.max(0)).unwrap_or(0) / 1024;
             w.saturating_mul(h)
@@ -166,29 +168,25 @@ pub fn arrange(
         let fixed_source = config
             .dry_run
             .then(|| (winning_text != source_text).then(|| winning_text.clone()));
-        report.set_arranged(
-            ArrangedSummary {
-                scored: stage1.scored,
-                checked,
-                written,
-                finalists: summaries,
-            },
-            fixed_source,
-        );
+        report.edits.arranged = Some(ArrangedSummary {
+            scored: stage1.scored,
+            checked,
+            written,
+            finalists: summaries,
+        });
+        report.edits.fix.fixed_source = fixed_source;
         Arranged {
             report,
             source: Some(winning_text),
         }
     } else if let Some((_, mut report)) = best_unsound {
-        report.set_arranged(
-            ArrangedSummary {
-                scored: stage1.scored,
-                checked,
-                written: Vec::new(),
-                finalists: summaries,
-            },
-            config.dry_run.then_some(None),
-        );
+        report.edits.arranged = Some(ArrangedSummary {
+            scored: stage1.scored,
+            checked,
+            written: Vec::new(),
+            finalists: summaries,
+        });
+        report.edits.fix.fixed_source = config.dry_run.then_some(None);
         Arranged {
             report,
             source: None,
@@ -235,8 +233,8 @@ fn estimate_box_sizes(unarranged: &UnarrangedFigure) -> BTreeMap<Name, BoxSize> 
             .and_then(|n| n.value.lines().map(str::len).max())
             .unwrap_or(0)
             .min(28);
-        let slot_rows = decl.slots.as_ref().map_or(0, |s| s.rows.len());
-        let table_rows = decl.table.as_ref().map_or(0, |t| t.rows().count());
+        let slot_rows = decl.inside.slots.as_ref().map_or(0, |s| s.rows.len());
+        let table_rows = decl.inside.table.as_ref().map_or(0, |t| t.rows().count());
         let chars = label_len.max(note_len).max(8);
         let default_w = i32::try_from(chars.saturating_mul(8).saturating_add(36))
             .unwrap_or(144)
@@ -250,8 +248,8 @@ fn estimate_box_sizes(unarranged: &UnarrangedFigure) -> BTreeMap<Name, BoxSize> 
         out.insert(
             decl.name.value.clone(),
             BoxSize {
-                width: decl.width.as_ref().map_or(default_w, |w| w.value),
-                height: decl.height.as_ref().map_or(default_h, |h| h.value),
+                width: decl.geometry.width.as_ref().map_or(default_w, |w| w.value),
+                height: decl.geometry.height.as_ref().map_or(default_h, |h| h.value),
             },
         );
     }
@@ -292,10 +290,10 @@ fn rewrite_source(
                     .iter()
                     .find(|b| &b.name.value == owner)
                 {
-                    if let Some(container) = &decl.container {
+                    if let Some(container) = &decl.inside.container {
                         let sp = container.grid.areas.span;
                         splices.push((sp.start(), sp.end(), formatted));
-                    } else if let Some(holds_sp) = decl.holds_span {
+                    } else if let Some(holds_sp) = decl.arranging.holds_span {
                         // Replace the whole `holds = [...]` line cleanly with `areas = ...`.
                         let (ls, le) = full_line_span(source, holds_sp);
                         splices.push((ls, le, format!("areas = {formatted}\n")));
@@ -304,8 +302,8 @@ fn rewrite_source(
                         splices.push((at, at, format!("areas = {formatted}\n")));
                     }
                     // If a box had both existing `areas` and `holds`, remove the `holds` line.
-                    if decl.container.is_some()
-                        && let Some(holds_sp) = decl.holds_span
+                    if decl.inside.container.is_some()
+                        && let Some(holds_sp) = decl.arranging.holds_span
                     {
                         let (ls, le) = full_line_span(source, holds_sp);
                         splices.push((ls, le, String::new()));

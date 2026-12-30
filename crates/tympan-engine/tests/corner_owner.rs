@@ -22,7 +22,7 @@ fn found(source: &str) -> Vec<(String, Vec<String>)> {
         let ids = d.subjects.iter().filter_map(|s| s.id.clone()).collect();
         (d.code().to_string(), ids)
     };
-    report.diagnostics().iter().map(of).collect()
+    report.findings().diagnostics.iter().map(of).collect()
 }
 
 #[test]
@@ -56,10 +56,10 @@ fn exceptions_do_not_let_ink_over_a_corner() {
     .concat();
     let report = checked(&excused);
     assert!(
-        !report.ok() && report.diagnostics().len() == 1,
+        !report.ok() && report.findings().diagnostics.len() == 1,
         "{report:?}"
     );
-    let only = &report.diagnostics()[0];
+    let only = &report.findings().diagnostics[0];
     assert_eq!(only.code().to_string(), "K009");
     assert!(
         only.message

@@ -6,8 +6,6 @@
 //! [export RFC, "Markdown"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#markdown-020
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -20,52 +18,15 @@ use tympan_engine::{
     Span, Want,
 };
 
-use crate::args::{self, Command, Format, Settings};
+use crate::args::{Format, MdJob};
 use crate::command::Printed;
-use crate::files::{self, DirData, DirKit};
+use crate::files::{self, DirData, DirKit, Place};
 use crate::human;
-use crate::options;
 
 /// The themes of an embedded figure.
 const THEMES: [&str; 2] = ["light", "dark"];
 /// The most bytes of a Markdown file; a longer one is refused and never cut.
 const MOST: u64 = 32 << 20;
-
-/// A run of `md check` or `md render`.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct MdJob {
-    pub render: bool,
-    pub files: Vec<PathBuf>,
-    pub format: Format,
-    pub deny_warnings: bool,
-    pub upscale: bool,
-}
-
-/// Parses what follows `md`.
-pub fn parse(mut arguments: impl Iterator<Item = OsString>) -> Result<Command, String> {
-    let (render, named) = match arguments.next().as_ref().and_then(|a| a.to_str()) {
-        Some("check") => (false, &options::MD_CHECK),
-        Some("render") => (true, &options::MD_RENDER),
-        Some("--help" | "-h") => {
-            let both = [&options::MD_RENDER, &options::MD_CHECK].map(options::help);
-            return Ok(Command::Help(both.join("\n")));
-        }
-        _ => return Err("'md' is followed by check or render.".to_owned()),
-    };
-    args::command(named, arguments, |operands, given| {
-        let settings = Settings::of(given)?;
-        if operands.is_empty() {
-            return Err("No Markdown file was given.".to_owned());
-        }
-        Ok(Command::Md(MdJob {
-            render,
-            files: operands.into_iter().map(PathBuf::from).collect(),
-            format: settings.format(),
-            deny_warnings: settings.deny_warnings,
-            upscale: settings.upscale,
-        }))
-    })
-}
 
 pub fn carry_out(job: &MdJob) -> Printed {
     let mut drawn = BTreeMap::new();
@@ -90,48 +51,9 @@ pub fn carry_out(job: &MdJob) -> Printed {
         .unwrap_or_else(|| u8::from(job.deny_warnings && report.counts.warning > 0));
     let out = match job.format {
         Format::Json => mdreport::encode_md(&report),
-        Format::Text => text(&report).into_bytes(),
+        Format::Text => human::markdown(&report).into_bytes(),
     };
     Printed { out, status }
-}
-
-fn text(report: &MdReport) -> String {
-    let verdict = if report.ok { "ok" } else { "failed" };
-    let mut out = format!(
-        "{verdict}, {} error(s), {} warning(s){}\n",
-        report.counts.error,
-        report.counts.warning,
-        human::excused_count(report.counts.excused)
-    );
-    for file in &report.files {
-        out.push_str(&format!(
-            "\n{}: {} figure(s)\n",
-            file.file,
-            file.figures.len()
-        ));
-        out.extend(file.diagnostics.iter().map(human::described));
-        for figure in &file.figures {
-            let states: Vec<String> = figure
-                .images
-                .iter()
-                .map(|i| format!("{} {:?}", i.theme, i.state).to_lowercase())
-                .collect();
-            out.push_str(&format!(
-                "\n{}:{}: {} (markup {}, {})\n",
-                file.file,
-                figure.line,
-                figure.source,
-                format!("{:?}", figure.markup).to_lowercase(),
-                states.join(", ")
-            ));
-            if let Some(report) = &figure.report {
-                out.extend(report.diagnostics().iter().map(human::described));
-                out.extend(report.excused().iter().map(human::excused_entry));
-                out.extend(human::clamping(report, "set upscale=true in the marker"));
-            }
-        }
-    }
-    out
 }
 
 /// The images already decided in this run, by their real path: two markers must not draw one
@@ -191,16 +113,17 @@ impl<'a> Page<'a> {
     ) -> Result<(), String> {
         let unreadable = |e: io::Error| format!("The Markdown file could not be read: {e}.");
         let real = files::real(self.path).map_err(unreadable)?;
-        let metadata = fs::metadata(&real).map_err(unreadable)?;
-        if !metadata.is_file() || metadata.len() > MOST {
+        let place = Place::of(&real).map_err(unreadable)?;
+        let found = place.info().map_err(unreadable)?;
+        if !found.is_file || found.len > MOST {
             return Err("A Markdown file is a plain file of at most 32 MiB.".to_owned());
         }
         let directory = real.parent().unwrap_or(Path::new("/"));
-        let text = String::from_utf8(files::read_whole(&real).map_err(unreadable)?)
+        let text = String::from_utf8(place.read().map_err(unreadable)?)
             .map_err(|e| format!("The Markdown file is not valid UTF-8: {e}."))?;
         let root = directory
             .ancestors()
-            .find(|dir| dir.join(".git").exists())
+            .find(|dir| files::is_there(&dir.join(".git")))
             .unwrap_or(directory);
         let lines = LineIndex::new(&text);
         let found = markdown::scan(&text);
@@ -215,13 +138,11 @@ impl<'a> Page<'a> {
         }
         if !blocks.is_empty() {
             let new = markdown::splice(&text, &blocks);
-            let unwritten = |e: io::Error| format!("The Markdown file could not be written: {e}.");
-            if files::read_whole(&real).map_err(unreadable)? != text.as_bytes() {
+            let unwritten = |e| format!("The Markdown file could not be written: {e}.");
+            if place.read().map_err(unreadable)? != text.as_bytes() {
                 return Err("The Markdown file changed during the run; run it again.".to_owned());
             }
-            files::write_atomic(&real, new.as_bytes())
-                .and_then(|()| fs::set_permissions(&real, metadata.permissions()))
-                .map_err(unwritten)?;
+            files::rewrite(&real, new.as_bytes()).map_err(unwritten)?;
         }
         Ok(())
     }
@@ -251,8 +172,9 @@ impl<'a> Page<'a> {
             return Err(format!("A figure is a .toml file, and '{written}' is not."));
         }
         let source = inside(written)?;
-        let source =
-            files::read_source(&source).map_err(|e| format!("'{written}' cannot be read: {e}."))?;
+        let source = Place::of(&source)
+            .and_then(|place| place.read())
+            .map_err(|e| format!("'{written}' cannot be read: {e}."))?;
         let kit = match &marker.kit {
             None => None,
             Some(written) => {
@@ -332,7 +254,8 @@ impl<'a> Page<'a> {
             want,
             false,
         );
-        let passed = report.ok() && !(self.job.deny_warnings && report.counts().warning > 0);
+        let passed =
+            report.ok() && !(self.job.deny_warnings && report.findings().counts.warning > 0);
         if passed && alt.is_none() {
             let message = format!(
                 "'{}' has neither alt nor title, so its image would have no text for a reader \
@@ -342,7 +265,7 @@ impl<'a> Page<'a> {
             self.fault(Code::M002, message, lines, marker.span);
         }
 
-        let width_px = report.judged().first().map(|size| size.width_px);
+        let width_px = report.content.judged.first().map(|size| size.width_px);
         let wanted = alt
             .as_deref()
             .map(|alt| markdown::block(marker, alt, width_px));
@@ -472,12 +395,17 @@ impl<'a> Page<'a> {
 
 /// How the file at `path` stands against the image that would be written there.
 fn state_of(path: &Path, image: &Image) -> State {
-    match fs::symlink_metadata(path) {
+    let place = match Place::of(path) {
+        Ok(place) => place,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return State::Missing,
-        Ok(metadata) if metadata.is_file() => {}
+        Err(_) => return State::Foreign,
+    };
+    match place.itself() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return State::Missing,
+        Ok(found) if found.is_file => {}
         Ok(_) | Err(_) => return State::Foreign,
     }
-    let Ok(there) = files::read_source(path) else {
+    let Ok(there) = place.read() else {
         return State::Foreign;
     };
     let Some(digest) = stamp::read(&there) else {

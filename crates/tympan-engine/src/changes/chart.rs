@@ -61,8 +61,8 @@ fn series_change(
     (was, a): (&Chart, &[Option<Number>]),
     (is, b): (&Chart, &[Option<Number>]),
 ) -> SeriesChange {
-    let before = values(a, &rows(&was.x));
-    let after = values(b, &rows(&is.x));
+    let before = values(a, &rows(&was.x.values));
+    let after = values(b, &rows(&is.x.values));
     let mut change = SeriesChange {
         column: column.to_owned(),
         added: after.keys().filter(|x| !before.contains_key(x)).count(),
@@ -84,7 +84,7 @@ fn series_change(
         if by > most {
             most = by;
             change.largest = Some(ValueChange {
-                x: scale::moment(&is.x, row),
+                x: scale::moment(&is.x.values, row),
                 before: written(old),
                 after: written(new),
             });
@@ -169,11 +169,11 @@ impl Matched {
         let column = |s: &Series| s.column.value.clone();
         let bands = |c: &Chart| -> Vec<Option<String>> {
             // Spans are numbered after the bands, and ranges after them, as their labels are.
-            let bands = c.bands.iter().map(|b| b.label.as_ref());
-            let spans = c.spans.iter().map(|s| s.label.as_ref());
+            let bands = c.overlays.bands.iter().map(|b| b.label.as_ref());
+            let spans = c.overlays.spans.iter().map(|s| s.label.as_ref());
             bands
                 .chain(spans)
-                .chain(c.ranges.iter().map(|r| r.label.as_ref()))
+                .chain(c.overlays.ranges.iter().map(|r| r.label.as_ref()))
                 .map(|l| l.map(|l| l.value.clone()))
                 .collect()
         };
@@ -181,10 +181,12 @@ impl Matched {
         Matched {
             series: by(was.series.iter().map(column), is.series.iter().map(column)),
             lines: labelled(
-                was.lines
+                was.overlays
+                    .lines
                     .iter()
                     .map(|l| l.label.as_ref().map(|l| l.value.as_str())),
-                is.lines
+                is.overlays
+                    .lines
                     .iter()
                     .map(|l| l.label.as_ref().map(|l| l.value.as_str())),
             ),
@@ -193,10 +195,19 @@ impl Matched {
                 bands_is.iter().map(Option::as_deref),
             ),
             marks: labelled(
-                was.marks.iter().map(|m| Some(m.label.value.as_str())),
-                is.marks.iter().map(|m| Some(m.label.value.as_str())),
+                was.overlays
+                    .marks
+                    .iter()
+                    .map(|m| Some(m.label.value.as_str())),
+                is.overlays
+                    .marks
+                    .iter()
+                    .map(|m| Some(m.label.value.as_str())),
             ),
-            rows: by(rows(&was.x).into_iter(), rows(&is.x).into_iter()),
+            rows: by(
+                rows(&was.x.values).into_iter(),
+                rows(&is.x.values).into_iter(),
+            ),
         }
     }
 
@@ -282,14 +293,20 @@ pub(super) fn named(
         ChartPart::Line(n) => under(&format!("lines[{n}]")),
         ChartPart::Band(n) => {
             // The number counts bands, then spans, then ranges; the path has the place written.
-            let bands = chart.bands.iter().map(|b| &b.y.path);
-            let spans = chart.spans.iter().map(|s| &s.x.path);
-            let ranges = chart.ranges.iter().map(|r| &r.low.path);
+            let bands = chart.overlays.bands.iter().map(|b| &b.y.path);
+            let spans = chart.overlays.spans.iter().map(|s| &s.x.path);
+            let ranges = chart.overlays.ranges.iter().map(|r| &r.low.path);
             let path = bands.chain(spans).chain(ranges).nth(n);
             let entry = path.and_then(|p| Some(p.get(..=p.rfind("].")?)?.to_owned()));
-            let range = n.checked_sub(chart.bands.len().saturating_add(chart.spans.len()));
+            let range = n.checked_sub(
+                chart
+                    .overlays
+                    .bands
+                    .len()
+                    .saturating_add(chart.overlays.spans.len()),
+            );
             let columns = range
-                .and_then(|n| chart.ranges.get(n))
+                .and_then(|n| chart.overlays.ranges.get(n))
                 .map(|r| [&r.low.value, &r.high.value]);
             entry.is_some_and(spoken)
                 || columns.is_some_and(|c| data.values.iter().any(|v| c.contains(&&v.column)))
@@ -336,7 +353,7 @@ pub(super) fn compare_axes(
     new_axis: &[String],
     matched: &Matched,
 ) -> ChartChanges {
-    let (before, after) = (rows(&was.x), rows(&is.x));
+    let (before, after) = (rows(&was.x.values), rows(&is.x.values));
     let had: BTreeSet<&(At, usize)> = before.iter().collect();
     let has: BTreeSet<&(At, usize)> = after.iter().collect();
     let mut found = ChartChanges {
@@ -361,7 +378,7 @@ pub(super) fn compare_axes(
     // The columns of ranges, where both versions draw them: a range that came or went is told
     // by the source.
     let ends = |chart: &Chart| -> BTreeMap<String, Vec<Option<Number>>> {
-        let ranges = chart.ranges.iter().flat_map(|r| {
+        let ranges = chart.overlays.ranges.iter().flat_map(|r| {
             let low = r.rows.iter().map(|e| e.map(|e| e.0)).collect();
             let high = r.rows.iter().map(|e| e.map(|e| e.1)).collect();
             [(r.low.value.clone(), low), (r.high.value.clone(), high)]
@@ -386,7 +403,7 @@ pub(super) fn compare_axes(
         .filter(|(j, _)| !kept.contains(j))
         .map(|(_, s)| s.column.value.clone())
         .collect();
-    let (a, b) = (x_ends(&was.x), x_ends(&is.x));
+    let (a, b) = (x_ends(&was.x.values), x_ends(&is.x.values));
     found.x = (a != b).then_some(AxisChange {
         before: a,
         after: b,
@@ -402,12 +419,12 @@ pub(super) fn compare_axes(
     let point = |chart: &Chart, series: usize, row: usize| {
         let value = chart.series.get(series)?.values.get(row).copied()??;
         Some(ValuePoint {
-            x: scale::moment(&chart.x, row),
+            x: scale::moment(&chart.x.values, row),
             value: written(value),
         })
     };
     for (&i, &j) in &matched.marks {
-        let (Some(a), Some(b)) = (was.marks.get(i), is.marks.get(j)) else {
+        let (Some(a), Some(b)) = (was.overlays.marks.get(i), is.overlays.marks.get(j)) else {
             continue;
         };
         let (Some(before), Some(after)) = (point(was, a.series, a.row), point(is, b.series, b.row))

@@ -71,13 +71,13 @@ impl Build {
                     decl.note = Some(at("note".to_owned(), "note"));
                 }
                 if self.rng.chance(10) {
-                    decl.min_height = Some(at(self.rng.units(40, 120), "min_height"));
+                    decl.geometry.min_height = Some(at(self.rng.units(40, 120), "min_height"));
                 }
                 let index = self.boxes.len();
                 self.boxes.push(decl);
                 if depth > 0 && self.boxes.len() < 14 && self.rng.chance(20) {
                     let grid = self.grid(depth - 1);
-                    self.boxes[index].container = Some(Container {
+                    self.boxes[index].inside.container = Some(Container {
                         grid,
                         heading: None,
                     });
@@ -93,13 +93,13 @@ impl Build {
 /// The kit's distances, varied around the built-in ones.
 fn a_kit(rng: &mut Rng) -> Kit {
     let mut kit: KitParts = kit_parts();
-    kit.edge.stroke = rng.units(1, 3);
-    kit.edge.corner = rng.units(0, 10);
-    kit.edge.head = rng.chance(85).then(|| ArrowHead {
+    kit.edges.default.stroke = rng.units(1, 3);
+    kit.edges.default.corner = rng.units(0, 10);
+    kit.edges.default.head = rng.chance(85).then(|| ArrowHead {
         length: rng.units(4, 14),
         width: rng.units(4, 12),
     });
-    kit.plain.radius = rng.units(0, 10);
+    kit.boxes.plain.radius = rng.units(0, 10);
     kit.spacing.column_gap = rng.units(8, 56);
     kit.spacing.row_gap = rng.units(8, 48);
     kit.spacing.clearance = rng.units(0, 12);
@@ -110,12 +110,12 @@ fn a_kit(rng: &mut Rng) -> Kit {
 /// The grid each box is in, by name, and its area there.
 fn places(figure: &Figure) -> BTreeMap<Name, (Option<Name>, Area)> {
     let mut places = BTreeMap::new();
-    let grids = std::iter::once((None, &figure.grid)).chain(
-        figure
-            .boxes
-            .iter()
-            .filter_map(|b| Some((Some(b.name.value.clone()), &b.container.as_ref()?.grid))),
-    );
+    let grids = std::iter::once((None, &figure.grid)).chain(figure.boxes.iter().filter_map(|b| {
+        Some((
+            Some(b.name.value.clone()),
+            &b.inside.container.as_ref()?.grid,
+        ))
+    }));
     for (container, grid) in grids {
         for area in grid.areas.value.areas() {
             places.insert(area.name.clone(), (container.clone(), area.clone()));
@@ -247,7 +247,7 @@ fn a_figure(seed: u64, across: bool, facing: bool, edges: usize) -> Option<(Figu
         let (a, b) = pairs.swap_remove(build.rng.pick(pairs.len()));
         let mut edge = EdgeDecl::new(Span::new(0, 0), at(a, "from"), at(b, "to"));
         let text = ["a", "a label", "two\nlines", "a rather long label"][build.rng.pick(4)];
-        edge.label = Some(at(text.to_owned(), "label"));
+        edge.labels.main = Some(at(text.to_owned(), "label"));
         parts.edges.push(edge);
     }
     Some((parts, kit))

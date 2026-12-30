@@ -20,7 +20,7 @@ fn check(source: &str) -> Report {
 }
 
 fn codes(report: &Report) -> Vec<String> {
-    let found = report.diagnostics().iter();
+    let found = report.findings().diagnostics.iter();
     found.map(|d| d.code().to_string()).collect()
 }
 
@@ -70,7 +70,7 @@ fn a_line_of_another_language_is_repaired_by_its_fix() {
         let source = LIBRARY.replacen(right, wrong, 1);
         assert_ne!(source, LIBRARY, "{right}");
         let report = check(&source);
-        let [refused] = report.diagnostics() else {
+        let [refused] = report.findings().diagnostics.as_slice() else {
             panic!("{wrong}: {report:?}");
         };
         let [fix] = refused.fixes.as_slice() else {
@@ -95,7 +95,8 @@ fn a_reference_is_stated_once() {
 fn a_word_without_a_glyph_is_reported_at_its_row() {
     let report = check(&LIBRARY.replacen("due: date", "due: 日付", 1));
     let errors: Vec<_> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.severity() == Severity::Error)
         .collect();

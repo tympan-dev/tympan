@@ -61,8 +61,8 @@ pub(super) fn no_route(measured: &Measured<'_>, plan: &Plan<'_>, blocked: bool) 
         return no_way_by_row(measured, plan);
     }
     let (from, to) = (end_name(plan.decl, false), end_name(plan.decl, true));
-    let ports = plan.decl.from_port.is_some() || plan.decl.to_port.is_some();
-    if let Some(lane) = &plan.decl.lane {
+    let ports = plan.decl.from_end.port.is_some() || plan.decl.to_end.port.is_some();
+    if let Some(lane) = &plan.decl.routing.lane {
         let why = if ports {
             "Remove from_port and to_port, or name another lane"
         } else {

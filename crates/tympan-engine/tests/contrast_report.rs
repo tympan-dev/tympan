@@ -27,11 +27,21 @@ fn made(source: &str, kit: Option<&dyn KitFiles>, theme: &str, want: Want) -> Ou
 }
 
 fn measured(report: &Report) -> Vec<&str> {
-    report.contrast().iter().map(|c| c.theme.as_str()).collect()
+    report
+        .looks
+        .contrast
+        .iter()
+        .map(|c| c.theme.as_str())
+        .collect()
 }
 
 fn judged(report: &Report) -> Vec<&str> {
-    report.judged().iter().map(|g| g.theme.as_str()).collect()
+    report
+        .content
+        .judged
+        .iter()
+        .map(|g| g.theme.as_str())
+        .collect()
 }
 
 const SHELF: &str = "[figure]\nareas = \"desk shelf\"\n[box.desk]\nlabel = \"Desk\"\n\
@@ -49,10 +59,13 @@ fn format_lc(tenths: u32) -> String {
 #[test]
 fn a_figure_that_passes_says_each_measure_it_has_and_no_other() {
     let report = made(SHELF, None, "", Want::ReportOnly).report;
-    assert!(report.ok() && report.diagnostics().is_empty(), "{report:?}");
+    assert!(
+        report.ok() && report.findings().diagnostics.is_empty(),
+        "{report:?}"
+    );
     assert_eq!(measured(&report), ["light", "dark"]);
     assert_eq!(judged(&report), ["light", "dark"]);
-    for contrast in report.contrast() {
+    for contrast in report.looks.contrast.as_slice() {
         let fill = contrast.text_on_fill.as_ref().unwrap();
         let paper = contrast.text_on_paper.as_ref().unwrap();
         let lines = contrast.lines.as_ref().unwrap();
@@ -77,11 +90,12 @@ fn a_faint_text_is_reported_at_the_ratio_its_warning_says() {
     let report = made(source, Some(&kit), "dark", Want::ReportOnly).report;
     assert_eq!(measured(&report), ["dark", "light"]);
     let warning = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::W002)
         .unwrap_or_else(|| panic!("expected W002: {report:?}"));
-    let nearest = report.contrast()[0].text_on_fill.as_ref().unwrap();
+    let nearest = report.looks.contrast[0].text_on_fill.as_ref().unwrap();
     assert!(nearest.ratio.0 < nearest.needs.0);
     let said = format!("a contrast of Lc {}", format_lc(nearest.ratio.0));
     assert!(
@@ -101,14 +115,16 @@ fn a_faint_border_and_route_are_w026_matching_reported_lines_contrast() {
         let report = made(source, Some(&FAINT_LINE_KIT), theme, Want::ReportOnly).report;
         assert!(report.ok(), "{theme}: {report:?}");
         let w026: Vec<_> = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.code() == Code::W026)
             .collect();
         assert_eq!(w026.len(), 1, "{theme}: {report:?}");
         let warning = w026[0];
         let dark = report
-            .contrast()
+            .looks
+            .contrast
             .iter()
             .find(|c| c.theme == "dark")
             .unwrap();
@@ -132,14 +148,16 @@ fn a_faint_border_and_route_are_w026_matching_reported_lines_contrast() {
     let report = made(route_only, Some(&FAINT_LINE_KIT), "light", Want::ReportOnly).report;
     assert!(report.ok(), "{report:?}");
     let w026: Vec<_> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code() == Code::W026)
         .collect();
     assert_eq!(w026.len(), 1, "{report:?}");
     assert_eq!(w026[0].subjects[0].id.as_deref(), Some("a>b"));
     let dark = report
-        .contrast()
+        .looks
+        .contrast
         .iter()
         .find(|c| c.theme == "dark")
         .unwrap();
@@ -151,13 +169,14 @@ fn a_faint_border_and_route_are_w026_matching_reported_lines_contrast() {
     for theme in ["light", "dark"] {
         let report = made(FAINT_LINE, Some(&FAINT_LINE_KIT), theme, Want::ReportOnly).report;
         let non_reading: Vec<_> = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| !d.code().is_reading_rule())
             .collect();
         assert!(report.ok() && non_reading.is_empty(), "{theme}: {report:?}");
-        assert_eq!(report.excused().len(), 1);
-        assert_eq!(report.excused()[0].finding.code(), Code::W026);
+        assert_eq!(report.findings().excused.len(), 1);
+        assert_eq!(report.findings().excused[0].finding.code(), Code::W026);
     }
 }
 
@@ -169,8 +188,11 @@ fn container_panel_rims_and_chart_gridlines_do_not_trigger_w026() {
                      [box.b]\nlabel = \"Pump\"\n\
                      [[edge]]\nfrom = \"a\"\nto = \"b\"\n";
     let report = made(container, None, "", Want::ReportOnly).report;
-    assert!(report.ok() && report.diagnostics().is_empty(), "{report:?}");
-    for contrast in report.contrast() {
+    assert!(
+        report.ok() && report.findings().diagnostics.is_empty(),
+        "{report:?}"
+    );
+    for contrast in report.looks.contrast.as_slice() {
         let lines = contrast.lines.as_ref().unwrap();
         assert_ne!(lines.id, "site", "panel container rim must not be measured");
         assert!(lines.ratio.0 >= lines.needs.0);
@@ -181,7 +203,10 @@ fn container_panel_rims_and_chart_gridlines_do_not_trigger_w026() {
 fn a_figure_with_an_error_says_no_ratio_as_it_gets_no_warning() {
     let source = SHELF.replace("label = \"Desk\"", "label = \"Desk\"\nwidth = 10");
     let report = made(&source, None, "", Want::ReportOnly).report;
-    assert!(!report.ok() && report.contrast().is_empty(), "{report:?}");
+    assert!(
+        !report.ok() && report.looks.contrast.is_empty(),
+        "{report:?}"
+    );
 }
 
 const PNG: Want = Want::Png {
@@ -207,18 +232,18 @@ fn a_single_theme_run_judges_the_selected_theme_first_then_the_rest_of_the_kit()
         let report = outcome.report;
         assert!(report.ok(), "{want:?}: {report:?}");
         assert_eq!(outcome.artifact.is_some(), want != check);
-        assert_eq!(report.excused().len(), 1);
-        assert_eq!(report.excused()[0].finding.code(), Code::W002);
+        assert_eq!(report.findings().excused.len(), 1);
+        assert_eq!(report.findings().excused[0].finding.code(), Code::W002);
         assert_eq!(measured(&report), themes);
-        for contrast in report.contrast() {
+        for contrast in report.looks.contrast.as_slice() {
             let fill = contrast.text_on_fill.as_ref().unwrap();
             assert_eq!(fill.ratio.0 < fill.needs.0, contrast.theme == "dusk");
         }
         if want == Want::Svg {
-            assert!(report.judged().is_empty());
+            assert!(report.content.judged.is_empty());
         } else {
             assert_eq!(judged(&report), themes);
-            for grid in report.judged() {
+            for grid in report.content.judged.as_slice() {
                 assert_eq!((grid.width_px, grid.scale, grid.ok), (240, 2, true));
             }
         }
@@ -237,11 +262,12 @@ fn a_snap_that_fails_in_every_theme_is_reported_once() {
     assert!(!report.ok(), "{report:?}");
     assert_eq!(judged(&report), ["light", "dark", "dusk"]);
     assert_eq!(measured(&report), judged(&report));
-    for grid in report.judged() {
+    for grid in report.content.judged.as_slice() {
         assert_eq!((grid.width_px, grid.scale, grid.ok), (1, 1, false));
     }
     let errors: Vec<_> = report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .collect();
@@ -265,7 +291,7 @@ fn each_theme_drawn_has_its_own() {
         false,
     );
     assert_eq!(measured(&drawn.report), themes);
-    assert!(drawn.report.judged().is_empty());
+    assert!(drawn.report.content.judged.is_empty());
 }
 
 #[test]
@@ -284,10 +310,22 @@ fn embedding_two_images_reports_every_theme_only_once() {
         assert_eq!(drawn.images.len(), 2);
         assert!(drawn.images.iter().all(|image| image.bytes.is_some()));
         let single = made(source, Some(&DUSK), "light", PNG).report;
-        assert_eq!(drawn.report.judged(), single.judged());
-        assert_eq!(drawn.report.contrast(), single.contrast());
-        assert_eq!(drawn.report.diagnostics(), single.diagnostics());
-        assert_eq!(drawn.report.excused(), single.excused());
+        assert_eq!(
+            drawn.report.content.judged.as_slice(),
+            single.content.judged.as_slice()
+        );
+        assert_eq!(
+            drawn.report.looks.contrast.as_slice(),
+            single.looks.contrast.as_slice()
+        );
+        assert_eq!(
+            drawn.report.findings().diagnostics.as_slice(),
+            single.findings().diagnostics.as_slice()
+        );
+        assert_eq!(
+            drawn.report.findings().excused.as_slice(),
+            single.findings().excused.as_slice()
+        );
     }
 }
 
@@ -310,7 +348,8 @@ fn a_colour_missing_in_another_theme_prevents_output() {
         );
         let errors: Vec<_> = outcome
             .report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| !d.code().is_reading_rule())
             .collect();

@@ -20,7 +20,8 @@ fn json(report: &tympan_engine::Report) -> Value {
 
 fn codes(report: &tympan_engine::Report) -> Vec<String> {
     report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.code().to_string())
         .collect()
@@ -189,7 +190,8 @@ fn birds_showcase_draws_cleanly_without_trunk_or_from_port() {
     assert!(out.report.ok(), "{:#}", json(&out.report));
     assert!(
         out.report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .all(|d| d.code().is_reading_rule()),
         "{:#}",
@@ -259,8 +261,8 @@ style = "dotted"
 
     let without_key = checked(base);
     assert!(without_key.report.ok());
-    let base_width = without_key.report.canvas().unwrap().width;
-    let base_height = without_key.report.canvas().unwrap().height;
+    let base_width = without_key.report.run().canvas.unwrap().width;
+    let base_height = without_key.report.run().canvas.unwrap().height;
 
     let with_key = format!(
         r#"{base}
@@ -309,7 +311,7 @@ label = "Feedback adjustment"
         );
         assert!(out.report.ok(), "{theme}: {:#}", json(&out.report));
         assert!(out.artifact.is_some());
-        let canvas = out.report.canvas().unwrap();
+        let canvas = out.report.run().canvas.unwrap();
         // The key wraps into rows and never widens the canvas.
         assert_eq!(canvas.width, base_width);
         assert!(canvas.height > base_height);
@@ -410,7 +412,7 @@ label = "Dashed line"
     assert_eq!(Code::A002.class().exit_status(), 1);
 
     // Every A002 offers a tried removal fix.
-    for diag in out.report.diagnostics() {
+    for diag in out.report.findings().diagnostics.as_slice() {
         assert_eq!(diag.code(), Code::A002);
         assert_eq!(diag.fixes.len(), 1, "{diag:?}");
         let edited = apply(source, diag.fixes[0].edits()).expect("valid edit");

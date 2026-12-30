@@ -98,7 +98,8 @@ fn codes(source: &str) -> Vec<String> {
     };
     run("f.toml", source.as_bytes(), None, &options)
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.code().to_string())
         .collect()
@@ -132,7 +133,8 @@ fn said(source: &str) -> String {
     };
     run("f.toml", source.as_bytes(), None, &options)
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.message.clone())
         .collect()
@@ -215,8 +217,12 @@ fn a_document_takes_a_straight_line_at_its_bottom() {
         geometry: true,
     };
     let result = run("proofs.toml", source.as_bytes(), None, &options);
-    assert!(result.report.ok(), "{:?}", result.report.diagnostics());
-    assert_eq!(result.report.counts().error, 0);
+    assert!(
+        result.report.ok(),
+        "{:?}",
+        result.report.findings().diagnostics.as_slice()
+    );
+    assert_eq!(result.report.findings().counts.error, 0);
     let json = serde_json::to_value(&result.report).expect("serialize report");
     let edges = json["geometry"]["routes"]
         .as_array()

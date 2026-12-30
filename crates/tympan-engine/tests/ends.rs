@@ -65,7 +65,8 @@ fn codes(source: &str) -> Vec<String> {
     };
     run("f.toml", source.as_bytes(), None, &options)
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| !d.code().is_reading_rule())
         .map(|d| d.code().to_string())
@@ -93,7 +94,11 @@ fn labels(source: &str) -> Vec<(String, f64, f64)> {
         geometry: true,
     };
     let report = run("f.toml", source.as_bytes(), None, &options).report;
-    assert!(report.ok(), "{:?}", report.diagnostics());
+    assert!(
+        report.ok(),
+        "{:?}",
+        report.findings().diagnostics.as_slice()
+    );
     let json = serde_json::to_value(&report).unwrap_or_default();
     let items = json["geometry"]["items"]
         .as_array()

@@ -486,8 +486,8 @@ theorem require_separated_spec (rule : scene.Rule) (i j : Usize) (a b : geom.Rec
   rw [hv.1]; exact ⟨rfl, rfl, rfl⟩
 
 theorem axis_spec (r : geom.Rect) (h : InRange r) :
-    route.axis r ⦃ o => (o = some .Across ↔ Across r) ∧ (o = some .Down ↔ Down r) ⦄ := by
-  unfold route.axis Across Down
+    route.convention.axis r ⦃ o => (o = some .Across ↔ Across r) ∧ (o = some .Down ↔ Down r) ⦄ := by
+  unfold route.convention.axis Across Down
   apply WP.spec_bind (width_exact r h)
   intro w hw
   apply WP.spec_bind (height_exact r h)
@@ -816,9 +816,9 @@ theorem edge_through_box_spec (s : scene.Scene) (w : WellFormed s) (hs : Parents
 theorem goes_past_spec (low high lo hi by' : I32)
     (h1 : -268435456 ≤ lo.val - low.val ∧ lo.val - low.val ≤ 268435456)
     (h2 : -268435456 ≤ high.val - hi.val ∧ high.val - hi.val ≤ 268435456) :
-    route.goes_past low high lo hi by' ⦃ r => (r = true ↔
+    route.convention.goes_past low high lo hi by' ⦃ r => (r = true ↔
       GoesPast low.val high.val lo.val hi.val by'.val) ⦄ := by
-  unfold route.goes_past GoesPast
+  unfold route.convention.goes_past GoesPast
   have a : (core.num.I32.saturating_sub lo low).val = lo.val - low.val := by
     rw [saturating_sub_val]; unfold clamp; omega
   have b : (core.num.I32.saturating_sub high hi).val = high.val - hi.val := by
@@ -837,34 +837,34 @@ theorem goes_past_spec (low high lo hi by' : I32)
 /-- Whether `axis` answered "across", as `crosses` and `corner` ask it. -/
 theorem is_across (r : geom.Rect) (h : InRange r) :
     (do
-      let o ← route.axis r
+      let o ← route.convention.axis r
       match o with
       | none => ok false
       | some a => match a with
-        | route.Axis.Across => ok true
-        | route.Axis.Down => ok false) ⦃ b => (b = true ↔ Across r) ⦄ := by
+        | route.convention.Axis.Across => ok true
+        | route.convention.Axis.Down => ok false) ⦃ b => (b = true ↔ Across r) ⦄ := by
   apply WP.spec_bind (axis_spec r h)
   rintro o ⟨ha, _⟩
   rcases o with _ | ⟨_ | _⟩ <;> simp_all [WP.spec_ok]
 
 theorem is_down (r : geom.Rect) (h : InRange r) :
     (do
-      let o ← route.axis r
+      let o ← route.convention.axis r
       match o with
       | none => ok false
       | some a => match a with
-        | route.Axis.Across => ok false
-        | route.Axis.Down => ok true) ⦃ b => (b = true ↔ Down r) ⦄ := by
+        | route.convention.Axis.Across => ok false
+        | route.convention.Axis.Down => ok true) ⦃ b => (b = true ↔ Down r) ⦄ := by
   apply WP.spec_bind (axis_spec r h)
   rintro o ⟨_, hd⟩
   rcases o with _ | ⟨_ | _⟩ <;> simp_all [WP.spec_ok]
 
 theorem crosses_spec (a d : geom.Rect) (ha : InRange a) (hd : InRange d) :
-    route.crosses a d ⦃ r => (r = true ↔ CrossesOver a d) ⦄ := by
+    route.convention.crosses a d ⦃ r => (r = true ↔ CrossesOver a d) ⦄ := by
   have ha' := ha
   have hd' := hd
   unfold InRange Admissible limit at ha' hd'
-  unfold route.crosses CrossesOver
+  unfold route.convention.crosses CrossesOver
   obtain ⟨o, ho, ho'⟩ := returns (axis_spec a ha)
   obtain ⟨p, hp, hp'⟩ := returns (axis_spec d hd)
   obtain ⟨h, hh, hh'⟩ := returns (height_exact a ha)
@@ -878,8 +878,8 @@ theorem crosses_spec (a d : geom.Rect) (ha : InRange a) (hd : InRange d) :
     cases x <;> simp [WP.spec_ok, hy]
 
 theorem is_crossing_spec (a b : scene.Item) (ha : InRange a.rect) (hb : InRange b.rect) :
-    route.is_crossing a b ⦃ r => (r = true ↔ Crossing a b) ⦄ := by
-  unfold route.is_crossing route.cross Crossing
+    route.overlap.is_crossing a b ⦃ r => (r = true ↔ Crossing a b) ⦄ := by
+  unfold route.overlap.is_crossing route.convention.cross Crossing
   obtain ⟨x, hx, hx'⟩ := returns (role_eq_spec a.role .Segment)
   obtain ⟨y, hy, hy'⟩ := returns (role_eq_spec b.role .Segment)
   obtain ⟨c, hc, hc'⟩ := returns (crosses_spec a.rect b.rect ha hb)
@@ -890,13 +890,13 @@ theorem is_crossing_spec (a b : scene.Item) (ha : InRange a.rect) (hb : InRange 
 /-! ### The trunk exemption, proved -/
 
 /-- Whether the run is counted from `from`. -/
-def fromStartOf : route.Run → Bool
+def fromStartOf : route.legs.Run → Bool
   | .From => true
   | .To => false
 
-theorem place_spec (edge : scene.Edge) (n : Usize) (run : route.Run) :
-    route.place edge n run ⦃ r => r.val = Place edge (fromStartOf run) n.val ⦄ := by
-  unfold route.place Place fromStartOf
+theorem place_spec (edge : scene.Edge) (n : Usize) (run : route.legs.Run) :
+    route.legs.place edge n run ⦃ r => r.val = Place edge (fromStartOf run) n.val ⦄ := by
+  unfold route.legs.place Place fromStartOf
   cases run with
   | From => simp [WP.spec_ok]
   | To =>
@@ -907,10 +907,10 @@ theorem place_spec (edge : scene.Edge) (n : Usize) (run : route.Run) :
 
 theorem leg_spec (s : scene.Scene) (edge : scene.Edge)
     (inItems : edge.first.val + edge.count.val ≤ s.items.val.length) (n : Usize)
-    (run : route.Run) :
-    route.leg s edge n run ⦃ o => o = legAt s edge (fromStartOf run) n.val ⦄ := by
+    (run : route.legs.Run) :
+    route.legs.leg s edge n run ⦃ o => o = legAt s edge (fromStartOf run) n.val ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
-  unfold route.leg legAt
+  unfold route.legs.leg legAt
   apply WP.spec_bind (place_spec edge n run)
   intro p hp
   simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
@@ -943,8 +943,8 @@ theorem within_antisymm {x y : geom.Rect} (h : Within x y) (k : Within y x) : x 
 theorem within_refl (x : geom.Rect) : Within x x := by unfold Within; omega
 
 theorem same_leg_spec (a b : Option geom.Rect) :
-    route.same_leg a b ⦃ r => (r = true ↔ SameLeg a b) ⦄ := by
-  unfold route.same_leg SameLeg
+    route.overlap.same_leg a b ⦃ r => (r = true ↔ SameLeg a b) ⦄ := by
+  unfold route.overlap.same_leg SameLeg
   cases a with
   | none => simp [WP.spec_ok]
   | some x =>
@@ -969,8 +969,8 @@ theorem same_leg_spec (a b : Option geom.Rect) :
         exact absurd (hc.mpr (within_refl _)) (by assumption)
 
 theorem holds_spec (a b : Option geom.Rect) :
-    route.holds a b ⦃ r => (r = true ↔ Holds a b) ⦄ := by
-  unfold route.holds Holds
+    route.overlap.holds a b ⦃ r => (r = true ↔ Holds a b) ⦄ := by
+  unfold route.overlap.holds Holds
   cases a with
   | none => simp [WP.spec_ok]
   | some x =>
@@ -983,9 +983,9 @@ theorem holds_spec (a b : Option geom.Rect) :
 
 theorem one_port_spec (s : scene.Scene) (a b : scene.Edge)
     (ha : a.first.val + a.count.val ≤ s.items.val.length)
-    (hb : b.first.val + b.count.val ≤ s.items.val.length) (run : route.Run) :
-    route.one_port s a b run ⦃ r => (r = true ↔ OnePort s a b (fromStartOf run)) ⦄ := by
-  unfold route.one_port OnePort
+    (hb : b.first.val + b.count.val ≤ s.items.val.length) (run : route.legs.Run) :
+    route.overlap.one_port s a b run ⦃ r => (r = true ↔ OnePort s a b (fromStartOf run)) ⦄ := by
+  unfold route.overlap.one_port OnePort
   have zero : (0#usize).val = 0 := by simp
   apply WP.spec_bind (leg_spec s a ha 0#usize run)
   intro x hx
@@ -1011,16 +1011,16 @@ theorem CommonLegs.unique {s : scene.Scene} {a b : scene.Edge} {f : Bool} {p q :
 
 theorem common_legs_spec (s : scene.Scene) (a b : scene.Edge)
     (ha : a.first.val + a.count.val ≤ s.items.val.length)
-    (hb : b.first.val + b.count.val ≤ s.items.val.length) (run : route.Run) :
-    route.common_legs s a b run ⦃ p =>
+    (hb : b.first.val + b.count.val ≤ s.items.val.length) (run : route.legs.Run) :
+    route.overlap.common_legs s a b run ⦃ p =>
       CommonLegs s a b (fromStartOf run) p.val ∧ p.val ≤ a.count.val ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
-  unfold route.common_legs route.common_legs_loop
+  unfold route.overlap.common_legs route.overlap.common_legs_loop
   apply loop.spec_decr_nat (measure := fun (n : Usize) => a.count.val - n.val)
     (inv := fun (n : Usize) => n.val ≤ a.count.val ∧ ∀ m < n.val,
       SameLeg (legAt s a (fromStartOf run) m) (legAt s b (fromStartOf run) m))
   · rintro n ⟨le, seen⟩
-    unfold route.common_legs_loop.body
+    unfold route.overlap.common_legs_loop.body
     split
     swap
     · have e : n.val = a.count.val := by scalar_tac
@@ -1057,10 +1057,10 @@ set_option maxHeartbeats 3200000 in
 theorem legs_on_run_spec (s : scene.Scene) (i j : Usize) (first second : scene.Edge)
     (ha : first.first.val + first.count.val ≤ s.items.val.length)
     (hb : second.first.val + second.count.val ≤ s.items.val.length)
-    (small : first.count.val ≤ 4096) (run : route.Run) :
-    route.legs_on_run s (i, first) (j, second) run
+    (small : first.count.val ≤ 4096) (run : route.legs.Run) :
+    route.overlap.legs_on_run s (i, first) (j, second) run
       ⦃ r => (r = true ↔ RunPair s i.val first j.val second (fromStartOf run)) ⦄ := by
-  unfold route.legs_on_run
+  unfold route.overlap.legs_on_run
   apply WP.spec_bind (common_legs_spec s first second ha hb run)
   rintro p ⟨common, ple⟩
   have next : (core.num.Usize.saturating_add p 1#usize).val = p.val + 1 := by
@@ -1116,11 +1116,11 @@ theorem shared_legs_spec (s : scene.Scene) (i j : Usize) (first second : scene.E
     (ha : first.first.val + first.count.val ≤ s.items.val.length)
     (hb : second.first.val + second.count.val ≤ s.items.val.length)
     (small : first.count.val ≤ 4096) :
-    route.shared_legs s (i, first) (j, second)
+    route.overlap.shared_legs s (i, first) (j, second)
       ⦃ r => (r = true ↔ SharedLegs s i.val first j.val second) ⦄ := by
-  unfold route.shared_legs SharedLegs
+  unfold route.overlap.shared_legs SharedLegs
   have leaving : (if first.«from» = second.«from» then
-        route.legs_on_run s (i, first) (j, second) route.Run.From else ok false)
+        route.overlap.legs_on_run s (i, first) (j, second) route.legs.Run.From else ok false)
       ⦃ r => (r = true ↔ first.«from» = second.«from» ∧
         RunPair s i.val first j.val second true) ⦄ := by
     split
@@ -1131,7 +1131,7 @@ theorem shared_legs_spec (s : scene.Scene) (i j : Usize) (first second : scene.E
   apply WP.spec_bind leaving
   intro x hx
   have arriving : (if first.to = second.to then
-        route.legs_on_run s (i, first) (j, second) route.Run.To else ok false)
+        route.overlap.legs_on_run s (i, first) (j, second) route.legs.Run.To else ok false)
       ⦃ r => (r = true ↔ first.to = second.to ∧ RunPair s i.val first j.val second false) ⦄ := by
     split
     · refine WP.spec_mono (legs_on_run_spec s i j first second ha hb small .To) (fun r hr => ?_)
@@ -1162,8 +1162,8 @@ theorem good_edge (s : scene.Scene) (w : WellFormed s) (it : scene.Item) (edge :
 
 theorem arrives_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
     (mark : geom.Rect) (hm : InRange mark) :
-    route.arrives s mark edge ⦃ r => (r = true ↔ Arrives s mark edge) ⦄ := by
-  unfold route.arrives Arrives
+    route.legs.arrives s mark edge ⦃ r => (r = true ↔ Arrives s mark edge) ⦄ := by
+  unfold route.legs.arrives Arrives
   obtain ⟨box, hbox, range⟩ := g.toBox
   have zero : (0#usize).val = 0 := by simp
   apply WP.spec_bind (leg_spec s edge g.inItems 0#usize .To)
@@ -1192,8 +1192,8 @@ theorem arrives_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
 
 theorem leaves_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
     (mark : geom.Rect) (hm : InRange mark) :
-    route.leaves s mark edge ⦃ r => (r = true ↔ Leaves s mark edge) ⦄ := by
-  unfold route.leaves Leaves
+    route.legs.leaves s mark edge ⦃ r => (r = true ↔ Leaves s mark edge) ⦄ := by
+  unfold route.legs.leaves Leaves
   obtain ⟨box, hbox, range⟩ := g.fromBox
   have zero : (0#usize).val = 0 := by simp
   apply WP.spec_bind (leg_spec s edge g.inItems 0#usize .From)
@@ -1222,8 +1222,8 @@ theorem leaves_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
 
 theorem is_head_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
     (it : scene.Item) (hm : InRange it.rect) :
-    route.is_head s it edge ⦃ r => (r = true ↔ IsHead s it edge) ⦄ := by
-  unfold route.is_head IsHead
+    route.legs.is_head s it edge ⦃ r => (r = true ↔ IsHead s it edge) ⦄ := by
+  unfold route.legs.is_head IsHead
   apply WP.spec_bind (role_eq_spec it.role .Mark)
   intro c hc
   split
@@ -1242,10 +1242,10 @@ theorem is_head_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
 
 theorem on_run_spec (s : scene.Scene) (j : Usize) (edge mate : scene.Edge)
     (ha : edge.first.val + edge.count.val ≤ s.items.val.length)
-    (hb : mate.first.val + mate.count.val ≤ s.items.val.length) (run : route.Run) :
-    route.on_run s (j, edge) mate run
+    (hb : mate.first.val + mate.count.val ≤ s.items.val.length) (run : route.legs.Run) :
+    route.overlap.on_run s (j, edge) mate run
       ⦃ r => (r = true ↔ OnRun s j.val edge mate (fromStartOf run)) ⦄ := by
-  unfold route.on_run OnRun
+  unfold route.overlap.on_run OnRun
   apply WP.spec_bind (common_legs_spec s edge mate ha hb run)
   rintro p ⟨common, -⟩
   apply WP.spec_bind (one_port_spec s edge mate ha hb run)
@@ -1268,14 +1268,14 @@ theorem on_run_spec (s : scene.Scene) (j : Usize) (edge mate : scene.Edge)
     exact absurd (hc.mpr h) (by assumption)
 
 theorem has_mark_spec (s : scene.Scene) (edge : Option Usize) (mark : geom.Rect) :
-    route.has_mark s edge mark ⦃ r => (r = true ↔ HasMark s edge mark) ⦄ := by
+    route.overlap.has_mark s edge mark ⦃ r => (r = true ↔ HasMark s edge mark) ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
-  unfold route.has_mark route.has_mark_loop
+  unfold route.overlap.has_mark route.overlap.has_mark_loop
   apply loop.spec_decr_nat (measure := fun (k : Usize) => s.items.val.length - k.val)
     (inv := fun (k : Usize) => ∀ (n : Nat) it, n < k.val → s.items.val[n]? = some it →
       ¬(it.role = .Mark ∧ it.edge = edge ∧ it.rect = mark))
   · intro k seen
-    unfold route.has_mark_loop.body
+    unfold route.overlap.has_mark_loop.body
     dsimp only
     split
     case isFalse =>
@@ -1332,11 +1332,11 @@ theorem has_mark_spec (s : scene.Scene) (edge : Option Usize) (mark : geom.Rect)
 
 theorem shared_heads_spec (s : scene.Scene) (x y : geom.Rect) (first second : scene.Edge)
     (g : GoodEdge s first) (h : GoodEdge s second) (hx : InRange x) (hy : InRange y) :
-    route.shared_heads s (x, first) (y, second)
+    route.overlap.shared_heads s (x, first) (y, second)
       ⦃ r => (r = true ↔ SharedHeads s x first y second) ⦄ := by
-  unfold route.shared_heads SharedHeads
-  have port : ∀ (run : route.Run) (c : Prop) [Decidable c],
-      (if c then route.one_port s first second run else ok false)
+  unfold route.overlap.shared_heads SharedHeads
+  have port : ∀ (run : route.legs.Run) (c : Prop) [Decidable c],
+      (if c then route.overlap.one_port s first second run else ok false)
         ⦃ r => (r = true ↔ c ∧ OnePort s first second (fromStartOf run)) ⦄ := by
     intro run c _
     split
@@ -1366,8 +1366,8 @@ theorem shared_heads_spec (s : scene.Scene) (x y : geom.Rect) (first second : sc
   apply WP.spec_bind one
   intro o1 ho1
   have both : (if arriving = true then do
-        let b1 ← route.arrives s x first
-        if b1 = true then route.arrives s y second else ok false
+        let b1 ← route.legs.arrives s x first
+        if b1 = true then route.legs.arrives s y second else ok false
       else ok false)
       ⦃ r => (r = true ↔ arriving = true ∧ Arrives s x first ∧ Arrives s y second) ⦄ := by
     split
@@ -1390,13 +1390,13 @@ theorem shared_heads_spec (s : scene.Scene) (x y : geom.Rect) (first second : sc
 theorem shared_head_spec (s : scene.Scene) (mark : geom.Rect) (first second : scene.Edge)
     (low high : Usize) (other : Option Usize) (g : GoodEdge s first) (h : GoodEdge s second)
     (hm : InRange mark) :
-    route.shared_head s (mark, first) ((low, high), second) other
+    route.overlap.shared_head s (mark, first) ((low, high), second) other
       ⦃ r => (r = true ↔ SharedHead s mark first low.val high.val second other) ⦄ := by
-  unfold route.shared_head SharedHead
-  have run : ∀ (r : route.Run),
+  unfold route.overlap.shared_head SharedHead
+  have run : ∀ (r : route.legs.Run),
       (do
-        let b1 ← route.on_run s (low, second) first r
-        if b1 = true then route.on_run s (high, second) first r else ok false)
+        let b1 ← route.overlap.on_run s (low, second) first r
+        if b1 = true then route.overlap.on_run s (high, second) first r else ok false)
         ⦃ x => (x = true ↔ OnRun s low.val second first (fromStartOf r) ∧
           OnRun s high.val second first (fromStartOf r)) ⦄ := by
     intro r
@@ -1409,10 +1409,10 @@ theorem shared_head_spec (s : scene.Scene) (mark : geom.Rect) (first second : sc
     · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
       intro k; exact absurd (hc.mpr k.1) (by assumption)
   have arriving : (if first.to = second.to then do
-        let b ← route.arrives s mark first
+        let b ← route.legs.arrives s mark first
         if b = true then do
-            let b1 ← route.on_run s (low, second) first route.Run.To
-            if b1 = true then route.on_run s (high, second) first route.Run.To else ok false
+            let b1 ← route.overlap.on_run s (low, second) first route.legs.Run.To
+            if b1 = true then route.overlap.on_run s (high, second) first route.legs.Run.To else ok false
           else ok false
       else ok false)
       ⦃ r => (r = true ↔ first.to = second.to ∧ Arrives s mark first ∧
@@ -1432,10 +1432,10 @@ theorem shared_head_spec (s : scene.Scene) (mark : geom.Rect) (first second : sc
   apply WP.spec_bind arriving
   intro a ha
   have leaving : (if first.«from» = second.«from» then do
-        let b ← route.has_mark s other mark
+        let b ← route.overlap.has_mark s other mark
         if b = true then do
-            let b1 ← route.on_run s (low, second) first route.Run.From
-            if b1 = true then route.on_run s (high, second) first route.Run.From else ok false
+            let b1 ← route.overlap.on_run s (low, second) first route.legs.Run.From
+            if b1 = true then route.overlap.on_run s (high, second) first route.legs.Run.From else ok false
           else ok false
       else ok false)
       ⦃ r => (r = true ↔ first.«from» = second.«from» ∧ HasMark s other mark ∧
@@ -1459,11 +1459,11 @@ theorem shared_head_spec (s : scene.Scene) (mark : geom.Rect) (first second : sc
 
 theorem stands_on_spec (s : scene.Scene) (i : Usize) (it : scene.Item) (edge : scene.Edge)
     (g : GoodEdge s edge) :
-    route.stands_on s i it edge ⦃ o => ∀ lo hi, StandsOn s i.val it edge lo hi ↔
+    route.legs.stands_on s i it edge ⦃ o => ∀ lo hi, StandsOn s i.val it edge lo hi ↔
       ∃ l h : Usize, o = some (l, h) ∧ l.val = lo ∧ h.val = hi ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
   have inItems := g.inItems
-  unfold route.stands_on StandsOn
+  unfold route.legs.stands_on StandsOn
   apply WP.spec_bind (role_eq_spec it.role .Segment)
   intro c hc
   split
@@ -1483,7 +1483,7 @@ theorem stands_on_spec (s : scene.Scene) (i : Usize) (it : scene.Item) (edge : s
       edge.first.val + edge.count.val := by
     rw [sat_add_val]; omega
   generalize core.num.Usize.saturating_add edge.first edge.count = stop at last
-  unfold route.stands_on_loop
+  unfold route.legs.stands_on_loop
   -- What `found` says about the segments before `k`.
   let Seen : Option (Usize × Usize) → Nat → Prop := fun found k =>
     match found with
@@ -1496,7 +1496,7 @@ theorem stands_on_spec (s : scene.Scene) (i : Usize) (it : scene.Item) (edge : s
       edge.first.val ≤ p.2.val ∧ p.2.val ≤ stop.val ∧ Seen p.1 p.2.val)
   · rintro ⟨found, k⟩ ⟨low, high, seen⟩
     dsimp only at low high seen ⊢
-    unfold route.stands_on_loop.body
+    unfold route.legs.stands_on_loop.body
     split
     swap
     · have e : k.val = stop.val := by scalar_tac
@@ -1609,9 +1609,9 @@ theorem stands_on_spec (s : scene.Scene) (i : Usize) (it : scene.Item) (edge : s
 theorem shared_ink_spec (s : scene.Scene) (i j : Usize) (a b : scene.Item)
     (first second : scene.Edge) (g : GoodEdge s first) (h : GoodEdge s second)
     (ha : InRange a.rect) (hb : InRange b.rect) :
-    route.shared_ink s (i, a, first) (j, b, second)
+    route.overlap.shared_ink s (i, a, first) (j, b, second)
       ⦃ r => (r = true ↔ SharedInk s i.val a first j.val b second) ⦄ := by
-  unfold route.shared_ink SharedInk
+  unfold route.overlap.shared_ink SharedInk
   apply WP.spec_bind (is_head_spec s first g a ha)
   intro head hh
   apply WP.spec_bind (is_head_spec s second h b hb)
@@ -1719,12 +1719,12 @@ theorem shared_ink_spec (s : scene.Scene) (i j : Usize) (a b : scene.Item)
           obtain ⟨n, o⟩ := p
           obtain ⟨m, q⟩ := p1
           dsimp only
-          have legs : ∀ (x y : Usize), route.shared_legs s (x, first) (y, second)
+          have legs : ∀ (x y : Usize), route.overlap.shared_legs s (x, first) (y, second)
               ⦃ r => (r = true ↔ SharedLegs s x.val first y.val second) ⦄ :=
             fun x y => shared_legs_spec s x y first second g.inItems h.inItems g.small
           apply WP.spec_bind (legs n m)
           intro b1 hb1
-          have low : (if b1 = true then route.shared_legs s (n, first) (q, second) else ok false)
+          have low : (if b1 = true then route.overlap.shared_legs s (n, first) (q, second) else ok false)
               ⦃ r => (r = true ↔ SharedLegs s n.val first m.val second ∧
                 SharedLegs s n.val first q.val second) ⦄ := by
             split
@@ -1737,7 +1737,7 @@ theorem shared_ink_spec (s : scene.Scene) (i j : Usize) (a b : scene.Item)
           intro lo_ hlo
           apply WP.spec_bind (legs o m)
           intro b2 hb2
-          have high : (if b2 = true then route.shared_legs s (o, first) (q, second) else ok false)
+          have high : (if b2 = true then route.overlap.shared_legs s (o, first) (q, second) else ok false)
               ⦃ r => (r = true ↔ SharedLegs s o.val first m.val second ∧
                 SharedLegs s o.val first q.val second) ⦄ := by
             split
@@ -1780,9 +1780,9 @@ theorem shared_ink_spec (s : scene.Scene) (i j : Usize) (a b : scene.Item)
 
 theorem share_trunk_spec (s : scene.Scene) (w : WellFormed s) (i j : Usize) (a b : scene.Item)
     (hi : s.items.val[i.val]? = some a) (hj : s.items.val[j.val]? = some b) :
-    route.share_trunk s (i, a) (j, b)
+    route.overlap.share_trunk s (i, a) (j, b)
       ⦃ r => (r = true ↔ SharedTrunk s i.val a j.val b) ⦄ := by
-  unfold route.share_trunk SharedTrunk
+  unfold route.overlap.share_trunk SharedTrunk
   apply WP.spec_bind (edge_of_spec s a)
   intro x hx'
   apply WP.spec_bind (edge_of_spec s b)
@@ -1794,9 +1794,9 @@ theorem share_trunk_spec (s : scene.Scene) (w : WellFormed s) (i j : Usize) (a b
     cases y with
     | none => simp [WP.spec_ok]
     | some second =>
-      have trunk : route.same_trunk first.trunk second.trunk ⦃ t => (t = true ↔
+      have trunk : route.overlap.same_trunk first.trunk second.trunk ⦃ t => (t = true ↔
           ∃ k, first.trunk = some k ∧ second.trunk = some k) ⦄ := by
-        unfold route.same_trunk
+        unfold route.overlap.same_trunk
         cases first.trunk with
         | none => simp [WP.spec_ok]
         | some p =>
@@ -1829,16 +1829,16 @@ theorem overlapped_after_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (item : scene.Item) (hit : s.items.val[i.val]? = some item) (painted : Painted item)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.overlapped_after s i item out
+    route.overlap.overlapped_after s i item out
       ⦃ r => Appends out.val r.val s.items.val.length (fun v => ∃ j, Overlapping s i.val j v) ⦄ := by
   have hi : i.val < s.items.val.length := (List.getElem?_eq_some_iff.mp hit).1
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
   have ri := (w.items _ _ hit).rectInRange
-  unfold route.overlapped_after route.overlapped_after_loop
+  unfold route.overlap.overlapped_after route.overlap.overlapped_after_loop
   apply WP.spec_bind (sat_add_spec i 1#usize)
   intro k hk
   have hk' : k.val = i.val + 1 := by scalar_tac
-  refine WP.spec_mono (scan_carry_spec item (route.overlapped_after_loop.body s i) out k
+  refine WP.spec_mono (scan_carry_spec item (route.overlap.overlapped_after_loop.body s i) out k
     s.items.val.length 1 (Overlapping s i.val) (by omega) (by omega) ?_) ?_
   swap
   · intro r hr
@@ -1847,7 +1847,7 @@ theorem overlapped_after_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
     obtain ⟨_, _, hij, _, hj, _⟩ := h'
     exact ⟨j, by omega, (List.getElem?_eq_some_iff.mp hj).1, h⟩
   intro o j hj ho
-  unfold route.overlapped_after_loop.body
+  unfold route.overlap.overlapped_after_loop.body
   dsimp only
   split
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -1900,15 +1900,15 @@ theorem overlapped_after_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
 
 theorem edge_overlap_spec (s : scene.Scene) (w : WellFormed s) (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
-    route.edge_overlap s out
+    route.overlap.edge_overlap s out
       ⦃ r => Appends out.val r.val (s.items.val.length * s.items.val.length)
         (fun v => ∃ i j, Overlapping s i j v) ⦄ := by
-  unfold route.edge_overlap route.edge_overlap_loop
-  refine WP.spec_mono (scan_spec (route.edge_overlap_loop.body s) out 0#usize
+  unfold route.overlap.edge_overlap route.overlap.edge_overlap_loop
+  refine WP.spec_mono (scan_spec (route.overlap.edge_overlap_loop.body s) out 0#usize
     s.items.val.length s.items.val.length (fun i v => ∃ j, Overlapping s i j v) (by simp)
     (by simpa using room) ?_) ?_
   · intro o i hi ho
-    unfold route.edge_overlap_loop.body
+    unfold route.overlap.edge_overlap_loop.body
     dsimp only
     split
     case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -2003,9 +2003,9 @@ theorem edge_over_label_spec (s : scene.Scene) (w : WellFormed s)
 /-! ## G009: where a segment may join -/
 
 theorem is_square_spec (r : geom.Rect) (h : InRange r) (side : I32) :
-    route.is_square r side ⦃ b => (b = true ↔
+    route.convention.is_square r side ⦃ b => (b = true ↔
       r.x1.val - r.x0.val = side.val ∧ r.y1.val - r.y0.val = side.val) ⦄ := by
-  unfold route.is_square
+  unfold route.convention.is_square
   apply WP.spec_bind (width_exact r h)
   intro w hw
   split
@@ -2021,15 +2021,15 @@ theorem is_square_spec (r : geom.Rect) (h : InRange r) (side : I32) :
     scalar_tac
 
 theorem either_same_spec (a b c d : I32) :
-    route.either_same a b c d ⦃ r => (r = true ↔ a.val = b.val ∨ c.val = d.val) ⦄ := by
-  unfold route.either_same
+    route.convention.either_same a b c d ⦃ r => (r = true ↔ a.val = b.val ∨ c.val = d.val) ⦄ := by
+  unfold route.convention.either_same
   have x : (a = b) ↔ a.val = b.val := by constructor <;> intro t <;> scalar_tac
   have y : (c = d) ↔ c.val = d.val := by constructor <;> intro t <;> scalar_tac
   split <;> simp_all [WP.spec_ok]
 
 theorem corner_spec (a d : geom.Rect) (ha : InRange a) (hd : InRange d) :
-    route.corner a d ⦃ r => (r = true ↔ Cornered a d) ⦄ := by
-  unfold route.corner Cornered
+    route.convention.corner a d ⦃ r => (r = true ↔ Cornered a d) ⦄ := by
+  unfold route.convention.corner Cornered
   apply WP.spec_bind (height_exact a ha)
   intro w hw
   obtain ⟨o, ho, ho'⟩ := returns (axis_spec a ha)
@@ -2082,18 +2082,18 @@ theorem corner_spec (a d : geom.Rect) (ha : InRange a) (hd : InRange d) :
     cases q <;> cases u <;> simp [WP.spec_ok]
 
 theorem join_spec (a b : geom.Rect) (ha : InRange a) (hb : InRange b) :
-    route.join a b ⦃ r => (r = true ↔ Joins a b) ⦄ := by
-  unfold route.join Joins
+    route.convention.join a b ⦃ r => (r = true ↔ Joins a b) ⦄ := by
+  unfold route.convention.join Joins
   obtain ⟨x, hx, hx'⟩ := returns (corner_spec a b ha hb)
   obtain ⟨y, hy, hy'⟩ := returns (corner_spec b a hb ha)
   simp only [hx, hy, Std.bind_ok, ← hx', ← hy']
   cases x <;> simp [WP.spec_ok]
 
-theorem across_end_on_spec (seg : geom.Rect) (e : route.End) (box : geom.Rect) (inside : Bool)
+theorem across_end_on_spec (seg : geom.Rect) (e : route.convention.End) (box : geom.Rect) (inside : Bool)
     (p : Prop) (hp : inside = true ↔ p) :
-    route.across_end_on seg e box inside ⦃ r => (r = true ↔
+    route.convention.across_end_on seg e box inside ⦃ r => (r = true ↔
       AcrossEndOn seg (match e with | .Low => true | .High => false) box p) ⦄ := by
-  unfold route.across_end_on AcrossEndOn
+  unfold route.convention.across_end_on AcrossEndOn
   have eq : ∀ a b : I32, (a = b) ↔ a.val = b.val := fun a b => by
     constructor <;> intro t <;> scalar_tac
   have le : ∀ a b : I32, (a ≤ b) ↔ a.val ≤ b.val := fun a b => by
@@ -2110,11 +2110,11 @@ theorem across_end_on_spec (seg : geom.Rect) (e : route.End) (box : geom.Rect) (
     rw [hr, hbeside, hside]
     simp only [eq, le, lt, hp, and_assoc, Bool.false_eq_true, ite_true, ite_false]
 
-theorem end_on_spec (seg : geom.Rect) (e : route.End) (box : geom.Rect) (inside : Bool)
+theorem end_on_spec (seg : geom.Rect) (e : route.convention.End) (box : geom.Rect) (inside : Bool)
     (p : Prop) (hp : inside = true ↔ p) (hs : InRange seg) :
-    route.end_on seg e box inside ⦃ r => (r = true ↔
+    route.convention.end_on seg e box inside ⦃ r => (r = true ↔
       EndOn seg (match e with | .Low => true | .High => false) box p) ⦄ := by
-  unfold route.end_on EndOn
+  unfold route.convention.end_on EndOn
   apply WP.spec_bind (axis_spec seg hs)
   rintro o ⟨ha, hd⟩
   rcases o with _ | ⟨_ | _⟩
@@ -2127,17 +2127,17 @@ theorem end_on_spec (seg : geom.Rect) (e : route.End) (box : geom.Rect) (inside 
     simp [hr, a, nd]
   · have d : Down seg := hd.mp rfl
     have na : ¬Across seg := fun h => by have := ha.mpr h; cases this
-    unfold route.transposed
+    unfold route.convention.transposed
     simp only [Std.bind_ok]
     refine WP.spec_mono (across_end_on_spec _ e _ inside p hp) (fun r hr => ?_)
     simp only [hr, d, na, false_and, false_or, true_and]
     rfl
 
-theorem is_joined_at_spec (seg : geom.Rect) (e : route.End) (n : Option geom.Rect)
+theorem is_joined_at_spec (seg : geom.Rect) (e : route.convention.End) (n : Option geom.Rect)
     (hs : InRange seg) (hn : ∀ o, n = some o → InRange o) :
-    route.is_joined_at seg e n ⦃ r => (r = true ↔ ∃ other, n = some other ∧
+    route.convention.is_joined_at seg e n ⦃ r => (r = true ↔ ∃ other, n = some other ∧
       ContinuedAt seg (match e with | .Low => true | .High => false) other) ⦄ := by
-  unfold route.is_joined_at ContinuedAt
+  unfold route.convention.is_joined_at ContinuedAt
   cases n with
   | none => simp [WP.spec_ok]
   | some other =>
@@ -2167,7 +2167,7 @@ theorem is_joined_at_spec (seg : geom.Rect) (e : route.End) (n : Option geom.Rec
 theorem free_end_on_spec (seg : geom.Rect) (n : Option geom.Rect) (box : geom.Rect)
     (inside : Bool) (p : Prop) (hp : inside = true ↔ p) (hs : InRange seg)
     (hn : ∀ o, n = some o → InRange o) :
-    route.free_end_on seg n box inside ⦃ r => (r = true ↔ FreeEndOn seg n box p) ⦄ := by
+    route.chain.free_end_on seg n box inside ⦃ r => (r = true ↔ FreeEndOn seg n box p) ⦄ := by
   obtain ⟨a, ha, ha'⟩ := returns (end_on_spec seg .Low box inside p hp hs)
   obtain ⟨b, hb, hb'⟩ := returns (end_on_spec seg .High box inside p hp hs)
   obtain ⟨c, hc, hc'⟩ := returns (is_joined_at_spec seg .Low n hs hn)
@@ -2175,7 +2175,7 @@ theorem free_end_on_spec (seg : geom.Rect) (n : Option geom.Rect) (box : geom.Re
   simp only at ha' hb' hc' hd'
   have free : ∀ low : Bool, (∀ other, n = some other → ¬ContinuedAt seg low other) ↔
       ¬∃ other, n = some other ∧ ContinuedAt seg low other := by simp
-  unfold route.free_end_on FreeEndOn
+  unfold route.chain.free_end_on FreeEndOn
   rw [Bool.exists_bool]
   simp only [free, ← ha', ← hb', ← hc', ← hd']
   simp only [ha, hb, hc, hd, Std.bind_ok]
@@ -2196,8 +2196,8 @@ theorem rectAt_inRange {s : scene.Scene} (w : WellFormed s) {i : Nat} {r : geom.
 theorem starts_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (seg : geom.Rect) (hseg : InRange seg) (edge : scene.Edge)
     (run : edge.first.val + edge.count.val ≤ s.items.val.length) :
-    route.starts_on s seg edge ⦃ r => (r = true ↔ StartsAt s seg edge) ⦄ := by
-  unfold route.starts_on StartsAt
+    route.chain.starts_on s seg edge ⦃ r => (r = true ↔ StartsAt s seg edge) ⦄ := by
+  unfold route.chain.starts_on StartsAt
   apply WP.spec_bind (rect_of_spec s edge.«from»)
   intro o ho
   cases o with
@@ -2238,9 +2238,9 @@ theorem starts_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier
 theorem opposite_ends_on_spec (s : scene.Scene) (hs : ParentsEarlier s) (seg : geom.Rect)
     (hseg : InRange seg) (edge : scene.Edge) (tgt : geom.Rect) (to_inside : Bool)
     (hto : to_inside = true ↔ Anc s edge.to.val edge.«from».val) :
-    route.opposite_ends_on s seg edge tgt to_inside
+    route.chain.opposite_ends_on s seg edge tgt to_inside
       ⦃ r => (r = true ↔ SpansBoth s seg edge tgt) ⦄ := by
-  unfold route.opposite_ends_on SpansBoth
+  unfold route.chain.opposite_ends_on SpansBoth
   apply WP.spec_bind (rect_of_spec s edge.«from»)
   intro o ho
   cases o with
@@ -2266,8 +2266,8 @@ theorem opposite_ends_on_spec (s : scene.Scene) (hs : ParentsEarlier s) (seg : g
 theorem ends_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (seg : geom.Rect) (hseg : InRange seg) (edge : scene.Edge)
     (run : edge.first.val + edge.count.val ≤ s.items.val.length) :
-    route.ends_on s seg edge ⦃ r => (r = true ↔ EndsAt s seg edge) ⦄ := by
-  unfold route.ends_on EndsAt
+    route.chain.ends_on s seg edge ⦃ r => (r = true ↔ EndsAt s seg edge) ⦄ := by
+  unfold route.chain.ends_on EndsAt
   apply WP.spec_bind (rect_of_spec s edge.to)
   intro o ho
   cases o with
@@ -2314,9 +2314,9 @@ theorem report_broken_spec (a : Usize) (b : Option Usize) (out : alloc.vec.Vec s
     (room : out.val.length + 1 ≤ Usize.max) (need : Subject → Prop)
     (sole : ∀ v, need v → v = (.RouteBroken, a.val, b.map (·.val))) :
     (do
-      let f ← route.broken a b
+      let f ← route.chain.broken a b
       alloc.vec.Vec.push out f) ⦃ r => Appends out.val r.val 1 need ⦄ := by
-  unfold route.broken
+  unfold route.chain.broken
   simp only [Std.bind_ok]
   apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
   intro r hr
@@ -2329,7 +2329,7 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     (hseg : item.role = .Segment) (edge : scene.Edge) (hedge : edgeOf s item = some edge)
     (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.break_between s i item edge j other out
+    route.chain.break_between s i item edge j other out
       ⦃ r => Appends out.val r.val 1 (BrokenAt s i.val j.val) ⦄ := by
   have ri := (w.items _ _ hit).rectInRange
   have ro := (w.items _ _ hother).rectInRange
@@ -2356,7 +2356,7 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
       (ok out : Result (alloc.vec.Vec scene.Finding))
         ⦃ r => Appends out.val r.val 1 (BrokenAt s i.val j.val) ⦄ :=
     fun h => (WP.spec_ok _).mpr (Appends.refl h)
-  unfold route.break_between
+  unfold route.chain.break_between
   simp only [lift, Std.bind_ok]
   have next : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 := by
     rw [sat_add_val]; have : (1#usize).val = 1 := by simp
@@ -2408,7 +2408,7 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     have starts := starts_on_spec s w hs item.rect ri edge run
     have ends := ends_on_spec s w hs item.rect ri edge run
     have first : (if af = true then do
-          let b ← route.starts_on s item.rect edge
+          let b ← route.chain.starts_on s item.rect edge
           ok (item, decide ¬(b = true))
         else ok (item, false)) ⦃ p => p.1 = item ∧
           (p.2 = true ↔ af = true ∧ ¬StartsAt s item.rect edge) ⦄ := by
@@ -2423,7 +2423,7 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     dsimp only at e1 hloose ⊢
     subst item1
     have second : (if at_ = true then do
-          let b ← route.ends_on s item.rect edge
+          let b ← route.chain.ends_on s item.rect edge
           ok (decide ¬(b = true))
         else ok false) ⦃ q => (q = true ↔ at_ = true ∧ ¬EndsAt s item.rect edge) ⦄ := by
       split
@@ -2498,13 +2498,13 @@ theorem breaks_of_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier
     (hseg : item.role = .Segment) (edge : scene.Edge) (hedge : edgeOf s item = some edge)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.breaks_of s i item edge out
+    route.chain.breaks_of s i item edge out
       ⦃ r => Appends out.val r.val s.items.val.length (fun v => ∃ j, BrokenAt s i.val j v) ⦄ := by
-  unfold route.breaks_of route.breaks_of_loop
-  refine WP.spec_mono (scan_spec (route.breaks_of_loop.body s i item edge) out 0#usize
+  unfold route.chain.breaks_of route.chain.breaks_of_loop
+  refine WP.spec_mono (scan_spec (route.chain.breaks_of_loop.body s i item edge) out 0#usize
     s.items.val.length 1 (BrokenAt s i.val) (by simp) (by simpa using room) ?_) ?_
   · intro o j hj ho
-    unfold route.breaks_of_loop.body
+    unfold route.chain.breaks_of_loop.body
     dsimp only
     split
     case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -2523,10 +2523,10 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
     (hedge : edgeOf s item = some edge)
     (run : edge.first.val + edge.count.val ≤ s.items.val.length)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.loose_mark s i item.rect edge out
+    route.chain.loose_mark s i item.rect edge out
       ⦃ r => Appends out.val r.val 1 (Hanging s i.val) ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
-  unfold route.loose_mark route.loose_mark_loop
+  unfold route.chain.loose_mark route.chain.loose_mark_loop
   simp only [lift, Std.bind_ok]
   have hend : (core.num.Usize.saturating_add edge.first edge.count).val =
       edge.first.val + edge.count.val := by
@@ -2537,14 +2537,14 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
     (inv := fun k : Usize => edge.first.val ≤ k.val ∧ ∀ (n : Nat) segment, edge.first.val ≤ n →
       n < k.val → n < last.val → s.items.val[n]? = some segment → ¬Meet item.rect segment.rect)
   · intro k ⟨hk, hinv⟩
-    unfold route.loose_mark_loop.body
+    unfold route.chain.loose_mark_loop.body
     have one : (1#usize).val = 1 := by simp
     split
     swap
     · have past : last.val ≤ k.val := by scalar_tac
       have push := report_broken_spec i none out room (Hanging s i.val)
         (fun v ⟨_, _, _, _, _, hv, _⟩ => hv)
-      unfold route.broken at push ⊢
+      unfold route.chain.broken at push ⊢
       simp only [Std.bind_ok] at push ⊢
       exact WP.spec_bind push (fun r hr => (WP.spec_ok _).mpr hr)
     have below : k.val < last.val := by scalar_tac
@@ -2587,8 +2587,8 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
   · exact ⟨le_rfl, fun n _ h1 h2 => by omega⟩
 
 theorem outside_span_spec (j lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max) :
-    route.outside_span j lo hi ⦃ b => (b = true ↔ j.val < hi.val - 1 ∨ lo.val + 1 < j.val) ⦄ := by
-  unfold route.outside_span
+    route.chain.outside_span j lo hi ⦃ b => (b = true ↔ j.val < hi.val - 1 ∨ lo.val + 1 < j.val) ⦄ := by
+  unfold route.chain.outside_span
   simp only [lift, Std.bind_ok]
   have hsub : (core.num.Usize.saturating_sub hi 1#usize).val = hi.val - 1 := by
     rw [sat_sub_val]
@@ -2614,8 +2614,8 @@ theorem outside_span_spec (j lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max) :
       · scalar_tac
 
 theorem spans_disjoint_spec (lo1 hi1 lo2 hi2 : Usize) :
-    route.spans_disjoint lo1 hi1 lo2 hi2 ⦃ b => (b = true ↔ hi1.val < lo2.val ∨ hi2.val < lo1.val) ⦄ := by
-  unfold route.spans_disjoint
+    route.chain.spans_disjoint lo1 hi1 lo2 hi2 ⦃ b => (b = true ↔ hi1.val < lo2.val ∨ hi2.val < lo1.val) ⦄ := by
+  unfold route.chain.spans_disjoint
   split
   · simp only [WP.spec_ok, true_iff]; left; scalar_tac
   · simp only [WP.spec_ok, decide_eq_true_eq]
@@ -2628,10 +2628,10 @@ theorem spans_disjoint_spec (lo1 hi1 lo2 hi2 : Usize) :
 theorem marks_must_part_spec (s : scene.Scene) (first second : scene.Item) (edge : scene.Edge)
     (g : GoodEdge s edge) (h1 : InRange first.rect) (h2 : InRange second.rect)
     (lo1 hi1 lo2 hi2 : Usize) :
-    route.marks_must_part s first second edge (lo1, hi1) (lo2, hi2)
+    route.chain.marks_must_part s first second edge (lo1, hi1) (lo2, hi2)
       ⦃ b => (b = true ↔ (hi1.val < lo2.val ∨ hi2.val < lo1.val) ∨
         IsHead s first edge ∨ IsHead s second edge) ⦄ := by
-  unfold route.marks_must_part
+  unfold route.chain.marks_must_part
   apply WP.spec_bind (spans_disjoint_spec lo1 hi1 lo2 hi2)
   intro d hd
   split
@@ -2670,7 +2670,7 @@ theorem mark_break_between_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (hstand : StandsOn s i.val item edge lo.val hi.val) (hlo : lo.val + 1 ≤ Usize.max)
     (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.mark_break_between s (i, item) edge (lo, hi) (j, other) out
+    route.chain.mark_break_between s (i, item) edge (lo, hi) (j, other) out
       ⦃ r => Appends out.val r.val 1 (MarkBrokenAt s i.val j.val) ⦄ := by
   have ri := (w.items _ _ hit).rectInRange
   have ro := (w.items _ _ hother).rectInRange
@@ -2689,7 +2689,7 @@ theorem mark_break_between_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
       (ok out : Result (alloc.vec.Vec scene.Finding))
         ⦃ r => Appends out.val r.val 1 (MarkBrokenAt s i.val j.val) ⦄ :=
     fun h => (WP.spec_ok _).mpr (Appends.refl h)
-  unfold route.mark_break_between
+  unfold route.chain.mark_break_between
   apply WP.spec_bind (same_index_iff other.edge item.edge)
   intro b hb'
   cases b with
@@ -2752,13 +2752,13 @@ theorem own_mark_breaks_spec (s : scene.Scene) (w : WellFormed s) (i : Usize) (i
     (hstand : StandsOn s i.val item edge lo.val hi.val) (hlo : lo.val + 1 ≤ Usize.max)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.own_mark_breaks s i item edge (lo, hi) out
+    route.chain.own_mark_breaks s i item edge (lo, hi) out
       ⦃ r => Appends out.val r.val s.items.val.length (fun v => ∃ j, MarkBrokenAt s i.val j v) ⦄ := by
-  unfold route.own_mark_breaks route.own_mark_breaks_loop
-  refine WP.spec_mono (scan_spec (route.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
+  unfold route.chain.own_mark_breaks route.chain.own_mark_breaks_loop
+  refine WP.spec_mono (scan_spec (route.chain.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
     s.items.val.length 1 (MarkBrokenAt s i.val) (by simp) (by simpa using room) ?_) ?_
   · intro o j hj ho
-    unfold route.own_mark_breaks_loop.body
+    unfold route.chain.own_mark_breaks_loop.body
     dsimp only
     split
     case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
@@ -2776,17 +2776,17 @@ theorem own_mark_breaks_spec (s : scene.Scene) (w : WellFormed s) (i : Usize) (i
 theorem route_broken_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
-    route.route_broken s out
+    route.chain.route_broken s out
       ⦃ r => Appends out.val r.val (s.items.val.length * s.items.val.length)
         (fun v => (∃ i j, BrokenAt s i j v) ∨ (∃ i, Hanging s i v) ∨
           (∃ i j, MarkBrokenAt s i j v)) ⦄ := by
-  unfold route.route_broken route.route_broken_loop
-  refine WP.spec_mono (scan_spec (route.route_broken_loop.body s) out 0#usize
+  unfold route.chain.route_broken route.chain.route_broken_loop
+  refine WP.spec_mono (scan_spec (route.chain.route_broken_loop.body s) out 0#usize
     s.items.val.length s.items.val.length
     (fun i v => (∃ j, BrokenAt s i j v) ∨ Hanging s i v ∨ (∃ j, MarkBrokenAt s i j v))
     (by simp) (by simpa using room) ?_) ?_
   · intro o i hi ho
-    unfold route.route_broken_loop.body
+    unfold route.chain.route_broken_loop.body
     dsimp only
     split
     case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac

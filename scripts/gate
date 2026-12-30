@@ -2,7 +2,7 @@
 # The local gate: everything that must pass before a commit lands on main. Fails on the first
 # problem and prints GATE OK at the end.
 #
-# Needs: Rust 1.98.0 with rustfmt and clippy, tauten 2.2 (v2.2.0 via scripts/tauten-check), cargo-deny, Python 3.11+, curl.
+# Needs: Rust 1.98.0 with rustfmt and clippy, tauten 2.4 (v2.4.0 via scripts/tauten-check), cargo-deny, Python 3.11+, curl.
 # Runs offline: fetch crates and the advisory database beforehand (CONTRIBUTING.md).
 #
 # The proof stage only reads the committed record (no Docker): it fails when a recorded claim
@@ -22,7 +22,7 @@ audit_failed() {
 # optimised as tests/audit's manifest already has it. Debug assertions and overflow checks stay on,
 # and panics still name file and line; variables are left out of the debug info, which keeps the
 # build and `target/` small. A plain `cargo test` in the same worktree builds again, without this.
-# A release is tested as cargo builds by default: scripts/release.py sets TYMPAN_GATE_PLAIN.
+# TYMPAN_GATE_PLAIN=1 tests what cargo builds by default instead.
 if [ -z "${TYMPAN_GATE_PLAIN-}" ]; then
     export CARGO_PROFILE_DEV_OPT_LEVEL=2
     export CARGO_PROFILE_DEV_DEBUG=line-tables-only
@@ -64,7 +64,7 @@ wait "$half" || halves=$?
 half=
 cat "$half_log"
 [ "$halves" -eq 0 ] || { printf '\nthe tests failed (%s)\n' "$halves"; exit 1; }
-step "tauten 2.2 check, effects lock, and unsafe audit"
+step "tauten 2.4 check, effects lock, and unsafe audit"
 scripts/tauten-check check
 scripts/tauten-check effects --lock
 scripts/tauten-check audit

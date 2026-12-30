@@ -6,8 +6,9 @@ use tympan_kernel::{Item, Rect, Role, Rule, Scene};
 use tympan_model::diag::Code;
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind, Stem, Stretch, bends, dashes, parted};
 use tympan_model::figure::{
-    AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
-    Fraction, Grid, TrackSpec,
+    AllowedRule, Allows, Areas, AreasError, BoxDecl, Container, Decor, EdgeDecl, Figure,
+    FigureError, FigureParts, FigureStyle, Fraction, Grid, Header, Imports, Settings, SourceFile,
+    TrackSpec,
 };
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::id::{ItemRef, ItemTable, Name, edge_ids};
@@ -37,7 +38,7 @@ fn areas(rows: &str) -> Located<Areas> {
 
 fn a_box(id: &str, inside: Option<&str>) -> BoxDecl {
     let mut decl = BoxDecl::new(at(name(id)), at(id.to_owned()));
-    decl.container = inside.map(|rows| Container {
+    decl.inside.container = inside.map(|rows| Container {
         grid: Grid::new(areas(rows)),
         heading: None,
     });
@@ -52,31 +53,19 @@ fn edge(from: &str, to: &str, id: Option<&str>) -> EdgeDecl {
 
 fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
     FigureParts {
-        file: "f.toml".into(),
-        lines: LineIndex::new(""),
-        title: None,
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: "f.toml".into(),
+            lines: LineIndex::new(""),
+        },
+        header: Header::default(),
+        style: FigureStyle::default(),
         grid: Grid::new(areas(rows)),
         boxes,
         edges,
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: Vec::new(),
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows::default(),
+        settings: Settings::default(),
+        imports: Imports::default(),
     }
 }
 
@@ -481,7 +470,7 @@ fn an_outline_stays_in_its_box() {
         let shapes = shape.paint(rect, U, 8 * U, fill, None);
         // Words alone have none.
         if shape == BoxShape::Text {
-            assert!(shapes.is_empty() && shape.attaches(rect, Edge::Left, 30 * U));
+            assert!(shapes.is_empty() && shape.span(rect, Edge::Left).admits(30 * U));
             continue;
         }
         let points: Vec<Point> = shapes
@@ -502,7 +491,7 @@ fn an_outline_stays_in_its_box() {
             assert_eq!(points.iter().map(|p| p.x).max(), Some(rect.x1), "{name}");
             assert_eq!(points.iter().map(|p| p.y).min(), Some(rect.y0), "{name}");
         }
-        assert!(shape.attaches(rect, Edge::Top, 60 * U), "{name}");
+        assert!(shape.span(rect, Edge::Top).admits(60 * U), "{name}");
     }
 }
 
@@ -639,8 +628,8 @@ fn edge_ids_are_all_different_and_keep_to_their_ends() {
 #[test]
 fn an_end_at_a_row_is_named_as_written() {
     let mut at_row = edge("loan", "member", None);
-    at_row.from_row = Some(at("member_id".to_owned()));
-    at_row.to_row = Some(at("id".to_owned()));
+    at_row.from_end.row = Some(at("member_id".to_owned()));
+    at_row.to_end.row = Some(at("id".to_owned()));
     let ids = edge_ids(&[at_row.clone()]);
     assert_eq!(ids[0].text, "loan.member_id>member.id");
     at_row.by_row = true;

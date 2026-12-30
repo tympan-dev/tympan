@@ -16,7 +16,7 @@ use tympan_model::span::Span;
 
 fn kit() -> Kit {
     let mut kit: KitParts = kit_parts();
-    kit.edge.head = Some(ArrowHead {
+    kit.edges.default.head = Some(ArrowHead {
         length: 6 * U,
         width: 6 * U,
     });
@@ -34,7 +34,7 @@ fn with(rows: &[&str], boxes: Vec<BoxDecl>, edges: &[(&str, &str, Option<Lane>)]
         .iter()
         .map(|(a, b, lane)| {
             let mut edge = EdgeDecl::new(Span::new(0, 0), at(name(a), "from"), at(name(b), "to"));
-            edge.lane = lane.map(|l| at(l, "edge.lane"));
+            edge.routing.lane = lane.map(|l| at(l, "edge.lane"));
             edge
         })
         .collect();
@@ -143,7 +143,7 @@ fn a_self_loop_takes_the_top_right_corner() {
 #[test]
 fn a_lane_inside_a_container_stays_inside_it() {
     let mut outer = leaf("g", "ab");
-    outer.container = Some(Container {
+    outer.inside.container = Some(Container {
         grid: grid(&["a b c"]),
         heading: None,
     });
@@ -163,7 +163,7 @@ fn edges_of_one_trunk_leave_as_one_line() {
         &[("a", "b", None), ("a", "c", None)],
     );
     for edge in &mut parts.edges {
-        edge.trunk = Some(at(name("out"), "edge.trunk"));
+        edge.routing.trunk = Some(at(name("out"), "edge.trunk"));
     }
     let placed = place(parts);
     let found = routes(&placed);
@@ -205,7 +205,7 @@ fn a_self_loop_takes_a_corner_no_straight_line_uses() {
 #[test]
 fn a_line_keeps_the_kit_clearance_from_a_heading_it_passes() {
     let mut office = leaf("o", "wwwwwwwwww");
-    office.container = Some(Container {
+    office.inside.container = Some(Container {
         grid: grid(&["a"]),
         heading: None,
     });

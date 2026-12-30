@@ -23,7 +23,8 @@ fn check(source: &str) -> Outcome {
 fn codes(outcome: &Outcome) -> Vec<Code> {
     outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .map(|d| d.code())
         .collect()
@@ -38,7 +39,7 @@ fn w022_same_edge_twice_blocks_and_is_cured_by_tympan_fix() {
     assert!(!outcome.report.clean());
     assert!(outcome.artifact.is_none());
     assert_eq!(codes(&outcome), [Code::W022]);
-    let diag = &outcome.report.diagnostics()[0];
+    let diag = &outcome.report.findings().diagnostics[0];
     assert!(diag.blocks);
     assert_eq!(diag.measurements.get("copies").map(|u| u.0), Some(2 * 1024));
     assert_eq!(diag.measurements.get("limit").map(|u| u.0), Some(1024));
@@ -65,7 +66,7 @@ fn w023_duplicate_label_found_and_near_miss() {
     let found = check(include_str!("fixtures/w023-duplicate-label.toml"));
     assert!(found.report.ok() && found.report.sound() && !found.report.clean());
     assert_eq!(codes(&found), [Code::W023]);
-    let diag = &found.report.diagnostics()[0];
+    let diag = &found.report.findings().diagnostics[0];
     assert!(!diag.blocks);
     assert_eq!(diag.subjects[0].id.as_deref(), Some("desk_b"));
     assert_eq!(diag.measurements.get("copies").map(|u| u.0), Some(2 * 1024));
@@ -81,7 +82,7 @@ fn w024_isolated_box_found_and_near_miss() {
     let found = check(include_str!("fixtures/w024-isolated-box.toml"));
     assert!(found.report.ok() && found.report.sound() && !found.report.clean());
     assert_eq!(codes(&found), [Code::W024]);
-    let diag = &found.report.diagnostics()[0];
+    let diag = &found.report.findings().diagnostics[0];
     assert!(!diag.blocks);
     assert_eq!(diag.subjects[0].id.as_deref(), Some("stray"));
     assert_eq!(diag.measurements.get("isolated").map(|u| u.0), Some(1024));
@@ -103,7 +104,8 @@ fn w025_crowded_side_found_and_near_miss() {
     assert!(found.report.ok() && found.report.sound() && !found.report.clean());
     let w025: Vec<_> = found
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code() == Code::W025)
         .collect();
@@ -126,7 +128,8 @@ fn hub_8_and_newsroom_18_crowded_side_findings_drop_with_ports_per_side() {
     assert!(hub.report.ok() && hub.report.sound());
     let hub_w025: Vec<&str> = hub
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code() == Code::W025)
         .filter_map(|d| d.subjects.first()?.id.as_deref())
@@ -136,7 +139,7 @@ fn hub_8_and_newsroom_18_crowded_side_findings_drop_with_ports_per_side() {
     assert!(
         !hub_w025.contains(&"hub.s"),
         "{:?}",
-        hub.report.diagnostics()
+        hub.report.findings().diagnostics.as_slice()
     );
     assert!(hub_w025.len() <= 1, "{hub_w025:?}");
 
@@ -144,7 +147,8 @@ fn hub_8_and_newsroom_18_crowded_side_findings_drop_with_ports_per_side() {
     assert!(newsroom.report.ok() && newsroom.report.sound());
     let newsroom_w025: Vec<&str> = newsroom
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .filter(|d| d.code() == Code::W025)
         .filter_map(|d| d.subjects.first()?.id.as_deref())
@@ -182,7 +186,8 @@ reason = \"Two drops.\"
     assert!(!outcome.report.clean());
     let s015 = outcome
         .report
-        .diagnostics()
+        .findings()
+        .diagnostics
         .iter()
         .find(|d| d.code() == Code::S015)
         .expect("S015 for missing max");
@@ -199,9 +204,16 @@ reason = \"Two drops.\"
 
     let after = check(&fixed);
     assert!(after.report.ok() && after.report.sound() && !after.report.clean());
-    assert!(after.report.diagnostics().is_empty(), "{:?}", after.report);
-    assert_eq!(after.report.excused().len(), 1);
-    assert_eq!(after.report.excused()[0].finding.code(), Code::W022);
+    assert!(
+        after.report.findings().diagnostics.is_empty(),
+        "{:?}",
+        after.report
+    );
+    assert_eq!(after.report.findings().excused.len(), 1);
+    assert_eq!(
+        after.report.findings().excused[0].finding.code(),
+        Code::W022
+    );
 
     // Above `max`: adding a 3rd identical edge raises copies to 3 > 2, so W022 comes back (no A001).
     let above_max = format!("{fixed}\n[[edge]]\nfrom = \"till\"\nto = \"safe\"\n");
@@ -242,7 +254,7 @@ reason = \"nope\"
     let outcome = check(source);
     assert_eq!(codes(&outcome), [Code::S015]);
     assert!(
-        outcome.report.diagnostics()[0]
+        outcome.report.findings().diagnostics[0]
             .message
             .contains("is only for reading rules")
     );

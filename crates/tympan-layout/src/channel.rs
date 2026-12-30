@@ -150,6 +150,30 @@ fn best_order(order: &mut Vec<usize>, runs: &[Run], near: i64) {
     order.reverse();
 }
 
+/// Takes `taken` neighbours out of the order at `from` and puts them back where the whole costs
+/// less than `now`; whether anywhere did.
+fn move_block(
+    order: &mut Vec<usize>,
+    now: &mut u64,
+    runs: &[Run],
+    near: i64,
+    (from, taken): (usize, usize),
+) -> bool {
+    let mut rest = order.clone();
+    let end = from.saturating_add(taken).min(order.len());
+    let block: Vec<usize> = rest.drain(from..end).collect();
+    let mut helped = false;
+    for to in 0..=rest.len() {
+        let mut tried = rest.clone();
+        tried.splice(to..to, block.iter().copied());
+        let cost = cost_of(&tried, runs, near);
+        if cost < *now {
+            (*order, *now, helped) = (tried, cost, true);
+        }
+    }
+    helped
+}
+
 /// Takes runs out, one or two neighbours at a time, and puts them back where the whole costs
 /// less, until nothing helps.
 fn mend(order: &mut Vec<usize>, runs: &[Run], near: i64) {
@@ -159,17 +183,7 @@ fn mend(order: &mut Vec<usize>, runs: &[Run], near: i64) {
         helped = false;
         for taken in 1..=2_usize {
             for from in 0..order.len() {
-                let mut rest = order.clone();
-                let end = from.saturating_add(taken).min(order.len());
-                let block: Vec<usize> = rest.drain(from..end).collect();
-                for to in 0..=rest.len() {
-                    let mut tried = rest.clone();
-                    tried.splice(to..to, block.iter().copied());
-                    let cost = cost_of(&tried, runs, near);
-                    if cost < now {
-                        (*order, now, helped) = (tried, cost, true);
-                    }
-                }
+                helped |= move_block(order, &mut now, runs, near, (from, taken));
                 if helped {
                     break;
                 }

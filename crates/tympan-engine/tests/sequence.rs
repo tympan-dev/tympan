@@ -23,12 +23,12 @@ fn steps(steps: &str) -> Outcome {
 }
 
 fn width(outcome: &Outcome) -> i64 {
-    let canvas = outcome.report.canvas().expect("a canvas");
+    let canvas = outcome.report.run().canvas.expect("a canvas");
     i64::from(canvas.width.0) / 1024
 }
 
 fn said(outcome: &Outcome) -> Vec<String> {
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     found
         .iter()
         .map(|d| format!("{} {}", d.code(), d.message))
@@ -226,7 +226,7 @@ fn an_arrow_that_only_becomes_a_reply_is_a_difference() {
 fn each_refused_spelling_has_one_tried_fix_that_rewrites_all_its_lines() {
     let source = format!("{HEAD}steps = '''\na->>b: x\nb-->>a: y\na ->> b: z\nloop l\n'''\n");
     let outcome = checked(&source);
-    let found = outcome.report.diagnostics();
+    let found = outcome.report.findings().diagnostics.as_slice();
     let fixed: Vec<(String, usize)> = found
         .iter()
         .flat_map(|d| {
@@ -282,14 +282,14 @@ end
         assert!(
             outcome.report.ok(),
             "{name}: {:?}",
-            outcome.report.diagnostics()
+            outcome.report.findings().diagnostics.as_slice()
         );
         let figure =
             tympan_source::parse_with("f.toml", source.as_bytes(), &tympan_model::chart::NoData)
                 .expect("parse sequence");
         let sequence = figure.sequence().expect("sequence figure");
         let kit = tympan_kit::builtin("light").expect("builtin light kit");
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
         let placed = tympan_sequence::place(&figure, sequence, &kit, &fonts).expect("place");
         let drawing = placed.drawing();
         let bars: Vec<_> = drawing

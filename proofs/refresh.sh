@@ -1,11 +1,11 @@
 #!/bin/sh
-# Regenerate proofs/Extracted/ inside ghcr.io/tauten-dev/tauten-lean:v2.2.0 and
+# Regenerate proofs/Extracted/ inside ghcr.io/tauten-dev/tauten-lean:v2.4.0 and
 # copy it out as host-owned files. Run `cargo fmt` first (the translation
 # records source line numbers), then commit the result: proofs/gate.sh refuses
 # any drift.
 set -eu
 cd "$(dirname "$0")/.."
-IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.2.0}"
+IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.4.0}"
 fresh="$(mktemp)"
 trap 'rm -f "$fresh"' EXIT
 docker run --rm -i \

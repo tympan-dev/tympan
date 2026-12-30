@@ -436,44 +436,45 @@ struct Looked {
 /// Renders a figure and, when the report says `ok`, looks at what was drawn.
 fn look(source: &[u8], width: Option<u32>) -> Looked {
     let mut looked = Looked::default();
-    let caught = catch_unwind(AssertUnwindSafe(|| {
-        let plain = render(source, Want::Svg);
-        let Some(file) = &plain.artifact else {
-            assert!(!plain.report.ok(), "ok without a file");
-            looked.codes = plain
-                .report
-                .diagnostics()
-                .iter()
-                .map(|d| d.code().to_string())
-                .collect();
-            if std::env::var_os("AUDIT_WHY").is_some() {
-                for d in plain.report.diagnostics() {
-                    eprintln!("why {} {}", d.code(), d.message);
+    let caught =
+        catch_unwind(AssertUnwindSafe(|| {
+            let plain = render(source, Want::Svg);
+            let Some(file) = &plain.artifact else {
+                assert!(!plain.report.ok(), "ok without a file");
+                looked.codes = plain
+                    .report
+                    .findings()
+                    .diagnostics
+                    .iter()
+                    .map(|d| d.code().to_string())
+                    .collect();
+                if std::env::var_os("AUDIT_WHY").is_some() {
+                    for d in plain.report.findings().diagnostics.as_slice() {
+                        eprintln!("why {} {}", d.code(), d.message);
+                    }
                 }
+                looked.codes.sort();
+                looked.codes.dedup();
+                let internal =
+                    plain.report.findings().diagnostics.iter().find(|d| {
+                        d.code().to_string() == "I001" && !d.message.contains("does not")
+                    });
+                if let Some(internal) = internal {
+                    looked
+                        .faults
+                        .push(format!("internal: {}", internal.message));
+                }
+                return;
+            };
+            looked.ok = true;
+            let subject = Subject::new(source).expect("an ok figure is placed");
+            looked.faults = detect(&subject, file);
+            let Some(width) = width else { return };
+            if let Some(found) = detect_snapped(source, width) {
+                looked.snapped = true;
+                looked.faults.extend(found);
             }
-            looked.codes.sort();
-            looked.codes.dedup();
-            let internal = plain
-                .report
-                .diagnostics()
-                .iter()
-                .find(|d| d.code().to_string() == "I001" && !d.message.contains("does not"));
-            if let Some(internal) = internal {
-                looked
-                    .faults
-                    .push(format!("internal: {}", internal.message));
-            }
-            return;
-        };
-        looked.ok = true;
-        let subject = Subject::new(source).expect("an ok figure is placed");
-        looked.faults = detect(&subject, file);
-        let Some(width) = width else { return };
-        if let Some(found) = detect_snapped(source, width) {
-            looked.snapped = true;
-            looked.faults.extend(found);
-        }
-    }));
+        }));
     if let Err(panic) = caught {
         let what = panic
             .downcast_ref::<String>()
@@ -747,11 +748,12 @@ fn a_report_gives_each_line_up_once() {
         let report = run("figure", source.as_bytes(), None, &options).report;
         let mut given_up = BTreeSet::new();
         let twice = report
-            .diagnostics()
+            .findings()
+            .diagnostics
             .iter()
             .filter(|d| d.code().to_string() == "G012")
             .any(|d| !given_up.insert(d.subjects.first().and_then(|s| s.path.clone())));
-        (twice || report.diagnostics().len() > MOST_FINDINGS).then_some(source)
+        (twice || report.findings().diagnostics.len() > MOST_FINDINGS).then_some(source)
     });
     let found: Vec<String> = found.into_iter().flatten().collect();
     assert!(found.is_empty(), "{}", found.join("\n\n"));
@@ -765,10 +767,16 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
     }
     let subject = Subject::new(source)?;
     let figure = &subject.figure;
-    if figure.chart().is_some() || figure.boxes.iter().any(|b| b.offset.is_some()) {
+    if figure.charts().standalone().is_some()
+        || figure.boxes.iter().any(|b| b.geometry.offset.is_some())
+    {
         return None;
     }
-    let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+    let theme = figure
+        .style
+        .theme
+        .as_ref()
+        .map_or("light", |t| t.value.as_str());
     let kit = tympan_kit::builtin(theme).ok()?;
     let margin = kit.spacing.margin;
     let padding = figure.grid.padding.as_ref().map(|p| p.value);
@@ -782,7 +790,7 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
         figure
             .edges
             .get(edge)
-            .is_some_and(|e| e.label_offset.is_some() || e.via.is_some())
+            .is_some_and(|e| e.labels.offset.is_some() || e.routing.via.is_some())
     };
     let scene = subject.placed.scene();
     let found = scene

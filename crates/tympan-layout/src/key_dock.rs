@@ -35,7 +35,7 @@ const PAD_Y: i64 = 11 * U;
 /// `columns` set explicitly).
 #[must_use]
 pub(crate) fn wants_framed_card(measured: &Measured<'_>) -> bool {
-    let kc = &measured.figure.key_card;
+    let kc = &measured.figure.decor.key_card;
     kc.title.is_some() || kc.surface.is_some() || kc.columns.is_some()
 }
 
@@ -63,7 +63,7 @@ pub(crate) fn visual_center_of_mass(
     measured: &Measured<'_>,
     arrangement: &Arrangement,
 ) -> (i64, i64) {
-    let paper_l = oklab_lightness_milli(measured.kit.paper);
+    let paper_l = oklab_lightness_milli(measured.kit.palette.paper);
     let mut sum_m = 0_i128;
     let mut sum_mx = 0_i128;
     let mut sum_my = 0_i128;
@@ -106,6 +106,7 @@ pub(crate) fn visual_center_of_mass(
 pub(crate) fn framed_card_size(measured: &Measured<'_>) -> (i64, i64) {
     let cols = measured
         .figure
+        .decor
         .key_card
         .columns
         .as_ref()
@@ -144,7 +145,7 @@ pub(crate) fn framed_card_size(measured: &Measured<'_>) -> (i64, i64) {
             content_h = add(content_h, ROW_GAP);
         }
     }
-    let stroke = i64::from(measured.kit.plain.stroke.max(0));
+    let stroke = i64::from(measured.kit.boxes.plain.stroke.max(0));
     (
         up_whole(add(content_w, add(add(PAD_X, PAD_X), add(stroke, stroke)))),
         up_whole(add(content_h, add(add(PAD_Y, PAD_Y), add(stroke, stroke)))),
@@ -247,12 +248,14 @@ pub(crate) fn draw_floating_card(
     let margin = Sides::new(measured.kit.spacing.margin, 0);
     let surface = measured
         .figure
+        .decor
         .key_card
         .surface
         .as_ref()
         .map_or(Surface::Card, |s| s.value);
-    let (card_color, filled) = draw::apply_surface(measured.kit, measured.kit.neutral, surface);
-    let style = &measured.kit.plain;
+    let (card_color, filled) =
+        draw::apply_surface(measured.kit, measured.kit.palette.neutral, surface);
+    let style = &measured.kit.boxes.plain;
 
     let card_item = tympan_kernel::scene::Item {
         role: Role::Box,
@@ -302,13 +305,14 @@ pub(crate) fn draw_floating_card(
             slot,
             Some(index),
             ItemRef::Figure,
-            measured.kit.muted,
+            measured.kit.palette.muted,
         );
         y = add(add(y, h), 8 * U);
     }
 
     let cols = measured
         .figure
+        .decor
         .key_card
         .columns
         .as_ref()
@@ -357,7 +361,7 @@ pub(crate) fn draw_floating_card(
                     slot,
                     Some(index),
                     ItemRef::Key(entry_idx, KeyPart::Label),
-                    measured.kit.muted,
+                    measured.kit.palette.muted,
                 );
             }
             x = add(x, add(col_widths.get(c).copied().unwrap_or(0), COL_GAP));
