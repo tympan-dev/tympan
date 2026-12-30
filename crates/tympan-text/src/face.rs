@@ -258,6 +258,26 @@ impl<'a> Located<'a> {
         heights::lines(&outline('x')?, &outline('H')?, &outline('o')?)
     }
 
+    /// Draws `glyph` in the dark-theme optical cut, centred horizontally on its nominal advance
+    /// when `wght` compensation is used instead of `GRAD`.
+    pub(crate) fn draw_beside(
+        &self,
+        dark: &Located<'_>,
+        has_grad: bool,
+        glyph: u16,
+    ) -> Option<(Outline, Option<Bounds>)> {
+        let (outline, bounds) = dark.draw(glyph)?;
+        let dx = if has_grad {
+            0
+        } else {
+            let nom_adv = self.advance(glyph).unwrap_or(0);
+            let dark_adv = dark.advance(glyph).unwrap_or(nom_adv);
+            let half_diff = nom_adv.saturating_sub(dark_adv).checked_div(2).unwrap_or(0);
+            i32::try_from(half_diff).unwrap_or(0)
+        };
+        Some((shift_outline(outline, dx), bounds.map(|b| b.moved(dx, 0))))
+    }
+
     /// The glyph's path and the box of its points; no box for a blank glyph.
     pub(crate) fn draw(&self, glyph: u16) -> Option<(Outline, Option<Bounds>)> {
         let glyph = self.tables.outline_glyphs().get(GlyphId::from(glyph))?;
