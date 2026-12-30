@@ -1,14 +1,14 @@
 //! The text between two dollars, as a tree. Letters are mapped to the code points of their
 //! alphabet here, so that layout only ever asks a font for a character.
 
+mod cursor;
+mod fault;
+
 use std::ops::Range;
 
-use tympan_model::near;
-
-use super::symbols::{
-    self, ACCENTS, Alphabet, LARGE, LIMITED, OPERATORS, SPACES, SWITCHES, SYMBOLS, TAKING,
-    Unsupported,
-};
+use super::symbols::{self, ACCENTS, Alphabet, LARGE, LIMITED, OPERATORS, SPACES, SYMBOLS};
+use cursor::Cursor;
+pub use fault::{Fault, Refusal};
 
 /// How many groups, scripts and fractions may sit inside one another.
 const DEPTH: usize = 16;
@@ -89,155 +89,6 @@ pub(crate) enum Node {
     Display,
 }
 
-/// Why a label's math was refused.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Fault {
-    /// A `\name` that is no command.
-    UnknownCommand,
-    /// Something LaTeX has and the subset has not.
-    Unsupported(Unsupported),
-    /// A `{` without its `}`, or the reverse.
-    Unbalanced,
-    /// A second `^` or `_` on one base.
-    DoubleScript,
-    /// A `^`, a `_` or a command without the argument it needs.
-    Argument,
-    /// A `#`, `%`, `&` or `$` that is not escaped.
-    Bare,
-    /// A control character or a line break, usually a TOML escape inside a basic string.
-    Control,
-    /// Nested deeper, or longer, than a formula may be.
-    TooLarge,
-    /// A `$` with no partner.
-    Unpaired,
-    /// `$$..$$`.
-    Display,
-    /// `\left` without `\right`, or the reverse.
-    Fence,
-    /// `\limits` with no operator before it.
-    Limits,
-}
-
-/// A [`Fault`] and the bytes it is at.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Refusal {
-    /// The offending bytes of the text that was read.
-    pub span: Range<usize>,
-    /// What is wrong there.
-    pub fault: Fault,
-}
-
-impl Refusal {
-    pub(crate) fn new(start: usize, end: usize, fault: Fault) -> Refusal {
-        Refusal {
-            span: start..end,
-            fault,
-        }
-    }
-
-    /// The sentence to report, about `text`, the string the span is in.
-    #[must_use]
-    pub fn message(&self, text: &str) -> String {
-        let at = text.get(self.span.clone()).unwrap_or_default();
-        match self.fault {
-            Fault::UnknownCommand => {
-                let name = at.trim_start_matches('\\');
-                if let Some(meant) = meant(name) {
-                    format!(
-                        "`{at}` is not a command of the subset{}",
-                        near::its("word", meant)
-                    )
-                } else if let Some(close) = near::only(name, commands_like(name)) {
-                    format!("`{at}` is not a command; did you mean `\\{close}`?")
-                } else {
-                    format!("`{at}` is not a command.")
-                }
-            }
-            Fault::Unsupported(why) => match why {
-                Unsupported::NotYet => format!("`{at}` is not supported yet."),
-                Unsupported::Environment => {
-                    format!("`{at}` (matrices and environments) is not supported.")
-                }
-                Unsupported::Colour => format!("`{at}` (colour) is not supported."),
-                Unsupported::Macro => format!("`{at}` (macros) is not supported."),
-                Unsupported::Chemistry => format!("`{at}` (chemistry) is not supported."),
-            },
-            Fault::Unbalanced if at.starts_with('{') => "this `{` has no `}`.".to_owned(),
-            Fault::Unbalanced => "this `}` has no `{`.".to_owned(),
-            Fault::DoubleScript => {
-                format!("a second `{at}` on one base; group them with braces.")
-            }
-            Fault::Argument if at.is_empty() => "the formula ends where an argument is due.".into(),
-            Fault::Argument => format!("`{at}` lacks its argument."),
-            Fault::Bare => format!("`{at}` means something else in LaTeX; write `\\{at}`."),
-            Fault::Control => "a control character or line break between dollars, which a TOML \
-                \"..\" string makes of `\\f`, `\\n` or `\\t`; write the label in single quotes, or \
-                `\\$` for a dollar sign."
-                .to_owned(),
-            Fault::TooLarge => {
-                format!("more than {DEPTH} levels or {ATOMS} symbols in one formula.")
-            }
-            Fault::Unpaired => "this `$` has no partner; `\\$` is a dollar sign.".to_owned(),
-            Fault::Display => "`$$` is not supported; write `$..$`.".to_owned(),
-            Fault::Fence if at == "\\left" => "`\\left` has no `\\right`.".to_owned(),
-            Fault::Fence => "`\\right` has no `\\left`.".to_owned(),
-            Fault::Limits => format!("`{at}` follows no operator."),
-        }
-    }
-
-    /// `text` with the one repair worth trying, where there is one.
-    #[must_use]
-    pub fn fix(&self, text: &str) -> Option<String> {
-        let at = text.get(self.span.clone())?;
-        let with = match self.fault {
-            Fault::UnknownCommand => {
-                let name = at.trim_start_matches('\\');
-                meant(name).map(str::to_owned).or_else(|| {
-                    near::only(name, commands_like(name)).map(|close| format!("\\{close}"))
-                })?
-            }
-            Fault::Bare | Fault::Unpaired => format!("\\{at}"),
-            Fault::Display => "$".to_owned(),
-            Fault::Unsupported(_)
-            | Fault::Unbalanced
-            | Fault::DoubleScript
-            | Fault::Argument
-            | Fault::Control
-            | Fault::TooLarge
-            | Fault::Fence
-            | Fault::Limits => return None,
-        };
-        let mut fixed = text.to_owned();
-        fixed.replace_range(self.span.clone(), &with);
-        Some(fixed)
-    }
-}
-
-fn meant(name: &str) -> Option<&'static str> {
-    symbols::MEANT
-        .iter()
-        .find(|(word, _)| *word == name)
-        .map(|(_, meant)| *meant)
-}
-
-/// The commands that start with a letter of the same case: `\Delta` is no misspelling of
-/// `\delta`.
-fn commands_like(name: &str) -> impl Iterator<Item = &'static str> {
-    let capital = name.starts_with(|c: char| c.is_ascii_uppercase());
-    SYMBOLS
-        .iter()
-        .map(|(name, ..)| *name)
-        .chain(SPACES.iter().map(|(name, _)| *name))
-        .chain(OPERATORS.iter().copied())
-        .chain(TAKING.iter().copied())
-        .chain(LARGE.iter().map(|(name, ..)| *name))
-        .chain(ACCENTS.iter().map(|(name, _)| *name))
-        .chain(SWITCHES.iter().copied())
-        .filter(move |known| {
-            !known.is_empty() && known.starts_with(|c: char| c.is_ascii_uppercase()) == capital
-        })
-}
-
 fn operator(nucleus: Node, movable: bool) -> Node {
     Node::Operator {
         nucleus: Box::new(nucleus),
@@ -256,8 +107,7 @@ pub(crate) struct Parsed {
 /// Reads a formula.
 pub(crate) fn parse(source: &str) -> Result<Parsed, Refusal> {
     let mut reader = Reader {
-        source,
-        at: 0,
+        cursor: Cursor { source, at: 0 },
         atoms: 0,
         alphabet: Alphabet::Italic,
         letters: Vec::new(),
@@ -270,12 +120,12 @@ pub(crate) fn parse(source: &str) -> Result<Parsed, Refusal> {
         ));
     }
     let nodes = reader.list(0, None)?;
-    if reader.peek().is_some() {
-        if reader.at_command("right") {
-            let end = reader.at.saturating_add("\\right".len());
-            return Err(Refusal::new(reader.at, end, Fault::Fence));
+    if reader.cursor.peek().is_some() {
+        if reader.cursor.at_command("right") {
+            let end = reader.cursor.at.saturating_add("\\right".len());
+            return Err(Refusal::new(reader.cursor.at, end, Fault::Fence));
         }
-        return Err(reader.here(Fault::Unbalanced));
+        return Err(reader.cursor.here(Fault::Unbalanced));
     }
     let words = reader
         .letters
@@ -286,8 +136,7 @@ pub(crate) fn parse(source: &str) -> Result<Parsed, Refusal> {
 }
 
 struct Reader<'a> {
-    source: &'a str,
-    at: usize,
+    cursor: Cursor<'a>,
     atoms: usize,
     alphabet: Alphabet,
     /// The runs of letters typed side by side and set as variables.
@@ -295,58 +144,27 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    fn peek(&self) -> Option<char> {
-        self.source.get(self.at..)?.chars().next()
-    }
-
-    fn bump(&mut self) -> Option<char> {
-        let c = self.peek()?;
-        self.at = self.at.saturating_add(c.len_utf8());
-        Some(c)
-    }
-
-    /// A refusal of the character about to be read.
-    fn here(&self, fault: Fault) -> Refusal {
-        let width = self.peek().map_or(0, char::len_utf8);
-        Refusal::new(self.at, self.at.saturating_add(width), fault)
-    }
-
-    fn blanks(&mut self) {
-        while self.peek() == Some(' ') {
-            self.bump();
-        }
-    }
-
-    /// Whether `\name`, and no longer name, is what comes next.
-    fn at_command(&self, name: &str) -> bool {
-        self.source
-            .get(self.at..)
-            .and_then(|rest| rest.strip_prefix('\\'))
-            .and_then(|rest| rest.strip_prefix(name))
-            .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()))
-    }
-
     /// Atoms up to the end, an unopened `}`, a `\right` or the `stop` character.
     fn list(&mut self, depth: usize, stop: Option<char>) -> Result<Vec<Node>, Refusal> {
         let mut nodes: Vec<Node> = Vec::new();
         loop {
-            self.blanks();
-            if self.at_command("right") || stop.is_some() && self.peek() == stop {
+            self.cursor.blanks();
+            if self.cursor.at_command("right") || stop.is_some() && self.cursor.peek() == stop {
                 return Ok(nodes);
             }
             let forced = [("limits", true), ("nolimits", false)]
                 .into_iter()
-                .find(|(name, _)| self.at_command(name));
+                .find(|(name, _)| self.cursor.at_command(name));
             if let Some((name, over)) = forced {
-                let start = self.at;
-                self.at = start.saturating_add(name.len()).saturating_add(1);
+                let start = self.cursor.at;
+                self.cursor.at = start.saturating_add(name.len()).saturating_add(1);
                 match nodes.last_mut() {
                     Some(Node::Operator { limits, .. }) => *limits = Some(over),
-                    _ => return Err(Refusal::new(start, self.at, Fault::Limits)),
+                    _ => return Err(Refusal::new(start, self.cursor.at, Fault::Limits)),
                 }
                 continue;
             }
-            match self.peek() {
+            match self.cursor.peek() {
                 None | Some('}') => return Ok(nodes),
                 Some('^' | '_' | '\'') => {
                     // A script with no base hangs on an empty group, as in LaTeX.
@@ -361,25 +179,25 @@ impl Reader<'_> {
     fn scripts(&mut self, base: Node, depth: usize) -> Result<Node, Refusal> {
         let (mut sub, mut sup) = (None, None);
         let mut primes = Vec::new();
-        while self.peek() == Some('\'') {
-            self.bump();
+        while self.cursor.peek() == Some('\'') {
+            self.cursor.bump();
             primes.push(Node::Symbol {
                 c: '\u{2032}',
                 class: Class::Ord,
             });
         }
         loop {
-            self.blanks();
-            let slot = match self.peek() {
+            self.cursor.blanks();
+            let slot = match self.cursor.peek() {
                 Some('^') => &mut sup,
                 Some('_') => &mut sub,
                 _ => break,
             };
             if slot.is_some() {
-                return Err(self.here(Fault::DoubleScript));
+                return Err(self.cursor.here(Fault::DoubleScript));
             }
-            let start = self.at;
-            self.bump();
+            let start = self.cursor.at;
+            self.cursor.bump();
             *slot = Some(Box::new(self.argument(depth, start)?));
         }
         if !primes.is_empty() {
@@ -395,9 +213,9 @@ impl Reader<'_> {
 
     /// A braced group or one atom, as `^`, `_` and the commands that start at `asked` take.
     fn argument(&mut self, depth: usize, asked: usize) -> Result<Node, Refusal> {
-        let end = self.at;
-        self.blanks();
-        match self.peek() {
+        let end = self.cursor.at;
+        self.cursor.blanks();
+        match self.cursor.peek() {
             None | Some('}' | '^' | '_' | '\'') => Err(Refusal::new(asked, end, Fault::Argument)),
             Some(_) => self.atom(depth.saturating_add(1)),
         }
@@ -405,17 +223,17 @@ impl Reader<'_> {
 
     fn atom(&mut self, depth: usize) -> Result<Node, Refusal> {
         self.atoms = self.atoms.saturating_add(1);
-        let start = self.at;
+        let start = self.cursor.at;
         if depth > DEPTH || self.atoms > ATOMS {
-            return Err(self.here(Fault::TooLarge));
+            return Err(self.cursor.here(Fault::TooLarge));
         }
-        let Some(c) = self.bump() else {
+        let Some(c) = self.cursor.bump() else {
             return Err(Refusal::new(start, start, Fault::Argument));
         };
         match c {
             '{' => {
                 let nodes = self.list(depth.saturating_add(1), None)?;
-                if self.bump() != Some('}') {
+                if self.cursor.bump() != Some('}') {
                     return Err(Refusal::new(
                         start,
                         start.saturating_add(1),
@@ -425,7 +243,7 @@ impl Reader<'_> {
                 Ok(Node::Group(nodes))
             }
             '\\' => self.command(start, depth),
-            '#' | '%' | '&' | '$' => Err(Refusal::new(start, self.at, Fault::Bare)),
+            '#' | '%' | '&' | '$' => Err(Refusal::new(start, self.cursor.at, Fault::Bare)),
             '~' => Ok(Node::Space(6)),
             c => Ok(self.character(c, start)),
         }
@@ -435,8 +253,8 @@ impl Reader<'_> {
     fn character(&mut self, c: char, start: usize) -> Node {
         if c.is_ascii_alphabetic() && self.alphabet == Alphabet::Italic {
             match self.letters.last_mut() {
-                Some(run) if run.end == start => run.end = self.at,
-                Some(_) | None => self.letters.push(start..self.at),
+                Some(run) if run.end == start => run.end = self.cursor.at,
+                Some(_) | None => self.letters.push(start..self.cursor.at),
             }
         }
         let c = match c {
@@ -455,13 +273,11 @@ impl Reader<'_> {
     }
 
     fn command(&mut self, start: usize, depth: usize) -> Result<Node, Refusal> {
-        let from = self.at;
-        while self.peek().is_some_and(|c| c.is_ascii_alphabetic()) {
-            self.bump();
-        }
-        if self.at == from {
+        let from = self.cursor.at;
+        let name = self.cursor.name();
+        if name.is_empty() {
             // One character that is not a letter: a space or an escaped sign.
-            return match self.bump() {
+            return match self.cursor.bump() {
                 Some(',') => Ok(Node::Space(3)),
                 Some(':') => Ok(Node::Space(4)),
                 Some(';') => Ok(Node::Space(5)),
@@ -482,11 +298,10 @@ impl Reader<'_> {
                     c,
                     class: Class::Ord,
                 }),
-                _ => Err(Refusal::new(start, self.at, Fault::UnknownCommand)),
+                _ => Err(Refusal::new(start, self.cursor.at, Fault::UnknownCommand)),
             };
         }
-        let end = self.at;
-        let name = self.source.get(from..end).unwrap_or_default();
+        let end = from.saturating_add(name.len());
         let alphabet = match name {
             "mathrm" => Some(Alphabet::Roman),
             "mathit" => Some(Alphabet::Italic),
@@ -594,12 +409,12 @@ impl Reader<'_> {
     }
 
     fn root(&mut self, start: usize, depth: usize) -> Result<Node, Refusal> {
-        self.blanks();
-        let degree = if self.peek() == Some('[') {
-            let open = self.at;
-            self.bump();
+        self.cursor.blanks();
+        let degree = if self.cursor.peek() == Some('[') {
+            let open = self.cursor.at;
+            self.cursor.bump();
             let nodes = self.list(depth.saturating_add(1), Some(']'))?;
-            if self.bump() != Some(']') {
+            if self.cursor.bump() != Some(']') {
                 return Err(Refusal::new(
                     open,
                     open.saturating_add(1),
@@ -616,76 +431,38 @@ impl Reader<'_> {
 
     /// What `\left` at `start` opens, up to and with its `\right`.
     fn fenced(&mut self, start: usize, depth: usize) -> Result<Node, Refusal> {
-        let asked = self.at;
-        let left = self.delimiter(start)?;
+        let asked = self.cursor.at;
+        let left = self.cursor.delimiter(start)?;
         self.atoms = self.atoms.saturating_add(1);
         if depth > DEPTH {
             return Err(Refusal::new(start, asked, Fault::TooLarge));
         }
         let body = self.list(depth.saturating_add(1), None)?;
-        if !self.at_command("right") {
+        if !self.cursor.at_command("right") {
             return Err(Refusal::new(start, asked, Fault::Fence));
         }
-        let closing = self.at;
-        self.at = closing.saturating_add("\\right".len());
-        let right = self.delimiter(closing)?;
+        let closing = self.cursor.at;
+        self.cursor.at = closing.saturating_add("\\right".len());
+        let right = self.cursor.delimiter(closing)?;
         Ok(Node::Fenced { left, body, right })
-    }
-
-    /// The delimiter after the `\left` or `\right` at `asked`; `None` for `.`.
-    fn delimiter(&mut self, asked: usize) -> Result<Option<char>, Refusal> {
-        let missing = Refusal::new(asked, self.at, Fault::Argument);
-        self.blanks();
-        Ok(Some(match self.bump() {
-            Some('.') => return Ok(None),
-            Some(c @ ('(' | ')' | '[' | ']' | '|')) => c,
-            Some('<') => '\u{27e8}',
-            Some('>') => '\u{27e9}',
-            Some('\\') => {
-                let from = self.at;
-                while self.peek().is_some_and(|c| c.is_ascii_alphabetic()) {
-                    self.bump();
-                }
-                if self.at == from {
-                    match self.bump() {
-                        Some(c @ ('{' | '}')) => c,
-                        Some('|') => '\u{2016}',
-                        _ => return Err(missing),
-                    }
-                } else {
-                    match self.source.get(from..self.at).unwrap_or_default() {
-                        "langle" => '\u{27e8}',
-                        "rangle" => '\u{27e9}',
-                        "lfloor" => '\u{230a}',
-                        "rfloor" => '\u{230b}',
-                        "lceil" => '\u{2308}',
-                        "rceil" => '\u{2309}',
-                        "vert" => '|',
-                        "Vert" => '\u{2016}',
-                        _ => return Err(missing),
-                    }
-                }
-            }
-            _ => return Err(missing),
-        }))
     }
 
     /// The braces of `\text` and `\operatorname`, taken as written.
     fn literal(&mut self, asked: usize) -> Result<String, Refusal> {
-        let end = self.at;
-        self.blanks();
-        let open = self.at;
-        if self.bump() != Some('{') {
+        let end = self.cursor.at;
+        self.cursor.blanks();
+        let open = self.cursor.at;
+        if self.cursor.bump() != Some('{') {
             return Err(Refusal::new(asked, end, Fault::Argument));
         }
         let mut text = String::new();
         loop {
-            let start = self.at;
+            let start = self.cursor.at;
             self.atoms = self.atoms.saturating_add(1);
             if self.atoms > ATOMS {
-                return Err(self.here(Fault::TooLarge));
+                return Err(self.cursor.here(Fault::TooLarge));
             }
-            match self.bump() {
+            match self.cursor.bump() {
                 None => {
                     return Err(Refusal::new(
                         open,
@@ -694,9 +471,9 @@ impl Reader<'_> {
                     ));
                 }
                 Some('}') => return Ok(text),
-                Some('\\') => match self.bump() {
+                Some('\\') => match self.cursor.bump() {
                     Some(c @ ('{' | '}' | '$' | '%' | '#' | '&' | '_' | ' ')) => text.push(c),
-                    _ => return Err(Refusal::new(start, self.at, Fault::UnknownCommand)),
+                    _ => return Err(Refusal::new(start, self.cursor.at, Fault::UnknownCommand)),
                 },
                 Some(c) => text.push(c),
             }
@@ -706,6 +483,7 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::symbols::{TAKING, Unsupported};
     use super::*;
 
     fn nodes(source: &str) -> Vec<Node> {

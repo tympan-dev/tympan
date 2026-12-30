@@ -1,16 +1,16 @@
 //! Exact integer Stage-1 grid scoring and canonical `areas` formatting ([arrange RFC]).
 
+mod estimate;
+mod format;
+
 use std::collections::BTreeMap;
 
 use tympan_model::figure::{Area, Areas, FlowDir};
 use tympan_model::id::Name;
 
 use crate::BoxSize;
-
-/// Default gap estimate in subunits (`32` scene units) for Stage-1 width estimation.
-const EST_GAP: i64 = 32 * 1024;
-/// Default leaf box width estimate in subunits (`144` scene units) if unmeasured.
-const DEFAULT_BOX_W: i64 = 144 * 1024;
+pub(crate) use estimate::{estimate_height_subunits, estimate_width_subunits};
+pub use format::format_areas;
 
 /// Exact lexicographic integer grid score (lower is better).
 ///
@@ -73,92 +73,143 @@ pub(crate) struct SiblingEdge {
     pub to_slot: Option<usize>,
 }
 
-/// Scores a single container grid `areas` given its sibling `edges`, reading `flow`,
-/// pre-measured `sizes`, optional `target_width` (subunits), and optional prior `prior_areas`.
-#[expect(
-    clippy::too_many_lines,
-    clippy::too_many_arguments,
-    reason = "computes the 7-component RFC grid score plus zone cohesion in one pass"
-)]
-#[must_use]
-pub(crate) fn score_grid(
-    areas: &Areas,
-    nodes: &[Name],
-    edges: &[SiblingEdge],
-    zone_groups: &[Vec<usize>],
-    flow: FlowDir,
-    sizes: &BTreeMap<Name, BoxSize>,
-    target_width: Option<i32>,
-    prior_areas: Option<&Areas>,
-) -> GridScore {
-    let mut rect_of: Vec<Option<&Area>> = vec![None; nodes.len()];
-    for area in areas.areas() {
-        if let Some(idx) = nodes.iter().position(|n| n == &area.name)
-            && let Some(slot) = rect_of.get_mut(idx)
-        {
-            *slot = Some(area);
+/// What one container's grids are scored against: its sibling `edges`, the reading `flow`,
+/// pre-measured `sizes`, optional `target_width` (subunits) and optional `prior` grid.
+pub(crate) struct Scoring<'a> {
+    pub(crate) nodes: &'a [Name],
+    pub(crate) edges: &'a [SiblingEdge],
+    pub(crate) zone_groups: &'a [Vec<usize>],
+    pub(crate) flow: FlowDir,
+    pub(crate) sizes: &'a BTreeMap<Name, BoxSize>,
+    pub(crate) target_width: Option<i32>,
+    pub(crate) prior: Option<&'a Areas>,
+}
+
+/// The straight line between two siblings: their indices, then both centres.
+type Segment = (usize, usize, i64, i64, i64, i64);
+
+impl Scoring<'_> {
+    /// Scores one grid.
+    pub(crate) fn score(&self, areas: &Areas) -> GridScore {
+        let mut rect_of: Vec<Option<&Area>> = vec![None; self.nodes.len()];
+        for area in areas.areas() {
+            if let Some(idx) = self.nodes.iter().position(|n| n == &area.name)
+                && let Some(slot) = rect_of.get_mut(idx)
+            {
+                *slot = Some(area);
+            }
+        }
+
+        // Penalize any unrelated sibling placed inside the grid bounding box of a `[zone.*]`.
+        let intrusions = zone_intrusions(&rect_of, self.zone_groups);
+        let mut non_neighbour = intrusions.saturating_mul(4);
+        let mut against_flow = 0usize;
+        let mut segments: Vec<Segment> = Vec::with_capacity(self.edges.len());
+        for edge in self.edges {
+            let Some(Some(a)) = rect_of.get(edge.from) else {
+                continue;
+            };
+            let Some(Some(b)) = rect_of.get(edge.to) else {
+                continue;
+            };
+            if !are_neighbours(a, b) {
+                non_neighbour = non_neighbour.saturating_add(1);
+            }
+            let (ax, ay) = center2(a);
+            let (bx, by) = center2(b);
+            if edge.directed {
+                let backward = match self.flow {
+                    FlowDir::Right => bx < ax,
+                    FlowDir::Down => by < ay,
+                };
+                if backward {
+                    against_flow = against_flow.saturating_add(1);
+                }
+            }
+            segments.push((edge.from, edge.to, ax, ay, bx, by));
+        }
+
+        GridScore {
+            non_neighbour,
+            crossings: crossings(&segments),
+            against_flow,
+            off_center: off_center(&rect_of, self.edges, self.flow),
+            width_over_target: self.width_over_target(areas),
+            empty_cells: empty_cells(areas),
+            cells_moved: self.cells_moved(areas),
         }
     }
 
-    let mut non_neighbour = 0usize;
-    let mut against_flow = 0usize;
-    let mut segments: Vec<(usize, usize, i64, i64, i64, i64)> = Vec::with_capacity(edges.len());
+    /// Width estimate over target (in whole scene units).
+    fn width_over_target(&self, areas: &Areas) -> usize {
+        match self.target_width {
+            Some(limit) if limit > 0 => {
+                let est = estimate_width_subunits(areas, self.sizes);
+                let over = est.saturating_sub(i64::from(limit));
+                usize::try_from(over.saturating_div(1024)).unwrap_or(0)
+            }
+            _ => 0,
+        }
+    }
 
-    // Penalize any unrelated sibling placed inside the grid bounding box of a `[zone.*]`.
+    /// Cells moved relative to the prior grid.
+    fn cells_moved(&self, areas: &Areas) -> usize {
+        let Some(prior) = self.prior else {
+            return 0;
+        };
+        let stays = |prev: &Area| {
+            areas
+                .areas()
+                .iter()
+                .find(|a| a.name == prev.name)
+                .is_some_and(|now| {
+                    now.column == prev.column
+                        && now.row == prev.row
+                        && now.columns == prev.columns
+                        && now.rows == prev.rows
+                })
+        };
+        prior.areas().iter().filter(|prev| !stays(prev)).count()
+    }
+}
+
+/// The boxes of no `[zone.*]` that stand within one's bounds.
+fn zone_intrusions(placed: &[Option<&Area>], zone_groups: &[Vec<usize>]) -> usize {
+    let mut intrusions = 0usize;
     for group in zone_groups {
         let mut r0 = usize::MAX;
         let mut r1 = 0usize;
         let mut c0 = usize::MAX;
         let mut c1 = 0usize;
         for &idx in group {
-            if let Some(Some(rect)) = rect_of.get(idx) {
+            if let Some(Some(rect)) = placed.get(idx) {
                 r0 = r0.min(rect.row);
                 r1 = r1.max(rect.row.saturating_add(rect.rows));
                 c0 = c0.min(rect.column);
                 c1 = c1.max(rect.column.saturating_add(rect.columns));
             }
         }
-        if r0 < r1 && c0 < c1 {
-            for (idx, rect_opt) in rect_of.iter().enumerate() {
-                if group.contains(&idx) {
-                    continue;
-                }
-                if let Some(rect) = rect_opt {
-                    let rr1 = rect.row.saturating_add(rect.rows);
-                    let cc1 = rect.column.saturating_add(rect.columns);
-                    if rect.row < r1 && rr1 > r0 && rect.column < c1 && cc1 > c0 {
-                        non_neighbour = non_neighbour.saturating_add(4);
-                    }
+        if r0 >= r1 || c0 >= c1 {
+            continue;
+        }
+        for (idx, rect_opt) in placed.iter().enumerate() {
+            if group.contains(&idx) {
+                continue;
+            }
+            if let Some(rect) = rect_opt {
+                let rr1 = rect.row.saturating_add(rect.rows);
+                let cc1 = rect.column.saturating_add(rect.columns);
+                if rect.row < r1 && rr1 > r0 && rect.column < c1 && cc1 > c0 {
+                    intrusions = intrusions.saturating_add(1);
                 }
             }
         }
     }
+    intrusions
+}
 
-    for edge in edges {
-        let Some(Some(a)) = rect_of.get(edge.from) else {
-            continue;
-        };
-        let Some(Some(b)) = rect_of.get(edge.to) else {
-            continue;
-        };
-        if !are_neighbours(a, b) {
-            non_neighbour = non_neighbour.saturating_add(1);
-        }
-        let (ax, ay) = center2(a);
-        let (bx, by) = center2(b);
-        if edge.directed {
-            let backward = match flow {
-                FlowDir::Right => bx < ax,
-                FlowDir::Down => by < ay,
-            };
-            if backward {
-                against_flow = against_flow.saturating_add(1);
-            }
-        }
-        segments.push((edge.from, edge.to, ax, ay, bx, by));
-    }
-
-    // Exact integer proper segment crossing count between non-incident edges.
+/// Exact integer proper segment crossing count between non-incident edges.
+fn crossings(segments: &[Segment]) -> usize {
     let mut crossings = 0usize;
     for (i, &(u1, v1, x1, y1, x2, y2)) in segments.iter().enumerate() {
         for &(u2, v2, x3, y3, x4, y4) in segments.iter().skip(i.saturating_add(1)) {
@@ -170,9 +221,13 @@ pub(crate) fn score_grid(
             }
         }
     }
+    crossings
+}
 
+/// How far parents of two or more are from the middle of their children, in half cells.
+fn off_center(placed: &[Option<&Area>], edges: &[SiblingEdge], flow: FlowDir) -> usize {
     // Off-centre penalty for parents with >= 2 outgoing children.
-    let mut children_of: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+    let mut children_of: Vec<Vec<usize>> = vec![Vec::new(); placed.len()];
     for edge in edges {
         if let Some(list) = children_of.get_mut(edge.from)
             && !list.contains(&edge.to)
@@ -185,143 +240,55 @@ pub(crate) fn score_grid(
         if kids.len() < 2 {
             continue;
         }
-        let Some(Some(p_rect)) = rect_of.get(parent) else {
+        let Some(Some(p_rect)) = placed.get(parent) else {
             continue;
         };
-        let mut min_k = i64::MAX;
-        let mut max_k = i64::MIN;
-        let mut valid_kids = 0usize;
-        for &k in kids {
-            if let Some(Some(k_rect)) = rect_of.get(k) {
-                let (kx, ky) = center2(k_rect);
-                let coord = match flow {
-                    FlowDir::Right => ky,
-                    FlowDir::Down => kx,
-                };
-                min_k = min_k.min(coord);
-                max_k = max_k.max(coord);
-                valid_kids = valid_kids.saturating_add(1);
-            }
-        }
-        if valid_kids >= 2 {
-            let (px, py) = center2(p_rect);
-            let p_coord = match flow {
-                FlowDir::Right => py,
-                FlowDir::Down => px,
+        off_center = off_center.saturating_add(off_by(p_rect, kids, placed, flow));
+    }
+    off_center
+}
+
+/// How far one parent is from the middle of its placed children.
+fn off_by(p_rect: &Area, kids: &[usize], placed: &[Option<&Area>], flow: FlowDir) -> usize {
+    let mut min_k = i64::MAX;
+    let mut max_k = i64::MIN;
+    let mut valid_kids = 0usize;
+    for &k in kids {
+        if let Some(Some(k_rect)) = placed.get(k) {
+            let (kx, ky) = center2(k_rect);
+            let coord = match flow {
+                FlowDir::Right => ky,
+                FlowDir::Down => kx,
             };
-            // Double both sides so midpoint `(min_k + max_k) / 2` stays exact integer.
-            let diff = p_coord
-                .saturating_mul(2)
-                .saturating_sub(min_k.saturating_add(max_k))
-                .unsigned_abs();
-            off_center = off_center.saturating_add(usize::try_from(diff).unwrap_or(usize::MAX));
+            min_k = min_k.min(coord);
+            max_k = max_k.max(coord);
+            valid_kids = valid_kids.saturating_add(1);
         }
     }
-
-    // Width estimate over target (in whole scene units).
-    let width_over_target = match target_width {
-        Some(limit) if limit > 0 => {
-            let est = estimate_width_subunits(areas, sizes);
-            let over = est.saturating_sub(i64::from(limit));
-            usize::try_from(over.saturating_div(1024)).unwrap_or(0)
-        }
-        _ => 0,
+    if valid_kids < 2 {
+        return 0;
+    }
+    let (px, py) = center2(p_rect);
+    let p_coord = match flow {
+        FlowDir::Right => py,
+        FlowDir::Down => px,
     };
+    // Double both sides so midpoint `(min_k + max_k) / 2` stays exact integer.
+    let diff = p_coord
+        .saturating_mul(2)
+        .saturating_sub(min_k.saturating_add(max_k))
+        .unsigned_abs();
+    usize::try_from(diff).unwrap_or(usize::MAX)
+}
 
-    // Empty cells count.
+/// The `.` cells of a grid.
+fn empty_cells(areas: &Areas) -> usize {
     let mut occupied = 0usize;
     for area in areas.areas() {
         occupied = occupied.saturating_add(area.columns.saturating_mul(area.rows));
     }
     let total_cells = areas.columns().saturating_mul(areas.rows());
-    let empty_cells = total_cells.saturating_sub(occupied);
-
-    // Cells moved relative to prior_areas.
-    let mut cells_moved = 0usize;
-    if let Some(prior) = prior_areas {
-        for prev in prior.areas() {
-            if let Some(now) = areas.areas().iter().find(|a| a.name == prev.name) {
-                if now.column != prev.column
-                    || now.row != prev.row
-                    || now.columns != prev.columns
-                    || now.rows != prev.rows
-                {
-                    cells_moved = cells_moved.saturating_add(1);
-                }
-            } else {
-                cells_moved = cells_moved.saturating_add(1);
-            }
-        }
-    }
-
-    GridScore {
-        non_neighbour,
-        crossings,
-        against_flow,
-        off_center,
-        width_over_target,
-        empty_cells,
-        cells_moved,
-    }
-}
-
-/// Estimates the grid's total width in subunits from pre-measured box widths.
-#[must_use]
-pub(crate) fn estimate_width_subunits(areas: &Areas, sizes: &BTreeMap<Name, BoxSize>) -> i64 {
-    let cols = areas.columns();
-    if cols == 0 {
-        return 0;
-    }
-    let mut col_w = vec![0i64; cols];
-    for area in areas.areas() {
-        let w = sizes
-            .get(&area.name)
-            .map_or(DEFAULT_BOX_W, |s| i64::from(s.width).max(DEFAULT_BOX_W / 2));
-        let span = i64::try_from(area.columns.max(1)).unwrap_or(1);
-        let per_col = w
-            .saturating_add(span.saturating_sub(1))
-            .saturating_div(span);
-        for c in area.column..area.column.saturating_add(area.columns) {
-            if let Some(slot) = col_w.get_mut(c) {
-                *slot = (*slot).max(per_col);
-            }
-        }
-    }
-    let sum: i64 = col_w.iter().copied().sum();
-    let gaps = i64::try_from(cols.saturating_sub(1))
-        .unwrap_or(0)
-        .saturating_mul(EST_GAP);
-    sum.saturating_add(gaps)
-}
-
-/// Estimates the grid's total height in subunits from pre-measured box heights.
-#[must_use]
-pub(crate) fn estimate_height_subunits(areas: &Areas, sizes: &BTreeMap<Name, BoxSize>) -> i64 {
-    let rows = areas.rows();
-    if rows == 0 {
-        return 0;
-    }
-    let default_h = 64 * 1024_i64;
-    let mut row_h = vec![0i64; rows];
-    for area in areas.areas() {
-        let h = sizes
-            .get(&area.name)
-            .map_or(default_h, |s| i64::from(s.height).max(32 * 1024));
-        let span = i64::try_from(area.rows.max(1)).unwrap_or(1);
-        let per_row = h
-            .saturating_add(span.saturating_sub(1))
-            .saturating_div(span);
-        for r in area.row..area.row.saturating_add(area.rows) {
-            if let Some(slot) = row_h.get_mut(r) {
-                *slot = (*slot).max(per_row);
-            }
-        }
-    }
-    let sum: i64 = row_h.iter().copied().sum();
-    let gaps = i64::try_from(rows.saturating_sub(1))
-        .unwrap_or(0)
-        .saturating_mul(EST_GAP);
-    sum.saturating_add(gaps)
+    total_cells.saturating_sub(occupied)
 }
 
 /// Two grid rectangles are neighbours if they share an adjacent column or row band with at
@@ -373,55 +340,4 @@ fn segments_cross(p1: (i64, i64), p2: (i64, i64), p3: (i64, i64), p4: (i64, i64)
     let o3 = orient(p3, p4, p1);
     let o4 = orient(p3, p4, p2);
     ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))
-}
-
-/// Formats an [`Areas`] grid as a neat, column-aligned TOML string value (`"..."` for one row,
-/// `"""\n...\n"""` for multiple rows).
-#[must_use]
-pub fn format_areas(areas: &Areas) -> String {
-    let cols = areas.columns();
-    let rows = areas.rows();
-    if rows == 0 || cols == 0 {
-        return "\"\"".to_owned();
-    }
-    let mut col_widths = vec![1usize; cols];
-    for r in 0..rows {
-        for c in 0..cols {
-            let label = areas.cell(c, r).map_or(".", Name::as_str);
-            if let Some(w) = col_widths.get_mut(c) {
-                *w = (*w).max(label.len());
-            }
-        }
-    }
-    let mut lines = Vec::with_capacity(rows);
-    for r in 0..rows {
-        let mut line = String::new();
-        for c in 0..cols {
-            if c > 0 {
-                line.push_str("  ");
-            }
-            let label = areas.cell(c, r).map_or(".", Name::as_str);
-            line.push_str(label);
-            if c.saturating_add(1) < cols {
-                let target = col_widths.get(c).copied().unwrap_or(1);
-                for _ in label.len()..target {
-                    line.push(' ');
-                }
-            }
-        }
-        lines.push(line);
-    }
-    if lines.len() == 1 {
-        let only = lines.first().map_or("", String::as_str);
-        format!("\"{only}\"")
-    } else {
-        let mut out = String::from("\"\"\"\n");
-        for line in lines {
-            out.push_str("  ");
-            out.push_str(&line);
-            out.push('\n');
-        }
-        out.push_str("\"\"\"");
-        out
-    }
 }
