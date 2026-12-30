@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 
 use tympan_kernel::{Finding, Rect, admit, check};
-use tympan_model::figure::{Areas, BoxDecl, Figure, FigureParts, Grid};
+use tympan_model::figure::{
+    Allows, Areas, BoxDecl, Decor, Figure, FigureParts, FigureStyle, Grid, Header, Imports,
+    Settings, SourceFile,
+};
 use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::id::Name;
 use tympan_model::kit::{
@@ -288,31 +291,19 @@ pub fn leaf(id: &str, label: &str) -> BoxDecl {
 
 pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
     FigureParts {
-        file: "test.toml".to_owned(),
-        lines: LineIndex::new(""),
-        title: None,
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: "test.toml".to_owned(),
+            lines: LineIndex::new(""),
+        },
+        header: Header::default(),
+        style: FigureStyle::default(),
         grid: grid(rows),
         boxes,
         edges: Vec::new(),
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: Vec::new(),
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows::default(),
+        settings: Settings::default(),
+        imports: Imports::default(),
     }
 }
 

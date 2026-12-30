@@ -313,7 +313,7 @@ impl TextError {
         let (code, message, span) = match self {
             TextError::MissingGlyph { missing } => {
                 let narrowed = missing.first().map_or(span, |first| {
-                    narrow_span(figure.lines.source(), span, text, *first)
+                    narrow_span(figure.source.lines.source(), span, text, *first)
                 });
                 (Code::T001, missing_glyph_message(path, &missing), narrowed)
             }

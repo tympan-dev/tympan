@@ -126,7 +126,7 @@ fn frames(
     out: &mut Out,
 ) -> Rect {
     if let Some(sh_name) = &b.decl.custom_shape
-        && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+        && let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value)
         && let Some(op) =
             draw::custom_shape(index, frame.rect, tmpl, &b.style, painted_color, filled)
     {

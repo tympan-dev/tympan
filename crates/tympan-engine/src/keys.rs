@@ -67,6 +67,7 @@ pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRo
         return role;
     }
     let mode = figure
+        .style
         .edge_color
         .as_ref()
         .map_or(EdgeColor::Neutral, |c| c.value);
@@ -200,7 +201,7 @@ fn describe(key: &KeyDecl) -> String {
 /// `A002` for every `[[key]]` entry that matches no drawn box or edge.
 pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    for (n, decl) in figure.key.iter().enumerate() {
+    for (n, decl) in figure.decor.key.iter().enumerate() {
         let used = if decl.style.is_some() {
             figure
                 .edges
@@ -208,7 +209,11 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
                 .any(|edge| matches_edge(figure, kit, decl, edge))
         } else {
             figure.boxes.iter().any(|b| matches_box(kit, decl, b))
-                || figure.zones.iter().any(|z| matches_zone(kit, decl, z))
+                || figure
+                    .decor
+                    .zones
+                    .iter()
+                    .any(|z| matches_zone(kit, decl, z))
         };
         if used {
             continue;
@@ -322,7 +327,7 @@ pub(crate) fn offer_removals(
         else {
             continue;
         };
-        let Some(decl) = figure.key.get(index) else {
+        let Some(decl) = figure.decor.key.get(index) else {
             continue;
         };
         let span = removal_span(source, decl.span);

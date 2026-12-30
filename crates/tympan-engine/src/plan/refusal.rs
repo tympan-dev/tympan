@@ -8,8 +8,8 @@ pub(super) fn unplannable(figure: &Figure) -> Option<Diagnostic> {
     if figure.sequence().is_some() {
         return Some(refusal("a sequence is"));
     }
-    if !figure.zones.is_empty()
-        || !figure.callouts.is_empty()
+    if !figure.decor.zones.is_empty()
+        || !figure.decor.callouts.is_empty()
         || figure
             .edges
             .iter()

@@ -640,7 +640,7 @@ fn drawn(
         let fill = |t: &str| {
             let (x, y) = (super::along_x(chart, mark.row), word(value));
             let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
-            if figure.math {
+            if figure.settings.math {
                 outside_math(t, |words| put(words, &literal(&x)))
             } else {
                 put(t, &x)
@@ -809,7 +809,7 @@ fn drawn(
     };
     for category in categories {
         // A category is data: in a figure with math its dollar sign is still one.
-        let category = if figure.math {
+        let category = if figure.settings.math {
             Cow::Owned(literal(category))
         } else {
             Cow::Borrowed(category.as_str())

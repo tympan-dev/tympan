@@ -94,7 +94,7 @@ pub(super) fn zones(
                 );
             }
         }
-        parts.zones.push(zdecl);
+        parts.decor.zones.push(zdecl);
     });
 }
 
@@ -125,6 +125,6 @@ pub(super) fn callouts(
                 },
             );
         }
-        parts.callouts.push(cdecl);
+        parts.decor.callouts.push(cdecl);
     });
 }

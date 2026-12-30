@@ -74,7 +74,7 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             .sequence()
             .and_then(|s| s.steps.get(*n))
             .map(|step| step.span),
-        ItemRef::Key(n, _) => figure.key.get(*n).map(|k| k.label.span),
+        ItemRef::Key(n, _) => figure.decor.key.get(*n).map(|k| k.label.span),
         ItemRef::Chart(name, part) => match part {
             ChartPart::Drawn(Drawn::Series(n)) => figure.chart_named(name).and_then(|c| {
                 c.series
@@ -379,7 +379,7 @@ mod tests {
             let figure = tympan_source::parse_with("f.toml", source.as_bytes(), &NoData).unwrap();
             let kit = tympan_kit::builtin(theme).unwrap();
             let fonts = Fonts::new(&kit.typography.fonts)
-                .with_math(kit.typography.math.filter(|_| figure.math));
+                .with_math(kit.typography.math.filter(|_| figure.settings.math));
             let placed = tympan_layout::layout(&figure, &kit, &fonts).unwrap();
             let said = measured(&figure, &placed, &kit, theme);
             // Text: the nearest reported in each bucket has the smallest ratio-to-threshold

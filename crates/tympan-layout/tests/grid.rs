@@ -317,7 +317,7 @@ fn a_symbol_that_leaves_a_fixed_box_is_reported() {
 #[test]
 fn a_title_wider_than_the_grid_widens_the_canvas() {
     let mut parts = parts(&["a"], vec![leaf("a", "ab")]);
-    parts.title = Some(at("jbcdefghijklmnopxrsf".to_owned(), "figure.title"));
+    parts.header.title = Some(at("jbcdefghijklmnopxrsf".to_owned(), "figure.title"));
     let placed = place(parts);
     // 240 of advance, 3 of overhang left and 5 right. The line box starts 5 units up in the
     // margin, where the capitals of a title then begin 24 units down.
@@ -413,7 +413,7 @@ fn huge_content_is_a_diagnostic() {
     wide.width = Some(at(i32::MAX, "box.a.width"));
     assert_eq!(codes(&refused(parts(&["a"], vec![wide]))), [Code::G001]);
     let mut titled = parts(&["a"], vec![leaf("a", "a")]);
-    titled.title = Some(at(long, "figure.title"));
+    titled.header.title = Some(at(long, "figure.title"));
     assert_eq!(codes(&refused(titled)), [Code::G001]);
     let mut gapped = three();
     gapped.grid.column_gaps = Some(vec![at(TrackSpec::Fixed(i32::MAX), "figure.gap"); 2]);
@@ -562,7 +562,7 @@ fn every_baseline_is_on_a_whole_unit() {
         b.note = Some(at("note".to_owned(), "note"));
     }
     let mut titled = nested();
-    titled.title = Some(at("A title".to_owned(), "figure.title"));
+    titled.header.title = Some(at("A title".to_owned(), "figure.title"));
     for parts in [three(), noted, nested(), titled] {
         let placed = place(parts);
         let baselines = all_baselines(&placed);

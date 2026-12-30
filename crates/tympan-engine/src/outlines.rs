@@ -54,6 +54,7 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                 let shape = match placed.items().get(op.item) {
                     Some(ItemRef::Box(name)) => named(figure, kit, name),
                     Some(ItemRef::Key(n, KeyPart::Swatch)) => figure
+                        .decor
                         .key
                         .get(*n)
                         .and_then(|k| k.shape.as_ref())

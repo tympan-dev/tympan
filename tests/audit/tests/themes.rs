@@ -30,7 +30,7 @@ impl KitFiles for Directory {
 
 fn colors(figure: &Figure) -> Vec<(&Name, &str)> {
     figure
-        .colors
+        .style.colors
         .iter()
         .map(|c| (&c.name.value, c.value.value.as_str()))
         .collect()
@@ -54,7 +54,7 @@ fn themes(files: &dyn KitFiles, colors: &[(&Name, &str)]) -> Vec<Kit> {
 }
 
 fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
-    let fonts = Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.math));
+    let fonts = Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| figure.settings.math));
     let placed = if let Some(chart) = figure.chart() {
         tympan_chart::place(figure, chart, kit, &fonts)
     } else if let Some(sequence) = figure.sequence() {
@@ -104,7 +104,7 @@ fn compare(name: &str, figure: &Figure, kits: &[Kit]) -> bool {
         assert_eq!(a.scene(), b.scene(), "{pair}: placed");
         let whole = |units: i32| (units.saturating_add(512) / 1024).max(1);
         let page = figure
-            .target
+            .settings.target
             .as_ref()
             .and_then(|t| t.screen.as_ref())
             .map_or(830, |t| whole(t.width_px.value));

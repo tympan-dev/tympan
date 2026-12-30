@@ -78,7 +78,7 @@ pub(super) fn output(
             (drawing, paper, selectable_text),
             fonts,
         )
-        .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
+        .map_err(|why| vec![of_file(&figure.source.name, Code::I001, why)])
     };
     // The frames before the last: what of the whole drawing has appeared by each.
     let stated = figure.frames();
@@ -148,7 +148,7 @@ pub(super) fn output(
             drawn(placed.drawing(), size)
         }
         _ => Err(vec![of_file(
-            &figure.file,
+            &figure.source.name,
             Code::I001,
             "The checked drawing does not match the requested file.".to_owned(),
         )]),
@@ -171,8 +171,8 @@ pub(super) fn draw(
     }
     let prefix = id_prefix(&of, &kit.identity.digest, variant);
     let options = SvgOptions {
-        title: written(figure.title.as_ref()),
-        desc: written(figure.alt.as_ref()),
+        title: written(figure.header.title.as_ref()),
+        desc: written(figure.header.alt.as_ref()),
         id_prefix: &prefix,
         paper,
         selectable_text,

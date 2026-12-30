@@ -93,7 +93,11 @@ impl Lettering<'_, '_> {
             Some((decl, kind, *self.plan.lines.get(&n)?))
         };
         match what {
-            ItemRef::Figure => Some((&self.plan.figure.title.as_ref()?.value, "title", None)),
+            ItemRef::Figure => Some((
+                &self.plan.figure.header.title.as_ref()?.value,
+                "title",
+                None,
+            )),
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
                 let usual = if decl.table.is_some() {
@@ -132,9 +136,11 @@ impl Lettering<'_, '_> {
                 };
                 Some((&label.as_ref()?.value, kind, Some(step)))
             }
-            ItemRef::Key(n, KeyPart::Label) => {
-                Some((&self.plan.figure.key.get(*n)?.label.value, "note", None))
-            }
+            ItemRef::Key(n, KeyPart::Label) => Some((
+                &self.plan.figure.decor.key.get(*n)?.label.value,
+                "note",
+                None,
+            )),
             ItemRef::Box(_)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)

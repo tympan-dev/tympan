@@ -186,7 +186,7 @@ pub(crate) fn reflow_stretched(
         }
         let label_text = wrapped(
             &b.decl.label.value,
-            figure.math,
+            figure.settings.math,
             label_limit,
             label_style,
             measure,
@@ -195,7 +195,7 @@ pub(crate) fn reflow_stretched(
         let note_text = b.decl.note.as_ref().map(|n| {
             wrapped(
                 &n.value,
-                figure.math,
+                figure.settings.math,
                 note_limit,
                 &kit.typography.text.note,
                 measure,

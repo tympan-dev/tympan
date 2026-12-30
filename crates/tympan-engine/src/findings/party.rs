@@ -107,7 +107,7 @@ impl Party {
         };
         match item {
             ItemRef::Figure => {
-                let title = run.figure.title.as_ref()?;
+                let title = run.figure.header.title.as_ref()?;
                 let name = format!("the title {}", quoted(&title.value));
                 Some(new(name, &title.path, title.span))
             }
@@ -151,7 +151,7 @@ impl Party {
                     box_override(&mut party, decl, Cause::Obstacle);
                     return Some(party);
                 }
-                if let Some(z) = run.figure.zones.iter().find(|z| &z.name.value == id)
+                if let Some(z) = run.figure.decor.zones.iter().find(|z| &z.name.value == id)
                     && let Some(lbl) = &z.label
                 {
                     let name = format!("the label {} of zone '{id}'", quoted(&lbl.value));
@@ -167,13 +167,19 @@ impl Party {
                     box_override(&mut party, decl, Cause::Obstacle);
                     return Some(party);
                 }
-                if let Some(z) = run.figure.zones.iter().find(|z| &z.name.value == id)
+                if let Some(z) = run.figure.decor.zones.iter().find(|z| &z.name.value == id)
                     && let Some(foot) = z.footer.as_ref().or(z.note.as_ref())
                 {
                     let name = format!("the footer {} of zone '{id}'", quoted(&foot.value));
                     return Some(new(name, &foot.path, foot.span));
                 }
-                if let Some(c) = run.figure.callouts.iter().find(|c| &c.name.value == id) {
+                if let Some(c) = run
+                    .figure
+                    .decor
+                    .callouts
+                    .iter()
+                    .find(|c| &c.name.value == id)
+                {
                     let name =
                         format!("the callout {} on '{}'", quoted(&c.label.value), c.to.value);
                     return Some(new(name, &c.label.path, c.label.span));
@@ -232,12 +238,12 @@ impl Party {
                 Some(party)
             }
             ItemRef::Key(n, KeyPart::Swatch) => {
-                let decl = run.figure.key.get(*n)?;
+                let decl = run.figure.decor.key.get(*n)?;
                 let name = format!("key[{n}]");
                 Some(new(name.clone(), &name, decl.span))
             }
             ItemRef::Key(n, KeyPart::Label) => {
-                let decl = run.figure.key.get(*n)?;
+                let decl = run.figure.decor.key.get(*n)?;
                 let name = format!("the label {} of key[{n}]", quoted(&decl.label.value));
                 Some(new(name, &decl.label.path, decl.label.span))
             }

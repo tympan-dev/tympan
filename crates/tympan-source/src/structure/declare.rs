@@ -27,11 +27,11 @@ pub(super) fn packs(
     let mut active_pack = pack::parse_pack_table(sink, input.root.get_ref(), input.file);
     if let Some(fig_tbl) = top.section("figure").and_then(|n| n.value.as_table()) {
         let fig_table = Table::new(fig_tbl, "figure".to_owned(), None, Span::default());
-        parts.imports = boxes::imports(sink, &fig_table);
+        parts.imports.specs = boxes::imports(sink, &fig_table);
     }
-    if !parts.imports.is_empty() {
-        let imported = pack::load_imports(sink, &parts.imports, input.packs);
-        parts.imports_digest = imported.digest;
+    if !parts.imports.specs.is_empty() {
+        let imported = pack::load_imports(sink, &parts.imports.specs, input.packs);
+        parts.imports.digest = imported.digest;
         for (k, v) in imported.shapes {
             active_pack.shapes.entry(k).or_insert(v);
         }
@@ -42,7 +42,7 @@ pub(super) fn packs(
             active_pack.components.entry(k).or_insert(v);
         }
     }
-    parts.shapes = active_pack.shapes.clone();
+    parts.imports.shapes = active_pack.shapes.clone();
     active_pack
 }
 
@@ -248,7 +248,7 @@ pub(super) fn key_card(box_names: &BTreeSet<Name>, places: &Places, parts: &mut 
             Located::new(String::new(), key_span, "key".to_owned()),
         );
         decl.is_key = true;
-        parts.key_card.in_grid = true;
+        parts.decor.key_card.in_grid = true;
         parts.boxes.push(decl);
     }
 }

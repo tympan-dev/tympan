@@ -58,6 +58,7 @@ pub(super) fn draw(
 
     let cols = measured
         .figure
+        .decor
         .key_card
         .columns
         .as_ref()
@@ -107,6 +108,7 @@ fn background(
 ) {
     let surface = measured
         .figure
+        .decor
         .key_card
         .surface
         .as_ref()

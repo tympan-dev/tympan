@@ -105,7 +105,7 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
             style,
         });
     };
-    if let Some(title) = &figure.title {
+    if let Some(title) = &figure.header.title {
         let written = Written::Value(&title.value);
         add(&title.path, title.span, written, &kit.typography.text.title);
     }
@@ -224,7 +224,7 @@ pub(crate) fn labels(
     widest
         .iter()
         .take(MOST)
-        .filter_map(|(_, said)| label(said, figure.math, fonts, source))
+        .filter_map(|(_, said)| label(said, figure.settings.math, fonts, source))
         .collect()
 }
 

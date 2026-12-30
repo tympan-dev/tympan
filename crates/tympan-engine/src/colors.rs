@@ -43,7 +43,7 @@ pub(crate) fn refused(figure: &Figure, entry: &StatedColor, why: &Refused) -> Op
 pub(crate) fn named(figure: &Figure) -> BTreeSet<&Name> {
     let boxes = figure.boxes.iter().filter_map(|b| b.color.as_ref());
     let edges = figure.edges.iter().filter_map(|e| e.color.as_ref());
-    let key = figure.key.iter().filter_map(|k| k.color.as_ref());
+    let key = figure.decor.key.iter().filter_map(|k| k.color.as_ref());
     let chart = figure.charts().iter().flat_map(|chart| {
         let series = chart.series.iter().filter_map(|s| s.color.as_ref());
         let lines = chart.lines.iter().filter_map(|l| l.color.as_ref());
@@ -135,7 +135,7 @@ pub(crate) fn warnings(
             have.checked_rem(100).unwrap_or_default(),
             hex(to),
         );
-        let entry = figure.colors.iter().find(|c| c.name.value == *name);
+        let entry = figure.style.colors.iter().find(|c| c.name.value == *name);
         let fix = entry.and_then(|entry| rewrite(source, entry, to, &themes, drawn));
         // Without a fix there is nothing to do, and the warning says so.
         let message = match &fix {

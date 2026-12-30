@@ -131,14 +131,14 @@ impl Builder<'_> {
         Ok(Plan {
             schema: SCHEMA,
             tympan: version.to_owned(),
-            figure: self.figure.file.clone(),
+            figure: self.figure.source.name.clone(),
             kit: KitInfo {
                 name: self.kit.identity.name.clone(),
                 theme: self.kit.identity.theme.clone(),
                 digest: self.kit.identity.digest.clone(),
             },
-            title: written(self.figure.title.as_ref()),
-            alt: written(self.figure.alt.as_ref()),
+            title: written(self.figure.header.title.as_ref()),
+            alt: written(self.figure.header.alt.as_ref()),
             canvas: Paper {
                 width: Units(drawing.width),
                 height: Units(drawing.height),
@@ -277,7 +277,7 @@ impl Builder<'_> {
                 },
                 ItemRef::Key(n, KeyPart::Swatch),
             ) => {
-                let decl = self.figure.key.get(*n)?;
+                let decl = self.figure.decor.key.get(*n)?;
                 let line = Line {
                     step: self.next(),
                     reveal: None,

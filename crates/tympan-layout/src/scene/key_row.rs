@@ -29,7 +29,7 @@ pub(crate) fn key(
     arrangement: &mut Arrangement,
     out: &mut Out,
 ) -> Result<(), Vec<Diagnostic>> {
-    if measured.key.is_empty() || measured.figure.key_card.in_grid {
+    if measured.key.is_empty() || measured.figure.decor.key_card.in_grid {
         return Ok(());
     }
 

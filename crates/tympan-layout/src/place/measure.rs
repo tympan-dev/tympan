@@ -43,8 +43,8 @@ impl<'a> Measured<'a> {
 
         let mut wraps = WrapCache::default();
         let [title, subtitle] = [
-            (&figure.title, &kit.typography.text.title),
-            (&figure.subtitle, &kit.typography.text.note),
+            (&figure.header.title, &kit.typography.text.title),
+            (&figure.header.subtitle, &kit.typography.text.note),
         ]
         .map(|(said, style)| {
             let said = said.as_ref()?;
@@ -52,17 +52,23 @@ impl<'a> Measured<'a> {
         });
 
         let key: Vec<MeasuredKey> = figure
+            .decor
             .key
             .iter()
             .enumerate()
             .filter_map(|(n, decl)| measured_key(figure, kit, n, decl, measure, &mut found))
             .collect();
         let key_card_title = card_title(figure, kit, measure, &mut found);
-        let key_card_dims = figure.key_card.in_grid.then(|| {
+        let key_card_dims = figure.decor.key_card.in_grid.then(|| {
             key_card_content_size(
                 &key,
                 key_card_title.as_ref(),
-                figure.key_card.columns.as_ref().map_or(1, |c| c.value),
+                figure
+                    .decor
+                    .key_card
+                    .columns
+                    .as_ref()
+                    .map_or(1, |c| c.value),
             )
         });
 
@@ -83,11 +89,13 @@ impl<'a> Measured<'a> {
         let (labels, ends) = edge_labels(figure, kit, measure, &mut wraps, &mut found);
 
         let zones: Vec<MeasuredZone<'a>> = figure
+            .decor
             .zones
             .iter()
             .filter_map(|z| crate::scallop::measured_zone(figure, kit, z, measure, &mut found))
             .collect();
         let callouts: Vec<MeasuredCallout<'a>> = figure
+            .decor
             .callouts
             .iter()
             .filter_map(|c| measured_callout(figure, kit, c, measure, &mut found))
@@ -152,7 +160,7 @@ fn too_many_items(figure: &Figure) -> Option<Diagnostic> {
     });
     let items = items
         .saturating_add(figure.edges.len())
-        .saturating_add(figure.key.len().saturating_mul(2));
+        .saturating_add(figure.decor.key.len().saturating_mul(2));
     (items > ITEM_LIMIT).then(|| {
         of_file(
             figure,
@@ -175,7 +183,14 @@ fn heading_caption(
         .wraps()
         .then_some(kit.typography.text.title.wrap_width)
         .flatten();
-    let text = wrapped(&said.value, figure.math, limit, style, measure, wraps);
+    let text = wrapped(
+        &said.value,
+        figure.settings.math,
+        limit,
+        style,
+        measure,
+        wraps,
+    );
     Caption::shape(Some((text.as_ref(), style)), None, Flush::Left, measure)
         .map_err(|(_, error)| {
             found.push(text_fault(figure, &ItemRef::Figure, said, error));
@@ -190,7 +205,7 @@ fn card_title(
     measure: &dyn Measure,
     found: &mut Vec<Diagnostic>,
 ) -> Option<Caption> {
-    figure.key_card.title.as_ref().and_then(|t| {
+    figure.decor.key_card.title.as_ref().and_then(|t| {
         Caption::shape(
             Some((t.value.as_str(), &kit.typography.text.group)),
             None,
@@ -262,7 +277,14 @@ fn edge_labels(
             .map_or_else(|| figure.wraps(), |w| w.value);
         let limit = edge_wraps.then_some(style.wrap_width).flatten();
         for (end, label) in texts {
-            let text = wrapped(&label.value, figure.math, limit, style, measure, wraps);
+            let text = wrapped(
+                &label.value,
+                figure.settings.math,
+                limit,
+                style,
+                measure,
+                wraps,
+            );
             match Text::shape(text.as_ref(), style, measure) {
                 Ok(text) => {
                     match end {

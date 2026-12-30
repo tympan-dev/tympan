@@ -266,5 +266,5 @@ fn the_line_of_a_row_has_an_id_of_its_own() {
     let ids: BTreeSet<String> = items.iter().map(|i| figure.report_id(i)).collect();
     assert_eq!(ids.len(), items.len(), "{ids:?}");
     assert!(ids.contains("loan.type.line"), "{ids:?}");
-    assert_eq!(figure.allows[0].first.value, ItemRef::Edge(0));
+    assert_eq!(figure.allows.geometry[0].first.value, ItemRef::Edge(0));
 }

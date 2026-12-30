@@ -1294,7 +1294,7 @@ pub(crate) fn series_name(figure: &Figure, series: &Series) -> Located<String> {
         return label.clone();
     }
     let mut column = series.column.clone();
-    if figure.math {
+    if figure.settings.math {
         column.value = literal(&column.value);
     }
     column
@@ -1302,7 +1302,7 @@ pub(crate) fn series_name(figure: &Figure, series: &Series) -> Located<String> {
 
 /// The name of a line or band with `{y}` filled in, outside math only.
 pub(crate) fn with_level(figure: &Figure, label: &str, y: &str) -> String {
-    if figure.math {
+    if figure.settings.math {
         outside_math(label, |words| words.replace("{y}", y))
     } else {
         label.replace("{y}", y)
@@ -1486,7 +1486,7 @@ fn titles(
         }
         return Ok((top, title_width));
     }
-    if let Some(title) = figure.title.as_ref().filter(|t| !t.value.is_empty()) {
+    if let Some(title) = figure.header.title.as_ref().filter(|t| !t.value.is_empty()) {
         let set = sheet
             .set(&title.value, &text.title, &title.path, title.span)
             .map_err(one)?;
@@ -1628,7 +1628,7 @@ fn name_mark(
             let put = words.replace("{x}", x).replace("{y}", &y);
             called.map_or(put.clone(), |name| put.replace("{name}", name))
         };
-        if figure.math {
+        if figure.settings.math {
             // Between dollars a brace is math's, and a category's dollar sign is money.
             let (x, called) = (literal(&x), called.map(literal));
             outside_math(text, |words| put(words, &x, called.as_deref()))

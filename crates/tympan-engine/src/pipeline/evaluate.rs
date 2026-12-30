@@ -190,8 +190,9 @@ pub(super) fn evaluated(asked: &Asked, every_frame: bool, also: Vec<Diagnostic>)
     let allows_count = Some(
         figure
             .allows
+            .geometry
             .len()
-            .saturating_add(figure.warning_allows.len()),
+            .saturating_add(figure.allows.warnings.len()),
     );
     let kit = match kit_of(&figure, asked.kit_files, asked.data, asked.options.theme) {
         Ok(kit) => kit,
@@ -283,7 +284,7 @@ pub(super) fn evaluated(asked: &Asked, every_frame: bool, also: Vec<Diagnostic>)
 /// Kernel-audit every imported declarative parametric shape (`K011`/`K012`, `#427`, `#233`).
 fn audit_shapes(figure: &Figure) -> Vec<Diagnostic> {
     let mut shape_diags = Vec::new();
-    for tmpl in figure.shapes.values() {
+    for tmpl in figure.imports.shapes.values() {
         shape_diags.extend(tympan_model::shape_pack::audit_template(tmpl));
     }
     shape_diags

@@ -40,7 +40,7 @@ pub(crate) fn zone_outer_rect(
     if sh_name.value.as_str() == "cloud-backdrop" {
         return outer_hull(inner).0;
     }
-    let Some(tmpl) = measured.figure.shapes.get(&sh_name.value) else {
+    let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value) else {
         return inner;
     };
     let tympan_model::pack::ShapeSizing::Proportional { slot_permille, .. } = tmpl.sizing else {
@@ -81,7 +81,7 @@ pub(crate) fn zone_backdrop(
     let op = if is_scallop {
         scallop_op(0, zr, DEFAULT_MARGIN, zstyle, zone.color, zone.filled)
     } else if let Some(sh_name) = &zone.decl.shape
-        && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+        && let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value)
     {
         draw::custom_shape(0, zr, tmpl, zstyle, zone.color, zone.filled)
     } else if zone.filled || zstyle.stroke > 0 {
@@ -119,7 +119,7 @@ pub(crate) fn zone_backdrop(
             sub(i64::from(zr.y1), add(m, 4 * U)),
         );
     } else if let Some(sh_name) = &zone.decl.shape
-        && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
+        && let Some(tmpl) = measured.figure.imports.shapes.get(&sh_name.value)
         && let Some(compiled) = tympan_model::shape_pack::compile(tmpl, zr)
     {
         bounds = (

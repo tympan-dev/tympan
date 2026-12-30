@@ -89,6 +89,7 @@ pub fn arrange(
     let sizes = estimate_box_sizes(&unarranged);
     let target_width = unarranged
         .parts
+        .settings
         .target
         .as_ref()
         .and_then(|t| t.screen.as_ref())

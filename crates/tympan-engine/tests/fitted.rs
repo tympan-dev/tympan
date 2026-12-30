@@ -164,8 +164,8 @@ fn where_things_stand_does_not_depend_on_the_fit() {
     let kit = tympan_kit::builtin("light").expect("the built-in kit");
     let (mut figures, mut moved) = (0, 0);
     for (name, source) in corpus() {
-        let math =
-            tympan_source::parse("f.toml", source.as_bytes()).is_ok_and(|figure| figure.math);
+        let math = tympan_source::parse("f.toml", source.as_bytes())
+            .is_ok_and(|figure| figure.settings.math);
         let fonts =
             Fonts::new(&kit.typography.fonts).with_math(kit.typography.math.filter(|_| math));
         let (Some(fitted), Some(plain)) = (

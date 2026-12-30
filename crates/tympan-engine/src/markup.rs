@@ -44,20 +44,20 @@ fn labels<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Label<'a>> {
         kit,
     };
     found.add(
-        figure.title.as_ref(),
+        figure.header.title.as_ref(),
         None,
         "title",
         &kit.typography.text.title,
     );
     found.add(
-        figure.subtitle.as_ref(),
+        figure.header.subtitle.as_ref(),
         None,
         "note",
         &kit.typography.text.note,
     );
     found.boxes(figure);
     found.edges(figure);
-    for key in &figure.key {
+    for key in &figure.decor.key {
         found.add(Some(&key.label), None, "note", &kit.typography.text.note);
     }
     if let Some(timeline) = figure.timeline() {
@@ -349,7 +349,7 @@ fn push_surface_v2_labels<'a>(figure: &'a Figure, kit: &'a Kit, out: &mut Vec<La
             }
         }
     }
-    for zone in &figure.zones {
+    for zone in &figure.decor.zones {
         let name = &zone.name.value;
         add(
             zone.label.as_ref(),
@@ -373,7 +373,7 @@ fn push_surface_v2_labels<'a>(figure: &'a Figure, kit: &'a Kit, out: &mut Vec<La
             Written::Value,
         );
     }
-    for callout in &figure.callouts {
+    for callout in &figure.decor.callouts {
         let name = &callout.name.value;
         add(
             Some(&callout.label),
@@ -391,7 +391,7 @@ fn push_surface_v2_labels<'a>(figure: &'a Figure, kit: &'a Kit, out: &mut Vec<La
         );
     }
     add(
-        figure.key_card.title.as_ref(),
+        figure.decor.key_card.title.as_ref(),
         None,
         "group",
         &kit.typography.text.group,
@@ -437,9 +437,13 @@ fn replacement(source: &str, label: &Label<'_>, fixed: &str) -> Option<String> {
 pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>) {
     let mut found = Vec::new();
     let mut repairs = Vec::new();
-    let source = figure.lines.source();
+    let source = figure.source.lines.source();
     for label in labels(figure, kit) {
-        let faults = check_label(label.value, figure.math, label.style.italic.is_some());
+        let faults = check_label(
+            label.value,
+            figure.settings.math,
+            label.style.italic.is_some(),
+        );
         if faults.is_empty() {
             continue;
         }

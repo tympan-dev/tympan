@@ -6,8 +6,9 @@ use tympan_kernel::{Item, Rect, Role, Rule, Scene};
 use tympan_model::diag::Code;
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind, Stem, Stretch, bends, dashes, parted};
 use tympan_model::figure::{
-    AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
-    Fraction, Grid, TrackSpec,
+    AllowedRule, Allows, Areas, AreasError, BoxDecl, Container, Decor, EdgeDecl, Figure,
+    FigureError, FigureParts, FigureStyle, Fraction, Grid, Header, Imports, Settings, SourceFile,
+    TrackSpec,
 };
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::id::{ItemRef, ItemTable, Name, edge_ids};
@@ -52,31 +53,19 @@ fn edge(from: &str, to: &str, id: Option<&str>) -> EdgeDecl {
 
 fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
     FigureParts {
-        file: "f.toml".into(),
-        lines: LineIndex::new(""),
-        title: None,
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: "f.toml".into(),
+            lines: LineIndex::new(""),
+        },
+        header: Header::default(),
+        style: FigureStyle::default(),
         grid: Grid::new(areas(rows)),
         boxes,
         edges,
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: Vec::new(),
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows::default(),
+        settings: Settings::default(),
+        imports: Imports::default(),
     }
 }
 

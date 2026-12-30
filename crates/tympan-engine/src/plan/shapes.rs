@@ -35,7 +35,7 @@ impl Shapes<'_, '_> {
         };
         let command = format!(
             "tympan render {} --theme {} -o {name}.svg",
-            self.plan.figure.file, self.plan.kit.identity.theme
+            self.plan.figure.source.name, self.plan.kit.identity.theme
         );
         self.plan
             .boxes
@@ -109,7 +109,7 @@ impl Shapes<'_, '_> {
         fill: Option<Rgb8>,
         (stroke, dash): (Option<Stroke<Rgb8>>, Option<&Broken>),
     ) -> Option<()> {
-        let decl = self.plan.figure.key.get(index)?;
+        let decl = self.plan.figure.decor.key.get(index)?;
         let color = self.plan.color(decl.color.as_ref(), |role| {
             fill.is_none_or(|fill| fill == role.fill)
                 && stroke

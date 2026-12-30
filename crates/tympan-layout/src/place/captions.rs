@@ -66,7 +66,7 @@ pub(super) fn captions(
     let measure_for = |role: Option<i32>| wrap_limit(inputs, decl, style, symbol, role);
     let label_text = wrapped(
         &decl.label.value,
-        figure.math,
+        figure.settings.math,
         measure_for(text.wrap_width),
         text,
         measure,
@@ -75,7 +75,7 @@ pub(super) fn captions(
     let note_text = decl.note.as_ref().map(|n| {
         wrapped(
             &n.value,
-            figure.math,
+            figure.settings.math,
             measure_for(kit.typography.text.note.wrap_width),
             &kit.typography.text.note,
             measure,

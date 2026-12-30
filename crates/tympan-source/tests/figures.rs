@@ -22,7 +22,7 @@ fn names<'a>(names: impl IntoIterator<Item = &'a Name>) -> Vec<&'a str> {
 #[test]
 fn the_example_of_the_rfc() {
     let f = figure(READINGS);
-    assert_eq!(f.file, "figure.toml");
+    assert_eq!(f.source.name, "figure.toml");
     let areas = &f.grid.areas.value;
     assert_eq!((areas.columns(), areas.rows()), (5, 2));
     assert_eq!(areas.cell(2, 1), Some(&name("quarantine")));
@@ -215,7 +215,7 @@ reason = "meant"
             left: h
         }
     );
-    let target = f.target.as_ref().expect("set");
+    let target = f.settings.target.as_ref().expect("set");
     let print = target.print.as_ref().expect("a printed page");
     assert_eq!((print.width_mm.value, print.min_pt.value), (123_392, 7168));
 
@@ -253,6 +253,7 @@ reason = "meant"
 
     let items: Vec<_> = f
         .allows
+        .geometry
         .iter()
         .flat_map(|a| [Some(&a.first), a.second.as_ref()])
         .flatten()
@@ -371,7 +372,7 @@ label = "go"
 wrap = false
 "#,
     );
-    assert_eq!(f.wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(f.settings.wrap.as_ref().map(|w| w.value), Some(false));
     assert!(!f.wraps());
     assert_eq!(f.boxes[0].wrap.as_ref().map(|w| w.value), Some(true));
     assert_eq!(f.boxes[1].wrap, None);
@@ -393,7 +394,7 @@ lifelines = ["a", "b"]
 steps = "a -> b: hello"
 "#,
     );
-    assert_eq!(seq.wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(seq.settings.wrap.as_ref().map(|w| w.value), Some(false));
     let participants = &seq.sequence().expect("sequence").participants;
     assert_eq!(participants[0].wrap.as_ref().map(|w| w.value), Some(true));
     assert_eq!(participants[1].wrap, None);
@@ -411,7 +412,7 @@ lanes = ["Shop"]
 spans = [{ lane = "Shop", label = "Prep", from = "2027-01-01", to = "2027-01-10" }]
 "#,
     );
-    assert_eq!(tl.wrap.as_ref().map(|w| w.value), Some(false));
+    assert_eq!(tl.settings.wrap.as_ref().map(|w| w.value), Some(false));
 
     // Wrong type for wrap is S004.
     for bad in [

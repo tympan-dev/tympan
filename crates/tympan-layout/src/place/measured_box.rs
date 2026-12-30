@@ -131,6 +131,7 @@ fn key_card_box<'a>(inputs: &Inputs<'_, 'a>, decl: &'a BoxDecl) -> Option<Measur
         left: 12 * SUBUNITS_PER_UNIT,
     };
     if figure
+        .decor
         .key_card
         .surface
         .as_ref()
@@ -280,7 +281,7 @@ fn composed(figure: &Figure, kit: &Kit, decl: &BoxDecl, roles: &Roles<'_>) -> Bo
     }
     // Custom parametric shape padding from imported pack (#427, #233).
     if let Some(sh_name) = &decl.custom_shape
-        && let Some(tmpl) = figure.shapes.get(&sh_name.value)
+        && let Some(tmpl) = figure.imports.shapes.get(&sh_name.value)
     {
         let pad = shape_pack::base_padding(tmpl);
         style.padding = Insets {

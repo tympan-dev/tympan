@@ -199,7 +199,7 @@ fn head<'a>(
         .map_or_else(|| figure.wraps(), |w| w.value);
     let mut set = |text: &Located<String>, style: &TextStyle| {
         let limit = box_wraps.then_some(style.wrap_width).flatten();
-        let text_value = wrapped(&text.value, figure.math, limit, style, measure);
+        let text_value = wrapped(&text.value, figure.settings.math, limit, style, measure);
         match Words::of(text_value.as_ref(), style, measure) {
             Ok(words) => Some(words),
             Err(error) => {
@@ -288,7 +288,7 @@ pub(crate) fn measure<'a>(
         width: 0,
         height: 0,
     };
-    let title = match &figure.title {
+    let title = match &figure.header.title {
         Some(t) => {
             let limit = figure
                 .wraps()
@@ -296,7 +296,7 @@ pub(crate) fn measure<'a>(
                 .flatten();
             let text = wrapped(
                 &t.value,
-                figure.math,
+                figure.settings.math,
                 limit,
                 &kit.typography.text.title,
                 measure,
@@ -337,7 +337,7 @@ pub(crate) fn measure<'a>(
                     .flatten();
                 let text = wrapped(
                     &message.words,
-                    figure.math,
+                    figure.settings.math,
                     limit,
                     &kit.typography.text.edge,
                     measure,

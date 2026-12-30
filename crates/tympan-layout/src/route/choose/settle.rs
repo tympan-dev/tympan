@@ -406,7 +406,7 @@ fn without_edges(
     arrangement: &Arrangement,
     lost: Vec<Diagnostic>,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    if !nudged(measured) || !measured.figure.allows.is_empty() {
+    if !nudged(measured) || !measured.figure.allows.geometry.is_empty() {
         return Err(lost);
     }
     let (out, _) = scene::boxes(measured, arrangement)?;

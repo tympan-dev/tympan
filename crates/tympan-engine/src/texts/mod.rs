@@ -13,8 +13,8 @@ mod charts;
 
 use tympan_model::diag::{Location, Report};
 use tympan_model::figure::{
-    BoxContentKind, BoxDecl, CalloutDecl, EdgeDecl, Figure, FigureParts, KeyCard, KeyDecl, SlotRow,
-    SlotsCard, ZoneDecl,
+    BoxContentKind, BoxDecl, CalloutDecl, Decor, EdgeDecl, Figure, FigureParts, Header, KeyCard,
+    KeyDecl, SlotRow, SlotsCard, SourceFile, ZoneDecl,
 };
 use tympan_model::id::ItemRef;
 use tympan_model::sequence::{Message, Sequence, Step, StepKind};
@@ -36,31 +36,26 @@ pub(crate) fn attach(report: &mut Report, texts: Option<Vec<TextEntry>>) {
 #[tauten::pure]
 pub(crate) fn collect(figure: &Figure) -> Vec<TextEntry> {
     let FigureParts {
-        file: _,
-        lines,
-        title,
-        subtitle,
-        alt,
-        kit: _,
-        theme: _,
-        edge_color: _,
+        source: SourceFile { name: _, lines },
+        header: Header {
+            title,
+            subtitle,
+            alt,
+        },
+        style: _,
         grid: _,
         boxes,
         edges,
-        zones,
-        callouts,
-        key,
-        key_card,
+        decor:
+            Decor {
+                zones,
+                callouts,
+                key,
+                key_card,
+            },
         allows: _,
-        warning_allows: _,
-        target: _,
-        math: _,
-        colors: _,
-        wrap: _,
-        flow: _,
+        settings: _,
         imports: _,
-        shapes: _,
-        imports_digest: _,
     } = &**figure;
 
     let mut ctx = Collector {

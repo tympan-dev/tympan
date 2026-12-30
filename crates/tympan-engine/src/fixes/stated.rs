@@ -181,17 +181,22 @@ pub(crate) fn offer_math(
         uncovering: false,
     };
     // Where `math = true` would go: after the last value the figure's table is known to hold.
-    let last = [&figure.title, &figure.alt, &figure.kit, &figure.theme]
-        .into_iter()
-        .flatten()
-        .map(|text| text.span.end())
-        .chain(
-            figure
-                .chart()
-                .is_none()
-                .then(|| figure.grid.areas.span.end()),
-        )
-        .max();
+    let last = [
+        &figure.header.title,
+        &figure.header.alt,
+        &figure.style.kit,
+        &figure.style.theme,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|text| text.span.end())
+    .chain(
+        figure
+            .chart()
+            .is_none()
+            .then(|| figure.grid.areas.span.end()),
+    )
+    .max();
     for diagnostic in found.iter_mut() {
         if !diagnostic.fixes.is_empty() {
             continue;
@@ -397,6 +402,6 @@ pub(super) fn suggestions(
 /// A subject of the figure's own theme, for a theme the kit does not have.
 #[must_use]
 pub fn theme_subject(figure: &Figure) -> Option<Subject> {
-    let theme = figure.theme.as_ref()?;
+    let theme = figure.style.theme.as_ref()?;
     Some(figure.subject(None, &theme.path, theme.span))
 }

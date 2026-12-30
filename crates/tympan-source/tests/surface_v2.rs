@@ -93,22 +93,29 @@ label = "Storage"
 
     let fig = parse("test.toml", src.as_bytes()).expect("must parse");
     assert_eq!(
-        fig.subtitle.as_ref().map(|s| s.value.as_str()),
+        fig.header.subtitle.as_ref().map(|s| s.value.as_str()),
         Some("End-to-end fulfillment topology")
     );
-    assert!(fig.target.as_ref().is_some_and(|t| t.screen.is_some()));
-    assert!(!fig.imports_digest.is_empty());
     assert!(
-        fig.shapes
+        fig.settings
+            .target
+            .as_ref()
+            .is_some_and(|t| t.screen.is_some())
+    );
+    assert!(!fig.imports.digest.is_empty());
+    assert!(
+        fig.imports
+            .shapes
             .contains_key(&tympan_model::id::Name::new("parallelogram").expect("n"))
     );
     assert!(
-        fig.shapes
+        fig.imports
+            .shapes
             .contains_key(&tympan_model::id::Name::new("cloud-backdrop").expect("n"))
     );
 
     // Audit every shape loaded from built-in `packs/editorial.toml` with the proved kernel.
-    for (name, tmpl) in &fig.shapes {
+    for (name, tmpl) in &fig.imports.shapes {
         let audit = audit_template(tmpl);
         assert!(
             audit.is_empty(),
@@ -159,24 +166,27 @@ label = "Storage"
     assert_eq!(dots.kind, BoxContentKind::Ellipsis);
 
     // Check synthesized grid-placed `key` box and `[key]` card settings.
-    assert!(fig.key_card.in_grid);
+    assert!(fig.decor.key_card.in_grid);
     assert_eq!(
-        fig.key_card.title.as_ref().map(|t| t.value.as_str()),
+        fig.decor.key_card.title.as_ref().map(|t| t.value.as_str()),
         Some("Legend")
     );
-    assert_eq!(fig.key_card.columns.as_ref().map(|c| c.value), Some(2));
-    assert_eq!(fig.key.len(), 2);
+    assert_eq!(
+        fig.decor.key_card.columns.as_ref().map(|c| c.value),
+        Some(2)
+    );
+    assert_eq!(fig.decor.key.len(), 2);
     assert!(fig.boxes.iter().any(|b| b.is_key));
 
     // Check `[zone.*]` and `[callout.*]`.
-    assert_eq!(fig.zones.len(), 1);
-    assert_eq!(fig.zones[0].over.len(), 2);
+    assert_eq!(fig.decor.zones.len(), 1);
+    assert_eq!(fig.decor.zones[0].over.len(), 2);
     assert_eq!(
-        fig.zones[0].surface.as_ref().map(|s| s.value),
+        fig.decor.zones[0].surface.as_ref().map(|s| s.value),
         Some(Surface::Wash)
     );
-    assert_eq!(fig.callouts.len(), 1);
-    assert!(fig.callouts[0].leader);
+    assert_eq!(fig.decor.callouts.len(), 1);
+    assert!(fig.decor.callouts[0].leader);
 
     // Check `edges = '''...'''` parsed 3 edges with curve, whisker, quiet tie, and slot ports.
     assert_eq!(fig.edges.len(), 3);

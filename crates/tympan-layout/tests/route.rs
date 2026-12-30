@@ -273,7 +273,7 @@ fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
             vec![leaf("a", "ab"), blue, leaf("c", "ab")],
             &[],
         );
-        parts.edge_color = mode.map(|m| at(m, "figure.edge_color"));
+        parts.style.edge_color = mode.map(|m| at(m, "figure.edge_color"));
         let mut jade = edge("b", "c");
         jade.color = Some(at(name("jade"), "edge[2].color"));
         parts.edges = vec![edge("a", "b"), edge("b", "a"), jade];

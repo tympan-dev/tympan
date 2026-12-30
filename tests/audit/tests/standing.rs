@@ -114,7 +114,7 @@ fn whole_units(write: generate::Figures, count: usize) {
 /// formula is taller is not read here, so a box with any formula is left out; the two ways
 /// are told apart by a test of the layout itself.
 fn plain(subject: &Subject) -> Vec<&Name> {
-    let math = subject.figure.math;
+    let math = subject.figure.settings.math;
     let formula = |text: &str| math && text.contains('$');
     let boxes = subject.figure.boxes.iter();
     boxes
@@ -180,7 +180,7 @@ fn flush_text_starts_with_its_ink_on_the_edge() {
             continue;
         };
         let figure = &subject.figure;
-        let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let theme = figure.style.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the built-in kit");
         if let Some((ink, _)) = rect(&subject, &ItemRef::Figure) {
             assert_eq!(ink.x0, kit.spacing.margin.left, "{name}: the title");

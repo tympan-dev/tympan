@@ -58,7 +58,7 @@ fn too_large(figure: &Figure) -> Vec<Diagnostic> {
     diagnostic.subjects.push(Subject {
         id: None,
         path: None,
-        file: figure.file.clone(),
+        file: figure.source.name.clone(),
         location: None,
     });
     vec![diagnostic]

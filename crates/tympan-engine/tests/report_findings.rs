@@ -9,7 +9,8 @@ use tympan_engine::report::{build, encode};
 use tympan_kernel::{Allow, Edge, Finding, Item, Rect, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Diagnostic, KitInfo, RunInfo, Size, Units};
 use tympan_model::figure::{
-    AllowDecl, AllowedRule, Areas, BoxDecl, Container, EdgeDecl, Figure, FigureParts, Grid, Lane,
+    AllowDecl, AllowedRule, Allows, Areas, BoxDecl, Container, Decor, EdgeDecl, Figure,
+    FigureParts, FigureStyle, Grid, Header, Imports, Lane, Settings, SourceFile,
 };
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, Name};
@@ -183,14 +184,15 @@ fn figure() -> Figure {
         Lane::Row(n) if n.get() == 1
     ));
     Figure::new(FigureParts {
-        file: "readings.toml".into(),
-        lines: LineIndex::new(SOURCE),
-        title: Some(at("Readings".into(), "\"Readings\"", 0, "figure.title")),
-        subtitle: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        edge_color: None,
+        source: SourceFile {
+            name: "readings.toml".into(),
+            lines: LineIndex::new(SOURCE),
+        },
+        header: Header {
+            title: Some(at("Readings".into(), "\"Readings\"", 0, "figure.title")),
+            ..Header::default()
+        },
+        style: FigureStyle::default(),
         grid: grid(
             &[
                 &["stations", "ingest", "validate"],
@@ -208,20 +210,13 @@ fn figure() -> Figure {
             decl("archive", "Archive"),
         ],
         edges: vec![readings, replay, third],
-        zones: Vec::new(),
-        callouts: Vec::new(),
-        key: Vec::new(),
-        key_card: Default::default(),
-        allows: vec![allow],
-        warning_allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-        wrap: None,
-        flow: None,
-        imports: Vec::new(),
-        shapes: Default::default(),
-        imports_digest: String::new(),
+        decor: Decor::default(),
+        allows: Allows {
+            geometry: vec![allow],
+            ..Allows::default()
+        },
+        settings: Settings::default(),
+        imports: Imports::default(),
     })
     .unwrap()
 }

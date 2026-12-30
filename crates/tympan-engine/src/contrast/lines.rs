@@ -306,6 +306,7 @@ fn is_panel_box(figure: &Figure, kit: &Kit, name: &Name) -> bool {
 /// Whether a `[[key]]` entry uses the `panel` colour role.
 fn is_panel_key(figure: &Figure, index: usize) -> bool {
     figure
+        .decor
         .key
         .get(index)
         .and_then(|k| k.color.as_ref())

@@ -86,6 +86,7 @@ pub(super) fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<Col
         None => {
             let mode = measured
                 .figure
+                .style
                 .edge_color
                 .as_ref()
                 .map_or(EdgeColor::Neutral, |c| c.value);

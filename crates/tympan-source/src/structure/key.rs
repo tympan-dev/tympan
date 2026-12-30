@@ -36,7 +36,7 @@ pub(super) fn read(sink: &mut Sink, node: Node<'_, '_>, parts: &mut FigureParts)
         let path = format!("key[{n}]");
         let table = Table::new(table, path.clone(), Some(path), span);
         if let Some(entry) = key_entry(sink, &table, span) {
-            parts.key.push(entry);
+            parts.decor.key.push(entry);
         }
     }
 }
@@ -48,8 +48,8 @@ fn card(sink: &mut Sink, kt: &Table<'_, '_>, parts: &mut FigureParts) {
         &["title", "surface", "columns", "entries", "entry"],
         |_, _| None,
     );
-    parts.key_card.title = kt.string(sink, "title");
-    parts.key_card.surface = boxes::surface_word(sink, kt, "surface");
+    parts.decor.key_card.title = kt.string(sink, "title");
+    parts.decor.key_card.surface = boxes::surface_word(sink, kt, "surface");
     if let Some(cf) = kt.get("columns") {
         columns(sink, cf, parts);
     }
@@ -69,7 +69,7 @@ fn columns(sink: &mut Sink, cf: Field<'_, '_>, parts: &mut FigureParts) {
     };
     match n.as_str().parse::<usize>() {
         Ok(c) if (1..=4).contains(&c) => {
-            parts.key_card.columns = Some(Located::new(c, cf.node.span, cf.path));
+            parts.decor.key_card.columns = Some(Located::new(c, cf.node.span, cf.path));
         }
         _ => cf.error(sink, Code::S013, || {
             "key.columns must be an integer from 1 to 4.".to_owned()
@@ -87,7 +87,7 @@ fn listed(sink: &mut Sink, key_list: &str, arr: &[Field<'_, '_>], parts: &mut Fi
         let path = format!("key.{key_list}[{n}]");
         let tbl = Table::new(etbl, path.clone(), Some(path), el.node.span);
         if let Some(entry) = key_entry(sink, &tbl, el.node.span) {
-            parts.key.push(entry);
+            parts.decor.key.push(entry);
         }
     }
 }
@@ -252,9 +252,9 @@ pub(super) fn allows(
         let table = Table::new(table, format!("allow[{n}]"), None, span);
         let named =
             edges::Named::Diagram(&by_number, &places_of, &parts.boxes, &written.charts.names);
-        let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), has_scatter);
+        let cannot = |code| cannot_be_accepted(code, parts.settings.target.as_ref(), has_scatter);
         let read = edges::allow(sink, &table, n, named, &cannot);
-        take(&mut parts.allows, &mut parts.warning_allows, read);
+        take(&mut parts.allows.geometry, &mut parts.allows.warnings, read);
     }
 }
 

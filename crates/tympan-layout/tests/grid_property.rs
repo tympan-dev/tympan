@@ -192,7 +192,7 @@ fn a_figure(seed: u64) -> (FigureParts, Kit) {
     let mut figure = parts(&["b0"], build.boxes);
     figure.grid = made;
     if build.rng.chance(50) {
-        figure.title = Some(at(build.rng.text(2, 90), "figure.title"));
+        figure.header.title = Some(at(build.rng.text(2, 90), "figure.title"));
     }
     (figure, kit)
 }
@@ -229,7 +229,7 @@ fn what_fixes_nothing_passes_the_check() {
             .boxes
             .iter()
             .flat_map(|b| std::iter::once(&b.label).chain(b.note.as_ref()))
-            .chain(parts.title.as_ref())
+            .chain(parts.header.title.as_ref())
             .flat_map(|text| text.value.split('\n'))
             .filter(|line| !line.trim().is_empty())
             .count();

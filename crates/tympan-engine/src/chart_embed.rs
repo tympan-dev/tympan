@@ -130,7 +130,7 @@ fn check_cells(figure: &Figure, chart: &Chart, cp: &Placed) -> Vec<Diagnostic> {
         Ok(admitted) => admitted,
         Err(refusal) => {
             return vec![of_file(
-                &figure.file,
+                &figure.source.name,
                 Code::I001,
                 format!(
                     "The scene of chart '{}' was not admitted by the checker: {refusal:?}.",
@@ -293,14 +293,14 @@ fn merge(
         let name = &chart.name.value;
         let Some(&chart_box_idx) = box_index.get(name) else {
             return Err(vec![of_file(
-                &figure.file,
+                &figure.source.name,
                 Code::I001,
                 format!("Embedded chart '{name}' was not found in the placed diagram."),
             )]);
         };
         let Some(box_item) = items.get(chart_box_idx).copied() else {
             return Err(vec![of_file(
-                &figure.file,
+                &figure.source.name,
                 Code::I001,
                 format!("Embedded chart '{name}' box item is missing."),
             )]);
@@ -344,7 +344,7 @@ fn merge(
         let group_end = group_base.saturating_add(chart.stroke_groups());
         if group_end > GROUP_LIMIT {
             return Err(vec![of_file(
-                &figure.file,
+                &figure.source.name,
                 Code::S016,
                 format!(
                     "The figure's charts use {group_end} stroke groups; at most {GROUP_LIMIT} are \
@@ -402,7 +402,7 @@ fn merge(
 
     if items.len() > ITEM_LIMIT {
         return Err(vec![of_file(
-            &figure.file,
+            &figure.source.name,
             Code::S016,
             format!(
                 "The figure draws {} items across its diagram and charts; at most {ITEM_LIMIT} \
@@ -413,7 +413,7 @@ fn merge(
     }
     if strokes.len() > STROKE_LIMIT {
         return Err(vec![of_file(
-            &figure.file,
+            &figure.source.name,
             Code::S016,
             format!(
                 "The figure's charts have {} straight pieces of line; at most {STROKE_LIMIT} are \
@@ -460,7 +460,7 @@ fn merge(
     };
     let placed = Placed::new(scene, table, drawing).map_err(|error| {
         vec![of_file(
-            &figure.file,
+            &figure.source.name,
             Code::I001,
             format!("The merged scene and drawing do not fit one another: {error:?}."),
         )]

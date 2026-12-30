@@ -135,7 +135,7 @@ pub(crate) fn findings(figure: &Figure, kit: &Kit) -> Vec<Diagnostic> {
     }
 
     let mut explained = Vec::new();
-    for entry in &figure.key {
+    for entry in &figure.decor.key {
         if let Some(color) = &entry.color
             && let Some(&role) = kit.palette.colors.get(&color.value)
             && is_chromatic(kit, role)

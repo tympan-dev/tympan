@@ -196,7 +196,7 @@ fn on_grid(subject: &Subject) -> Drawing {
 }
 
 fn fonts(subject: &Subject) -> Fonts {
-    let math = subject.kit.typography.math.filter(|_| subject.figure.math);
+    let math = subject.kit.typography.math.filter(|_| subject.figure.settings.math);
     Fonts::new(&subject.kit.typography.fonts).with_math(math)
 }
 

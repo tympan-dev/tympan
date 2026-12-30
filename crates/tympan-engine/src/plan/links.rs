@@ -72,6 +72,7 @@ impl Links<'_, '_> {
             let mode = self
                 .plan
                 .figure
+                .style
                 .edge_color
                 .as_ref()
                 .map_or(EdgeColor::Neutral, |c| c.value);

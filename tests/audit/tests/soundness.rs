@@ -768,7 +768,7 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
     if figure.chart().is_some() || figure.boxes.iter().any(|b| b.offset.is_some()) {
         return None;
     }
-    let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+    let theme = figure.style.theme.as_ref().map_or("light", |t| t.value.as_str());
     let kit = tympan_kit::builtin(theme).ok()?;
     let margin = kit.spacing.margin;
     let padding = figure.grid.padding.as_ref().map(|p| p.value);

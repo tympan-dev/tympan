@@ -189,7 +189,7 @@ fn look(seed: u64, n: usize, charts: &[(String, Vec<u8>)]) -> Looked {
             looked.faults.push(format!("{name}: ok, and not placed"));
             continue;
         };
-        if subject.figure.theme.is_some() {
+        if subject.figure.style.theme.is_some() {
             continue;
         }
         looked.drawn += 1;

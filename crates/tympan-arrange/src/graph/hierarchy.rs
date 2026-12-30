@@ -233,7 +233,7 @@ fn sibling_edges(children: &[Name], lifted: &[LiftedEdge]) -> Vec<SiblingEdge> {
 /// The `[zone.*]`s with two or more members among `children`.
 fn zone_groups(parts: &FigureParts, children: &[Name]) -> Vec<Vec<usize>> {
     let mut zone_groups = Vec::new();
-    for zone in &parts.zones {
+    for zone in &parts.decor.zones {
         let members: Vec<usize> = zone
             .over
             .iter()

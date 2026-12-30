@@ -1290,7 +1290,12 @@ fn fit_label(
         && !label.value.contains('\n')
     {
         let mut line_width = |part: &str| sheet.measure.shape(part, style).ok().map(|l| l.advance);
-        let wrapped = breaks::wrap_to(&label.value, sheet.figure.math, limit, &mut line_width);
+        let wrapped = breaks::wrap_to(
+            &label.value,
+            sheet.figure.settings.math,
+            limit,
+            &mut line_width,
+        );
         if wrapped != label.value {
             let (wrapped_sets, wrapped_wide, wrapped_inked, wrapped_high) = measure(&wrapped)?;
             return Ok((

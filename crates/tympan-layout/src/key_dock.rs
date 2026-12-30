@@ -35,7 +35,7 @@ const PAD_Y: i64 = 11 * U;
 /// `columns` set explicitly).
 #[must_use]
 pub(crate) fn wants_framed_card(measured: &Measured<'_>) -> bool {
-    let kc = &measured.figure.key_card;
+    let kc = &measured.figure.decor.key_card;
     kc.title.is_some() || kc.surface.is_some() || kc.columns.is_some()
 }
 
@@ -106,6 +106,7 @@ pub(crate) fn visual_center_of_mass(
 pub(crate) fn framed_card_size(measured: &Measured<'_>) -> (i64, i64) {
     let cols = measured
         .figure
+        .decor
         .key_card
         .columns
         .as_ref()
@@ -247,6 +248,7 @@ pub(crate) fn draw_floating_card(
     let margin = Sides::new(measured.kit.spacing.margin, 0);
     let surface = measured
         .figure
+        .decor
         .key_card
         .surface
         .as_ref()
@@ -310,6 +312,7 @@ pub(crate) fn draw_floating_card(
 
     let cols = measured
         .figure
+        .decor
         .key_card
         .columns
         .as_ref()

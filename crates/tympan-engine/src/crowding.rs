@@ -178,7 +178,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             ItemRef::Key(n, _) => (
                 format!("key[{n}].label"),
                 format!("key[{n}].label"),
-                figure.key.get(*n).map(|k| k.label.span),
+                figure.decor.key.get(*n).map(|k| k.label.span),
             ),
             ItemRef::Figure
             | ItemRef::Box(_)
@@ -191,7 +191,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             | ItemRef::Sequence => (
                 "The title".to_owned(),
                 "figure.title".to_owned(),
-                figure.title.as_ref().map(|t| t.span),
+                figure.header.title.as_ref().map(|t| t.span),
             ),
         };
         let (units, way) = (by.units(), by.way());
