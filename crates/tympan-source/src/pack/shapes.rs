@@ -225,7 +225,13 @@ fn read_permille(val: &DeValue<'_>) -> Option<i32> {
                 f_val = f_val.saturating_add(i32::from(b - b'0').saturating_mul(mult));
                 mult /= 10;
             }
-            Some(w.saturating_mul(1000).saturating_add(f_val))
+            // The sign belongs to the fraction as well, and "-0" would lose it.
+            let part = if whole.starts_with('-') {
+                -f_val
+            } else {
+                f_val
+            };
+            Some(w.saturating_mul(1000).saturating_add(part))
         }
         DeValue::Integer(n) => n
             .as_str()
@@ -233,5 +239,23 @@ fn read_permille(val: &DeValue<'_>) -> Option<i32> {
             .ok()
             .map(|v| v.saturating_mul(1000)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_permille_keeps_its_sign() {
+        let read = |text: &str| {
+            let table = toml::de::DeTable::parse(text).unwrap();
+            read_permille(table.get_ref().get("v").unwrap().get_ref())
+        };
+        assert_eq!(read("v = 0.19"), Some(190));
+        assert_eq!(read("v = 1.5"), Some(1500));
+        assert_eq!(read("v = -0.5"), Some(-500));
+        assert_eq!(read("v = -1.25"), Some(-1250));
+        assert_eq!(read("v = -2"), Some(-2000));
     }
 }
