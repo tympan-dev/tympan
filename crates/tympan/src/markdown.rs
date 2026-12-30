@@ -215,16 +215,11 @@ impl<'a> Page<'a> {
         }
         if !blocks.is_empty() {
             let new = markdown::splice(&text, &blocks);
-            let unwritten = |e: io::Error| format!("The Markdown file could not be written: {e}.");
+            let unwritten = |e| format!("The Markdown file could not be written: {e}.");
             if place.read().map_err(unreadable)? != text.as_bytes() {
                 return Err("The Markdown file changed during the run; run it again.".to_owned());
             }
-            // The new file is another one; it is left as open to others as the old one was.
-            let open_to = crate::open_named(&real).and_then(|old| old.metadata());
-            let open_to = open_to.map_err(unreadable)?.permissions();
-            files::write_atomic(&real, new.as_bytes())
-                .and_then(|()| crate::open_named(&real)?.set_permissions(open_to))
-                .map_err(unwritten)?;
+            files::rewrite(&real, new.as_bytes()).map_err(unwritten)?;
         }
         Ok(())
     }

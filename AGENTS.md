@@ -30,7 +30,7 @@ scripts/proofs            # after any kernel or proofs/ change: refresh, run, co
 scripts/tauten-check check # must report 0 errors (enforces tauten.v2.toml effects, boundaries, persisted lock)
 ```
 
-Needs Rust 1.98.0, tauten 2.3 (`v2.3.0`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
+Needs Rust 1.98.0, tauten 2.4 (`v2.4.0`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
 
 ## Hard rules
 
@@ -67,7 +67,7 @@ Needs Rust 1.98.0, tauten 2.3 (`v2.3.0`, via `scripts/tauten-check` / Docker), c
 
 ## Tauten: what to reach for
 
-`scripts/tauten-check check` enforces these (tauten 2.3). When you write or change Rust here:
+`scripts/tauten-check check` enforces these (tauten 2.4). When you write or change Rust here:
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|

@@ -267,6 +267,14 @@ pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
     staged(dest, bytes)?.commit().map_err(io_error)
 }
 
+/// Writes `bytes` over the file at `dest`, which stays as open to others as it was. A rename puts
+/// another file there, so its permissions are copied to it.
+pub fn rewrite(dest: &Path, bytes: &[u8]) -> io::Result<()> {
+    let open_to = crate::open_named(dest)?.metadata()?.permissions();
+    write_atomic(dest, bytes)?;
+    crate::open_named(dest)?.set_permissions(open_to)
+}
+
 /// Writes several files as one: none is moved into its place until all are on the disk beside
 /// theirs. On failure, the path that failed and why.
 pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Error)> {

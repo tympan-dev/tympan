@@ -2,7 +2,7 @@
 # The local gate: everything that must pass before a commit lands on main. Fails on the first
 # problem and prints GATE OK at the end.
 #
-# Needs: Rust 1.98.0 with rustfmt and clippy, tauten 2.3 (v2.3.0 via scripts/tauten-check), cargo-deny, Python 3.11+, curl.
+# Needs: Rust 1.98.0 with rustfmt and clippy, tauten 2.4 (v2.4.0 via scripts/tauten-check), cargo-deny, Python 3.11+, curl.
 # Runs offline: fetch crates and the advisory database beforehand (CONTRIBUTING.md).
 #
 # The proof stage only reads the committed record (no Docker): it fails when a recorded claim
@@ -64,7 +64,7 @@ wait "$half" || halves=$?
 half=
 cat "$half_log"
 [ "$halves" -eq 0 ] || { printf '\nthe tests failed (%s)\n' "$halves"; exit 1; }
-step "tauten 2.3 check, effects lock, and unsafe audit"
+step "tauten 2.4 check, effects lock, and unsafe audit"
 scripts/tauten-check check
 scripts/tauten-check effects --lock
 scripts/tauten-check audit

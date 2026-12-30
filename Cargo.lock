@@ -377,8 +377,8 @@ dependencies = [
 
 [[package]]
 name = "tauten"
-version = "2.3.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.3.0#7e08a63c12b5fd23e9779e2c149b8795dfb7a674"
+version = "2.4.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
 dependencies = [
  "serde",
  "tauten-macros",
@@ -387,8 +387,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-macros"
-version = "2.3.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.3.0#7e08a63c12b5fd23e9779e2c149b8795dfb7a674"
+version = "2.4.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -397,8 +397,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-pool-kernel"
-version = "2.3.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.3.0#7e08a63c12b5fd23e9779e2c149b8795dfb7a674"
+version = "2.4.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
 
 [[package]]
 name = "tiny-skia"

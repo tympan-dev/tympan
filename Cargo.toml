@@ -29,7 +29,7 @@ publish = false
 
 
 [workspace.dependencies]
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.3.0", features = ["serde"] }
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.4.0", features = ["serde"] }
 tympan-kernel = { path = "crates/tympan-kernel" }
 tympan-model = { path = "crates/tympan-model" }
 tympan-source = { path = "crates/tympan-source" }
