@@ -113,7 +113,7 @@ pub(crate) fn read(
     ) else {
         return (found, None);
     };
-    if table.text(&mut found.sink, &written).is_none() {
+    if written.text(&mut found.sink).is_none() {
         return (found, None);
     }
     let text = Text::of(source, written.node.span);
@@ -134,20 +134,20 @@ pub(crate) fn read(
 /// `lifelines`: the participants' names, left to right. `None` when there is no list to read.
 fn lifelines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Located<Name>>> {
     let field = table.require(sink, "lifelines", "the participants, left to right")?;
-    let elements = table.array(sink, &field, "a list of names, left to right")?;
+    let elements = field.array(sink, "a list of names, left to right")?;
     if elements.is_empty() {
-        table.error(sink, Code::S004, &field, || {
+        field.error(sink, Code::S004, || {
             "`lifelines` is empty: name at least one participant.".to_owned()
         });
     }
     let mut seen = BTreeSet::new();
     let mut names = Vec::new();
     for element in &elements {
-        let Some(name) = table.name(sink, element) else {
+        let Some(name) = element.name(sink) else {
             continue;
         };
         if !seen.insert(name.value.clone()) {
-            table.error(sink, Code::S011, element, || {
+            element.error(sink, Code::S011, || {
                 format!(
                     "{} is in lifelines twice; keep one.",
                     quote(name.value.as_str())
@@ -159,7 +159,7 @@ fn lifelines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Located<Name>
     }
     if names.len() > MAX_PARTICIPANTS {
         let count = names.len();
-        table.error(sink, Code::S016, &field, || {
+        field.error(sink, Code::S016, || {
             format!("{count} participants; a sequence takes at most {MAX_PARTICIPANTS}.")
         });
         names.truncate(MAX_PARTICIPANTS);
@@ -249,13 +249,13 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
     }
     decl.note = table.string(sink, "note");
     decl.symbol = table.optional_name(sink, "symbol");
-    decl.color = table.color(sink);
+    decl.color = table.color_key(sink, "color");
     decl.wrap = table.boolean(sink, "wrap");
     boxes::shape(sink, &table, &mut decl, &std::collections::BTreeMap::new());
     if decl.asks_words()
         && let Some(field) = table.get("shape")
     {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             "A participant stands over its lifeline as a box: `shape = \"text\"` is for the \
              boxes of a figure."
                 .to_owned()

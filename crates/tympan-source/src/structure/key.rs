@@ -51,43 +51,37 @@ fn card(sink: &mut Sink, kt: &Table<'_, '_>, parts: &mut FigureParts) {
     parts.key_card.title = kt.string(sink, "title");
     parts.key_card.surface = boxes::surface_word(sink, kt, "surface");
     if let Some(cf) = kt.get("columns") {
-        columns(sink, kt, cf, parts);
+        columns(sink, cf, parts);
     }
     for key_list in ["entries", "entry"] {
         if let Some(ef) = kt.get(key_list)
-            && let Some(arr) = kt.array(sink, &ef, "an array of key entry tables")
+            && let Some(arr) = ef.array(sink, "an array of key entry tables")
         {
-            listed(sink, kt, key_list, &arr, parts);
+            listed(sink, key_list, &arr, parts);
         }
     }
 }
 
-fn columns(sink: &mut Sink, kt: &Table<'_, '_>, cf: Field<'_, '_>, parts: &mut FigureParts) {
+fn columns(sink: &mut Sink, cf: Field<'_, '_>, parts: &mut FigureParts) {
     let DeValue::Integer(n) = cf.node.value else {
-        kt.wrong_type(sink, &cf, "an integer from 1 to 4");
+        cf.wrong_type(sink, "an integer from 1 to 4");
         return;
     };
     match n.as_str().parse::<usize>() {
         Ok(c) if (1..=4).contains(&c) => {
             parts.key_card.columns = Some(Located::new(c, cf.node.span, cf.path));
         }
-        _ => kt.error(sink, Code::S013, &cf, || {
+        _ => cf.error(sink, Code::S013, || {
             "key.columns must be an integer from 1 to 4.".to_owned()
         }),
     }
 }
 
 /// The entries of `key.entries` or `key.entry`.
-fn listed(
-    sink: &mut Sink,
-    kt: &Table<'_, '_>,
-    key_list: &str,
-    arr: &[Field<'_, '_>],
-    parts: &mut FigureParts,
-) {
+fn listed(sink: &mut Sink, key_list: &str, arr: &[Field<'_, '_>], parts: &mut FigureParts) {
     for (n, el) in arr.iter().enumerate() {
         let Some(etbl) = el.node.value.as_table() else {
-            kt.wrong_type(sink, el, "a key entry table");
+            el.wrong_type(sink, "a key entry table");
             continue;
         };
         let path = format!("key.{key_list}[{n}]");
@@ -110,16 +104,16 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
     let label = table
         .require(sink, "label", "what this key entry stands for")
         .and_then(|field| {
-            let text = table.text(sink, &field)?;
+            let text = field.text(sink)?;
             if text.trim().is_empty() {
-                table.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!("{} must not be empty.", field.path)
                 });
                 return None;
             }
             Some(Located::new(text.to_owned(), field.node.span, field.path))
         });
-    let color = table.color(sink);
+    let color = table.color_key(sink, "color");
     let style = table.optional_name(sink, "style");
     let border = table.optional_name(sink, "border");
     let shape = table.optional_name(sink, "shape").and_then(|name| {
@@ -130,7 +124,7 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
                 let names: Vec<&str> = BoxShape::names()
                     .filter(|&n| n != BoxShape::Text.name())
                     .collect();
-                table.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     let meant = BoxShape::meant_by(value)
                         .filter(|&s| s != BoxShape::Text)
                         .map_or_else(
@@ -145,7 +139,7 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
                 None
             }
             Some(BoxShape::Text) => {
-                table.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     "`shape = \"text\"` is only words and cannot be a key swatch.".to_owned()
                 });
                 None
@@ -155,7 +149,7 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
     });
     let role = table.get("role").and_then(|field| {
         let words = [("primary", BoxRole::Primary), ("quiet", BoxRole::Quiet)];
-        let v = table.word(sink, &field, &words)?;
+        let v = field.word(sink, &words)?;
         Some(Located::new(v, field.node.span, field.path))
     });
     let surface = boxes::surface_word(sink, table, "surface");
@@ -180,7 +174,7 @@ fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDe
     if style.is_some() {
         for conflict in ["border", "shape"] {
             if let Some(field) = table.get(conflict) {
-                table.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!(
                         "`{conflict}` does not go with `style` in {}: `style` draws a line \
                          sample.",

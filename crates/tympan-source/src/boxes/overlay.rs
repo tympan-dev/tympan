@@ -39,14 +39,14 @@ pub(crate) fn zone_decl(
         |_, _| None,
     );
     let over_field = table.require(sink, "over", "an array of box ids enclosed by the zone")?;
-    let elements = table.array(sink, &over_field, "an array of box ids")?;
+    let elements = over_field.array(sink, "an array of box ids")?;
     let mut over = Vec::new();
     for el in elements {
-        if let Some(s) = table.text(sink, &el) {
+        if let Some(s) = el.text(sink) {
             if let Some(id) = Name::new(s) {
                 over.push(Located::new(id, el.node.span, el.path.clone()));
             } else {
-                table.error(sink, Code::S005, &el, || {
+                el.error(sink, Code::S005, || {
                     format!("{} is not a valid box id.", quote(s))
                 });
             }
@@ -58,14 +58,14 @@ pub(crate) fn zone_decl(
         over,
         shape: table.optional_name(sink, "shape"),
         surface: surface_word(sink, table, "surface"),
-        color: table.color(sink),
+        color: table.color_key(sink, "color"),
         border: table.optional_name(sink, "border"),
         label: table.string(sink, "label"),
         note: table.string(sink, "note"),
         heading,
         heading_mode,
         footer: table.string(sink, "footer"),
-        reveal: table.reveal(sink),
+        reveal: table.get("reveal").and_then(|field| field.frame(sink)),
     };
     // Apply optional `use = "preset"` defaults without overriding explicit zone keys.
     if let Some(use_names) = read_use_presets(sink, table) {
@@ -115,11 +115,11 @@ pub(crate) fn callout_decl(
         |_, _| None,
     );
     let to_field = table.require(sink, "to", "the box id this callout anchors to")?;
-    let to_str = table.text(sink, &to_field)?;
+    let to_str = to_field.text(sink)?;
     let to_name = match Name::new(to_str) {
         Some(n) => Located::new(n, to_field.node.span, to_field.path),
         None => {
-            table.error(sink, Code::S005, &to_field, || {
+            to_field.error(sink, Code::S005, || {
                 format!("{} is not a valid box id.", quote(to_str))
             });
             return None;
@@ -128,7 +128,7 @@ pub(crate) fn callout_decl(
     let side = side_word(sink, table, "side")
         .unwrap_or_else(|| Located::new(Side::S, table.span, table.path_of("side")));
     let label_field = table.require(sink, "label", "the caption text of the callout")?;
-    let label_str = table.text(sink, &label_field)?;
+    let label_str = label_field.text(sink)?;
     let label = Located::new(
         label_str.to_owned(),
         label_field.node.span,
@@ -141,9 +141,9 @@ pub(crate) fn callout_decl(
         side,
         label,
         note: table.string(sink, "note"),
-        color: table.color(sink),
+        color: table.color_key(sink, "color"),
         gap: table.optional_length(sink, "gap", Least::Zero),
         leader,
-        reveal: table.reveal(sink),
+        reveal: table.get("reveal").and_then(|field| field.frame(sink)),
     })
 }

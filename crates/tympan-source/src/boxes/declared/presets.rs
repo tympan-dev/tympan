@@ -107,17 +107,17 @@ pub(crate) fn read_use_presets(
     let field = table.get("use")?;
     if let Some(s) = field.node.value.as_str() {
         let Some(n) = Name::new(s) else {
-            table.error(sink, Code::S005, &field, || {
+            field.error(sink, Code::S005, || {
                 format!("{} is not a valid preset name.", quote(s))
             });
             return None;
         };
         return Some(vec![Located::new(n, field.node.span, field.path)]);
     }
-    let elements = table.array(sink, &field, "a preset name or array of preset names")?;
+    let elements = field.array(sink, "a preset name or array of preset names")?;
     let mut out = Vec::new();
     for el in elements {
-        if let Some(s) = table.text(sink, &el)
+        if let Some(s) = el.text(sink)
             && let Some(n) = Name::new(s)
         {
             out.push(Located::new(n, el.node.span, el.path));

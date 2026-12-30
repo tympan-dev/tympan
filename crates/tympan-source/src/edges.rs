@@ -120,10 +120,10 @@ fn parsed<T>(
     valid: &str,
 ) -> Option<Located<T>> {
     let field = table.get(key)?;
-    let text = table.text(sink, &field)?;
+    let text = field.text(sink)?;
     let value = read(text);
     if value.is_none() {
-        table.error(sink, Code::S014, &field, || {
+        field.error(sink, Code::S014, || {
             format!(
                 "{} = {} is not valid; write {valid}.",
                 field.path,
@@ -137,9 +137,9 @@ fn parsed<T>(
 /// Waypoints; consecutive ones must differ in exactly one coordinate.
 fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Located<Vec<Point>>> {
     let field = table.get("via")?;
-    let elements = table.array(sink, &field, "an array of points [[x, y], ...]")?;
+    let elements = field.array(sink, "an array of points [[x, y], ...]")?;
     if elements.is_empty() {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} is empty; give at least one [x, y] or remove it.",
                 field.path
@@ -148,7 +148,7 @@ fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Loc
         return None;
     }
     if elements.len() > *budget {
-        table.error(sink, Code::S016, &field, || {
+        field.error(sink, Code::S016, || {
             format!("The figure has more than {MAX_ITEMS} waypoints in all.")
         });
         *budget = 0;
@@ -157,7 +157,7 @@ fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Loc
     *budget = budget.saturating_sub(elements.len());
     let points: Vec<Option<Point>> = elements
         .iter()
-        .map(|element| point(sink, table, element))
+        .map(|element| point(sink, element))
         .collect();
     let points: Vec<Point> = points.into_iter().collect::<Option<_>>()?;
     for (element, pair) in elements.iter().skip(1).zip(points.windows(2)) {
@@ -168,7 +168,7 @@ fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Loc
             } else {
                 "differs from the point before it in both x and y"
             };
-            table.error(sink, Code::S017, element, || {
+            element.error(sink, Code::S017, || {
                 format!(
                     "{} {how}; a route runs only across or down, so consecutive points share \
                      exactly one coordinate.",
@@ -182,17 +182,11 @@ fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Loc
 
 /// A line meets a row at its left or right side, at the middle: S014 for a port that says
 /// anything else.
-fn port_at_row(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    row: &str,
-    port: Port,
-    field: &Field<'_, '_>,
-) {
+fn port_at_row(sink: &mut Sink, row: &str, port: Port, field: &Field<'_, '_>) {
     if port.at == PortAt::Auto && matches!(port.side, Side::E | Side::W) {
         return;
     }
-    table.error(sink, Code::S014, field, || {
+    field.error(sink, Code::S014, || {
         format!(
             "{} is of the row {}, which a line meets at the middle of its left or right side: \
              write `w` or `e`.",
@@ -225,7 +219,6 @@ enum Ends {
 
 fn read_end(
     sink: &mut Sink,
-    table: &Table<'_, '_>,
     field: &Field<'_, '_>,
     bad: &std::collections::BTreeSet<String>,
     edge_budget: &mut usize,
@@ -248,18 +241,18 @@ fn read_end(
                 Some(row),
             )));
         }
-        return table.name(sink, field).map(|name| Ends::One((name, None)));
+        return field.name(sink).map(|name| Ends::One((name, None)));
     }
     if field.node.value.as_array().is_some() {
-        let elements = table.array(sink, field, "an array of box ids")?;
+        let elements = field.array(sink, "an array of box ids")?;
         if elements.is_empty() {
-            table.error(sink, Code::S013, field, || {
+            field.error(sink, Code::S013, || {
                 format!("{} is empty; give at least one box id.", field.path)
             });
             return None;
         }
         if elements.len() > *edge_budget {
-            table.error(sink, Code::S016, field, || {
+            field.error(sink, Code::S016, || {
                 format!(
                     "The figure has more than {MAX_ITEMS} boxes, edges and exceptions together."
                 )
@@ -270,7 +263,7 @@ fn read_end(
         *edge_budget = edge_budget.saturating_sub(elements.len());
         let mut names = Vec::with_capacity(elements.len());
         for element in &elements {
-            let Some(text) = table.text(sink, element) else {
+            let Some(text) = element.text(sink) else {
                 continue;
             };
             if bad.contains(text) {
@@ -279,7 +272,7 @@ fn read_end(
             if let Some((owner, _)) = text.split_once('.')
                 && Name::new(owner).is_some()
             {
-                table.error(sink, Code::S013, element, || {
+                element.error(sink, Code::S013, || {
                     format!(
                         "{} = {} names a row of a table; a list of ends takes box ids only. \
                          Write a separate [[edge]] for a row.",
@@ -289,17 +282,13 @@ fn read_end(
                 });
                 continue;
             }
-            if let Some(name) = table.name(sink, element) {
+            if let Some(name) = element.name(sink) {
                 names.push(name);
             }
         }
         return (!names.is_empty()).then_some(Ends::Many(names));
     }
-    table.wrong_type(
-        sink,
-        field,
-        "a box id, a row `box.row`, or an array of box ids",
-    );
+    field.wrong_type(sink, "a box id, a row `box.row`, or an array of box ids");
     None
 }
 
@@ -333,7 +322,7 @@ pub(crate) fn edge(
         .is_some_and(|f| f.node.value.as_array().is_some());
     let both_arrays = from_is_array && to_is_array;
     if both_arrays && let Some(field) = &to_field {
-        table.error(sink, Code::S013, field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{}.from and {}.to cannot both be arrays; one end of an [[edge]] must be a \
                  single box.",
@@ -345,14 +334,14 @@ pub(crate) fn edge(
     let from = (!both_arrays)
         .then_some(from_field.as_ref())
         .flatten()
-        .and_then(|field| read_end(sink, table, field, bad, edge_budget));
+        .and_then(|field| read_end(sink, field, bad, edge_budget));
     let to = (!both_arrays)
         .then_some(to_field.as_ref())
         .flatten()
-        .and_then(|field| read_end(sink, table, field, bad, edge_budget));
+        .and_then(|field| read_end(sink, field, bad, edge_budget));
     let id = if is_list {
         if let Some(field) = table.get("id") {
-            table.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{} cannot be set on an edge with a list of ends; each edge is named by its \
                      ends, or write separate [[edge]] tables.",
@@ -369,7 +358,7 @@ pub(crate) fn edge(
         && label.is_some()
         && let Some(field) = table.get("label")
     {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} cannot be set on an edge with a list of ends; write separate [[edge]] tables.",
                 field.path
@@ -378,7 +367,7 @@ pub(crate) fn edge(
     }
     let from_label = table.string(sink, "from_label");
     let to_label = table.string(sink, "to_label");
-    let color = table.color(sink);
+    let color = table.color_key(sink, "color");
     let style = table.optional_name(sink, "style");
     let text = table.optional_name(sink, "text");
     let ports = "a side n, e, s or w, optionally with a share (\"e:1/3\") or a signed offset \
@@ -398,7 +387,7 @@ pub(crate) fn edge(
                 .and_then(NonZeroUsize::new)
         });
         if leg.is_none() {
-            table.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{} must be a whole number from 1: the leg of the route, counted from \
                      `from`.",
@@ -409,7 +398,7 @@ pub(crate) fn edge(
         Some(Located::new(leg?, field.node.span, field.path))
     });
     let label_offset = located_point(sink, table, "label_offset");
-    let reveal = table.reveal(sink);
+    let reveal = table.get("reveal").and_then(|field| field.frame(sink));
     let wrap = table.boolean(sink, "wrap");
     let route = table.get("route").and_then(|field| {
         let words = [
@@ -417,7 +406,7 @@ pub(crate) fn edge(
             ("curve", RouteStyle::Curve),
             ("direct", RouteStyle::Direct),
         ];
-        let v = table.word(sink, &field, &words)?;
+        let v = field.word(sink, &words)?;
         Some(Located::new(v, field.node.span, field.path))
     });
     let join = table.get("join").and_then(|field| {
@@ -426,13 +415,13 @@ pub(crate) fn edge(
             ("trunk", JoinStyle::Trunk),
             ("whisker", JoinStyle::Whisker),
         ];
-        let v = table.word(sink, &field, &words)?;
+        let v = field.word(sink, &words)?;
         Some(Located::new(v, field.node.span, field.path))
     });
     if table.get("label").is_none() {
         for key in ["label_at", "label_offset"] {
             if let Some(field) = table.get(key) {
-                table.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!("{} has no effect: the edge has no `label`.", field.path)
                 });
             }
@@ -473,7 +462,7 @@ pub(crate) fn edge(
             && matches!(lane.value, Lane::Row(_) | Lane::Column(_))
             && let Some(field) = table.get("lane")
         {
-            table.error(sink, Code::S014, &field, || {
+            field.error(sink, Code::S014, || {
                 format!(
                     "{} is the side of a self-loop, which must be above, below, left or right.",
                     field.path
@@ -490,7 +479,7 @@ pub(crate) fn edge(
                 (&to_row, &to_port, "to_port"),
             ] {
                 if let (Some(row), Some(port), Some(field)) = (row, port, table.get(key)) {
-                    port_at_row(sink, table, &row.value, port.value, &field);
+                    port_at_row(sink, &row.value, port.value, &field);
                 }
             }
             if from.value == to.value
@@ -499,7 +488,7 @@ pub(crate) fn edge(
                 && matches!(lane.value, Lane::Above | Lane::Below)
                 && let Some(field) = table.get("lane")
             {
-                table.error(sink, Code::S014, &field, || {
+                field.error(sink, Code::S014, || {
                     format!(
                         "{} is the side of a line between two rows of one box, which must be left \
                          or right.",
@@ -514,7 +503,7 @@ pub(crate) fn edge(
             if let (Some(row), Some(port), Some(field)) =
                 (&from_row, &from_port, table.get("from_port"))
             {
-                port_at_row(sink, table, &row.value, port.value, &field);
+                port_at_row(sink, &row.value, port.value, &field);
             }
             tos.into_iter()
                 .map(|to| build(to.span, from.clone(), from_row.clone(), to, None))
@@ -524,7 +513,7 @@ pub(crate) fn edge(
             check_loop_lane(sink, froms.iter().any(|from| from.value == to.value));
             if let (Some(row), Some(port), Some(field)) = (&to_row, &to_port, table.get("to_port"))
             {
-                port_at_row(sink, table, &row.value, port.value, &field);
+                port_at_row(sink, &row.value, port.value, &field);
             }
             froms
                 .into_iter()
@@ -797,9 +786,9 @@ fn allowed_items(
     named: Named<'_>,
 ) -> Option<Vec<Located<ItemRef>>> {
     let field = table.require(sink, "items", "the one or two things the exception covers")?;
-    let elements = table.array(sink, &field, "an array of one or two strings")?;
+    let elements = field.array(sink, "an array of one or two strings")?;
     if !(1..=2).contains(&elements.len()) {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} has {} entries; it names one or two things.",
                 field.path,
@@ -811,7 +800,7 @@ fn allowed_items(
     let items: Vec<_> = elements
         .iter()
         .map(|element: &Field<'_, '_>| {
-            let text = table.text(sink, element)?;
+            let text = element.text(sink)?;
             if by_its_place(sink, element, named, text) {
                 return None;
             }
@@ -823,7 +812,7 @@ fn allowed_items(
                 Named::Timeline => None,
             };
             if found.is_none() {
-                table.error(sink, Code::S013, element, || {
+                element.error(sink, Code::S013, || {
                     format!(
                         "{} = {} names nothing that can be excused; write {}.",
                         element.path,
@@ -931,7 +920,7 @@ pub(crate) fn allow(
             missing(sink, "code", codes);
             None
         }
-        Some(field) => table.text(sink, &field).and_then(|text| {
+        Some(field) => field.text(sink).and_then(|text| {
             let warning = Code::parse(text).filter(|c| c.warning_items().is_some());
             let excusable = match warning {
                 Some(code) => Some(Excusable::Warning(code)),
@@ -943,7 +932,7 @@ pub(crate) fn allow(
             let why = warning.and_then(cannot);
             refused_warning = why.is_some();
             if excusable.is_none() || why.is_some() {
-                table.error(sink, Code::S015, &field, || {
+                field.error(sink, Code::S015, || {
                     let must = why.map_or_else(|| format!("it must be {codes}"), str::to_owned);
                     format!(
                         "{} = {} cannot be excused; {must}.",
@@ -965,7 +954,7 @@ pub(crate) fn allow(
         && reason.value.trim().is_empty()
         && let Some(field) = table.get("reason")
     {
-        table.error(sink, Code::S015, &field, || {
+        field.error(sink, Code::S015, || {
             format!("{} is empty; say {why}.", field.path)
         });
     }
@@ -982,7 +971,7 @@ pub(crate) fn allow(
         if !warning.is_reading_rule()
             && let Some(field) = table.get("max")
         {
-            table.error(sink, Code::S015, &field, || {
+            field.error(sink, Code::S015, || {
                 format!(
                     "{} is only for reading rules; {warning} does not take `max`.",
                     field.path
@@ -1015,7 +1004,7 @@ pub(crate) fn allow(
         }));
     }
     if let Some(field) = table.get("max") {
-        table.error(sink, Code::S015, &field, || {
+        field.error(sink, Code::S015, || {
             format!(
                 "{} is only for reading rules; geometry exceptions do not take `max`.",
                 field.path
@@ -1058,9 +1047,9 @@ fn warning_subjects(
         _ => "three",
     };
     let field = table.require(sink, "items", what)?;
-    let elements = table.array(sink, &field, "an array of strings")?;
+    let elements = field.array(sink, "an array of strings")?;
     if elements.len() != count {
-        table.error(sink, Code::S015, &field, || {
+        field.error(sink, Code::S015, || {
             let had = elements.len();
             let entries = if had == 1 { "entry" } else { "entries" };
             format!(
@@ -1073,7 +1062,7 @@ fn warning_subjects(
     let items: Vec<_> = elements
         .iter()
         .map(|element: &Field<'_, '_>| {
-            let text = table.text(sink, element)?;
+            let text = element.text(sink)?;
             if by_its_place(sink, element, named, text) {
                 return None;
             }

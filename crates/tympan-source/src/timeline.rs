@@ -99,14 +99,14 @@ pub(crate) fn timeline(
 /// `lanes = ["Bakers", { name = "Shop", color = "iris" }]`.
 fn lanes(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Lane>> {
     let field = table.require(sink, "lanes", "their names, top to bottom")?;
-    let elements = table.array(sink, &field, "an array of names or of { name, color }")?;
+    let elements = field.array(sink, "an array of names or of { name, color }")?;
     if elements.is_empty() || elements.len() > MAX_LANES {
         let code = if elements.is_empty() {
             Code::S013
         } else {
             Code::S016
         };
-        table.error(sink, code, &field, || {
+        field.error(sink, code, || {
             format!(
                 "{} has {} lanes; a timeline takes 1 to {MAX_LANES}.",
                 field.path,
@@ -132,7 +132,7 @@ fn lanes(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Lane>> {
                     element.node.span,
                 );
                 inner.known_keys(sink, &["name", "color"], |_, _| None);
-                let color = inner.color(sink);
+                let color = inner.color_key(sink, "color");
                 inner
                     .require(sink, "name", "the words of the lane")
                     .and_then(|_| inner.string(sink, "name"))
@@ -143,7 +143,7 @@ fn lanes(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Lane>> {
             | DeValue::Boolean(_)
             | DeValue::Datetime(_)
             | DeValue::Array(_) => {
-                table.wrong_type(sink, &element, "a name or { name, color }");
+                element.wrong_type(sink, "a name or { name, color }");
                 None
             }
         };
@@ -174,26 +174,14 @@ fn lanes(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Lane>> {
 }
 
 /// One date or number, under `field`.
-fn when(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    field: &Field<'_, '_>,
-    dates: &mut Dates,
-) -> Option<When> {
+fn when(sink: &mut Sink, field: &Field<'_, '_>, dates: &mut Dates) -> Option<When> {
     let written = |text: String| Located::new(text, field.node.span, field.path.clone());
     let text = match field.node.value {
         DeValue::String(text) => text.to_string(),
         DeValue::Datetime(at) => at.to_string(),
         DeValue::Integer(_) | DeValue::Float(_) => {
-            let number: Number = crate::chart::number(sink, table, field)?.value;
-            same_kind(
-                sink,
-                table,
-                field,
-                dates,
-                false,
-                &number.written(number.places()),
-            )?;
+            let number: Number = crate::chart::number(sink, field)?.value;
+            same_kind(sink, field, dates, false, &number.written(number.places()))?;
             return Some(When {
                 begins: number.parts(),
                 ends: number.parts(),
@@ -201,7 +189,7 @@ fn when(
             });
         }
         DeValue::Boolean(_) | DeValue::Array(_) | DeValue::Table(_) => {
-            table.wrong_type(sink, field, "a date or a number");
+            field.wrong_type(sink, "a date or a number");
             return None;
         }
     };
@@ -210,12 +198,12 @@ fn when(
             || "is not a date: write 2027, 2027-03, 2027-03-01 or 2027-03-01T14:00".to_owned(),
             str::to_owned,
         );
-        table.error(sink, Code::S013, field, || {
+        field.error(sink, Code::S013, || {
             format!("{} = {} {why}.", field.path, quote(&text))
         });
         return None;
     };
-    same_kind(sink, table, field, dates, true, &text)?;
+    same_kind(sink, field, dates, true, &text)?;
     if stamp.form == TimeForm::Clock {
         let (offset, first) = dates
             .offset
@@ -228,7 +216,7 @@ fn when(
                 quote(&text),
                 quote(first)
             );
-            table.error(sink, Code::S013, field, || message);
+            field.error(sink, Code::S013, || message);
             return None;
         }
     }
@@ -255,7 +243,6 @@ fn when(
 /// All of a timeline's `from`, `to`, `at` and `x` are dates, or all are numbers.
 fn same_kind(
     sink: &mut Sink,
-    table: &Table<'_, '_>,
     field: &Field<'_, '_>,
     dates: &mut Dates,
     dated: bool,
@@ -273,7 +260,7 @@ fn same_kind(
         quote(was),
         kind(*first)
     );
-    table.error(sink, Code::S013, field, || message);
+    field.error(sink, Code::S013, || message);
     None
 }
 
@@ -303,11 +290,9 @@ fn stretch(form: TimeForm, point: i64) -> (i128, i128) {
 /// Words of an item or a line: not empty.
 fn words(sink: &mut Sink, table: &Table<'_, '_>, what: &str) -> Option<Located<String>> {
     let field = table.require(sink, "label", what)?;
-    let text = table.text(sink, &field)?;
+    let text = field.text(sink)?;
     if text.trim().is_empty() {
-        table.error(sink, Code::S013, &field, || {
-            format!("{} is empty.", field.path)
-        });
+        field.error(sink, Code::S013, || format!("{} is empty.", field.path));
         return None;
     }
     Some(Located::new(text.to_owned(), field.node.span, field.path))
@@ -323,7 +308,7 @@ fn tables<'a, 'i>(
     let Some(field) = table.get(key) else {
         return Some(Vec::new());
     };
-    let elements = table.array(sink, &field, "an array of tables")?;
+    let elements = field.array(sink, "an array of tables")?;
     let mut all = Vec::new();
     let mut whole = true;
     for element in elements {
@@ -334,7 +319,7 @@ fn tables<'a, 'i>(
                 all.push(inner);
             }
             None => {
-                table.wrong_type(sink, &element, "a table");
+                element.wrong_type(sink, "a table");
                 whole = false;
             }
         }
@@ -418,12 +403,12 @@ fn item(
     dates: &mut Dates,
 ) -> Option<Asked> {
     let stated = table.optional_name(sink, "id");
-    let color = table.color(sink);
+    let color = table.color_key(sink, "color");
     let label = words(sink, table, "its words");
     let lane = table
         .require(sink, "lane", "the name of its lane")
         .and_then(|field| {
-            let text = table.text(sink, &field)?;
+            let text = field.text(sink)?;
             let lanes = lanes?;
             let found = lanes.iter().position(|l| l.name.value == text);
             if found.is_none() {
@@ -434,7 +419,7 @@ fn item(
                 } else {
                     near
                 };
-                table.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!(
                         "{} = {} is no lane of this timeline{after}",
                         field.path,
@@ -447,7 +432,7 @@ fn item(
     let extent = if span {
         let mut end = |key: &str, what: &str| {
             let field = table.require(sink, key, what)?;
-            when(sink, table, &field, dates)
+            when(sink, &field, dates)
         };
         let from = end("from", "its first date");
         let to = end("to", "its last date");
@@ -471,7 +456,7 @@ fn item(
     } else {
         let field = table.require(sink, "at", "its date")?;
         Extent::Point {
-            at: when(sink, table, &field, dates)?,
+            at: when(sink, &field, dates)?,
         }
     };
     let after = after(sink, table);
@@ -498,12 +483,12 @@ fn after(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Located<String>>>
     let elements = if field.node.value.as_str().is_some() {
         vec![field]
     } else {
-        table.array(sink, &field, "an id or an array of ids")?
+        field.array(sink, "an id or an array of ids")?
     };
     let all: Vec<_> = elements
         .iter()
         .map(|element| {
-            let text = table.text(sink, element)?;
+            let text = element.text(sink)?;
             Some(Located::new(
                 text.to_owned(),
                 element.node.span,
@@ -749,14 +734,14 @@ fn axis(sink: &mut Sink, table: &Table<'_, '_>, dates: &mut Dates) -> Option<Axi
         return Some(Axis::default());
     };
     let Some(inner) = field.node.value.as_table() else {
-        table.wrong_type(sink, &field, "a table { from, to, title }");
+        field.wrong_type(sink, "a table { from, to, title }");
         return None;
     };
     let inner = Table::new(inner, field.path, table.id.clone(), field.node.span);
     inner.known_keys(sink, &["from", "to", "title"], |_, _| None);
     let title = inner.string(sink, "title");
     let mut end = |key: &str| match inner.get(key) {
-        Some(field) => when(sink, &inner, &field, dates).map(Some),
+        Some(field) => when(sink, &field, dates).map(Some),
         None => Some(None),
     };
     let (from, to) = (end("from"), end("to"));
@@ -792,11 +777,11 @@ fn lines(sink: &mut Sink, table: &Table<'_, '_>, dates: &mut Dates) -> Option<Ve
     let all: Vec<_> = inner
         .iter()
         .map(|inner| {
-            let color = inner.color(sink);
+            let color = inner.color_key(sink, "color");
             let label = inner.string(sink, "label");
             let offset = located_point(sink, inner, "label_offset");
             let field = inner.require(sink, "x", "its date")?;
-            let x = when(sink, inner, &field, dates)?;
+            let x = when(sink, &field, dates)?;
             Some(Day {
                 x,
                 label,
@@ -816,21 +801,21 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>, dates: &mut Dates) -> Option<Ve
     let all: Vec<_> = inner
         .iter()
         .map(|inner| {
-            let color = inner.color(sink);
+            let color = inner.color_key(sink, "color");
             let label = inner.string(sink, "label");
             let field = inner.require(sink, "x", "[from, to], the stretch it covers")?;
-            let elements = inner.array(sink, &field, "[from, to]")?;
+            let elements = field.array(sink, "[from, to]")?;
             let [from, to] = elements.as_slice() else {
-                inner.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!("{} must be [from, to].", field.path)
                 });
                 return None;
             };
-            let from = when(sink, inner, from, dates);
-            let to = when(sink, inner, to, dates);
+            let from = when(sink, from, dates);
+            let to = when(sink, to, dates);
             let (from, to) = (from?, to?);
             if to.ends <= from.begins {
-                inner.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!(
                         "{} runs from {} to {}, which is no stretch of time.",
                         field.path, from.written.value, to.written.value
@@ -856,7 +841,7 @@ fn few(sink: &mut Sink, table: &Table<'_, '_>, key: &str, count: usize) -> Optio
         return Some(());
     }
     let field = table.get(key)?;
-    table.error(sink, Code::S013, &field, || {
+    field.error(sink, Code::S013, || {
         format!(
             "{} has {count} entries; a chart takes at most {MOST_OF_A_KIND}.",
             field.path

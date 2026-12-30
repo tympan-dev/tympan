@@ -548,7 +548,7 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
     let Some(field) = table.get("kind") else {
         return Some(Kind::Line);
     };
-    match table.text(sink, &field)? {
+    match field.text(sink)? {
         "line" => Some(Kind::Line),
         "bar" => Some(Kind::Bar),
         "area" => Some(Kind::Area),
@@ -562,7 +562,7 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
                 field.path,
                 quote(other)
             );
-            table.error(sink, Code::S013, &field, || message);
+            field.error(sink, Code::S013, || message);
             None
         }
     }
@@ -579,7 +579,7 @@ pub(crate) fn flag(sink: &mut Sink, table: &Table<'_, '_>, key: &str) -> Option<
         | DeValue::Datetime(_)
         | DeValue::Array(_)
         | DeValue::Table(_) => {
-            table.wrong_type(sink, &field, "true or false");
+            field.wrong_type(sink, "true or false");
             None
         }
     }
@@ -693,7 +693,7 @@ fn x_column(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> XKey
         x.title = inner.string(sink, "title");
         x.unit = inner.string(sink, "unit");
         if let Some(field) = inner.get("time")
-            && let Some(text) = inner.text(sink, &field)
+            && let Some(text) = field.text(sink)
         {
             x.time = match text {
                 "unix" => Some(Unix::Seconds),
@@ -705,15 +705,15 @@ fn x_column(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> XKey
                         field.path,
                         quote(other)
                     );
-                    inner.error(sink, Code::S013, &field, || message);
+                    field.error(sink, Code::S013, || message);
                     None
                 }
             };
         }
         return x;
     }
-    x.column = table
-        .text(sink, &field)
+    x.column = field
+        .text(sink)
         .map(|text| Located::new(text.to_owned(), field.node.span, field.path));
     x
 }
@@ -721,7 +721,7 @@ fn x_column(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> XKey
 /// Where an axis says `scale = "log"`.
 fn log_scale(sink: &mut Sink, axis: &Table<'_, '_>) -> Option<Located<()>> {
     let field = axis.get("scale")?;
-    match axis.text(sink, &field)? {
+    match field.text(sink)? {
         "log" => Some(Located::new((), field.node.span, field.path)),
         "linear" => None,
         other => {
@@ -730,7 +730,7 @@ fn log_scale(sink: &mut Sink, axis: &Table<'_, '_>) -> Option<Located<()>> {
                 field.path,
                 quote(other)
             );
-            axis.error(sink, Code::S013, &field, || message);
+            field.error(sink, Code::S013, || message);
             None
         }
     }
@@ -751,7 +751,7 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
         return axis;
     };
     let Some(inner) = field.node.value.as_table() else {
-        table.wrong_type(sink, &field, "a table such as { from = 0, to = 100 }");
+        field.wrong_type(sink, "a table such as { from = 0, to = 100 }");
         return axis;
     };
     let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
@@ -761,7 +761,7 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
     axis.unit = inner.string(sink, "unit");
     let mut bound = |key: &str| {
         let field = inner.get(key)?;
-        number(sink, &inner, &field)
+        number(sink, &field)
     };
     axis.from = bound("from");
     axis.to = bound("to");
@@ -781,33 +781,29 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
 
 pub(crate) fn size(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<(i32, i32)>> {
     let field = table.get("size")?;
-    let elements = table.array(sink, &field, "[width, height]")?;
+    let elements = field.array(sink, "[width, height]")?;
     let [width, height] = elements.as_slice() else {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!("{} must be [width, height].", field.path)
         });
         return None;
     };
-    let width = table.length(sink, width, Least::Above0);
-    let height = table.length(sink, height, Least::Above0);
+    let width = width.length(sink, Least::Above0);
+    let height = height.length(sink, Least::Above0);
     Some(Located::new((width?, height?), field.node.span, field.path))
 }
 
 /// One number of the figure, exact.
-pub(crate) fn number(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    field: &Field<'_, '_>,
-) -> Option<Located<Number>> {
+pub(crate) fn number(sink: &mut Sink, field: &Field<'_, '_>) -> Option<Located<Number>> {
     let Some(text) = written(field.node.value) else {
-        table.wrong_type(sink, field, "a number");
+        field.wrong_type(sink, "a number");
         return None;
     };
     match Number::parse(&text) {
         Ok(n) => Some(Located::new(n, field.node.span, field.path.clone())),
         Err(why) => {
             let message = format!("{} = {} {}.", field.path, quote(&text), explain(why));
-            table.error(sink, Code::S021, field, || message);
+            field.error(sink, Code::S021, || message);
             None
         }
     }
@@ -823,9 +819,9 @@ fn each<'a, 'i>(
     let Some(field) = table.get(key) else {
         return Some(Vec::new());
     };
-    let elements = table.array(sink, &field, "an array of tables")?;
+    let elements = field.array(sink, "an array of tables")?;
     if elements.len() > MOST_OF_A_KIND {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} has {} entries; a chart takes at most {MOST_OF_A_KIND}.",
                 field.path,
@@ -844,7 +840,7 @@ fn each<'a, 'i>(
                 all.push(inner);
             }
             None => {
-                table.wrong_type(sink, &element, "a table");
+                element.wrong_type(sink, "a table");
                 whole = false;
             }
         }
@@ -877,9 +873,9 @@ fn lines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Level>> {
         &["y", "label", "color", "label_offset"],
     )? {
         let label = level_label(sink, &inner);
-        let color = inner.color(sink);
+        let color = inner.color_key(sink, "color");
         let field = inner.require(sink, "y", "the level on the y axis")?;
-        let y = number(sink, &inner, &field)?;
+        let y = number(sink, &field)?;
         let offset = located_point(sink, &inner, "label_offset");
         all.push(Level {
             y,
@@ -934,16 +930,16 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
         &["y", "x", "label", "color", "label_offset"],
     )? {
         let label = level_label(sink, &inner);
-        let color = inner.color(sink);
+        let color = inner.color_key(sink, "color");
         if let Some(field) = inner.get("x") {
             if inner.get("y").is_some() {
-                inner.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!("{}: a band spans x or y, not both.", field.path)
                 });
                 return None;
             }
             if let Some(moved) = inner.get("label_offset") {
-                inner.error(sink, Code::S013, &moved, || {
+                moved.error(sink, Code::S013, || {
                     format!(
                         "{}: a span of x names itself above the plot and is not moved.",
                         moved.path
@@ -951,19 +947,19 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
                 });
                 return None;
             }
-            let ends = inner.array(sink, &field, "[from, to]")?;
+            let ends = field.array(sink, "[from, to]")?;
             let text = |e: &Field<'_, '_>| {
                 let text = written(e.node.value)?;
                 Some(Located::new(text, e.node.span, e.path.clone()))
             };
             let [from, to] = ends.as_slice() else {
-                inner.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!("{} must be [from, to].", field.path)
                 });
                 return None;
             };
             let (Some(from), Some(to)) = (text(from), text(to)) else {
-                inner.wrong_type(sink, &field, "two numbers, dates or categories");
+                field.wrong_type(sink, "two numbers, dates or categories");
                 return None;
             };
             spans.push(AskedSpan {
@@ -976,7 +972,7 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
             continue;
         }
         let field = inner.require(sink, "y", "the range, as y = [low, high] or x = [from, to]")?;
-        let ends = inner.array(sink, &field, "[low, high]")?;
+        let ends = field.array(sink, "[low, high]")?;
         if let Some((low, high)) = two_columns(&ends) {
             let asks = label.as_ref().filter(|l| l.value.contains("{y}"));
             let why = "a range between two columns";
@@ -992,7 +988,7 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
                 return None;
             }
             if let Some(moved) = inner.get("label_offset") {
-                inner.error(sink, Code::S013, &moved, || {
+                moved.error(sink, Code::S013, || {
                     format!("{}: {why} names itself and is not moved.", moved.path)
                 });
                 return None;
@@ -1006,16 +1002,16 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
             continue;
         }
         let [low, high] = ends.as_slice() else {
-            inner.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!("{} must be [low, high].", field.path)
             });
             return None;
         };
-        let low = number(sink, &inner, low);
-        let high = number(sink, &inner, high);
+        let low = number(sink, low);
+        let high = number(sink, high);
         let (low, high) = (low?.value, high?.value);
         if low >= high {
-            inner.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{}: the low end comes first and is the smaller.",
                     field.path
@@ -1336,7 +1332,7 @@ fn marks(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> Option<
                 "{}: a mark is found by `name` or by `x`, not both.",
                 name.path
             );
-            inner.error(sink, Code::S013, name, || message);
+            name.error(sink, Code::S013, || message);
             return None;
         }
         let field = match name {
@@ -1344,7 +1340,7 @@ fn marks(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> Option<
             None => inner.require(sink, "x", "a value of the x column, \"max\" or \"min\"")?,
         };
         let Some(text) = written(field.node.value) else {
-            inner.wrong_type(sink, &field, "a number, a date, \"max\" or \"min\"");
+            field.wrong_type(sink, "a number, a date, \"max\" or \"min\"");
             return None;
         };
         all.push(AskedMark {
@@ -1554,7 +1550,7 @@ fn columns(sink: &mut Sink, table: &Table<'_, '_>, panels: bool) -> Option<Locat
         None
     };
     if let Some(message) = wrong {
-        table.error(sink, Code::S013, &field, || message);
+        field.error(sink, Code::S013, || message);
         return None;
     }
     found.map(|n| Located::new(n, field.node.span, field.path))
@@ -1575,7 +1571,7 @@ fn series(
     most: usize,
 ) -> Option<(Vec<Asked>, Vec<ByValue>)> {
     let field = table.require(sink, "series", "the columns to draw, in order")?;
-    let elements = table.array(sink, &field, "an array of { column = \"...\" }")?;
+    let elements = field.array(sink, "an array of { column = \"...\" }")?;
     let named = |e: &&Field<'_, '_>| {
         e.node
             .value
@@ -1585,7 +1581,7 @@ fn series(
     let values = elements.iter().filter(named).count();
     let columns = elements.len().saturating_sub(values);
     if elements.is_empty() || columns > most || values > most {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} has {} series; this chart draws 1 to {most}, and {MAX_PANELS} with a \
                  panel each.",
@@ -1599,7 +1595,7 @@ fn series(
     let mut by_value = Vec::new();
     for element in elements {
         let Some(inner) = element.node.value.as_table() else {
-            table.wrong_type(sink, &element, "a table such as { column = \"visits\" }");
+            element.wrong_type(sink, "a table such as { column = \"visits\" }");
             continue;
         };
         let inner = Table::new(
@@ -1611,7 +1607,7 @@ fn series(
         let keys = ["column", "value", "label", "color", "end_label"];
         inner.known_keys(sink, &keys, |_, _| None);
         let label = inner.string(sink, "label");
-        let color = inner.color(sink);
+        let color = inner.color_key(sink, "color");
         let mut end_label = None;
         if let Some(field) = inner.get("end_label") {
             match field.node.value {
@@ -1621,12 +1617,12 @@ fn series(
                 | DeValue::Float(_)
                 | DeValue::Datetime(_)
                 | DeValue::Array(_)
-                | DeValue::Table(_) => inner.wrong_type(sink, &field, "true or false"),
+                | DeValue::Table(_) => field.wrong_type(sink, "true or false"),
             }
         }
         if let Some(field) = inner.get("value") {
             if inner.get("column").is_some() {
-                inner.error(sink, Code::S013, &field, || {
+                field.error(sink, Code::S013, || {
                     format!(
                         "{}: an entry names a `column` of the data or one `value` of `by`, not \
                          both.",
@@ -1676,11 +1672,11 @@ fn dialect(sink: &mut Sink, table: &Table<'_, '_>) -> Dialect {
     };
     let mut one_of = |key: &str, all: &[(&str, char)], written: &str| {
         let field = table.get(key)?;
-        let text = table.text(sink, &field)?;
+        let text = field.text(sink)?;
         let found = all.iter().find(|(name, _)| *name == text).map(|(_, c)| *c);
         if found.is_none() {
             let message = format!("{} = {} must be {written}.", field.path, quote(text));
-            table.error(sink, Code::S013, &field, || message);
+            field.error(sink, Code::S013, || message);
         }
         found
     };
@@ -1704,7 +1700,7 @@ pub(crate) fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles
                 "{} says how a .csv file is written; data written here or in JSON takes no such key.",
                 said.path
             );
-            table.error(sink, Code::S013, &said, || message);
+            said.error(sink, Code::S013, || message);
             return None;
         }
     }
@@ -1713,11 +1709,7 @@ pub(crate) fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles
         DeValue::Array(_) => inline_rows(sink, table, &field),
         DeValue::String(path) => file(sink, table, &field, path, files, &dialect),
         DeValue::Integer(_) | DeValue::Float(_) | DeValue::Boolean(_) | DeValue::Datetime(_) => {
-            table.wrong_type(
-                sink,
-                &field,
-                "a file name, a table of columns, or an array of rows",
-            );
+            field.wrong_type(sink, "a file name, a table of columns, or an array of rows");
             None
         }
     }
@@ -1725,9 +1717,9 @@ pub(crate) fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles
 
 /// Inline data written as an array of row tables, e.g. `[{ day = "Mon", hour = "06:00", loaves = 18 }]`.
 fn inline_rows(sink: &mut Sink, table: &Table<'_, '_>, field: &Field<'_, '_>) -> Option<Data> {
-    let elements = table.array(sink, field, "an array of row tables")?;
+    let elements = field.array(sink, "an array of row tables")?;
     if elements.len() > MAX_VALUES {
-        table.error(sink, Code::S016, field, || {
+        field.error(sink, Code::S016, || {
             format!(
                 "{} has {} rows; at most {MAX_VALUES} are accepted.",
                 field.path,
@@ -1740,14 +1732,14 @@ fn inline_rows(sink: &mut Sink, table: &Table<'_, '_>, field: &Field<'_, '_>) ->
     let mut rows: Vec<BTreeMap<String, Option<String>>> = Vec::with_capacity(elements.len());
     for element in elements {
         let Some(inner) = element.node.value.as_table() else {
-            table.wrong_type(sink, &element, "a table of one row's fields");
+            element.wrong_type(sink, "a table of one row's fields");
             return None;
         };
         let inner = Table::new(inner, element.path, table.id.clone(), element.node.span);
         let mut record: BTreeMap<String, Option<String>> = BTreeMap::new();
         for (name, cell) in inner.fields() {
             let Some(text) = written(cell.node.value) else {
-                inner.wrong_type(sink, &cell, "a number, a date, text or nan");
+                cell.wrong_type(sink, "a number, a date, text or nan");
                 return None;
             };
             let missing = text.is_empty() || text.trim_start_matches(['+', '-']) == "nan";
@@ -1785,11 +1777,11 @@ fn inline(
     let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
     let mut columns: Vec<csv::Column> = Vec::new();
     for (name, field) in inner.fields() {
-        let elements = inner.array(sink, &field, "an array, one value a row")?;
+        let elements = field.array(sink, "an array, one value a row")?;
         let mut cells = Vec::with_capacity(elements.len());
         for element in &elements {
             let Some(text) = written(element.node.value) else {
-                inner.wrong_type(sink, element, "a number, a date or nan");
+                element.wrong_type(sink, "a number, a date or nan");
                 return None;
             };
             let missing = text.is_empty() || text.trim_start_matches(['+', '-']) == "nan";
@@ -1805,7 +1797,7 @@ fn inline(
                 quote(first),
                 held.len()
             );
-            inner.error(sink, Code::S022, &field, || message);
+            field.error(sink, Code::S022, || message);
             return None;
         }
         columns.push((name.to_owned(), cells));
@@ -1837,7 +1829,7 @@ fn file(
 ) -> Option<Data> {
     let mut refuse = |why: String| {
         let message = format!("{} = {}: {why}", field.path, quote(path));
-        table.error(sink, Code::S020, field, || message);
+        field.error(sink, Code::S020, || message);
         None
     };
     if !beside(path) {

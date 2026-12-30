@@ -137,7 +137,7 @@ fn target(sink: &mut Sink, table: &Table<'_, '_>, parts: &mut FigureParts) {
         return;
     };
     if let DeValue::String(_) = field.node.value {
-        parts.target = boxes::target_preset(sink, table, &field);
+        parts.target = boxes::target_preset(sink, &field);
         return;
     }
     match field.node.value.as_table() {
@@ -145,9 +145,8 @@ fn target(sink: &mut Sink, table: &Table<'_, '_>, parts: &mut FigureParts) {
             let inner = Table::new(inner, field.path.clone(), None, field.node.span);
             parts.target = boxes::target(sink, &inner);
         }
-        None => table.wrong_type(
+        None => field.wrong_type(
             sink,
-            &field,
             "\"column\", \"wide\", \"slide\", or a table [figure.target]",
         ),
     }

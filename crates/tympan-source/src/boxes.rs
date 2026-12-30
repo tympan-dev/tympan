@@ -96,7 +96,7 @@ pub(crate) fn figure_keys() -> Vec<&'static str> {
 pub(crate) fn flow_dir(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<FlowDir>> {
     let field = table.get("flow")?;
     let words = [("right", FlowDir::Right), ("down", FlowDir::Down)];
-    let value = table.word(sink, &field, &words)?;
+    let value = field.word(sink, &words)?;
     Some(Located::new(value, field.node.span, field.path))
 }
 
@@ -108,7 +108,7 @@ pub(crate) fn edge_color(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Locat
         ("target", EdgeColor::Target),
         ("source", EdgeColor::Source),
     ];
-    let value = table.word(sink, &field, &words)?;
+    let value = field.word(sink, &words)?;
     Some(Located::new(value, field.node.span, field.path))
 }
 
@@ -117,11 +117,8 @@ pub(crate) fn imports(sink: &mut Sink, table: &Table<'_, '_>) -> Vec<ImportSpec>
     let Some(field) = table.get("imports") else {
         return Vec::new();
     };
-    let Some(elements) = table.array(
-        sink,
-        &field,
-        "an array of pack paths or { path, sha256 } tables",
-    ) else {
+    let Some(elements) = field.array(sink, "an array of pack paths or { path, sha256 } tables")
+    else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -135,7 +132,7 @@ pub(crate) fn imports(sink: &mut Sink, table: &Table<'_, '_>) -> Vec<ImportSpec>
             let inner = Table::new(tbl, el.path.clone(), None, el.node.span);
             inner.known_keys(sink, &["path", "sha256"], |_, _| None);
             if let Some(p) = inner.require(sink, "path", "the relative pack path")
-                && let Some(s) = inner.text(sink, &p)
+                && let Some(s) = p.text(sink)
             {
                 let sha = inner.string(sink, "sha256");
                 out.push(ImportSpec {
@@ -144,7 +141,7 @@ pub(crate) fn imports(sink: &mut Sink, table: &Table<'_, '_>) -> Vec<ImportSpec>
                 });
             }
         } else {
-            table.wrong_type(sink, &el, "a pack path string or { path, sha256 } table");
+            el.wrong_type(sink, "a pack path string or { path, sha256 } table");
         }
     }
     out

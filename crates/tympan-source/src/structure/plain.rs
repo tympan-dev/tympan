@@ -56,7 +56,7 @@ fn page(sink: &mut Sink, parts: &mut FigureParts, table: &Table<'_, '_>) {
             let inner = Table::new(inner, field.path.clone(), None, field.node.span);
             parts.target = boxes::target(sink, &inner);
         }
-        None => table.wrong_type(sink, &field, "a table [figure.target]"),
+        None => field.wrong_type(sink, "a table [figure.target]"),
     }
 }
 

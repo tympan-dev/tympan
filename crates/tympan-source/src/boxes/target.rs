@@ -7,17 +7,13 @@ use crate::read::{Field, Least, Table};
 use crate::sink::Sink;
 
 /// `[figure].target` string preset: `"column"` (830), `"wide"` (1120), or `"slide"` (1280).
-pub(crate) fn target_preset(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    field: &Field<'_, '_>,
-) -> Option<Target> {
+pub(crate) fn target_preset(sink: &mut Sink, field: &Field<'_, '_>) -> Option<Target> {
     let words = [
         ("column", 830 * 1024),
         ("wide", 1120 * 1024),
         ("slide", 1280 * 1024),
     ];
-    let width = table.word(sink, field, &words)?;
+    let width = field.word(sink, &words)?;
     Some(Target {
         print: None,
         screen: Some(ScreenTarget {
@@ -41,7 +37,7 @@ pub(crate) fn target(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Target> {
         } else {
             table.get(key)?
         };
-        let value = table.length(sink, &field, Least::Above0)?;
+        let value = field.length(sink, Least::Above0)?;
         Some(Located::new(value, field.node.span, field.path))
     };
     let written = |key: &str| table.get(key).is_some();

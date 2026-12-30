@@ -20,14 +20,14 @@ fn tracks(
 ) -> Option<Vec<Located<TrackSpec>>> {
     let field = table.get(key)?;
     let expected = "an array with one entry per track, each \"fit\" or a size";
-    let elements = table.array(sink, &field, expected)?;
+    let elements = field.array(sink, expected)?;
     let list: Vec<_> = elements
         .iter()
-        .map(|element| track(sink, table, element))
+        .map(|element| track(sink, element))
         .collect();
     let count = count?;
     if list.len() != count {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             let what = if between { "gap" } else { "track" };
             let dimension = if key.starts_with("column") {
                 ("column", "columns")
@@ -51,15 +51,11 @@ fn tracks(
     list.into_iter().collect()
 }
 
-fn track(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    field: &Field<'_, '_>,
-) -> Option<Located<TrackSpec>> {
+fn track(sink: &mut Sink, field: &Field<'_, '_>) -> Option<Located<TrackSpec>> {
     let spec = match field.node.value {
         DeValue::String(text) if text.as_ref() == "fit" => TrackSpec::Fit,
         DeValue::String(text) => {
-            table.error(sink, Code::S013, field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{} is {}; it must be \"fit\" or a size.",
                     field.path,
@@ -73,7 +69,7 @@ fn track(
         | DeValue::Boolean(_)
         | DeValue::Datetime(_)
         | DeValue::Array(_)
-        | DeValue::Table(_) => TrackSpec::Fixed(table.length(sink, field, Least::Zero)?),
+        | DeValue::Table(_) => TrackSpec::Fixed(field.length(sink, Least::Zero)?),
     };
     Some(Located::new(spec, field.node.span, field.path.clone()))
 }
@@ -83,21 +79,21 @@ fn padding(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Insets>> {
     let field = table.get("padding")?;
     let expected = "a size, [vertical, horizontal] or [top, right, bottom, left]";
     let sides: Vec<i32> = if field.node.value.as_array().is_some() {
-        let elements = table.array(sink, &field, expected)?;
+        let elements = field.array(sink, expected)?;
         let sides: Vec<_> = elements
             .iter()
-            .map(|e| table.length(sink, e, Least::Zero))
+            .map(|e| e.length(sink, Least::Zero))
             .collect();
         sides.into_iter().collect::<Option<_>>()?
     } else {
-        vec![table.length(sink, &field, Least::Zero)?]
+        vec![field.length(sink, Least::Zero)?]
     };
     let insets = match *sides.as_slice() {
         [all] => [all; 4],
         [v, h] => [v, h, v, h],
         [top, right, bottom, left] => [top, right, bottom, left],
         _ => {
-            table.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{} has {} entries; it must be {expected}.",
                     field.path,
@@ -131,7 +127,7 @@ fn gaps(
         Some(field) if field.node.value.as_array().is_some() => {
             return tracks(sink, table, key, count, true);
         }
-        Some(field) => track(sink, table, &field),
+        Some(field) => track(sink, &field),
         None => both.cloned(),
     };
     Some(vec![one?; count?])
@@ -146,7 +142,7 @@ pub(crate) fn grid(sink: &mut Sink, table: &Table<'_, '_>, picture: &Picture) ->
     // `gap` is one size for every gap of both kinds; `column_gap` and `row_gap` override it.
     let both = table.get("gap").and_then(|field| {
         if field.node.value.as_array().is_some() {
-            table.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{} takes one size for every gap; for one entry per gap use `column_gap` \
                      or `row_gap`.",
@@ -155,7 +151,7 @@ pub(crate) fn grid(sink: &mut Sink, table: &Table<'_, '_>, picture: &Picture) ->
             });
             return None;
         }
-        track(sink, table, &field)
+        track(sink, &field)
     });
     grid.column_gaps = gaps(sink, table, "column_gap", both.as_ref(), size.map(|s| s.0));
     grid.row_gaps = gaps(sink, table, "row_gap", both.as_ref(), size.map(|s| s.1));
@@ -164,7 +160,7 @@ pub(crate) fn grid(sink: &mut Sink, table: &Table<'_, '_>, picture: &Picture) ->
         && table.get("row_gap").is_some()
         && let Some(field) = table.get("gap")
     {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} has no effect because `column_gap` and `row_gap` are both set; remove it.",
                 field.path
@@ -176,15 +172,11 @@ pub(crate) fn grid(sink: &mut Sink, table: &Table<'_, '_>, picture: &Picture) ->
 }
 
 /// `[x, y]`.
-pub(crate) fn point(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    field: &Field<'_, '_>,
-) -> Option<Point> {
+pub(crate) fn point(sink: &mut Sink, field: &Field<'_, '_>) -> Option<Point> {
     let expected = "a pair of numbers [x, y]";
-    let elements = table.array(sink, field, expected)?;
+    let elements = field.array(sink, expected)?;
     let [x, y] = elements.as_slice() else {
-        table.error(sink, Code::S013, field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} has {} entries; it must be {expected}.",
                 field.path,
@@ -193,8 +185,8 @@ pub(crate) fn point(
         });
         return None;
     };
-    let x = table.length(sink, x, Least::Any);
-    let y = table.length(sink, y, Least::Any);
+    let x = x.length(sink, Least::Any);
+    let y = y.length(sink, Least::Any);
     Some(Point { x: x?, y: y? })
 }
 
@@ -204,6 +196,6 @@ pub(crate) fn located_point(
     key: &str,
 ) -> Option<Located<Point>> {
     let field = table.get(key)?;
-    let value = point(sink, table, &field)?;
+    let value = point(sink, &field)?;
     Some(Located::new(value, field.node.span, field.path))
 }

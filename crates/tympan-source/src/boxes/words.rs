@@ -35,7 +35,7 @@ pub(crate) fn shape(
     }
     if BoxShape::from_name(value).is_none() {
         let names: Vec<&str> = BoxShape::names().collect();
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             let meant = BoxShape::meant_by(value).map_or_else(
                 || near::ending(value, BoxShape::names()),
                 |shape| near::its(value, shape.name()),
@@ -48,7 +48,7 @@ pub(crate) fn shape(
     } else if decl.style.is_some()
         || (table.get("areas").is_some() && value == BoxShape::Text.name())
     {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             "`shape` is for a box that is no container and names no `style`.".to_owned()
         });
     } else if value != BoxShape::Rectangle.name() {
@@ -70,7 +70,7 @@ pub(crate) fn surface_word(
         ("wash", Surface::Wash),
         ("none", Surface::None),
     ];
-    let value = table.word(sink, &field, &words)?;
+    let value = field.word(sink, &words)?;
     Some(Located::new(value, field.node.span, field.path))
 }
 
@@ -86,7 +86,7 @@ pub(super) fn side_word(
         ("s", Side::S),
         ("w", Side::W),
     ];
-    let value = table.word(sink, &field, &words)?;
+    let value = field.word(sink, &words)?;
     Some(Located::new(value, field.node.span, field.path))
 }
 
@@ -100,7 +100,7 @@ pub(super) fn heading_spec(
         ("badge", HeadingMode::Badge),
     ];
     let explicit_mode = table.get("heading_mode").and_then(|f| {
-        let v = table.word(sink, &f, &mode_words)?;
+        let v = f.word(sink, &mode_words)?;
         Some(Located::new(v, f.node.span, f.path))
     });
     let Some(field) = table.get("heading") else {
@@ -118,13 +118,13 @@ pub(super) fn heading_spec(
         let inner = Table::new(raw, field.path.clone(), table.id.clone(), field.node.span);
         inner.known_keys(sink, &["at", "mode"], |_, _| None);
         let at = inner.get("at").and_then(|f| {
-            let v = inner.word(sink, &f, &words)?;
+            let v = f.word(sink, &words)?;
             Some(Located::new(v, f.node.span, f.path))
         });
         let mode = inner
             .get("mode")
             .and_then(|f| {
-                let v = inner.word(sink, &f, &mode_words)?;
+                let v = f.word(sink, &mode_words)?;
                 Some(Located::new(v, f.node.span, f.path))
             })
             .or(explicit_mode);
@@ -148,8 +148,8 @@ pub(super) fn heading_spec(
             );
         }
     }
-    let at = table
-        .word(sink, &field, &words)
+    let at = field
+        .word(sink, &words)
         .map(|v| Located::new(v, field.node.span, field.path));
     (at, explicit_mode)
 }
@@ -162,9 +162,9 @@ pub(super) fn alignment(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Locate
     ];
     let field = table.get("align")?;
     let value = if field.node.value.as_array().is_some() {
-        let elements = table.array(sink, &field, "a word or [x, y]")?;
+        let elements = field.array(sink, "a word or [x, y]")?;
         let [x, y] = elements.as_slice() else {
-            table.error(sink, Code::S013, &field, || {
+            field.error(sink, Code::S013, || {
                 format!(
                     "{} has {} entries; it must be one word for both axes or [x, y].",
                     field.path,
@@ -173,11 +173,11 @@ pub(super) fn alignment(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Locate
             });
             return None;
         };
-        let x = table.word(sink, x, &WORDS);
-        let y = table.word(sink, y, &WORDS);
+        let x = x.word(sink, &WORDS);
+        let y = y.word(sink, &WORDS);
         Alignment { x: x?, y: y? }
     } else {
-        let both = table.word(sink, &field, &WORDS)?;
+        let both = field.word(sink, &WORDS)?;
         Alignment { x: both, y: both }
     };
     Some(Located::new(value, field.node.span, field.path))
@@ -186,6 +186,6 @@ pub(super) fn alignment(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Locate
 pub(super) fn box_role(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<BoxRole>> {
     let field = table.get("role")?;
     let words = [("primary", BoxRole::Primary), ("quiet", BoxRole::Quiet)];
-    let value = table.word(sink, &field, &words)?;
+    let value = field.word(sink, &words)?;
     Some(Located::new(value, field.node.span, field.path))
 }

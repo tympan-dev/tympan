@@ -76,12 +76,12 @@ pub(crate) fn heatmap(
         .and_then(|_| table.string(sink, "value"));
     let x_order = category_order(sink, table, "x_order");
     let y_order = category_order(sink, table, "y_order");
-    let color = table.color(sink);
+    let color = table.color_key(sink, "color");
     let low_color = table.color_key(sink, "low_color");
     let high_color = table.color_key(sink, "high_color");
     let steps = ramp_steps(sink, table);
     let range = stated_range(sink, table);
-    let mid = table.get("mid").and_then(|f| number(sink, table, &f));
+    let mid = table.get("mid").and_then(|f| number(sink, &f));
     let values = flag(sink, table, "values").unwrap_or(false);
     let unit = table.string(sink, "unit");
 
@@ -632,7 +632,7 @@ fn ramp_steps(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<usize>> 
     let parsed = whole_usize(&field);
     let valid = parsed.filter(|n| (2..=6).contains(n));
     if valid.is_none() {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!("{} must be a whole number from 2 to 6.", field.path)
         });
         return None;
@@ -643,18 +643,18 @@ fn ramp_steps(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<usize>> 
 /// Reads an optional `range = [min, max]` pair with `min < max`.
 fn stated_range(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<(Number, Number)>> {
     let field = table.get("range")?;
-    let elements = table.array(sink, &field, "[min, max]")?;
+    let elements = field.array(sink, "[min, max]")?;
     let [low, high] = elements.as_slice() else {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!("{} must be [min, max].", field.path)
         });
         return None;
     };
-    let low = number(sink, table, low);
-    let high = number(sink, table, high);
+    let low = number(sink, low);
+    let high = number(sink, high);
     let (low, high) = (low?.value, high?.value);
     if low >= high {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!("{} must have min strictly less than max.", field.path)
         });
         return None;
@@ -669,25 +669,25 @@ fn category_order(
     key: &str,
 ) -> Option<Located<Vec<String>>> {
     let field = table.get(key)?;
-    let elements = table.array(sink, &field, "an array of category names")?;
+    let elements = field.array(sink, "an array of category names")?;
     if elements.is_empty() {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!("{} must name at least one category.", field.path)
         });
         return None;
     }
     let mut names: Vec<String> = Vec::with_capacity(elements.len());
     for element in elements {
-        let text = table.text(sink, &element)?;
+        let text = element.text(sink)?;
         let text = text.trim();
         if text.is_empty() {
-            table.error(sink, Code::S013, &element, || {
+            element.error(sink, Code::S013, || {
                 format!("{} must not be empty.", element.path)
             });
             return None;
         }
         if names.iter().any(|n| n == text) {
-            table.error(sink, Code::S013, &element, || {
+            element.error(sink, Code::S013, || {
                 format!(
                     "{} names {} twice; list each category once.",
                     element.path,
@@ -713,7 +713,7 @@ fn grid_side(
     };
     let parsed = whole_usize(&field).filter(|&n| n >= 1);
     if parsed.is_none() {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!("{} must be a whole number of at least 1.", field.path)
         });
         return None;
@@ -728,9 +728,9 @@ fn waffle_parts(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<WafflePart
         "parts",
         "an array of { label = \"...\", count = N } entries",
     )?;
-    let elements = table.array(sink, &field, "an array of { label, count, color } tables")?;
+    let elements = field.array(sink, "an array of { label, count, color } tables")?;
     if elements.is_empty() || elements.len() > MAX_WAFFLE_PARTS {
-        table.error(sink, Code::S013, &field, || {
+        field.error(sink, Code::S013, || {
             format!(
                 "{} has {} entries; a waffle chart takes 1 to {MAX_WAFFLE_PARTS} parts.",
                 field.path,
@@ -743,11 +743,7 @@ fn waffle_parts(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<WafflePart
     let mut whole = true;
     for element in elements {
         let Some(inner) = element.node.value.as_table() else {
-            table.wrong_type(
-                sink,
-                &element,
-                "a table such as { label = \"A\", count = 40 }",
-            );
+            element.wrong_type(sink, "a table such as { label = \"A\", count = 40 }");
             whole = false;
             continue;
         };
@@ -778,13 +774,13 @@ fn waffle_parts(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<WafflePart
         let count = count_field.and_then(|f| {
             let value = whole_usize(&f);
             if value.is_none() {
-                inner.error(sink, Code::S013, &f, || {
+                f.error(sink, Code::S013, || {
                     format!("{} must be a non-negative whole number.", f.path)
                 });
             }
             value.map(|v| Located::new(v, f.node.span, f.path))
         });
-        let color = inner.color(sink);
+        let color = inner.color_key(sink, "color");
         match (label, count) {
             (Some(label), Some(count)) => parts.push(WafflePart {
                 label,
