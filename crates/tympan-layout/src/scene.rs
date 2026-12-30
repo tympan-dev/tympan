@@ -15,7 +15,7 @@ use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::{CROSSING_GAP, Dash, Drawing, Op, OpKind, apply_crossings};
-use tympan_model::figure::{Figure, HeadingMode, Side as FigSide, Surface};
+use tympan_model::figure::{Figure, Side as FigSide, Surface};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, KeyPart, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Rgb8, Stroke};
@@ -175,8 +175,12 @@ pub(crate) fn boxes<'a>(
     let mut out = Out::default();
     title(measured, &mut out);
     let mut indexes: BTreeMap<&Name, usize> = BTreeMap::new();
+    let mut painted_fills: BTreeMap<&Name, Rgb8> = BTreeMap::new();
     for &(container, grid) in &measured.grids {
         let parent = container.and_then(|name| indexes.get(name).copied());
+        let ground = container
+            .and_then(|name| painted_fills.get(name).copied())
+            .unwrap_or(measured.kit.paper);
         for area in grid.areas.value.areas() {
             let (Some(b), Some(frame)) = (
                 measured.boxes.get(&area.name),
@@ -205,18 +209,28 @@ pub(crate) fn boxes<'a>(
             let depth =
                 (b.decl.container.is_some() && b.decl.color.is_none() && b.decl.style.is_none())
                     .then(|| container_depth(measured.figure, name));
-            let (painted_color, muted_text) = draw::box_paint(measured.kit, b.decl, b.color, depth);
+            let is_panel = depth.is_some()
+                || b.decl
+                    .color
+                    .as_ref()
+                    .is_some_and(|c| c.value.as_str() == "panel");
+            let paint = draw::box_paint(measured.kit, b.decl, b.color, depth, ground, is_panel);
+            let painted_color = paint.color;
+            let muted_text = paint.muted_text;
+            let filled = !b
+                .decl
+                .surface
+                .as_ref()
+                .is_some_and(|s| s.value == Surface::None);
+            let effective_fill = if filled { painted_color.fill } else { ground };
+            painted_fills.insert(name, effective_fill);
             if let Some(slots) = &b.slots {
                 slots.draw(measured.kit, b, frame.rect, index, painted_color, &mut out);
                 continue;
             }
             // Words alone and borderless layout subgrids (`surface = "none"`) paint no frame.
             let paint_box = b.style.shape != BoxShape::Text && !b.decl.is_borderless_group();
-            let filled = !b
-                .decl
-                .surface
-                .as_ref()
-                .is_some_and(|s| s.value == Surface::None);
+            let mut accent_rect = frame.rect;
             if paint_box {
                 if let Some(sh_name) = &b.decl.custom_shape
                     && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
@@ -269,11 +283,30 @@ pub(crate) fn boxes<'a>(
                         x1: frame.rect.x0.saturating_add(main_w).min(frame.rect.x1),
                         y1: frame.rect.y0.saturating_add(main_h).min(frame.rect.y1),
                     };
+                    accent_rect = primary;
                     out.ops
                         .push(draw::frame(index, primary, &b.style, painted_color));
                 } else {
                     out.ops
                         .push(draw::frame(index, frame.rect, &b.style, painted_color));
+                }
+                // Container heading chrome (`Banner` full-width header strip or `Badge` pill).
+                if b.decl.container.is_some()
+                    && let Some(band) = frame.band
+                    && let Some(mode) = b.decl.heading_mode.as_ref().map(|m| m.value)
+                {
+                    crate::chrome::container_heading_chrome(
+                        index,
+                        accent_rect,
+                        b.style.radius,
+                        b.style.stroke,
+                        band,
+                        frame.heading,
+                        mode,
+                        measured.kit.paper,
+                        painted_color,
+                        &mut out.ops,
+                    );
                 }
                 if b.decl.custom_shape.is_none()
                     && b.style.shape == BoxShape::Rectangle
@@ -281,94 +314,12 @@ pub(crate) fn boxes<'a>(
                 {
                     out.ops.push(draw::accent_bar(
                         index,
-                        frame.rect,
+                        accent_rect,
                         b.style.stroke,
+                        b.style.radius,
                         side,
                         painted_color.line,
                     ));
-                }
-                // Container heading chrome (`Banner` full-width header strip or `Badge` pill).
-                if b.decl.container.is_some()
-                    && let Some(band) = frame.band
-                    && let Some(mode) = b.decl.heading_mode.as_ref().map(|m| m.value)
-                {
-                    let inner = within_border(frame.rect, b.style.stroke);
-                    match mode {
-                        HeadingMode::Banner => {
-                            let pad_y = 6 * 1024;
-                            let bar = Rect {
-                                x0: inner.x0,
-                                y0: inner.y0,
-                                x1: inner.x1,
-                                y1: band.y1.saturating_add(pad_y).min(inner.y1),
-                            };
-                            let bg = draw::mix_rgb(painted_color.fill, painted_color.line, 18);
-                            out.ops.push(Op {
-                                item: index,
-                                parts: false,
-                                kind: OpKind::Rect {
-                                    rect: bar,
-                                    radius: b.style.radius.min(4 * 1024),
-                                    fill: Some(bg),
-                                    stroke: None,
-                                    dash: None,
-                                    gaps: Vec::new(),
-                                },
-                            });
-                            out.ops.push(Op {
-                                item: index,
-                                parts: false,
-                                kind: OpKind::Rule {
-                                    from: Point {
-                                        x: inner.x0,
-                                        y: bar.y1,
-                                    },
-                                    to: Point {
-                                        x: inner.x1,
-                                        y: bar.y1,
-                                    },
-                                    width: 1024,
-                                    color: draw::mix_rgb(
-                                        measured.kit.paper,
-                                        painted_color.border,
-                                        60,
-                                    ),
-                                    group: 0,
-                                    dash: None,
-                                },
-                            });
-                        }
-                        HeadingMode::Badge => {
-                            if let Some(hdg) = frame.heading {
-                                let pill = Rect {
-                                    x0: hdg.x0.saturating_sub(6 * 1024).max(inner.x0),
-                                    y0: hdg.y0.saturating_sub(3 * 1024).max(inner.y0),
-                                    x1: hdg.x1.saturating_add(6 * 1024).min(inner.x1),
-                                    y1: hdg.y1.saturating_add(3 * 1024).min(inner.y1),
-                                };
-                                out.ops.push(Op {
-                                    item: index,
-                                    parts: false,
-                                    kind: OpKind::Rect {
-                                        rect: pill,
-                                        radius: 4 * 1024,
-                                        fill: Some(draw::mix_rgb(
-                                            painted_color.fill,
-                                            painted_color.line,
-                                            16,
-                                        )),
-                                        stroke: Some(Stroke {
-                                            color: painted_color.border,
-                                            width: 1024,
-                                        }),
-                                        dash: None,
-                                        gaps: Vec::new(),
-                                    },
-                                });
-                            }
-                        }
-                        HeadingMode::Inset => {}
-                    }
                 }
             }
             contents(
@@ -378,6 +329,7 @@ pub(crate) fn boxes<'a>(
                 index,
                 painted_color,
                 muted_text,
+                paint.note_color,
                 &mut out,
             );
             // Quiet footer inside bottom of container or leaf box (#426).
@@ -414,7 +366,7 @@ pub(crate) fn boxes<'a>(
                     fslot,
                     Some(index),
                     ItemRef::BoxNote(name.clone()),
-                    measured.kit.muted,
+                    paint.note_color,
                 );
             }
         }
@@ -1286,6 +1238,7 @@ pub(crate) fn zones_and_callouts(
 }
 
 /// The symbol and captions of one box.
+#[allow(clippy::too_many_arguments)]
 fn contents(
     measured: &Measured<'_>,
     b: &MeasuredBox<'_>,
@@ -1293,6 +1246,7 @@ fn contents(
     index: usize,
     painted_color: ColorRole,
     muted_text: bool,
+    note_color: Rgb8,
     out: &mut Out,
 ) {
     let outer = frame.rect;
@@ -1456,7 +1410,7 @@ fn contents(
     let quiet = if words && b.coloured {
         b.color.text
     } else {
-        measured.kit.muted
+        note_color
     };
     if let Some(block) = &caption.label {
         let end = if caption.note.is_some() {

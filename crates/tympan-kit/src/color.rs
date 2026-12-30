@@ -7,7 +7,8 @@
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
-use tympan_model::contrast::{APCA_BODY, apca_lc};
+use tympan_model::color_clamp::{ensure_border_lc, ensure_solid_fill_lc, ensure_text_on_fill};
+use tympan_model::contrast::{APCA_BODY, APCA_NON_TEXT, apca_lc, solid_ink};
 use tympan_model::kit::{ColorRole, Rgb8};
 
 /// A colour in OKLCH: lightness from 0 to 1, chroma, hue in degrees.
@@ -391,6 +392,58 @@ pub fn solid_apca(base: Rgb8, paper: Rgb8, ink: Rgb8) -> Rgb8 {
 /// it needs to stand at `least` to 1.
 pub(crate) fn seen(value: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
     away(value, paper, least)
+}
+
+/// Derives and APCA-clamps a full [`ColorRole`] for a figure-declared custom `[colors]` entry,
+/// returning the role plus the moved line colour (`#442`, `#443`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn extra_role(
+    value: Color,
+    fill_rule: Option<Rule>,
+    text_rule: Option<Rule>,
+    border_rule: Option<Rule>,
+    paper: Rgb8,
+    ink: Rgb8,
+    dark: bool,
+    floor: f64,
+) -> (ColorRole, Rgb8) {
+    let fill = derive_on(value, fill_rule, paper, dark);
+    let text = derive_on(value, text_rule, paper, dark);
+    let line = seen(value.rgb, paper, floor);
+    let border = border_rule.map_or(line, |r| derive_on(value, Some(r), paper, dark));
+    let solid = solid_apca(line, paper, ink);
+    let role = clamp_custom_role(
+        ColorRole {
+            fill,
+            line,
+            border,
+            text,
+            solid,
+        },
+        paper,
+        ink,
+    );
+    (role, line)
+}
+
+/// Ensures a derived custom `[colors]` role clears APCA contrast (`W002` at `Lc 80` for small
+/// notes/labels on `fill`, `W026` at `Lc 30` for `border` on `paper`, and `APCA_BODY` for `solid`)
+/// without altering pairs that already pass (`#442`, `#443`).
+pub(crate) fn clamp_custom_role(mut role: ColorRole, paper: Rgb8, ink: Rgb8) -> ColorRole {
+    let (text, fill) = ensure_text_on_fill(role.text, role.fill, paper, ink, 800);
+    role.text = text;
+    role.fill = fill;
+    let fallback_border = solid_ink(paper, ink, paper);
+    role.border = ensure_border_lc(
+        role.border,
+        paper,
+        role.line,
+        fallback_border,
+        APCA_NON_TEXT,
+    );
+    let solid_fg = solid_ink(paper, ink, role.solid);
+    role.solid = ensure_solid_fill_lc(role.solid, solid_fg, paper, ink, APCA_BODY);
+    role
 }
 
 /// Why [`parse`] refused a value, with what to write where one thing was surely meant.

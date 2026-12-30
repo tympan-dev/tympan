@@ -725,6 +725,11 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
         .collect();
     // Lines end where they do on the grid.
     join(&mut ops);
+    tympan_model::chrome::resnap_box_chrome(
+        &drawing.ops,
+        &mut ops,
+        scale.stroke(tympan_model::chrome::ACCENT_THICK),
+    );
     if has_crossings(&drawing.ops) {
         apply_crossings(&mut ops, scale.near(CROSSING_GAP));
     }
@@ -774,36 +779,7 @@ pub fn symbol_ink(op: &Op) -> Option<Rect> {
     };
     shapes
         .iter()
-        .filter_map(|shape| shape_ink(*origin, shape))
-        .reduce(|a, b| Rect {
-            x0: a.x0.min(b.x0),
-            y0: a.y0.min(b.y0),
-            x1: a.x1.max(b.x1),
-            y1: a.y1.max(b.y1),
-        })
-}
-
-fn shape_ink(origin: Point, shape: &Shape<Rgb8>) -> Option<Rect> {
-    let reach = shape.stroke.map_or(0, |s| s.width.saturating_add(1) >> 1);
-    shape
-        .path
-        .iter()
-        .flat_map(|command| match *command {
-            PathCommand::MoveTo(p) | PathCommand::LineTo(p) => [Some(p), None, None],
-            PathCommand::QuadTo(c, p) => [Some(c), Some(p), None],
-            PathCommand::CubicTo(a, b, p) => [Some(a), Some(b), Some(p)],
-            PathCommand::Close => [None, None, None],
-        })
-        .flatten()
-        .map(|p| {
-            let (x, y) = (origin.x.saturating_add(p.x), origin.y.saturating_add(p.y));
-            Rect {
-                x0: x.saturating_sub(reach),
-                y0: y.saturating_sub(reach),
-                x1: x.saturating_add(reach),
-                y1: y.saturating_add(reach),
-            }
-        })
+        .filter_map(|shape| tympan_model::chrome::shape_ink(*origin, shape))
         .reduce(|a, b| Rect {
             x0: a.x0.min(b.x0),
             y0: a.y0.min(b.y0),

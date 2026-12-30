@@ -30,7 +30,9 @@
 pub mod border;
 pub mod breaks;
 pub mod chart;
+pub mod chrome;
 pub mod cloud;
+pub mod color_clamp;
 pub mod contrast;
 pub mod diag;
 mod diag_fix;

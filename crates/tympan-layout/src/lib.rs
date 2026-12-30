@@ -47,6 +47,7 @@
 pub mod align_search;
 mod block;
 mod channel;
+mod chrome;
 mod draw;
 mod fork;
 mod global;
@@ -60,6 +61,7 @@ mod outline;
 mod overrides;
 mod place;
 mod ports;
+mod reflow;
 mod route;
 mod scallop;
 mod scene;

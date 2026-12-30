@@ -2,13 +2,11 @@
 //! from the innermost out and place them from the outermost in. Arranging again with a larger
 //! [`Demand`] reshapes no text.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
-use tympan_model::breaks;
 use tympan_model::cloud;
 use tympan_model::diag::{Code, Diagnostic, Measurements, Units};
 use tympan_model::figure::{
@@ -17,7 +15,7 @@ use tympan_model::figure::{
 };
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, KeyPart, Name};
-use tympan_model::kit::{BoxStyle, ColorRole, FontId, Kit, Symbol, TextStyle};
+use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
 use tympan_model::shape_pack;
@@ -28,6 +26,7 @@ use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, t
 use crate::draw;
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
+use crate::reflow::{WrapCache, reflow_stretched, stretches_x, wrapped};
 use crate::search;
 use crate::slots::SetSlots;
 use crate::table::SetTable;
@@ -424,7 +423,7 @@ impl<'a> Measured<'a> {
         let top = Sides::new(kit.spacing.margin, 0).top;
 
         if found.is_empty() {
-            Ok(Measured {
+            let mut measured = Measured {
                 figure,
                 kit,
                 title,
@@ -439,7 +438,9 @@ impl<'a> Measured<'a> {
                 callouts,
                 grids,
                 paths: search::Memo::default(),
-            })
+            };
+            reflow_stretched(&mut measured, measure, &mut wraps);
+            Ok(measured)
         } else {
             Err(found)
         }
@@ -511,6 +512,7 @@ impl<'a> Measured<'a> {
                     let content = content(b);
                     let least = b.style.shape.size(content);
                     let width = if b.decl.width.is_none()
+                        && !(area.columns > 1 && stretches_x(b))
                         && !b.decl.is_chart
                         && !b.decl.is_key
                         && b.decl.kind != BoxContentKind::Ellipsis
@@ -1774,16 +1776,7 @@ fn measured_box<'a>(
             left: style.padding.left.max(pad.left),
         };
     }
-    // Directional accent stripe reserves 6u on its side so text stays cleanly clear (#426).
-    if let Some(side) = decl.accent.as_ref().map(|a| a.value) {
-        let extra = 6 * SUBUNITS_PER_UNIT;
-        match side {
-            Side::W => style.padding.left = style.padding.left.saturating_add(extra),
-            Side::E => style.padding.right = style.padding.right.saturating_add(extra),
-            Side::N => style.padding.top = style.padding.top.saturating_add(extra),
-            Side::S => style.padding.bottom = style.padding.bottom.saturating_add(extra),
-        }
-    }
+    add_accent_padding(&mut style, decl);
     // Multi-copy stepped stack (`copies = 2..4`) reserves room inside bottom-right so all echo
     // frames remain strictly inside `frame.rect` (#426).
     if let Some(c) = decl.copies.as_ref().map(|c| c.value)
@@ -1962,83 +1955,26 @@ fn measured_box<'a>(
     })
 }
 
+/// Directional accent stripe reserves 6u on its side for rectangular boxes (`#426`, `#441`).
+fn add_accent_padding(style: &mut BoxStyle, decl: &BoxDecl) {
+    if decl.custom_shape.is_some() || style.shape != BoxShape::Rectangle || decl.table.is_some() {
+        return;
+    }
+    let Some(side) = decl.accent.as_ref().map(|a| a.value) else {
+        return;
+    };
+    let extra = 6 * SUBUNITS_PER_UNIT;
+    match side {
+        Side::W => style.padding.left = style.padding.left.saturating_add(extra),
+        Side::E => style.padding.right = style.padding.right.saturating_add(extra),
+        Side::N => style.padding.top = style.padding.top.saturating_add(extra),
+        Side::S => style.padding.bottom = style.padding.bottom.saturating_add(extra),
+    }
+}
+
 /// Wrap measure for a `shape = "text"` box with `text = "note"` and no stated `width`, in
 /// sub-units (560 scene units).
 const TEXT_NOTE_WRAP_WIDTH: i32 = 560 * SUBUNITS_PER_UNIT;
-
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct WrapStyle {
-    font: FontId,
-    size: i32,
-    weight: u16,
-    optical_size: Option<i32>,
-    tracking: i32,
-    uppercase: bool,
-    mono: Option<FontId>,
-    italic: Option<FontId>,
-    fallbacks: Vec<FontId>,
-    features: Vec<([u8; 4], u32)>,
-}
-
-impl WrapStyle {
-    fn of(style: &TextStyle) -> Self {
-        Self {
-            font: style.font,
-            size: style.size,
-            weight: style.weight,
-            optical_size: style.optical_size,
-            tracking: style.tracking,
-            uppercase: style.uppercase,
-            mono: style.mono,
-            italic: style.italic,
-            fallbacks: style.fallbacks.clone(),
-            features: style
-                .features
-                .iter()
-                .map(|f| (f.tag(), f.value()))
-                .collect(),
-        }
-    }
-}
-
-#[derive(Default)]
-struct WrapCache {
-    wrapped: BTreeMap<(String, bool, i32, WrapStyle), String>,
-    widths: BTreeMap<(String, WrapStyle), Option<i32>>,
-}
-
-fn wrapped<'a>(
-    text: &'a str,
-    math: bool,
-    limit: Option<i32>,
-    style: &TextStyle,
-    measure: &dyn Measure,
-    wraps: &mut WrapCache,
-) -> Cow<'a, str> {
-    let Some(limit) = limit else {
-        return Cow::Borrowed(text);
-    };
-    if text.is_empty() || text.contains('\n') {
-        return Cow::Borrowed(text);
-    }
-    let style_key = WrapStyle::of(style);
-    let key = (text.to_owned(), math, limit, style_key.clone());
-    if let Some(cached) = wraps.wrapped.get(&key) {
-        return Cow::Owned(cached.clone());
-    }
-    let mut line_width = |line: &str| {
-        let wkey = (line.to_owned(), style_key.clone());
-        if let Some(&width) = wraps.widths.get(&wkey) {
-            return width;
-        }
-        let width = measure.shape(line, style).ok().map(|l| l.advance);
-        wraps.widths.insert(wkey, width);
-        width
-    };
-    let out = breaks::wrap_to(text, math, limit, &mut line_width);
-    wraps.wrapped.insert(key, out.clone());
-    Cow::Owned(out)
-}
 
 pub(crate) fn text_fault(
     figure: &Figure,

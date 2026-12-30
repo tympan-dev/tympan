@@ -35,7 +35,7 @@
 "tympan_layout::global::edge_candidate" = 61
 "tympan_layout::global::solve_axis" = 92
 "tympan_layout::place::Measured::<'a>::place_baseline" = 48
-"tympan_layout::place::measured_box" = 75
+"tympan_layout::place::measured_box" = 72
 "tympan_layout::route::assign::rebalance_candidates" = 66
 "tympan_layout::route::assign::side_fanouts" = 49
 "tympan_layout::route::choose::place_as" = 95
@@ -51,7 +51,7 @@
 "tympan_layout::route::room::room_for_ends" = 49
 "tympan_layout::route::room::room_for_reciprocals" = 135
 "tympan_layout::route::room::sides" = 105
-"tympan_layout::scene::boxes" = 67
+"tympan_layout::scene::boxes" = 61
 "tympan_layout::scene::contents" = 49
 "tympan_layout::scene::zones_and_callouts" = 66
 "tympan_layout::solve::ReducedSystem::solve_blocks" = 56
@@ -115,7 +115,7 @@
 "tympan_layout::route::plans::pair_reciprocals" = 7
 "tympan_layout::route::room::room_for_ends" = 5
 "tympan_layout::route::room::room_for_reciprocals" = 7
-"tympan_layout::scene::boxes" = 6
+"tympan_layout::scene::boxes" = 5
 "tympan_layout::solve::Forest::explore_block" = 5
 "tympan_layout::solve::ReducedSystem::solve_qp" = 5
 "tympan_layout::solve::assign_eq_component" = 5
@@ -151,7 +151,7 @@
 "crates/tympan-chart/src/place/timeline/rows.rs" = 668
 "crates/tympan-chart/src/scale.rs" = 537
 "crates/tympan-engine/src/changes.rs" = 885
-"crates/tympan-engine/src/contrast.rs" = 694
+"crates/tympan-engine/src/contrast.rs" = 630
 "crates/tympan-engine/src/crowding.rs" = 461
 "crates/tympan-engine/src/findings.rs" = 1335
 "crates/tympan-engine/src/fixes.rs" = 2306
@@ -165,16 +165,16 @@
 "crates/tympan-export/src/gif.rs" = 500
 "crates/tympan-export/src/png.rs" = 964
 "crates/tympan-export/src/selectable.rs" = 478
-"crates/tympan-export/src/snapdraw.rs" = 1378
+"crates/tympan-export/src/snapdraw.rs" = 1355
 "crates/tympan-export/src/svg.rs" = 784
 "crates/tympan-export/src/woff2.rs" = 1023
 "crates/tympan-kernel/src/route.rs" = 782
-"crates/tympan-kit/src/read.rs" = 2157
+"crates/tympan-kit/src/read.rs" = 2153
 "crates/tympan-kit/src/symbol.rs" = 512
 "crates/tympan-layout/src/global.rs" = 1833
 "crates/tympan-layout/src/labels.rs" = 846
 "crates/tympan-layout/src/lanes.rs" = 477
-"crates/tympan-layout/src/place.rs" = 2108
+"crates/tympan-layout/src/place.rs" = 2047
 "crates/tympan-layout/src/ports.rs" = 499
 "crates/tympan-layout/src/route/choose.rs" = 829
 "crates/tympan-layout/src/route/coords.rs" = 822
@@ -182,8 +182,8 @@
 "crates/tympan-layout/src/route/plans.rs" = 776
 "crates/tympan-layout/src/route/room.rs" = 1368
 "crates/tympan-layout/src/route/types.rs" = 627
-"crates/tympan-layout/src/scene.rs" = 1505
-"crates/tympan-layout/src/slots.rs" = 494
+"crates/tympan-layout/src/scene.rs" = 1459
+"crates/tympan-layout/src/slots.rs" = 470
 "crates/tympan-layout/src/solve.rs" = 1592
 "crates/tympan-model/src/border.rs" = 684
 "crates/tympan-model/src/breaks.rs" = 512

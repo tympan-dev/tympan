@@ -1698,32 +1698,27 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
     }
     let mut moved = BTreeMap::new();
     if let (Some(paper), Some(rules), Some(floor)) = (paper, rules, floor) {
+        let rule_at = |at: usize| rules.get(at).copied().flatten().flatten();
         for Extra { name, value } in extra {
-            let tint = |at: usize| {
-                let rule = rules.get(at).copied().flatten().flatten();
-                color::derive_on(*value, rule, paper.rgb, dark)
-            };
-            // The theme's rule for lines is for its own hues: a stated value is its own line.
-            let (fill, text) = (tint(0), tint(2));
-            let from = value.rgb;
-            let line = color::seen(from, paper.rgb, floor);
-            if line != from {
-                moved.insert(name.clone(), Moved { from, to: line });
+            let (role, line) = color::extra_role(
+                *value,
+                rule_at(0),
+                rule_at(2),
+                rule_at(3),
+                paper.rgb,
+                ink_rgb,
+                dark,
+                floor,
+            );
+            if line != value.rgb {
+                moved.insert(
+                    name.clone(),
+                    Moved {
+                        from: value.rgb,
+                        to: line,
+                    },
+                );
             }
-            let border = rules
-                .get(3)
-                .copied()
-                .flatten()
-                .flatten()
-                .map_or(line, |r| color::derive_on(*value, Some(r), paper.rgb, dark));
-            let solid = color::solid_apca(line, paper.rgb, ink_rgb);
-            let role = ColorRole {
-                fill,
-                line,
-                border,
-                text,
-                solid,
-            };
             colors.insert(name.clone(), role);
         }
     }

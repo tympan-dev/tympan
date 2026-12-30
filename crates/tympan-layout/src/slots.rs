@@ -3,13 +3,12 @@
 //! omission rows, and optional `footer`, with row-level `w`/`e` edge ports via [`SetSlots::middle_of`].
 
 use tympan_kernel::Rect;
-use tympan_model::contrast::solid_ink;
 use tympan_model::diag::Diagnostic;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{BoxDecl, Figure, HeadingMode, SlotRow, SlotsCard, Surface};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, RowPart};
-use tympan_model::kit::{ColorRole, Kit, Stroke};
+use tympan_model::kit::{ColorRole, Kit};
 use tympan_model::text::Measure;
 
 use crate::block::{Caption, Flush, add, half, rect, sub, to_i32, up_whole};
@@ -236,24 +235,26 @@ impl SetSlots {
         let name = &b.decl.name.value;
         out.ops
             .push(draw::frame(index, outer, &b.style, painted_color));
-        if let Some(side) = b.decl.accent.as_ref().map(|a| a.value) {
-            out.ops.push(draw::accent_bar(
-                index,
-                outer,
-                b.style.stroke,
-                side,
-                painted_color.line,
-            ));
-        }
 
         let inner = within_border(outer, b.style.stroke);
+        let accent_side = b.decl.accent.as_ref().map(|a| a.value);
+        let left_inset = if accent_side == Some(tympan_model::figure::Side::W) {
+            ROW_PAD_X + 4 * U
+        } else {
+            ROW_PAD_X
+        };
+        let right_inset = if accent_side == Some(tympan_model::figure::Side::E) {
+            ROW_PAD_X + 4 * U
+        } else {
+            ROW_PAD_X
+        };
         let top = i64::from(outer.y0);
-        let left = add(i64::from(outer.x0), ROW_PAD_X);
-        let right = sub(i64::from(outer.x1), ROW_PAD_X);
+        let left = add(i64::from(outer.x0), left_inset);
+        let right = sub(i64::from(outer.x1), right_inset);
         let inner_x0 = i64::from(inner.x0);
         let inner_x1 = i64::from(inner.x1);
 
-        // Header band (banner tint or subtle card header with divider rule below).
+        // Header band (rounded top matching inner radius, square bottom above 1u divider rule).
         if self.head_height > 0 {
             let head_y1 = add(top, self.head_height).min(i64::from(inner.y1));
             let is_banner = matches!(
@@ -265,37 +266,16 @@ impl SetSlots {
             } else {
                 mix_rgb(kit.paper, painted_color.fill, 65)
             };
-            let head_rect = rect(inner_x0, i64::from(inner.y0), inner_x1, head_y1);
-            out.ops.push(Op {
-                item: index,
-                parts: false,
-                kind: OpKind::Rect {
-                    rect: head_rect,
-                    radius: b.style.radius.min(to_i32(half(self.head_height))),
-                    fill: Some(head_bg),
-                    stroke: None,
-                    dash: None,
-                    gaps: Vec::new(),
-                },
-            });
-            out.ops.push(Op {
-                item: index,
-                parts: false,
-                kind: OpKind::Rule {
-                    from: Point {
-                        x: inner.x0,
-                        y: to_i32(head_y1),
-                    },
-                    to: Point {
-                        x: inner.x1,
-                        y: to_i32(head_y1),
-                    },
-                    width: to_i32(U),
-                    color: painted_color.border,
-                    group: 0,
-                    dash: None,
-                },
-            });
+            crate::chrome::header_band_ops(
+                index,
+                outer,
+                b.style.radius,
+                b.style.stroke,
+                to_i32(head_y1),
+                head_bg,
+                painted_color.border,
+                &mut out.ops,
+            );
             if let Some(lbl) = &b.caption.label {
                 let mid_y = add(top, half(self.head_height));
                 let slot = rect(left, i64::from(inner.y0), right, head_y1);
@@ -315,6 +295,17 @@ impl SetSlots {
                 );
             }
         }
+        // Paint accent bar AFTER header band so the stripe stays visible along the full side.
+        if let Some(side) = accent_side {
+            out.ops.push(draw::accent_bar(
+                index,
+                outer,
+                b.style.stroke,
+                b.style.radius,
+                side,
+                painted_color.line,
+            ));
+        }
 
         // Slot rows.
         for (idx, row) in self.rows.iter().enumerate() {
@@ -332,36 +323,22 @@ impl SetSlots {
                     let y1 = add(y0, *height);
                     let row_role = color.unwrap_or(painted_color);
                     let mut text_color = row_role.text;
-                    let mut meta_color = kit.muted;
+                    let note_lc = tympan_model::contrast::apca_threshold(
+                        kit.text.note.size,
+                        kit.text.note.weight,
+                    );
+                    let mut meta_color = tympan_model::color_clamp::ensure_pair_lc(
+                        kit.muted,
+                        painted_color.fill,
+                        kit.ink,
+                        note_lc,
+                    );
 
                     if let Some(sf) = surface {
-                        let (fill, stroke) = match sf {
-                            Surface::Solid => {
-                                let ink = solid_ink(kit.paper, kit.ink, row_role.solid);
-                                text_color = ink;
-                                meta_color = ink;
-                                (Some(row_role.solid), None)
-                            }
-                            Surface::Tint => {
-                                meta_color = row_role.text;
-                                (
-                                    Some(mix_rgb(row_role.fill, row_role.line, 12)),
-                                    Some(Stroke {
-                                        color: row_role.border,
-                                        width: to_i32(U),
-                                    }),
-                                )
-                            }
-                            Surface::Wash => (Some(mix_rgb(kit.paper, row_role.fill, 60)), None),
-                            Surface::Card => (
-                                Some(row_role.fill),
-                                Some(Stroke {
-                                    color: mix_rgb(kit.paper, row_role.border, 55),
-                                    width: to_i32(U),
-                                }),
-                            ),
-                            Surface::None => (None, None),
-                        };
+                        let (fill, stroke, fg, meta_fg) =
+                            draw::slot_row_surface(kit, row_role, *sf, note_lc);
+                        text_color = fg;
+                        meta_color = meta_fg;
                         if fill.is_some() || stroke.is_some() {
                             let pill = rect(
                                 add(inner_x0, 4 * U),

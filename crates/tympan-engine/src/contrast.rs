@@ -11,8 +11,9 @@ pub(crate) use tympan_model::contrast::{
     APCA_BODY, APCA_NON_TEXT, apca_lc, apca_threshold, ratio, solid_ink,
 };
 
+use crate::contrast_bg::{behind, behind_excluding};
 use tympan_model::diag::{Code, Contrast, Diagnostic, Nearest, Ratio};
-use tympan_model::drawing::{Op, OpKind, area_outline};
+use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::geom::Point;
 use tympan_model::id::{ChartPart, Drawn, ItemRef, KeyPart, Name};
@@ -41,81 +42,6 @@ pub(crate) fn format_lc(tenths: u32) -> String {
 /// Unsigned APCA perceptual contrast `|L^c|` in tenths.
 pub(crate) fn lc(fg: Rgb8, bg: Rgb8) -> u32 {
     apca_lc(fg, bg).unsigned_abs()
-}
-
-/// Whether a point is inside a closed outline: a level ray from it crosses the outline an odd
-/// number of times.
-fn inside(outline: &[Point], (x, y): (i32, i32)) -> bool {
-    let (x, y) = (i64::from(x), i64::from(y));
-    let next = outline.iter().cycle().skip(1);
-    let crossings = outline.iter().zip(next).filter(|(a, b)| {
-        let (ax, ay) = (i64::from(a.x), i64::from(a.y));
-        let (bx, by) = (i64::from(b.x), i64::from(b.y));
-        if (ay > y) == (by > y) {
-            return false;
-        }
-        // Which side of the segment the point is on, the segment taken upwards.
-        let along = (bx.saturating_sub(ax)).saturating_mul(y.saturating_sub(ay));
-        let across = (x.saturating_sub(ax)).saturating_mul(by.saturating_sub(ay));
-        (across < along) == (by > ay)
-    });
-    crossings.count() & 1 == 1
-}
-
-/// What is painted behind a point before the op at `at`, optionally skipping ops belonging to
-/// `skip_item` (so a double-painted border such as a table's sees the outside ground).
-fn behind_excluding(
-    ops: &[Op],
-    at: usize,
-    skip_item: Option<usize>,
-    (x, y): (i32, i32),
-    paper: Rgb8,
-) -> Rgb8 {
-    let holds = |r: &tympan_kernel::Rect| r.x0 <= x && x <= r.x1 && r.y0 <= y && y <= r.y1;
-    let painted = ops.iter().take(at).rev().find_map(|op| {
-        if skip_item == Some(op.item) {
-            return None;
-        }
-        // A chart's bars and bands are four corners of a rectangle.
-        if let OpKind::Polygon { points, fill } = &op.kind
-            && let [a, _, c, _] = points.as_slice()
-        {
-            let rect = tympan_kernel::Rect {
-                x0: a.x.min(c.x),
-                y0: a.y.min(c.y),
-                x1: a.x.max(c.x),
-                y1: a.y.max(c.y),
-            };
-            return holds(&rect).then_some(*fill);
-        }
-        if let OpKind::Area {
-            upper, lower, fill, ..
-        } = &op.kind
-        {
-            return inside(&area_outline(upper, lower), (x, y)).then_some(*fill);
-        }
-        let (rect, fill) = match &op.kind {
-            OpKind::Rect { rect, fill, .. } => (rect, *fill),
-            OpKind::Outline { rect, fill, .. } => (rect, Some(*fill)),
-            OpKind::Route { .. }
-            | OpKind::Head { .. }
-            | OpKind::Polygon { .. }
-            | OpKind::Area { .. }
-            | OpKind::Glyphs { .. }
-            | OpKind::Rule { .. }
-            | OpKind::Line { .. }
-            | OpKind::Dot { .. }
-            | OpKind::Curve { .. }
-            | OpKind::Symbol { .. } => return None,
-        };
-        fill.filter(|_| holds(rect))
-    });
-    painted.unwrap_or(paper)
-}
-
-/// What is painted behind a point before the op at `at`.
-fn behind(ops: &[Op], at: usize, point: (i32, i32), paper: Rgb8) -> Rgb8 {
-    behind_excluding(ops, at, None, point, paper)
 }
 
 pub(crate) fn hex(c: Rgb8) -> String {

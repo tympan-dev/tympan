@@ -2,7 +2,10 @@
 
 use tympan_kernel::Rect;
 use tympan_model::border::Broken;
-use tympan_model::contrast::solid_ink;
+use tympan_model::color_clamp::{
+    ensure_border_lc, ensure_pair_lc, ensure_solid_fill_lc, ensure_text_on_fill,
+};
+use tympan_model::contrast::{APCA_NON_TEXT, apca_threshold, solid_ink};
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{BoxDecl, BoxRole, Side, Surface};
 use tympan_model::geom::Point;
@@ -12,6 +15,14 @@ use tympan_model::shape_pack;
 use tympan_model::text::Line;
 
 use crate::block::to_i32;
+
+/// Resolved paint colours for a box (after depth stepping, `surface`, `role`, and APCA clamping).
+#[derive(Clone, Copy)]
+pub(crate) struct BoxPaint {
+    pub(crate) color: ColorRole,
+    pub(crate) muted_text: bool,
+    pub(crate) note_color: Rgb8,
+}
 
 /// Linear integer channel blend: `percent` of `to`, rest `from`.
 pub(crate) fn mix_rgb(from: Rgb8, to: Rgb8, percent: u8) -> Rgb8 {
@@ -30,29 +41,48 @@ pub(crate) fn mix_rgb(from: Rgb8, to: Rgb8, percent: u8) -> Rgb8 {
     }
 }
 
-/// Resolves the painted [`ColorRole`] and whether the label should use `kit.muted` for a box,
-/// applying container depth stepping (`panel_depths[depth.min(2)]`), orthogonal `surface`
-/// (`#426`), and optional `role`.
+/// Tightest APCA `|L^c|` required for text painted directly inside `decl`.
+fn required_box_text_lc(kit: &Kit, decl: &BoxDecl) -> u32 {
+    let label_style = if decl.container.is_some() {
+        &kit.text.group
+    } else {
+        &kit.text.label
+    };
+    let mut need = apca_threshold(label_style.size, label_style.weight);
+    if decl.note.is_some() || decl.footer.is_some() || decl.slots.is_some() {
+        need = need.max(apca_threshold(kit.text.note.size, kit.text.note.weight));
+    }
+    need
+}
+
+/// Resolves the painted [`BoxPaint`] for a box, applying container depth stepping, orthogonal
+/// `surface` (`#426`), optional `role`, and exact integer APCA clamping against `ground` (`#442`,
+/// `#443`). Already-passing colour pairs are returned byte-unchanged.
 pub(crate) fn box_paint(
     kit: &Kit,
     decl: &BoxDecl,
     base: ColorRole,
     depth: Option<usize>,
-) -> (ColorRole, bool) {
+    ground: Rgb8,
+    is_panel: bool,
+) -> BoxPaint {
     let mut color = match depth {
         Some(0) => kit.panel_depths[0],
         Some(1) => kit.panel_depths[1],
         Some(_) => kit.panel_depths[2],
         None => base,
     };
+    let surface = decl.surface.as_ref().map(|s| s.value);
     let mut muted_text = false;
-    if let Some(surface) = decl.surface.as_ref().map(|s| s.value) {
-        match surface {
+    let mut is_solid = false;
+    if let Some(sf) = surface {
+        match sf {
             Surface::Card => {}
             Surface::Tint => {
                 color.fill = mix_rgb(color.fill, color.line, 14);
             }
             Surface::Solid => {
+                is_solid = true;
                 color.fill = color.solid;
                 color.border = color.line;
                 color.text = solid_ink(kit.paper, kit.ink, color.solid);
@@ -66,36 +96,98 @@ pub(crate) fn box_paint(
             }
         }
     }
-    let Some(role) = decl.role.as_ref().map(|r| r.value) else {
-        return (color, muted_text);
-    };
-    let rs = match role {
-        BoxRole::Primary => kit.role_styles.primary,
-        BoxRole::Quiet => kit.role_styles.quiet,
-    };
-    if rs.solid
-        || decl
-            .surface
-            .as_ref()
-            .is_some_and(|s| s.value == Surface::Solid)
-    {
-        color.fill = color.solid;
-        color.border = color.line;
-        color.text = solid_ink(kit.paper, kit.ink, color.solid);
-    } else {
-        if rs.fill_shift > 0 {
-            color.fill = mix_rgb(color.fill, color.line, rs.fill_shift.unsigned_abs());
-        } else if rs.fill_shift < 0 {
-            color.fill = mix_rgb(color.fill, kit.paper, rs.fill_shift.unsigned_abs());
-        }
-        color.border = if rs.border_strength >= 100 {
-            color.line
-        } else {
-            mix_rgb(kit.paper, color.line, rs.border_strength)
+    let role = decl.role.as_ref().map(|r| r.value);
+    if let Some(role) = role {
+        let rs = match role {
+            BoxRole::Primary => kit.role_styles.primary,
+            BoxRole::Quiet => kit.role_styles.quiet,
         };
+        if rs.solid || is_solid {
+            is_solid = true;
+            color.fill = color.solid;
+            color.border = color.line;
+            color.text = solid_ink(kit.paper, kit.ink, color.solid);
+        } else {
+            // Do not double-apply positive fill deepening on top of `surface = "tint"`.
+            if rs.fill_shift > 0 && surface != Some(Surface::Tint) {
+                color.fill = mix_rgb(color.fill, color.line, rs.fill_shift.unsigned_abs());
+            } else if rs.fill_shift < 0 {
+                color.fill = mix_rgb(color.fill, kit.paper, rs.fill_shift.unsigned_abs());
+            }
+            color.border = if rs.border_strength >= 100 {
+                color.line
+            } else {
+                mix_rgb(kit.paper, color.line, rs.border_strength)
+            };
+            muted_text |= rs.muted_text;
+        }
     }
-    muted_text |= rs.muted_text;
-    (color, muted_text)
+
+    clamp_box_paint(
+        kit, decl, color, surface, role, ground, is_panel, is_solid, muted_text,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn clamp_box_paint(
+    kit: &Kit,
+    decl: &BoxDecl,
+    mut color: ColorRole,
+    surface: Option<Surface>,
+    role: Option<BoxRole>,
+    ground: Rgb8,
+    is_panel: bool,
+    is_solid: bool,
+    mut muted_text: bool,
+) -> BoxPaint {
+    // Clamp only colours derived by `surface`, `role`, or container nesting (`ground != paper`),
+    // so an explicitly faint custom kit theme is still caught honestly by W002 and W026.
+    let derived_fill = matches!(
+        surface,
+        Some(Surface::Tint | Surface::Solid | Surface::Wash)
+    ) || role.is_some();
+    let derived_border = matches!(surface, Some(Surface::Solid | Surface::Wash))
+        || role.is_some()
+        || ground != kit.paper;
+
+    let req_lc = required_box_text_lc(kit, decl);
+    if derived_fill && is_solid {
+        color.fill = ensure_solid_fill_lc(color.fill, color.text, kit.paper, kit.ink, req_lc);
+    } else if derived_fill && surface != Some(Surface::None) {
+        let label_fg = if muted_text { kit.muted } else { color.text };
+        let (next_fg, next_fill) =
+            ensure_text_on_fill(label_fg, color.fill, kit.paper, kit.ink, req_lc);
+        color.fill = next_fill;
+        color.text = next_fg;
+        if muted_text && next_fg != kit.muted {
+            muted_text = false;
+        }
+    }
+
+    if !is_panel && derived_border && surface != Some(Surface::None) {
+        let fallback = solid_ink(kit.paper, kit.ink, ground);
+        color.border = ensure_border_lc(color.border, ground, color.line, fallback, APCA_NON_TEXT);
+    }
+
+    let note_lc = apca_threshold(kit.text.note.size, kit.text.note.weight);
+    let note_bg = if surface == Some(Surface::None) {
+        ground
+    } else {
+        color.fill
+    };
+    let note_color = if is_solid {
+        color.text
+    } else if derived_fill {
+        ensure_pair_lc(kit.muted, note_bg, kit.ink, note_lc)
+    } else {
+        kit.muted
+    };
+
+    BoxPaint {
+        color,
+        muted_text,
+        note_color,
+    }
 }
 
 /// Applies an orthogonal [`Surface`] directly to a [`ColorRole`] (used for zones & legend swatches).
@@ -125,64 +217,64 @@ pub(crate) fn apply_surface(
     }
 }
 
-/// Directional 4-unit accent bar painted inside one side of a box (`#426`).
-pub(crate) fn accent_bar(item: usize, outer: Rect, border: i32, side: Side, color: Rgb8) -> Op {
-    let b = border.max(0);
-    let thick = 4 * 1024;
-    let bar = match side {
-        Side::W => Rect {
-            x0: outer.x0.saturating_add(b),
-            y0: outer.y0.saturating_add(b),
-            x1: outer
-                .x0
-                .saturating_add(b)
-                .saturating_add(thick)
-                .min(outer.x1.saturating_sub(b)),
-            y1: outer.y1.saturating_sub(b),
-        },
-        Side::E => Rect {
-            x0: outer
-                .x1
-                .saturating_sub(b)
-                .saturating_sub(thick)
-                .max(outer.x0.saturating_add(b)),
-            y0: outer.y0.saturating_add(b),
-            x1: outer.x1.saturating_sub(b),
-            y1: outer.y1.saturating_sub(b),
-        },
-        Side::N => Rect {
-            x0: outer.x0.saturating_add(b),
-            y0: outer.y0.saturating_add(b),
-            x1: outer.x1.saturating_sub(b),
-            y1: outer
-                .y0
-                .saturating_add(b)
-                .saturating_add(thick)
-                .min(outer.y1.saturating_sub(b)),
-        },
-        Side::S => Rect {
-            x0: outer.x0.saturating_add(b),
-            y0: outer
-                .y1
-                .saturating_sub(b)
-                .saturating_sub(thick)
-                .max(outer.y0.saturating_add(b)),
-            x1: outer.x1.saturating_sub(b),
-            y1: outer.y1.saturating_sub(b),
-        },
-    };
-    Op {
-        item,
-        parts: false,
-        kind: OpKind::Rect {
-            rect: bar,
-            radius: 0,
-            fill: Some(color),
-            stroke: None,
-            dash: None,
-            gaps: Vec::new(),
-        },
+/// Resolves fill, optional border stroke, label ink, and meta ink for a `slots` row surface,
+/// applying APCA clamping so row text and meta always clear `note_lc` (`#442`, `#443`).
+pub(crate) fn slot_row_surface(
+    kit: &Kit,
+    row_role: ColorRole,
+    surface: Surface,
+    note_lc: u32,
+) -> (Option<Rgb8>, Option<Stroke<Rgb8>>, Rgb8, Rgb8) {
+    match surface {
+        Surface::Solid => {
+            let ink = solid_ink(kit.paper, kit.ink, row_role.solid);
+            let bg = ensure_solid_fill_lc(row_role.solid, ink, kit.paper, kit.ink, note_lc);
+            (Some(bg), None, ink, ink)
+        }
+        Surface::Tint => {
+            let raw_fill = mix_rgb(row_role.fill, row_role.line, 12);
+            let (fg, bg) =
+                ensure_text_on_fill(row_role.text, raw_fill, kit.paper, kit.ink, note_lc);
+            (
+                Some(bg),
+                Some(Stroke {
+                    color: row_role.border,
+                    width: 1024,
+                }),
+                fg,
+                fg,
+            )
+        }
+        Surface::Wash => {
+            let raw_fill = mix_rgb(kit.paper, row_role.fill, 60);
+            let (fg, bg) =
+                ensure_text_on_fill(row_role.text, raw_fill, kit.paper, kit.ink, note_lc);
+            let meta = ensure_pair_lc(kit.muted, bg, kit.ink, note_lc);
+            (Some(bg), None, fg, meta)
+        }
+        Surface::Card => (
+            Some(row_role.fill),
+            Some(Stroke {
+                color: mix_rgb(kit.paper, row_role.border, 55),
+                width: 1024,
+            }),
+            row_role.text,
+            ensure_pair_lc(kit.muted, row_role.fill, kit.ink, note_lc),
+        ),
+        Surface::None => (None, None, row_role.text, kit.muted),
     }
+}
+
+/// Directional 4-unit accent bar painted cleanly inside one side of a box (`#426`, `#441`).
+pub(crate) fn accent_bar(
+    item: usize,
+    outer: Rect,
+    border: i32,
+    outer_radius: i32,
+    side: Side,
+    color: Rgb8,
+) -> Op {
+    crate::chrome::clipped_accent_bar(item, outer, border, outer_radius, side, color)
 }
 
 /// Paints a compiled declarative [`ShapeTemplate`] from an imported pack (`#427`, `#233`).

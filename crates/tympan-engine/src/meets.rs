@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use tympan_export::{glyph_ink, symbol_ink};
 use tympan_kernel::geom::{contains, gap_x, gap_y};
 use tympan_kernel::{Rect, Role, Scene};
-use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::kit::{Rgb8, Shape};
 use tympan_model::outline::BoxShape;
@@ -40,8 +40,16 @@ pub(crate) fn symbols(
             continue;
         };
         // Skip custom parametric box outlines (which enclose their box and are audited at load
-        // time via `K011`, not interior icons). Any subsequent symbol for the same box is an
-        // interior icon and is still checked.
+        // time via `K011`, not interior icons) and clipped border-flush fill bands (such as
+        // rounded `accent_bar` strips, checked by `meets::corners`).
+        let is_fill_band = matches!(
+            &was.kind,
+            OpKind::Symbol { shapes, .. }
+                if !shapes.is_empty() && shapes.iter().all(|s| s.stroke.is_none() && s.round_joins)
+        );
+        if is_fill_band {
+            continue;
+        }
         let covers_box = i64::from(before.x1)
             .saturating_sub(i64::from(before.x0))
             .saturating_mul(2)
@@ -193,9 +201,13 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
                     }
                     None
                 }
-                OpKind::Glyphs { .. } | OpKind::Symbol { .. } => {
-                    glyph_ink(op).or_else(|| symbol_ink(op)).map(|ink| (ink, 0))
+                OpKind::Symbol { origin, shapes } => {
+                    if symbol_strays(op, *origin, shapes, *rect, inner, round, top_only) {
+                        found.push((op.item, frame.item));
+                    }
+                    None
                 }
+                OpKind::Glyphs { .. } => glyph_ink(op).map(|ink| (ink, 0)),
                 // Lines, heads and marks are the route's and the chart's, checked as such.
                 OpKind::Route { .. }
                 | OpKind::Head { .. }
@@ -213,6 +225,53 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
         }
     }
     found
+}
+
+/// Whether a symbol op contained inside `rect` strays outside `inner`'s rounded corners.
+fn symbol_strays(
+    op: &Op,
+    origin: Point,
+    shapes: &[Shape<Rgb8>],
+    rect: Rect,
+    inner: Rect,
+    round: i32,
+    top_only: bool,
+) -> bool {
+    let Some(ink) = symbol_ink(op) else {
+        return false;
+    };
+    if ink == rect || !contains(rect, ink) {
+        return false;
+    }
+    let placed_shapes: Vec<Shape<Rgb8>> =
+        shapes.iter().map(|s| translated_shape(s, origin)).collect();
+    strays(inner, round, top_only, &placed_shapes)
+}
+
+/// Translates a [`Shape`] from symbol-local coordinates into drawing coordinates by `origin`.
+fn translated_shape(shape: &Shape<Rgb8>, origin: Point) -> Shape<Rgb8> {
+    let shift = |p: Point| Point {
+        x: p.x.saturating_add(origin.x),
+        y: p.y.saturating_add(origin.y),
+    };
+    let path = shape
+        .path
+        .iter()
+        .map(|cmd| match *cmd {
+            PathCommand::MoveTo(p) => PathCommand::MoveTo(shift(p)),
+            PathCommand::LineTo(p) => PathCommand::LineTo(shift(p)),
+            PathCommand::CubicTo(a, b, c) => PathCommand::CubicTo(shift(a), shift(b), shift(c)),
+            PathCommand::QuadTo(a, b) => PathCommand::QuadTo(shift(a), shift(b)),
+            PathCommand::Close => PathCommand::Close,
+        })
+        .collect();
+    Shape {
+        path,
+        fill: shape.fill.clone(),
+        stroke: shape.stroke,
+        round_caps: shape.round_caps,
+        round_joins: shape.round_joins,
+    }
 }
 
 /// Whether the ink of any of these paths lies outside the round corner of `inner`. A curve is

@@ -5,6 +5,14 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.11.1]
+
+### Fixed
+
+- **Clipped rounded-corner card chrome (`#441`):** Replaced square accent stripes (`accent = "n" | "s" | "e" | "w"`, `use = "service_card"`, `copies >= 2`, `slots`) with exact integer inward-rounded `OpKind::Symbol` curves strictly inside `within_border(rect, border)` and shared `resnap_box_chrome` re-clipping in `tympan-export` so downscaled raster exports stay free of `K009`/`E002` at every width; aligned `HeadingMode::Banner` and `slots` header bands to `inner_radius` with APCA-safe banner fills; guarded `accent` text padding to rectangular non-table boxes; and upgraded `meets::corners` to inspect `OpKind::Symbol` paths via `strays` ([#441](https://github.com/tympan-dev/tympan/issues/441)).
+- **APCA-clamped derived surfaces, roles, custom `[colors]`, and closed-symbol contrast (`#442`, `#443`):** Added pure integer linear-light APCA projection in `tympan_model::color_clamp` (`ensure_pair_lc`, `ensure_border_lc`, `ensure_text_on_fill`, `ensure_solid_fill_lc`) preserving already-passing pairs byte-unchanged; applied it to derived `surface` (`tint` / `solid` / `wash`), `role` (`primary` / `quiet`), nested containers, `slots` rows, and custom `[colors]` palettes across light and dark themes; removed double `fill_shift` on `tint` + `primary` and `muted_text` bleed into `surface = "solid"`; and added closed `OpKind::Symbol` fill hit-testing (`tympan-engine::contrast_bg`) so custom pack shapes with `surface = "solid"` report true text contrast ([#442](https://github.com/tympan-dev/tympan/issues/442), [#443](https://github.com/tympan-dev/tympan/issues/443)).
+- **Spanned & wide-column `align = "stretch"` text reflow (`#444`):** Added `tympan_layout::reflow` so `align = "stretch"` boxes spanning multiple columns or sitting in a wider column re-wrap labels, notes, footers, and container headings to their real stretched track span before vertical placement and skip narrow single-column `scaled_width` clamping, eliminating spurious `W034` (`hollow-box`) warnings ([#444](https://github.com/tympan-dev/tympan/issues/444)).
+
 ## [0.11.0]
 
 ### Added
