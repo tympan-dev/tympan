@@ -68,6 +68,16 @@ impl Sink {
         self.found.push((Span::default(), diagnostic));
     }
 
+    /// Takes over what was found in another file, ordered at `span` of this one.
+    pub(crate) fn absorb(&mut self, other: Sink, span: Span) {
+        self.dropped = self.dropped.saturating_add(other.dropped);
+        for (_, diagnostic) in other.found {
+            if self.room() {
+                self.found.push((span, diagnostic));
+            }
+        }
+    }
+
     /// Whether something at `path` is refused.
     pub(crate) fn has(&self, path: &str) -> bool {
         let subjects = self.found.iter().flat_map(|(_, d)| &d.subjects);

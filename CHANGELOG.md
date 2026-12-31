@@ -5,6 +5,31 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- **No key of a figure is passed over (`#463`):** A test now takes every key of the source in
+  every place it may stand and shows that a value of it changes the drawing or the report, or is
+  refused there. The keys it found to do nothing are now refused, with their place and what to
+  write instead. A figure that states one of them no longer passes; take the key out, which leaves
+  the drawing as it was:
+  - `[component.*]`, and `component` and `params` of a box: components were never expanded.
+  - `wrap` on a container, on a table and on a figure that is one chart other than a timeline.
+  - `accent`, `surface` and `copies` on a table; `copies` and `symbol` on a box of slots;
+    `accent`, `border`, `surface`, `role`, `shape` and `style` on an ellipsis; `accent`, `surface`
+    and `role` on `shape = "text"`; `slots`, `kind` and `holds` beside `table`; `heading_mode` on
+    a box with neither `areas` nor `slots`.
+  - `reveal` on a zone or a callout.
+  - In a preset: an unknown key or value, and `accent` or `role` used by a zone. In a shape: an
+    unknown key, `aspect`, both `path` and `contour_1000`, both `slant` and `fold`. In a pack: an
+    unknown key, or `pack` other than 1. A `use` of an unknown preset on a zone.
+- **The built-in `editorial` pack (`#463`):** `aspect`, which did nothing, is gone from
+  `cloud-backdrop`. A `sha256` pin of the pack needs the new hash.
+
+### Fixed
+
+- **A chart with `by` and only named series (`#463`):** It is refused with what to add, where it
+  was reported as a bug of Tympan (I001).
+
 ## [0.12.2]
 
 ### Changed

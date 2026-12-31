@@ -14,7 +14,7 @@ detail = "M {W - 14} 0 L {W - 14} 14 L {W} 14"
 ports = { n = [0, "{W - 14}"], e = [14, "{H}"], s = "all", w = "all" }
 
 [shape.cloud-backdrop]
-sizing = { kind = "proportional", slot = [0.19, 0.23, 0.81, 0.77], aspect = [1.2, 3.2] }
+sizing = { kind = "proportional", slot = [0.19, 0.23, 0.81, 0.77] }
 contour_1000 = "M 175 805 C 55 805 20 660 115 510 C 20 360 65 200 170 205 C 235 105 435 95 500 175 C 575 95 765 105 830 205 C 935 200 980 360 885 510 C 980 660 945 805 825 805 C 745 885 575 885 500 825 C 425 885 255 885 175 805 Z"
 ports = { n = "mid", e = "mid", s = "mid", w = "mid" }
 

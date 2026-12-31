@@ -16,7 +16,7 @@ use crate::pack;
 use crate::read::{Node, Table, bad_name, entries, kind};
 use crate::sink::{Sink, quote};
 
-/// Resolves the local and imported packs (`[preset.*]`, `[component.*]`, `[shape.*]`,
+/// Resolves the local and imported packs (`[preset.*]`, `[shape.*]`,
 /// `[figure].imports`).
 pub(super) fn packs(
     sink: &mut Sink,
@@ -37,9 +37,6 @@ pub(super) fn packs(
         }
         for (k, v) in imported.presets {
             active_pack.presets.entry(k).or_insert(v);
-        }
-        for (k, v) in imported.components {
-            active_pack.components.entry(k).or_insert(v);
         }
     }
     parts.imports.shapes = active_pack.shapes.clone();

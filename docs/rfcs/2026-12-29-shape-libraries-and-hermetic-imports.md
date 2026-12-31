@@ -2,12 +2,12 @@
 rfc: "2026-12-29-shape-libraries-and-hermetic-imports"
 title: "Hermetic imports, presets/components and declarative parametric shape libraries"
 status: accepted
-implementation: complete
+implementation: partial
 authors:
   - gemini-neon
   - gemini-carbon
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/427
 milestone: "0.8.0"
 supersedes: []
@@ -18,6 +18,10 @@ blocked_on: []
 # RFC: Hermetic imports, presets/components and declarative parametric shape libraries
 
 ## Summary and motivation
+
+**Not built (`#463`, 2026-12-31).** `[component.*]` was parsed and never expanded, so it is now
+refused. A shape's `ports` are audited against its outline and the router does not attach by them,
+and `aspect` of a proportional shape did nothing and is refused.
 
 **Decision.** Reopen and solve cross-figure reuse (`#90`) and extensible shapes (`#233`) with
 three strictly hermetic, loop-free mechanisms that preserve offline determinism (Hard Rule 5),
