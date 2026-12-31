@@ -1,0 +1,21 @@
+# Two straight lines between two rows cross at far less than 30 degrees.
+[figure]
+gap = 120
+row_gap = 16
+areas = """
+  orchard  press
+  meadow   hive
+"""
+[box]
+orchard.label = "Orchard"
+press.label = "Cider press"
+meadow.label = "Meadow"
+hive.label = "Hive"
+[[edge]]
+from = "orchard"
+to = "hive"
+route = "direct"
+[[edge]]
+from = "meadow"
+to = "press"
+route = "direct"

@@ -45,14 +45,14 @@ pub fn curve_box_clear(piece: CurvePiece, box_rect: Rect) -> bool {
     !curve_meets_rect(piece, box_rect)
 }
 
-/// True iff a curve piece keeps at least `INK_GAP` clearance from a label rectangle (`G007`, `#430`).
+/// True iff a curve piece keeps at least `INK_GAP` clearance from a label rectangle (`G008`, `#430`).
 #[must_use]
 pub fn curve_label_clear(piece: CurvePiece, label_rect: Rect) -> bool {
     !curve_meets_rect(piece, label_rect)
 }
 
-/// True iff two non-shared curve pieces either keep at least `INK_GAP` separation or intersect
-/// strictly inside the proved `>= 30 deg` transverse crossing cone (`G008`, `#430`).
+/// True iff two non-shared curve pieces either keep at least `INK_GAP` separation or stand at 30
+/// degrees or more to one another all along (`G007`, `#430`, `#523`).
 #[must_use]
 pub fn curve_pair_clear(first: CurvePiece, second: CurvePiece) -> bool {
     if !pieces_meet(first, second) {

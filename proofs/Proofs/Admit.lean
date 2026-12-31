@@ -1,5 +1,6 @@
 import Aeneas
 import Extracted.TympanKernel
+import Proofs.CurveHull
 import Proofs.Geom
 import Proofs.Std
 
@@ -26,10 +27,10 @@ def InRun (s : scene.Scene) (e i : Nat) : Prop :=
 
 /-- What the role of item `i` allows its `edge` to be. -/
 def EdgeRef (s : scene.Scene) (i : Nat) (role : scene.Role) : Option Usize → Prop
-  | none => role = .Box ∨ role = .Label
+  | none => role = .Box ∨ role = .Label ∨ role = .Curve
   | some e =>
     match role with
-    | .Box => False
+    | .Box | .Curve => False
     | .Label | .Mark => e.val < s.edges.val.length
     | .Segment => InRun s e.val i
 
@@ -84,6 +85,77 @@ structure GroupOk (s : scene.Scene) (k : Nat) (g : scene.StrokeGroup) : Prop whe
   kindOk : ∀ fg tg, g.kind = .Arrow fg tg → fg.val < 1024 ∧ tg.val < 1024
   follows : ∀ before, k ≠ 0 → s.groups.val[k - 1]? = some before → before.group.val < g.group.val
 
+/-- All control points of `piece` lie within `COORD_LIMIT` (`2^27`) and its stroke half-width is
+within `[0, 2^20]`. -/
+def PieceAdmissible (piece : curve.CurvePiece) : Prop :=
+  PointInRange piece.p0 ∧ PointInRange piece.p3 ∧
+  0 ≤ piece.half.val ∧ piece.half.val ≤ 1048576 ∧
+  match piece.kind with
+  | .Line => True
+  | .Quad ctrl => PointInRange ctrl
+  | .Cubic c1 c2 => PointInRange c1 ∧ PointInRange c2
+
+/-- A port span has endpoints within `COORD_LIMIT` and outward normal within `HALFPLANE_NORM_LIMIT`. -/
+def PortAdmissible (port : shape.PortSpan) : Prop :=
+  PointInRange port.a ∧ PointInRange port.b ∧
+  -65536 ≤ port.nx.val ∧ port.nx.val ≤ 65536 ∧ -65536 ≤ port.ny.val ∧ port.ny.val ≤ 65536
+
+/-- Item `i` exists and is one a curve may end at. -/
+def IsEnd (s : scene.Scene) (i : Nat) : Prop :=
+  ∃ it, s.items.val[i]? = some it ∧ (it.role = .Box ∨ it.role = .Segment ∨ it.role = .Label)
+
+/-- A head, if there is one, is an admitted rectangle within `outer` and its tip a point. -/
+def HeadOk (outer : geom.Rect) (head : Option scene.Head) : Prop :=
+  ∀ h, head = some h →
+    InRange h.ink ∧ Ordered h.ink ∧ Within outer h.ink ∧ PointInRange h.tip
+
+/-- What `admit` requires of curve `k`. -/
+structure CurveOk (s : scene.Scene) (k : Nat) (line : scene.Curve) : Prop where
+  fromEnd : IsEnd s line.«from».val
+  toEnd : IsEnd s line.to.val
+  nonempty : 0 < line.count.val
+  inPieces : line.first.val + line.count.val ≤ s.curved.pieces.val.length
+  /-- Its item is a curve that holds all of its ink. -/
+  item : ∃ it, s.items.val[line.item.val]? = some it ∧ it.role = .Curve ∧
+    HeadOk it.rect line.head ∧ HeadOk it.rect line.tail ∧
+    ∀ (n : Nat) piece, line.first.val ≤ n → n < line.first.val + line.count.val →
+      s.curved.pieces.val[n]? = some piece → curve.curve_in_rect piece it.rect = ok true
+  /-- Curves are in the order of their items, so no two share one. -/
+  follows : ∀ before, k ≠ 0 → s.curved.curves.val[k - 1]? = some before →
+    before.item.val < line.item.val
+
+/-- What `admit` requires of shape `k`. -/
+structure ShapeOk (s : scene.Scene) (k : Nat) (outline : scene.Shape) : Prop where
+  isBox : IsBox s outline.item.val
+  noParts : outline.envelope.part_count.val = 0
+  inBoundaries : outline.envelope.first_boundary.val + outline.envelope.boundary_count.val ≤
+    s.curved.boundaries.val.length
+  inPorts : outline.envelope.first_port.val + outline.envelope.port_count.val ≤
+    s.curved.ports.val.length
+  follows : ∀ before, k ≠ 0 → s.curved.shapes.val[k - 1]? = some before →
+    before.item.val < outline.item.val
+
+/-- Whether an item is a curve's. -/
+def isCurveItem (it : scene.Item) : Bool :=
+  match it.role with
+  | .Curve => true
+  | _ => false
+
+/-- What `admit` requires of the curves and the outlines. -/
+structure CurvedOk (s : scene.Scene) : Prop where
+  curveCount : s.curved.curves.val.length ≤ 1024
+  pieceCount : s.curved.pieces.val.length ≤ 65536
+  shapeCount : s.curved.shapes.val.length ≤ 4096
+  boundaryCount : s.curved.boundaries.val.length ≤ 65536
+  portCount : s.curved.ports.val.length ≤ 65536
+  pieces : ∀ (k : Nat) piece, s.curved.pieces.val[k]? = some piece → PieceAdmissible piece
+  curves : ∀ (k : Nat) line, s.curved.curves.val[k]? = some line → CurveOk s k line
+  boundaries : ∀ (k : Nat) piece, s.curved.boundaries.val[k]? = some piece → PieceAdmissible piece
+  ports : ∀ (k : Nat) port, s.curved.ports.val[k]? = some port → PortAdmissible port
+  shapes : ∀ (k : Nat) outline, s.curved.shapes.val[k]? = some outline → ShapeOk s k outline
+  /-- There are as many items of curves as curves. -/
+  curveItems : s.items.val.countP isCurveItem = s.curved.curves.val.length
+
 /-- The largest canvas side in sub-units. -/
 def canvasLimit : Int := 67108864
 
@@ -102,6 +174,7 @@ structure WellFormed (s : scene.Scene) : Prop where
   strokes : ∀ k st, s.strokes.val[k]? = some st → StrokeOk s k st
   groupCount : s.groups.val.length ≤ 1024
   groups : ∀ k g, s.groups.val[k]? = some g → GroupOk s k g
+  curved : CurvedOk s
 
 /-! ## Derived equalities -/
 
@@ -359,13 +432,13 @@ theorem refused_allow_spec (s : scene.Scene) :
 /-! ## The strokes -/
 
 theorem point_in_range_spec (p : geom.Point) :
-    scene.point_in_range p ⦃ r => (r = true → PointInRange p) ⦄ := by
-  unfold scene.point_in_range PointInRange
+    scene.admits.point_in_range p ⦃ r => (r = true → PointInRange p) ⦄ := by
+  unfold scene.admits.point_in_range PointInRange
   exact WP.spec_mono (in_range_spec _) (fun r hr h => hr.mp h)
 
 theorem half_ok_spec (half : I32) :
-    scene.half_ok half ⦃ r => (r = true → 0 ≤ half.val ∧ half.val ≤ 1048576) ⦄ := by
-  unfold scene.half_ok
+    scene.admits.half_ok half ⦃ r => (r = true → 0 ≤ half.val ∧ half.val ≤ 1048576) ⦄ := by
+  unfold scene.admits.half_ok
   split
   · simp [WP.spec_ok]
   · have limit : scene.HALF_LIMIT.val = 1048576 := by simp [global_simps, scene.HALF_LIMIT]
@@ -374,8 +447,8 @@ theorem half_ok_spec (half : I32) :
     scalar_tac
 
 theorem stroke_parent_ok_spec (s : scene.Scene) (parent : Option Usize) :
-    scene.stroke_parent_ok s parent ⦃ r => (r = true → ∀ p, parent = some p → IsBox s p.val) ⦄ := by
-  unfold scene.stroke_parent_ok
+    scene.admits.stroke_parent_ok s parent ⦃ r => (r = true → ∀ p, parent = some p → IsBox s p.val) ⦄ := by
+  unfold scene.admits.stroke_parent_ok
   cases parent with
   | none => simp [WP.spec_ok]
   | some q =>
@@ -384,10 +457,10 @@ theorem stroke_parent_ok_spec (s : scene.Scene) (parent : Option Usize) :
     exact hr h
 
 theorem follows_spec (s : scene.Scene) (k : Usize) (st : scene.Stroke) :
-    scene.follows s k st ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
+    scene.admits.follows s k st ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
       s.strokes.val[k.val - 1]? = some before →
       before.group.val < st.group.val ∨ (before.group = st.group ∧ before.parent = st.parent)) ⦄ := by
-  unfold scene.follows
+  unfold scene.admits.follows
   split
   · simp only [WP.spec_ok]
     intro _ before h0
@@ -411,8 +484,8 @@ theorem follows_spec (s : scene.Scene) (k : Usize) (st : scene.Stroke) :
         exact Or.inl (by scalar_tac)
 
 theorem stroke_ok_spec (s : scene.Scene) (k : Usize) (st : scene.Stroke) :
-    scene.stroke_ok s k st ⦃ r => (r = true → StrokeOk s k.val st) ⦄ := by
-  unfold scene.stroke_ok
+    scene.admits.stroke_ok s k st ⦃ r => (r = true → StrokeOk s k.val st) ⦄ := by
+  unfold scene.admits.stroke_ok
   have group : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
   have h1 := point_in_range_spec
   have h2 := half_ok_spec
@@ -426,20 +499,20 @@ theorem stroke_ok_spec (s : scene.Scene) (k : Usize) (st : scene.Stroke) :
   exact ⟨a, b, c.1, c.2, by scalar_tac, d, r_post r_post1⟩
 
 theorem refused_stroke_spec (s : scene.Scene) :
-    scene.refused_stroke s ⦃ r => (r = none → s.strokes.val.length ≤ 65536 ∧
+    scene.admits.refused_stroke s ⦃ r => (r = none → s.strokes.val.length ≤ 65536 ∧
       ∀ k st, s.strokes.val[k]? = some st → StrokeOk s k st) ⦄ := by
   have limit : scene.STROKE_LIMIT.val = 65536 := by simp [global_simps, scene.STROKE_LIMIT]
-  unfold scene.refused_stroke
+  unfold scene.admits.refused_stroke
   dsimp only
   split
   · simp [WP.spec_ok]
   have hlen : s.strokes.val.length ≤ 65536 := by scalar_tac
-  unfold scene.refused_stroke_loop
+  unfold scene.admits.refused_stroke_loop
   apply loop.spec_decr_nat
     (measure := fun i : Usize => s.strokes.val.length - i.val)
     (inv := fun i : Usize => ∀ k st, k < i.val → s.strokes.val[k]? = some st → StrokeOk s k st)
   · intro i hinv
-    unfold scene.refused_stroke_loop.body
+    unfold scene.admits.refused_stroke_loop.body
     have h := stroke_ok_spec
     step*
     case h2 =>
@@ -454,9 +527,9 @@ theorem refused_stroke_spec (s : scene.Scene) :
   · intro k it h; simp at h
 
 theorem group_follows_spec (s : scene.Scene) (k : Usize) (entry : scene.StrokeGroup) :
-    scene.group_follows s k entry ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
+    scene.admits.group_follows s k entry ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
       s.groups.val[k.val - 1]? = some before → before.group.val < entry.group.val) ⦄ := by
-  unfold scene.group_follows
+  unfold scene.admits.group_follows
   split
   · simp only [WP.spec_ok]
     intro _ before h0
@@ -474,10 +547,10 @@ theorem group_follows_spec (s : scene.Scene) (k : Usize) (entry : scene.StrokeGr
       scalar_tac
 
 theorem group_kind_ok_spec (kind : scene.StrokeGroupKind) :
-    scene.group_kind_ok kind ⦃ r => (r = true →
+    scene.admits.group_kind_ok kind ⦃ r => (r = true →
       ∀ fg tg, kind = .Arrow fg tg → fg.val < 1024 ∧ tg.val < 1024) ⦄ := by
   have limit : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
-  unfold scene.group_kind_ok
+  unfold scene.admits.group_kind_ok
   cases kind with
   | Line => simp [WP.spec_ok]
   | PassBox => simp [WP.spec_ok]
@@ -491,9 +564,9 @@ theorem group_kind_ok_spec (kind : scene.StrokeGroupKind) :
     · simp [WP.spec_ok]
 
 theorem group_ok_spec (s : scene.Scene) (k : Usize) (entry : scene.StrokeGroup) :
-    scene.group_ok s k entry ⦃ r => (r = true → GroupOk s k.val entry) ⦄ := by
+    scene.admits.group_ok s k entry ⦃ r => (r = true → GroupOk s k.val entry) ⦄ := by
   have limit : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
-  unfold scene.group_ok
+  unfold scene.admits.group_ok
   split
   swap
   · simp [WP.spec_ok]
@@ -507,20 +580,20 @@ theorem group_ok_spec (s : scene.Scene) (k : Usize) (entry : scene.StrokeGroup) 
   exact ⟨by scalar_tac, hb (by assumption), hc htrue⟩
 
 theorem refused_group_spec (s : scene.Scene) :
-    scene.refused_group s ⦃ r => (r = none → s.groups.val.length ≤ 1024 ∧
+    scene.admits.refused_group s ⦃ r => (r = none → s.groups.val.length ≤ 1024 ∧
       ∀ k g, s.groups.val[k]? = some g → GroupOk s k g) ⦄ := by
   have limit : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
-  unfold scene.refused_group
+  unfold scene.admits.refused_group
   dsimp only
   split
   · simp [WP.spec_ok]
   have hlen : s.groups.val.length ≤ 1024 := by scalar_tac
-  unfold scene.refused_group_loop
+  unfold scene.admits.refused_group_loop
   apply loop.spec_decr_nat
     (measure := fun i : Usize => s.groups.val.length - i.val)
     (inv := fun i : Usize => ∀ k g, k < i.val → s.groups.val[k]? = some g → GroupOk s k g)
   · intro i hinv
-    unfold scene.refused_group_loop.body
+    unfold scene.admits.refused_group_loop.body
     dsimp only
     split
     swap
@@ -544,6 +617,556 @@ theorem refused_group_spec (s : scene.Scene) :
       exact hb (by assumption)
     · simp [WP.spec_ok]
   · intro k g h; simp at h
+
+/-! ## Curves and outlines -/
+
+theorem kind_ok_spec (kind : curve.CurveKind) :
+    scene.admits.kind_ok kind ⦃ r => (r = true → match kind with
+      | .Line => True
+      | .Quad ctrl => PointInRange ctrl
+      | .Cubic c1 c2 => PointInRange c1 ∧ PointInRange c2) ⦄ := by
+  unfold scene.admits.kind_ok
+  cases kind with
+  | Line => simp [WP.spec_ok]
+  | Quad ctrl => exact point_in_range_spec ctrl
+  | Cubic c1 c2 =>
+    apply WP.spec_bind (point_in_range_spec c1)
+    intro b hb
+    split
+    · exact WP.spec_mono (point_in_range_spec c2) (fun r hr h => ⟨hb (by assumption), hr h⟩)
+    · simp [WP.spec_ok]
+
+theorem piece_ok_spec (piece : curve.CurvePiece) :
+    scene.admits.piece_ok piece ⦃ r => (r = true → PieceAdmissible piece) ⦄ := by
+  unfold scene.admits.piece_ok
+  apply WP.spec_bind (point_in_range_spec piece.p0)
+  intro b hb
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (point_in_range_spec piece.p3)
+  intro b1 hb1
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (half_ok_spec piece.half)
+  intro b2 hb2
+  split
+  swap
+  · simp [WP.spec_ok]
+  refine WP.spec_mono (kind_ok_spec piece.kind) (fun r hr h => ?_)
+  exact ⟨hb (by assumption), hb1 (by assumption), (hb2 (by assumption)).1,
+    (hb2 (by assumption)).2, hr h⟩
+
+theorem bad_piece_spec (pieces : Slice curve.CurvePiece) :
+    scene.admits.bad_piece pieces ⦃ r => (r = none →
+      ∀ (k : Nat) piece, pieces.val[k]? = some piece → PieceAdmissible piece) ⦄ := by
+  unfold scene.admits.bad_piece scene.admits.bad_piece_loop
+  apply loop.spec_decr_nat
+    (measure := fun i : Usize => pieces.val.length - i.val)
+    (inv := fun i : Usize => ∀ (k : Nat) p, k < i.val → pieces.val[k]? = some p → PieceAdmissible p)
+  · intro i hinv
+    unfold scene.admits.bad_piece_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : pieces.val.length ≤ i.val := by scalar_tac
+      simp only [WP.spec_ok]
+      intro _
+      exact all_below hinv hge
+    have hi : i.val < pieces.val.length := by scalar_tac
+    have hmax : pieces.val.length ≤ Usize.max := by scalar_tac
+    have hget : pieces.val[i.val]? = some pieces.val[i.val] := List.getElem?_eq_getElem hi
+    simp only [slice_get_eq, hget, Std.bind_ok]
+    apply WP.spec_bind (piece_ok_spec pieces.val[i.val])
+    intro b hb
+    split
+    · apply WP.spec_bind (sat_add_spec i 1#usize)
+      intro k1 hk1
+      have hn : k1.val = i.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨hn ▸ extend_below (P := fun _ x => PieceAdmissible x) hinv (fun x hx => ?_),
+        by omega⟩
+      cases hget.symm.trans hx
+      exact hb (by assumption)
+    · simp [WP.spec_ok]
+  · intro k g h; simp at h
+
+theorem end_ok_spec (s : scene.Scene) (i : Usize) :
+    scene.admits.end_ok s i ⦃ r => (r = true → IsEnd s i.val) ⦄ := by
+  unfold scene.admits.end_ok IsEnd
+  simp only [slice_get_eq, vec_deref_val, Std.bind_ok]
+  cases h : s.items.val[i.val]? with
+  | none => simp [WP.spec_ok]
+  | some it => cases hr : it.role <;> simp [WP.spec_ok, hr]
+
+theorem curve_follows_spec (s : scene.Scene) (k item : Usize) :
+    scene.admits.curve_follows s k item ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
+      s.curved.curves.val[k.val - 1]? = some before → before.item.val < item.val) ⦄ := by
+  unfold scene.admits.curve_follows
+  split
+  · simp only [WP.spec_ok]
+    intro _ before h0
+    exact absurd (by scalar_tac : k.val = 0) h0
+  · simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
+    have hi : (core.num.Usize.saturating_sub k 1#usize).val = k.val - 1 := by
+      rw [sat_sub_val]; rfl
+    rw [hi]
+    cases hb : s.curved.curves.val[k.val - 1]? with
+    | none => simp [WP.spec_ok]
+    | some before =>
+      simp only [WP.spec_ok, decide_eq_true_eq]
+      intro t b' _ h
+      cases h
+      scalar_tac
+
+theorem shape_follows_spec (s : scene.Scene) (k item : Usize) :
+    scene.admits.shape_follows s k item ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
+      s.curved.shapes.val[k.val - 1]? = some before → before.item.val < item.val) ⦄ := by
+  unfold scene.admits.shape_follows
+  split
+  · simp only [WP.spec_ok]
+    intro _ before h0
+    exact absurd (by scalar_tac : k.val = 0) h0
+  · simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
+    have hi : (core.num.Usize.saturating_sub k 1#usize).val = k.val - 1 := by
+      rw [sat_sub_val]; rfl
+    rw [hi]
+    cases hb : s.curved.shapes.val[k.val - 1]? with
+    | none => simp [WP.spec_ok]
+    | some before =>
+      simp only [WP.spec_ok, decide_eq_true_eq]
+      intro t b' _ h
+      cases h
+      scalar_tac
+
+theorem head_ok_spec (head : Option scene.Head) (outer : geom.Rect) :
+    scene.admits.head_ok head outer ⦃ r => (r = true → HeadOk outer head) ⦄ := by
+  unfold scene.admits.head_ok HeadOk
+  cases head with
+  | none => simp [WP.spec_ok]
+  | some h =>
+    dsimp only
+    apply WP.spec_bind (in_range_spec h.ink)
+    intro b hb
+    split
+    swap
+    · simp [WP.spec_ok]
+    apply WP.spec_bind (ordered_spec h.ink)
+    intro b1 hb1
+    split
+    swap
+    · simp [WP.spec_ok]
+    apply WP.spec_bind (contains_spec outer h.ink)
+    intro b2 hb2
+    split
+    swap
+    · simp [WP.spec_ok]
+    refine WP.spec_mono (point_in_range_spec h.tip) (fun r hr t h' e => ?_)
+    cases e
+    exact ⟨hb.mp (by assumption), hb1.mp (by assumption), hb2.mp (by assumption), hr t⟩
+
+theorem ink_within_spec (s : scene.Scene) (first «end» : Usize) (outer : geom.Rect) :
+    scene.admits.ink_within s first «end» outer ⦃ r => (r = true →
+      ∀ (n : Nat) piece, first.val ≤ n → n < «end».val → s.curved.pieces.val[n]? = some piece →
+        curve.curve_in_rect piece outer = ok true) ⦄ := by
+  unfold scene.admits.ink_within scene.admits.ink_within_loop
+  apply loop.spec_decr_nat
+    (measure := fun i : Usize => «end».val - i.val)
+    (inv := fun i : Usize => ∀ (n : Nat) piece, first.val ≤ n → n < i.val →
+      s.curved.pieces.val[n]? = some piece → curve.curve_in_rect piece outer = ok true)
+  · intro i hinv
+    unfold scene.admits.ink_within_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : «end».val ≤ i.val := by scalar_tac
+      simp only [WP.spec_ok]
+      intro _ n piece h1 h2 h3
+      exact hinv n piece h1 (by omega) h3
+    have hi : i.val < «end».val := by scalar_tac
+    have next : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 := by
+      rw [sat_add_val]; scalar_tac
+    simp only [slice_get_eq, vec_deref_val, Std.bind_ok, lift]
+    cases hget : s.curved.pieces.val[i.val]? with
+    | none =>
+      simp only [WP.spec_ok]
+      refine ⟨fun n piece h1 h2 h3 => ?_, by omega⟩
+      by_cases h : n = i.val
+      · subst h; simp [hget] at h3
+      · exact hinv n piece h1 (by omega) h3
+    | some p =>
+      dsimp only
+      obtain ⟨b, hb, _⟩ := returns (curve_in_rect_total p outer)
+      simp only [hb, Std.bind_ok]
+      cases b with
+      | false => simp [WP.spec_ok]
+      | true =>
+        simp only [WP.spec_ok, ite_true]
+        refine ⟨fun n piece h1 h2 h3 => ?_, by omega⟩
+        by_cases h : n = i.val
+        · subst h; cases hget.symm.trans h3; exact hb
+        · exact hinv n piece h1 (by omega) h3
+  · intro n piece h1 h2; omega
+
+theorem curve_ok_spec (s : scene.Scene) (k : Usize) (line : scene.Curve) :
+    scene.admits.curve_ok s k line ⦃ r => (r = true → CurveOk s k.val line) ⦄ := by
+  unfold scene.admits.curve_ok
+  apply WP.spec_bind (end_ok_spec s line.«from»)
+  intro b hb
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (end_ok_spec s line.to)
+  intro b1 hb1
+  split
+  swap
+  · simp [WP.spec_ok]
+  split
+  · simp [WP.spec_ok]
+  rename_i nonzero
+  apply WP.spec_bind (curve_follows_spec s k line.item)
+  intro b2 hb2
+  split
+  swap
+  · simp [WP.spec_ok]
+  simp only [lift, Std.bind_ok]
+  have added := core.num.checked_add_UScalar_bv_spec line.first line.count
+  cases hend : Usize.checked_add line.first line.count with
+  | none => simp [WP.spec_ok]
+  | some far =>
+    have hfar : far.val = line.first.val + line.count.val := by
+      have h := added
+      unfold Usize.checked_add at hend
+      rw [hend] at h
+      exact h.2.1
+    dsimp only
+    split
+    · simp [WP.spec_ok]
+    simp only [slice_get_eq, vec_deref_val, Std.bind_ok]
+    cases hit : s.items.val[line.item.val]? with
+    | none => simp [WP.spec_ok]
+    | some it =>
+      dsimp only
+      apply WP.spec_bind (role_eq_spec it.role .Curve)
+      intro b3 hb3
+      split
+      swap
+      · simp [WP.spec_ok]
+      apply WP.spec_bind (head_ok_spec line.head it.rect)
+      intro b4 hb4
+      split
+      swap
+      · simp [WP.spec_ok]
+      apply WP.spec_bind (head_ok_spec line.tail it.rect)
+      intro b5 hb5
+      split
+      swap
+      · simp [WP.spec_ok]
+      refine WP.spec_mono (ink_within_spec s line.first far it.rect) (fun r hr t => ?_)
+      exact ⟨hb (by assumption), hb1 (by assumption), by scalar_tac, by scalar_tac,
+        ⟨it, hit, hb3.mp (by assumption), hb4 (by assumption), hb5 (by assumption),
+          fun n piece h1 h2 h3 => hr t n piece h1 (by omega) h3⟩, hb2 (by assumption)⟩
+
+theorem curve_items_spec (items : Slice scene.Item) :
+    scene.admits.curve_items items ⦃ r => r.val = items.val.countP isCurveItem ⦄ := by
+  unfold scene.admits.curve_items scene.admits.curve_items_loop
+  have hmax : items.val.length ≤ Usize.max := by scalar_tac
+  apply loop.spec_decr_nat
+    (measure := fun p : Usize × Usize => items.val.length - p.2.val)
+    (inv := fun p : Usize × Usize => p.2.val ≤ items.val.length ∧
+      p.1.val = (items.val.take p.2.val).countP isCurveItem)
+  · rintro ⟨found, i⟩ ⟨h1, h2⟩
+    dsimp only at h1 h2 ⊢
+    unfold scene.admits.curve_items_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : items.val.length ≤ i.val := by scalar_tac
+      simp only [WP.spec_ok]
+      rw [h2, List.take_of_length_le hge]
+    have hi : i.val < items.val.length := by scalar_tac
+    have next : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 := by
+      rw [sat_add_val]; scalar_tac
+    have grow : items.val.take (i.val + 1) = items.val.take i.val ++ [items.val[i.val]] := by
+      rw [List.take_add_one, List.getElem?_eq_getElem hi]; rfl
+    have small : found.val ≤ i.val := by
+      rw [h2]; exact le_trans List.countP_le_length (by simp)
+    simp only [slice_get_eq, List.getElem?_eq_getElem hi, Std.bind_ok, lift]
+    apply WP.spec_bind (Pₘ := fun f : Usize =>
+      f.val = (items.val.take (i.val + 1)).countP isCurveItem)
+    · apply WP.spec_bind (role_eq_spec _ .Curve)
+      intro b hb
+      split
+      · have yes : isCurveItem items.val[i.val] = true := by
+          unfold isCurveItem; rw [hb.mp (by assumption)]
+        simp only [WP.spec_ok]
+        rw [grow, List.countP_append, ← h2, sat_add_val]
+        simp [yes]; scalar_tac
+      · have no : isCurveItem items.val[i.val] = false := by
+          unfold isCurveItem
+          split
+          · exact absurd (hb.mpr (by assumption)) (by assumption)
+          · rfl
+        simp only [WP.spec_ok]
+        rw [grow, List.countP_append, ← h2]
+        simp [no]
+    · intro f hf
+      simp only [WP.spec_ok]
+      exact ⟨⟨by omega, by rw [next]; exact hf⟩, by omega⟩
+  · simp
+
+theorem refused_curve_spec (s : scene.Scene) :
+    scene.admits.refused_curve s ⦃ r => (r = none →
+      (∀ (k : Nat) line, s.curved.curves.val[k]? = some line → CurveOk s k line) ∧
+      s.items.val.countP isCurveItem = s.curved.curves.val.length) ⦄ := by
+  unfold scene.admits.refused_curve scene.admits.refused_curve_loop
+  apply loop.spec_decr_nat
+    (measure := fun i : Usize => s.curved.curves.val.length - i.val)
+    (inv := fun i : Usize => ∀ (k : Nat) g, k < i.val → s.curved.curves.val[k]? = some g →
+      CurveOk s k g)
+  · intro i hinv
+    unfold scene.admits.refused_curve_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.curved.curves.val.length ≤ i.val := by scalar_tac
+      apply WP.spec_bind (curve_items_spec _)
+      intro n hn
+      rw [vec_deref_val] at hn
+      split
+      · simp [WP.spec_ok]
+      · rename_i same
+        simp only [WP.spec_ok]
+        intro _
+        refine ⟨all_below hinv hge, ?_⟩
+        rw [← hn]
+        simpa using same
+    have hi : i.val < s.curved.curves.val.length := by scalar_tac
+    have hmax : s.curved.curves.val.length ≤ Usize.max := by scalar_tac
+    have hget : s.curved.curves.val[i.val]? = some s.curved.curves.val[i.val] :=
+      List.getElem?_eq_getElem hi
+    simp only [slice_get_eq, vec_deref_val, hget, Std.bind_ok]
+    apply WP.spec_bind (curve_ok_spec s i s.curved.curves.val[i.val])
+    intro b hb
+    split
+    · apply WP.spec_bind (sat_add_spec i 1#usize)
+      intro k1 hk1
+      have hn : k1.val = i.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨hn ▸ extend_below (P := fun k x => CurveOk s k x) hinv (fun x hx => ?_), by omega⟩
+      cases hget.symm.trans hx
+      exact hb (by assumption)
+    · simp [WP.spec_ok]
+  · intro k g h; simp at h
+
+theorem normal_ok_spec (n : I32) :
+    scene.admits.normal_ok n ⦃ r => (r = true → -65536 ≤ n.val ∧ n.val ≤ 65536) ⦄ := by
+  have limit : shape.HALFPLANE_NORM_LIMIT.val = 65536 := by
+    simp [global_simps, shape.HALFPLANE_NORM_LIMIT]
+  unfold scene.admits.normal_ok
+  split
+  · simp [WP.spec_ok]
+  · have hi := saturating_sub_val 0#i32 n
+    unfold clamp at hi
+    simp only [lift, Std.bind_ok, WP.spec_ok, decide_eq_true_eq]
+    intro t
+    constructor <;> scalar_tac
+
+theorem port_ok_spec (port : shape.PortSpan) :
+    scene.admits.port_ok port ⦃ r => (r = true → PortAdmissible port) ⦄ := by
+  unfold scene.admits.port_ok
+  apply WP.spec_bind (point_in_range_spec port.a)
+  intro b hb
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (point_in_range_spec port.b)
+  intro b1 hb1
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (normal_ok_spec port.nx)
+  intro b2 hb2
+  split
+  swap
+  · simp [WP.spec_ok]
+  refine WP.spec_mono (normal_ok_spec port.ny) (fun r hr h => ?_)
+  exact ⟨hb (by assumption), hb1 (by assumption), (hb2 (by assumption)).1,
+    (hb2 (by assumption)).2, (hr h).1, (hr h).2⟩
+
+theorem refused_port_spec (s : scene.Scene) :
+    scene.admits.refused_port s ⦃ r => (r = none →
+      ∀ (k : Nat) port, s.curved.ports.val[k]? = some port → PortAdmissible port) ⦄ := by
+  unfold scene.admits.refused_port scene.admits.refused_port_loop
+  apply loop.spec_decr_nat
+    (measure := fun i : Usize => s.curved.ports.val.length - i.val)
+    (inv := fun i : Usize => ∀ (k : Nat) g, k < i.val → s.curved.ports.val[k]? = some g →
+      PortAdmissible g)
+  · intro i hinv
+    unfold scene.admits.refused_port_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.curved.ports.val.length ≤ i.val := by scalar_tac
+      simp only [WP.spec_ok]
+      intro _
+      exact all_below hinv hge
+    have hi : i.val < s.curved.ports.val.length := by scalar_tac
+    have hmax : s.curved.ports.val.length ≤ Usize.max := by scalar_tac
+    have hget : s.curved.ports.val[i.val]? = some s.curved.ports.val[i.val] :=
+      List.getElem?_eq_getElem hi
+    simp only [slice_get_eq, vec_deref_val, hget, Std.bind_ok]
+    apply WP.spec_bind (port_ok_spec s.curved.ports.val[i.val])
+    intro b hb
+    split
+    · apply WP.spec_bind (sat_add_spec i 1#usize)
+      intro k1 hk1
+      have hn : k1.val = i.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨hn ▸ extend_below (P := fun _ x => PortAdmissible x) hinv (fun x hx => ?_),
+        by omega⟩
+      cases hget.symm.trans hx
+      exact hb (by assumption)
+    · simp [WP.spec_ok]
+  · intro k g h; simp at h
+
+theorem run_within_spec (first count limit : Usize) :
+    scene.admits.run_within first count limit ⦃ r => (r = true →
+      first.val + count.val ≤ limit.val) ⦄ := by
+  unfold scene.admits.run_within
+  simp only [lift, Std.bind_ok]
+  have added := core.num.checked_add_UScalar_bv_spec first count
+  cases hend : Usize.checked_add first count with
+  | none => simp [WP.spec_ok]
+  | some far =>
+    have hfar : far.val = first.val + count.val := by
+      have h := added
+      unfold Usize.checked_add at hend
+      rw [hend] at h
+      exact h.2.1
+    simp only [WP.spec_ok, decide_eq_true_eq]
+    intro t
+    scalar_tac
+
+theorem shape_ok_spec (s : scene.Scene) (k : Usize) (outline : scene.Shape) :
+    scene.admits.shape_ok s k outline ⦃ r => (r = true → ShapeOk s k.val outline) ⦄ := by
+  unfold scene.admits.shape_ok
+  apply WP.spec_bind (is_box_spec s outline.item)
+  intro b hb
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (shape_follows_spec s k outline.item)
+  intro b1 hb1
+  split
+  swap
+  · simp [WP.spec_ok]
+  split
+  swap
+  · simp [WP.spec_ok]
+  rename_i hzero
+  dsimp only
+  apply WP.spec_bind (run_within_spec _ _ _)
+  intro b2 hb2
+  split
+  swap
+  · simp [WP.spec_ok]
+  refine WP.spec_mono (run_within_spec _ _ _) (fun r hr h => ?_)
+  have h2 := hb2 (by assumption)
+  have h3 := hr h
+  exact ⟨hb (by assumption), by scalar_tac, by simpa using h2, by simpa using h3,
+    hb1 (by assumption)⟩
+
+theorem refused_shape_spec (s : scene.Scene) :
+    scene.admits.refused_shape s ⦃ r => (r = none →
+      ∀ (k : Nat) outline, s.curved.shapes.val[k]? = some outline → ShapeOk s k outline) ⦄ := by
+  unfold scene.admits.refused_shape scene.admits.refused_shape_loop
+  apply loop.spec_decr_nat
+    (measure := fun i : Usize => s.curved.shapes.val.length - i.val)
+    (inv := fun i : Usize => ∀ (k : Nat) g, k < i.val → s.curved.shapes.val[k]? = some g →
+      ShapeOk s k g)
+  · intro i hinv
+    unfold scene.admits.refused_shape_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.curved.shapes.val.length ≤ i.val := by scalar_tac
+      simp only [WP.spec_ok]
+      intro _
+      exact all_below hinv hge
+    have hi : i.val < s.curved.shapes.val.length := by scalar_tac
+    have hmax : s.curved.shapes.val.length ≤ Usize.max := by scalar_tac
+    have hget : s.curved.shapes.val[i.val]? = some s.curved.shapes.val[i.val] :=
+      List.getElem?_eq_getElem hi
+    simp only [slice_get_eq, vec_deref_val, hget, Std.bind_ok]
+    apply WP.spec_bind (shape_ok_spec s i s.curved.shapes.val[i.val])
+    intro b hb
+    split
+    · apply WP.spec_bind (sat_add_spec i 1#usize)
+      intro k1 hk1
+      have hn : k1.val = i.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨hn ▸ extend_below (P := fun k x => ShapeOk s k x) hinv (fun x hx => ?_), by omega⟩
+      cases hget.symm.trans hx
+      exact hb (by assumption)
+    · simp [WP.spec_ok]
+  · intro k g h; simp at h
+
+theorem too_many_pieces_spec (c : scene.Curved) :
+    scene.admits.too_many_pieces c ⦃ r => (r = false →
+      c.curves.val.length ≤ 1024 ∧ c.pieces.val.length ≤ 65536 ∧ c.shapes.val.length ≤ 4096 ∧
+      c.boundaries.val.length ≤ 65536 ∧ c.ports.val.length ≤ 65536) ⦄ := by
+  have l1 : scene.CURVE_LIMIT.val = 1024 := by simp [global_simps, scene.CURVE_LIMIT]
+  have l2 : scene.PIECE_LIMIT.val = 65536 := by simp [global_simps, scene.PIECE_LIMIT]
+  have l3 : scene.ITEM_LIMIT.val = 4096 := by simp [global_simps, scene.ITEM_LIMIT]
+  unfold scene.admits.too_many_pieces
+  dsimp only
+  repeat' split
+  all_goals simp only [WP.spec_ok]
+  all_goals intro h
+  all_goals first
+    | (have h' := of_decide_eq_false h
+       exact ⟨by scalar_tac, by scalar_tac, by scalar_tac, by scalar_tac, by scalar_tac⟩)
+    | cases h
+
+theorem refused_curved_spec (s : scene.Scene) :
+    scene.admits.refused_curved s ⦃ r => (r = none → CurvedOk s) ⦄ := by
+  unfold scene.admits.refused_curved
+  apply WP.spec_bind (too_many_pieces_spec s.curved)
+  intro b hb
+  split
+  · simp [WP.spec_ok]
+  obtain ⟨n1, n2, n3, n4, n5⟩ := hb (by simpa using (by assumption : ¬b = true))
+  dsimp only
+  apply WP.spec_bind (bad_piece_spec _)
+  intro o ho
+  cases o with
+  | some _ => simp [WP.spec_ok]
+  | none =>
+    dsimp only
+    apply WP.spec_bind (refused_curve_spec s)
+    intro o1 ho1
+    cases o1 with
+    | some _ => simp [WP.spec_ok]
+    | none =>
+      dsimp only
+      apply WP.spec_bind (bad_piece_spec _)
+      intro o2 ho2
+      cases o2 with
+      | some _ => simp [WP.spec_ok]
+      | none =>
+        dsimp only
+        apply WP.spec_bind (refused_port_spec s)
+        intro o3 ho3
+        cases o3 with
+        | some _ => simp [WP.spec_ok]
+        | none =>
+          refine WP.spec_mono (refused_shape_spec s) (fun r hr t => ?_)
+          have p1 := ho rfl
+          have p2 := ho2 rfl
+          rw [vec_deref_val] at p1 p2
+          exact ⟨n1, n2, n3, n4, n5, p1, (ho1 rfl).1, p2, ho3 rfl, hr t, (ho1 rfl).2⟩
 
 /-! ## `admit` -/
 
@@ -574,12 +1197,13 @@ theorem first_refusal_spec (s : scene.Scene) :
   have h4 := refused_allow_spec
   have h5 := refused_stroke_spec
   have h6 := refused_group_spec
+  have h7 := refused_curved_spec
   step*
   have hc := b_post (by assumption)
   exact ⟨by scalar_tac, by scalar_tac, by scalar_tac, hc.1, hc.2.1, hc.2.2.1, hc.2.2.2,
     o_post (by assumption), o1_post (by assumption), o2_post (by assumption),
     (o3_post (by assumption)).1, (o3_post (by assumption)).2,
-    (r_post (by assumption)).1, (r_post (by assumption)).2⟩
+    (o4_post (by assumption)).1, (o4_post (by assumption)).2, r_post (by assumption)⟩
 
 /-- `admit` returns for every scene, and a scene it admits is unchanged and `WellFormed`. -/
 theorem admit_spec (s : scene.Scene) :

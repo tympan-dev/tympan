@@ -451,6 +451,7 @@ fn merge(
         allows: Vec::new(),
         strokes,
         groups: Vec::new(),
+        curved: diagram.scene().curved.clone(),
     };
     let drawing = Drawing {
         width: diagram.drawing().width,

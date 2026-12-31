@@ -65,7 +65,7 @@ pub(crate) fn symbols(
         // A box paints its own symbol; a container's symbol is an item inside the container.
         let owner = match symbol.role {
             Role::Box => Some(item),
-            Role::Label | Role::Segment | Role::Mark => symbol.parent,
+            Role::Label | Role::Segment | Role::Mark | Role::Curve => symbol.parent,
         };
         let Some(owner) = owner else { continue };
         let over_border = inside(drawing, owner).is_some_and(|r| contains(r, before))

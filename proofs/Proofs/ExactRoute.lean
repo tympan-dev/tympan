@@ -673,6 +673,7 @@ theorem break_between_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEa
     omega
   cases hrole : other.role <;> dsimp only
   case Label => exact quiet
+  case Curve => exact quiet
   case Mark => exact quiet
   case Box =>
     obtain ⟨l, hl, hl'⟩ := returns (last_of_spec s edge run)
@@ -930,6 +931,7 @@ theorem mark_break_between_exact (s : scene.Scene) (w : WellFormed s) (i : Usize
     cases hrole : other.role <;> dsimp only
     case Box => exact quiet
     case Label => exact quiet
+    case Curve => exact quiet
     case Segment =>
       apply WP.spec_bind (outside_span_spec j lo hi hlo)
       intro b1 hb1
@@ -1014,6 +1016,7 @@ theorem route_broken_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     cases hrole : it.role <;> dsimp only
     case Box => exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
     case Label => exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
+    case Curve => exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
     case Segment => exact breaks_of_exact s w hs i it hit hrole edge he'.symm o (ho hlt)
     case Mark =>
       obtain ⟨o2, ho2, ho2'⟩ := returns (stands_on_spec s i it edge g)

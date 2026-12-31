@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace tympan_kernel
 
 /-- [tympan_kernel::scene::Rule]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 78:0-109:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 93:0-139:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.Rule where
@@ -39,10 +39,17 @@ inductive scene.Rule where
 | LabelOnStroke : scene.Rule
 | StrokeThroughBox : scene.Rule
 | StrokeBroken : scene.Rule
+| CurveThroughBox : scene.Rule
+| CurveOverRoute : scene.Rule
+| CurveOverLabel : scene.Rule
+| CurvesMeet : scene.Rule
+| RouteOffOutline : scene.Rule
+| CurveBroken : scene.Rule
+| ShapeOverflow : scene.Rule
 | UnusedAllow : scene.Rule
 
 /-- [tympan_kernel::scene::Finding]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 187:0-198:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 275:0-286:1
     Visibility: public -/
 structure scene.Finding where
   rule : scene.Rule
@@ -122,7 +129,7 @@ structure geom.Point where
   y : Std.I32
 
 /-- [tympan_kernel::scene::Stroke]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 126:0-138:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 156:0-168:1
     Visibility: public -/
 structure scene.Stroke where
   a : geom.Point
@@ -144,8 +151,102 @@ def stroke.ink (piece : scene.Stroke) : Result geom.Rect := do
   let i7 ← lift (core.num.I32.saturating_add i6 piece.half)
   ok { x0 := i1, y0 := i3, x1 := i5, y1 := i7 }
 
+/-- [tympan_kernel::shape::PortSpan]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 64:0-75:1
+    Visibility: public -/
+structure shape.PortSpan where
+  a : geom.Point
+  b : geom.Point
+  nx : Std.I32
+  ny : Std.I32
+  on_boundary : Std.Usize
+
+/-- [tympan_kernel::shape::ConvexPart]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 52:0-59:1
+    Visibility: public -/
+structure shape.ConvexPart where
+  bounds : geom.Rect
+  first_plane : Std.Usize
+  plane_count : Std.Usize
+
+/-- [tympan_kernel::shape::HalfPlane]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 41:0-48:1
+    Visibility: public -/
+structure shape.HalfPlane where
+  nx : Std.I32
+  ny : Std.I32
+  c : Std.I64
+
+/-- [tympan_kernel::shape::ShapeEnvelope]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 79:0-94:1
+    Visibility: public -/
+structure shape.ShapeEnvelope where
+  first_part : Std.Usize
+  part_count : Std.Usize
+  first_boundary : Std.Usize
+  boundary_count : Std.Usize
+  closed : Bool
+  first_port : Std.Usize
+  port_count : Std.Usize
+
+/-- [tympan_kernel::scene::Shape]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 226:0-231:1
+    Visibility: public -/
+structure scene.Shape where
+  item : Std.Usize
+  envelope : shape.ShapeEnvelope
+
+/-- [tympan_kernel::scene::Head]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 198:0-203:1
+    Visibility: public -/
+structure scene.Head where
+  tip : geom.Point
+  ink : geom.Rect
+
+/-- [tympan_kernel::scene::Curve]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 207:0-222:1
+    Visibility: public -/
+structure scene.Curve where
+  item : Std.Usize
+  «from» : Std.Usize
+  «to» : Std.Usize
+  first : Std.Usize
+  count : Std.Usize
+  head : Option scene.Head
+  tail : Option scene.Head
+
+/-- [tympan_kernel::curve::CurveKind]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 24:0-39:1
+    Visibility: public -/
+@[discriminant isize]
+inductive curve.CurveKind where
+| Line : curve.CurveKind
+| Quad : geom.Point → curve.CurveKind
+| Cubic : geom.Point → geom.Point → curve.CurveKind
+
+/-- [tympan_kernel::curve::CurvePiece]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 43:0-52:1
+    Visibility: public -/
+structure curve.CurvePiece where
+  p0 : geom.Point
+  p3 : geom.Point
+  kind : curve.CurveKind
+  half : Std.I32
+
+/-- [tympan_kernel::scene::Curved]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 235:0-250:1
+    Visibility: public -/
+structure scene.Curved where
+  curves : alloc.vec.Vec scene.Curve
+  pieces : alloc.vec.Vec curve.CurvePiece
+  shapes : alloc.vec.Vec scene.Shape
+  boundaries : alloc.vec.Vec curve.CurvePiece
+  ports : alloc.vec.Vec shape.PortSpan
+  parts : alloc.vec.Vec shape.ConvexPart
+  planes : alloc.vec.Vec shape.HalfPlane
+
 /-- [tympan_kernel::scene::StrokeGroupKind]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 142:0-155:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 172:0-185:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.StrokeGroupKind where
@@ -154,14 +255,14 @@ inductive scene.StrokeGroupKind where
 | Arrow : Std.Usize → Std.Usize → scene.StrokeGroupKind
 
 /-- [tympan_kernel::scene::StrokeGroup]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 159:0-164:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 189:0-194:1
     Visibility: public -/
 structure scene.StrokeGroup where
   group : Std.Usize
   kind : scene.StrokeGroupKind
 
 /-- [tympan_kernel::scene::Allow]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 113:0-120:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 143:0-150:1
     Visibility: public -/
 structure scene.Allow where
   rule : scene.Rule
@@ -169,7 +270,7 @@ structure scene.Allow where
   b : Option Std.Usize
 
 /-- [tympan_kernel::scene::Edge]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 62:0-74:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:0-89:1
     Visibility: public -/
 structure scene.Edge where
   «from» : Std.Usize
@@ -179,7 +280,7 @@ structure scene.Edge where
   trunk : Option Std.U32
 
 /-- [tympan_kernel::scene::Role]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 32:0-41:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 44:0-56:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.Role where
@@ -187,9 +288,10 @@ inductive scene.Role where
 | Label : scene.Role
 | Segment : scene.Role
 | Mark : scene.Role
+| Curve : scene.Role
 
 /-- [tympan_kernel::scene::Item]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 45:0-58:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 60:0-73:1
     Visibility: public -/
 structure scene.Item where
   role : scene.Role
@@ -199,7 +301,7 @@ structure scene.Item where
   edge : Option Std.Usize
 
 /-- [tympan_kernel::scene::Scene]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 168:0-183:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 254:0-271:1
     Visibility: public -/
 structure scene.Scene where
   canvas : geom.Rect
@@ -209,6 +311,7 @@ structure scene.Scene where
   allows : alloc.vec.Vec scene.Allow
   strokes : alloc.vec.Vec scene.Stroke
   groups : alloc.vec.Vec scene.StrokeGroup
+  curved : scene.Curved
 
 /-- [tympan_kernel::stroke::touches_group]: loop body 0:
     Source: 'crates/tympan-kernel/src/stroke.rs', lines 237:4-247:1 -/
@@ -498,12 +601,12 @@ def stroke.spans
   else ok false
 
 /-- [tympan_kernel::SUBUNITS_PER_UNIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 56:0-56:40
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 58:0-58:40
     Visibility: public -/
 @[global_simps, irreducible] def SUBUNITS_PER_UNIT : Std.I32 := 1024#i32
 
 /-- [tympan_kernel::INK_GAP]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 61:0-61:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 63:0-63:43
     Visibility: public -/
 @[global_simps, irreducible] def INK_GAP : Std.I32 := SUBUNITS_PER_UNIT
 
@@ -545,7 +648,7 @@ def stroke.stroke_meets
       else ok false
 
 /-- [tympan_kernel::check::parent_of]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 198:0-203:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 200:0-205:1 -/
 def check.parent_of
   (whole : scene.Scene) (i : Std.Usize) : Result (Option Std.Usize) := do
   let s := alloc.vec.Vec.deref whole.items
@@ -556,7 +659,7 @@ def check.parent_of
   | some item => ok item.parent
 
 /-- [tympan_kernel::check::is_ancestor]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 189:4-196:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 191:4-198:1 -/
 @[rust_loop_body]
 def check.is_ancestor_loop.body
   (whole : scene.Scene) (a : Std.Usize) (next : Option Std.Usize) :
@@ -571,7 +674,7 @@ def check.is_ancestor_loop.body
          ok (cont next1)
 
 /-- [tympan_kernel::check::is_ancestor]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 189:4-196:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 191:4-198:1 -/
 @[rust_loop]
 def check.is_ancestor_loop
   (next : Option Std.Usize) (whole : scene.Scene) (a : Std.Usize) :
@@ -582,7 +685,7 @@ def check.is_ancestor_loop
     next
 
 /-- [tympan_kernel::check::is_ancestor]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 187:0-196:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 189:0-198:1 -/
 def check.is_ancestor
   (whole : scene.Scene) (a : Std.Usize) (d : Std.Usize) : Result Bool := do
   let next ← check.parent_of whole d
@@ -733,7 +836,7 @@ def stroke.strokes_on_box
   stroke.strokes_on_box_loop whole i boxed out 0#usize 0#usize
 
 /-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Role> for tympan_kernel::scene::Role}::eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:22-31:31
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:22-43:31
     Visibility: public -/
 def scene.Role.Insts.CoreCmpPartialEqRole.eq
   (self : scene.Role) (other : scene.Role) : Result Bool := do
@@ -854,21 +957,21 @@ def stroke.strokes_on
   stroke.strokes_on_loop whole i label out 0#usize 0#usize
 
 /-- [tympan_kernel::check::greater]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 219:0-221:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 221:0-223:1 -/
 def check.greater (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a >= b
   then ok a
   else ok b
 
 /-- [tympan_kernel::check::lesser]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 215:0-217:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 217:0-219:1 -/
 def check.lesser (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a <= b
   then ok a
   else ok b
 
 /-- [tympan_kernel::check::room]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 206:0-213:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 208:0-215:1 -/
 def check.room (item : scene.Item) : Result geom.Rect := do
   let i ← check.lesser item.rect.x0 item.slot.x0
   let i1 ← check.lesser item.rect.y0 item.slot.y0
@@ -1078,13 +1181,13 @@ def stroke.outside_canvas
   stroke.outside_canvas_loop whole out 0#usize 0#usize
 
 /-- [tympan_kernel::scene::Admitted]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 240:0-242:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 344:0-346:1
     Visibility: public -/
 structure scene.Admitted where
   scene : scene.Scene
 
 /-- [tympan_kernel::scene::{tympan_kernel::scene::Admitted}::scene]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 247:4-249:5
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 351:4-353:5
     Visibility: public -/
 def scene.Admitted.impl.scene
   (self : scene.Admitted) : Result scene.Scene := do
@@ -1216,6 +1319,7 @@ def route.is_painted_route (role : scene.Role) : Result Bool := do
   | scene.Role.Label => ok false
   | scene.Role.Segment => ok true
   | scene.Role.Mark => ok true
+  | scene.Role.Curve => ok false
 
 /-- [tympan_kernel::route::edge_over_label]: loop body 0:
     Source: 'crates/tympan-kernel/src/route.rs', lines 263:4-270:5 -/
@@ -1308,6 +1412,7 @@ def route.least_from_box
     | scene.Role.Label => ok false
     | scene.Role.Segment => route.either_end i edge j
     | scene.Role.Mark => route.either_index j edge.from j edge.to
+    | scene.Role.Curve => ok false
   if joined
   then ok 0#i32
   else ok INK_GAP
@@ -1600,7 +1705,7 @@ def route.edge_through_box
   route.edge_through_box_loop whole out 0#usize
 
 /-- [tympan_kernel::scene::same_index]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 531:0-537:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 532:0-538:1 -/
 def scene.same_index
   (a : Option Std.Usize) (b : Option Std.Usize) : Result Bool := do
   match a with
@@ -2670,6 +2775,7 @@ def route.chain.mark_break_between
               other.rect out
           else ok out
       else ok out
+    | scene.Role.Curve => ok out
   else ok out
 
 /-- [tympan_kernel::route::chain::own_mark_breaks]: loop body 0:
@@ -3139,6 +3245,7 @@ def route.chain.break_between
       else ok out1
     else ok out1
   | scene.Role.Mark => ok out
+  | scene.Role.Curve => ok out
 
 /-- [tympan_kernel::route::chain::breaks_of]: loop body 0:
     Source: 'crates/tympan-kernel/src/route/chain.rs', lines 36:4-41:5 -/
@@ -3221,6 +3328,7 @@ def route.chain.route_broken_loop.body
             | none => route.chain.loose_mark whole i item.rect edge out
             | some span =>
               route.chain.own_mark_breaks whole i item edge span out
+          | scene.Role.Curve => ok out
     let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
     ok (cont (out1, i2))
   else ok (done out)
@@ -3258,934 +3366,455 @@ def route.check_routes
   let out3 ← route.edge_over_label whole1 out2
   route.chain.route_broken whole1 out3
 
-/-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Rule> for tympan_kernel::scene::Rule}::eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:22-77:31
-    Visibility: public -/
-def scene.Rule.Insts.CoreCmpPartialEqRule.eq
-  (self : scene.Rule) (other : scene.Rule) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
+/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Role> for tympan_kernel::scene::Role}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:22-43:31 -/
+@[reducible]
+impl_def scene.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq scene.Role
+  scene.Role := {
+  eq := scene.Role.Insts.CoreCmpPartialEqRole.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    scene.Role.Insts.CoreCmpPartialEqRole
+}
 
-/-- [tympan_kernel::check::either_order]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 291:0-296:1 -/
-def check.either_order (rule : scene.Rule) : Result Bool := do
-  let b ←
-    match rule with
-    | scene.Rule.OutsideCanvas => ok false
-    | scene.Rule.OutsideParent => ok false
-    | scene.Rule.BoxOverlap => ok false
-    | scene.Rule.LabelOverflow => ok false
-    | scene.Rule.LabelCollision => ok false
-    | scene.Rule.EdgeThroughBox => ok false
-    | scene.Rule.EdgeOverlap => ok false
-    | scene.Rule.EdgeOverLabel => ok false
-    | scene.Rule.RouteBroken => ok false
-    | scene.Rule.StrokeOutsideCanvas => ok false
-    | scene.Rule.StrokeOutsideParent => ok true
-    | scene.Rule.LabelOnStroke => ok true
-    | scene.Rule.StrokeThroughBox => ok true
-    | scene.Rule.StrokeBroken => ok false
-    | scene.Rule.UnusedAllow => ok false
-  ok (¬ b)
+/-- [tympan_kernel::curves::end_of]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 151:0-153:1 -/
+def curves.end_of (line : scene.Curve) : Result Std.Usize := do
+  ok (core.num.Usize.saturating_add line.first line.count)
 
-/-- [tympan_kernel::check::names]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 281:0-287:1 -/
-def check.names
-  (allow : scene.Allow) (finding : scene.Finding) : Result Bool := do
-  let straight ←
-    if allow.a = finding.a
-    then scene.same_index allow.b finding.b
+/-- [tympan_kernel::curves::end_contact]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 287:0-295:1 -/
+def curves.end_contact
+  (whole : scene.Scene) (line : scene.Curve) : Result geom.Point := do
+  match line.head with
+  | none =>
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let i ← curves.end_of line
+    let i1 ← lift (core.num.Usize.saturating_sub i 1#usize)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s i1
+    match o with
+    | none => ok { x := 0#i32, y := 0#i32 }
+    | some piece => ok piece.p3
+  | some head => ok head.tip
+
+/-- [tympan_kernel::curves::start_contact]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 277:0-285:1 -/
+def curves.start_contact
+  (whole : scene.Scene) (line : scene.Curve) : Result geom.Point := do
+  match line.tail with
+  | none =>
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s line.first
+    match o with
+    | none => ok { x := 0#i32, y := 0#i32 }
+    | some piece => ok piece.p0
+  | some tail => ok tail.tip
+
+/-- [tympan_kernel::curves::point_in]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 273:0-275:1 -/
+def curves.point_in (r : geom.Rect) (p : geom.Point) : Result Bool := do
+  if r.x0 <= p.x
+  then
+    if p.x <= r.x1
+    then if r.y0 <= p.y
+         then ok (p.y <= r.y1)
+         else ok false
     else ok false
-  let b ← check.either_order finding.rule
-  let swapped ←
-    if b
-    then
-      do
-      let b1 ← scene.same_index allow.b (some finding.a)
-      if b1
-      then scene.same_index finding.b (some allow.a)
-      else ok false
-    else ok false
-  let b1 ← scene.Rule.Insts.CoreCmpPartialEqRule.eq allow.rule finding.rule
-  if b1
-  then if straight
-       then ok true
-       else ok swapped
   else ok false
 
-/-- [tympan_kernel::check::is_used]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 319:4-328:1 -/
-@[rust_loop_body]
-def check.is_used_loop.body
-  (allow : scene.Allow) (violations : Slice scene.Finding) (n : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  let i := Slice.len violations
-  if n < i
-  then
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-        scene.Finding) violations n
-    match o with
-    | none =>
-      let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
-      ok (cont n1)
-    | some finding =>
-      let b ← check.names allow finding
-      if b
-      then ok (done true)
-      else
-        let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
-        ok (cont n1)
-  else ok (done false)
+/-- [tympan_kernel::curve::greater_i32]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 118:0-120:1 -/
+def curve.greater_i32 (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a >= b
+  then ok a
+  else ok b
 
-/-- [tympan_kernel::check::is_used]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 319:4-328:1 -/
-@[rust_loop]
-def check.is_used_loop
-  (allow : scene.Allow) (violations : Slice scene.Finding) (n : Std.Usize) :
+/-- [tympan_kernel::curve::lesser_i32]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 114:0-116:1 -/
+def curve.lesser_i32 (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a <= b
+  then ok a
+  else ok b
+
+/-- [tympan_kernel::curve::control_hull_ink]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 133:0-160:1
+    Visibility: public -/
+def curve.control_hull_ink (piece : curve.CurvePiece) : Result geom.Rect := do
+  let (lo_x, hi_x, lo_y, hi_y) ←
+    match piece.kind with
+    | curve.CurveKind.Line =>
+      do
+      let i ← curve.lesser_i32 piece.p0.x piece.p3.x
+      let i1 ← curve.greater_i32 piece.p0.x piece.p3.x
+      let i2 ← curve.lesser_i32 piece.p0.y piece.p3.y
+      let i3 ← curve.greater_i32 piece.p0.y piece.p3.y
+      ok (i, i1, i2, i3)
+    | curve.CurveKind.Quad ctrl =>
+      do
+      let i ← curve.lesser_i32 piece.p0.x piece.p3.x
+      let i1 ← curve.lesser_i32 i ctrl.x
+      let i2 ← curve.greater_i32 piece.p0.x piece.p3.x
+      let i3 ← curve.greater_i32 i2 ctrl.x
+      let i4 ← curve.lesser_i32 piece.p0.y piece.p3.y
+      let i5 ← curve.lesser_i32 i4 ctrl.y
+      let i6 ← curve.greater_i32 piece.p0.y piece.p3.y
+      let i7 ← curve.greater_i32 i6 ctrl.y
+      ok (i1, i3, i5, i7)
+    | curve.CurveKind.Cubic c1 c2 =>
+      do
+      let i ← curve.lesser_i32 piece.p0.x piece.p3.x
+      let i1 ← curve.lesser_i32 c1.x c2.x
+      let i2 ← curve.lesser_i32 i i1
+      let i3 ← curve.greater_i32 piece.p0.x piece.p3.x
+      let i4 ← curve.greater_i32 c1.x c2.x
+      let i5 ← curve.greater_i32 i3 i4
+      let i6 ← curve.lesser_i32 piece.p0.y piece.p3.y
+      let i7 ← curve.lesser_i32 c1.y c2.y
+      let i8 ← curve.lesser_i32 i6 i7
+      let i9 ← curve.greater_i32 piece.p0.y piece.p3.y
+      let i10 ← curve.greater_i32 c1.y c2.y
+      let i11 ← curve.greater_i32 i9 i10
+      ok (i2, i5, i8, i11)
+  let i ← lift (core.num.I32.saturating_sub lo_x piece.half)
+  let i1 ← lift (core.num.I32.saturating_sub lo_y piece.half)
+  let i2 ← lift (core.num.I32.saturating_add hi_x piece.half)
+  let i3 ← lift (core.num.I32.saturating_add hi_y piece.half)
+  ok { x0 := i, y0 := i1, x1 := i2, y1 := i3 }
+
+/-- [tympan_kernel::curve::curve_in_rect]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 164:0-166:1
+    Visibility: public -/
+def curve.curve_in_rect
+  (piece : curve.CurvePiece) (outer : geom.Rect) : Result Bool := do
+  let r ← curve.control_hull_ink piece
+  geom.contains outer r
+
+/-- [tympan_kernel::curves::at_contact]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 261:0-271:1 -/
+def curves.at_contact
+  (whole : scene.Scene) (piece : curve.CurvePiece) (p : geom.Point) :
   Result Bool
   := do
-  loop
-    (fun n1 => check.is_used_loop.body allow violations n1)
-    n
+  let two ←
+    lift (core.num.I32.saturating_add whole.clearance whole.clearance)
+  let reach ← lift (core.num.I32.saturating_add two two)
+  let i ← lift (core.num.I32.saturating_sub p.x reach)
+  let i1 ← lift (core.num.I32.saturating_sub p.y reach)
+  let i2 ← lift (core.num.I32.saturating_add p.x reach)
+  let i3 ← lift (core.num.I32.saturating_add p.y reach)
+  curve.curve_in_rect piece { x0 := i, y0 := i1, x1 := i2, y1 := i3 }
 
-/-- [tympan_kernel::check::is_used]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 317:0-328:1 -/
-@[reducible]
-def check.is_used
-  (allow : scene.Allow) (violations : Slice scene.Finding) : Result Bool := do
-  check.is_used_loop allow violations 0#usize
-
-/-- [tympan_kernel::check::unused_allows]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 301:4-314:5 -/
-@[rust_loop_body]
-def check.unused_allows_loop.body
-  (whole : scene.Scene) (violations : Slice scene.Finding)
-  (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i := alloc.vec.Vec.len whole.allows
-  if k < i
-  then
-    let s := alloc.vec.Vec.deref whole.allows
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Allow)
-        s k
-    let out1 ←
-      match o with
-      | none => ok out
-      | some allow =>
-        do
-        let b ← check.is_used allow violations
-        if b
-        then ok out
-        else
-          alloc.vec.Vec.push out
-            ({
-               rule := scene.Rule.UnusedAllow,
-               a := k,
-               b := none,
-               dx := 0#i32,
-               dy := 0#i32
-             } : scene.Finding)
-    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-    ok (cont (out1, k1))
-  else ok (done out)
-
-/-- [tympan_kernel::check::unused_allows]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 301:4-314:5 -/
-@[rust_loop]
-def check.unused_allows_loop
-  (whole : scene.Scene) (violations : Slice scene.Finding)
-  (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, k1) => check.unused_allows_loop.body whole violations out1 k1)
-    (out, k)
-
-/-- [tympan_kernel::check::unused_allows]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 299:0-315:1 -/
-@[reducible]
-def check.unused_allows
-  (whole : scene.Scene) (violations : Slice scene.Finding)
-  (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.unused_allows_loop whole violations out 0#usize
-
-/-- [tympan_kernel::check::is_excused]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 268:4-277:1 -/
-@[rust_loop_body]
-def check.is_excused_loop.body
-  (whole : scene.Scene) (finding : scene.Finding) (k : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  let i := alloc.vec.Vec.len whole.allows
-  if k < i
-  then
-    let s := alloc.vec.Vec.deref whole.allows
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Allow)
-        s k
-    match o with
-    | none =>
-      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-      ok (cont k1)
-    | some allow =>
-      let b ← check.names allow finding
-      if b
-      then ok (done true)
-      else
-        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-        ok (cont k1)
-  else ok (done false)
-
-/-- [tympan_kernel::check::is_excused]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 268:4-277:1 -/
-@[rust_loop]
-def check.is_excused_loop
-  (whole : scene.Scene) (finding : scene.Finding) (k : Std.Usize) :
+/-- [tympan_kernel::curves::joins_there]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 250:0-257:1 -/
+def curves.joins_there
+  (whole : scene.Scene) (line : scene.Curve) (piece : curve.CurvePiece)
+  (target : geom.Rect) :
   Result Bool
   := do
-  loop
-    (fun k1 => check.is_excused_loop.body whole finding k1)
-    k
-
-/-- [tympan_kernel::check::is_excused]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 266:0-277:1 -/
-@[reducible]
-def check.is_excused
-  (whole : scene.Scene) (finding : scene.Finding) : Result Bool := do
-  check.is_excused_loop whole finding 0#usize
-
-/-- [tympan_kernel::check::unexcused]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 255:4-262:5 -/
-@[rust_loop_body]
-def check.unexcused_loop.body
-  (whole : scene.Scene) (violations : Slice scene.Finding)
-  (out : alloc.vec.Vec scene.Finding) (n : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i := Slice.len violations
-  if n < i
-  then
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-        scene.Finding) violations n
-    let out1 ←
-      match o with
-      | none => ok out
-      | some finding =>
-        do
-        let b ← check.is_excused whole finding
-        if b
-        then ok out
-        else alloc.vec.Vec.push out finding
-    let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
-    ok (cont (out1, n1))
-  else ok (done out)
-
-/-- [tympan_kernel::check::unexcused]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 255:4-262:5 -/
-@[rust_loop]
-def check.unexcused_loop
-  (whole : scene.Scene) (violations : Slice scene.Finding)
-  (out : alloc.vec.Vec scene.Finding) (n : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, n1) => check.unexcused_loop.body whole violations out1 n1)
-    (out, n)
-
-/-- [tympan_kernel::check::unexcused]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 252:0-264:1 -/
-@[reducible]
-def check.unexcused
-  (whole : scene.Scene) (violations : Slice scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.unexcused_loop whole violations (alloc.vec.Vec.new scene.Finding)
-    0#usize
-
-/-- [tympan_kernel::check::obstructs]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 177:0-183:1 -/
-def check.obstructs
-  (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (role : scene.Role) :
-  Result Bool
-  := do
-  match role with
-  | scene.Role.Box => let b ← check.is_ancestor whole j i
-                      ok (¬ b)
-  | scene.Role.Label => ok (i < j)
-  | scene.Role.Segment => ok false
-  | scene.Role.Mark => ok false
-
-/-- [tympan_kernel::check::collisions_of]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 158:4-172:5 -/
-@[rust_loop_body]
-def check.collisions_of_loop.body
-  (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
-  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if j < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        j
-    let out1 ←
-      match o with
-      | none => ok out
-      | some other =>
-        do
-        let b ← check.obstructs whole i j other.role
-        if b
-        then
-          let r ← check.room other
-          let o1 ← geom.intersection label r
-          match o1 with
-          | none => ok out
-          | some common =>
-            let i2 ← geom.width common
-            let i3 ← geom.height common
-            alloc.vec.Vec.push out
-              ({
-                 rule := scene.Rule.LabelCollision,
-                 a := i,
-                 b := (some j),
-                 dx := i2,
-                 dy := i3
-               } : scene.Finding)
-        else ok out
-    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
-    ok (cont (out1, j1))
-  else ok (done out)
-
-/-- [tympan_kernel::check::collisions_of]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 158:4-172:5 -/
-@[rust_loop]
-def check.collisions_of_loop
-  (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
-  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, j1) => check.collisions_of_loop.body whole i label out1 j1)
-    (out, j)
-
-/-- [tympan_kernel::check::collisions_of]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 156:0-173:1 -/
-@[reducible]
-def check.collisions_of
-  (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
-  (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.collisions_of_loop whole i label out 0#usize
-
-/-- [tympan_kernel::check::label_collision]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 146:4-153:5 -/
-@[rust_loop_body]
-def check.label_collision_loop.body
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if i < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        i
-    let out1 ←
-      match o with
-      | none => ok out
-      | some item =>
-        do
-        let b ←
-          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Label
-        if b
-        then let r ← check.room item
-             check.collisions_of whole i r out
-        else ok out
-    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
-    ok (cont (out1, i2))
-  else ok (done out)
-
-/-- [tympan_kernel::check::label_collision]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 146:4-153:5 -/
-@[rust_loop]
-def check.label_collision_loop
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, i1) => check.label_collision_loop.body whole out1 i1)
-    (out, i)
-
-/-- [tympan_kernel::check::label_collision]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 144:0-154:1 -/
-@[reducible]
-def check.label_collision
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.label_collision_loop whole out 0#usize
-
-/-- [tympan_kernel::check::excess]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 244:0-249:1 -/
-def check.excess
-  («from» : Std.I32) («to» : Std.I32) (low : Std.I32) (high : Std.I32) :
-  Result Std.I32
-  := do
-  let i ← lift (core.num.I32.saturating_sub «from» low)
-  let i1 ← lift (core.num.I32.saturating_sub high «to»)
-  let i2 ← check.greater i i1
-  check.greater 0#i32 i2
-
-/-- [tympan_kernel::check::require_inside]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 224:0-241:1 -/
-def check.require_inside
-  (rule : scene.Rule) (a : Std.Usize) (b : Option Std.Usize)
-  (outer : geom.Rect) (inner : geom.Rect) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  let b1 ← geom.contains outer inner
-  if b1
-  then ok out
-  else
-    let i ← check.excess outer.x0 outer.x1 inner.x0 inner.x1
-    let i1 ← check.excess outer.y0 outer.y1 inner.y0 inner.y1
-    alloc.vec.Vec.push out ({ rule, a, b, dx := i, dy := i1 } : scene.Finding)
-
-/-- [tympan_kernel::check::label_overflow]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 131:4-138:5 -/
-@[rust_loop_body]
-def check.label_overflow_loop.body
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if i < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        i
-    let out1 ←
-      match o with
-      | none => ok out
-      | some item =>
-        do
-        let b ←
-          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Label
-        if b
-        then
-          check.require_inside scene.Rule.LabelOverflow i none item.slot
-            item.rect out
-        else ok out
-    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
-    ok (cont (out1, i2))
-  else ok (done out)
-
-/-- [tympan_kernel::check::label_overflow]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 131:4-138:5 -/
-@[rust_loop]
-def check.label_overflow_loop
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, i1) => check.label_overflow_loop.body whole out1 i1)
-    (out, i)
-
-/-- [tympan_kernel::check::label_overflow]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 129:0-139:1 -/
-@[reducible]
-def check.label_overflow
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.label_overflow_loop whole out 0#usize
-
-/-- [tympan_kernel::check::require_apart]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 113:0-125:1 -/
-def check.require_apart
-  (clearance : Std.I32) (i : Std.Usize) (j : Std.Usize) (a : geom.Rect)
-  (b : geom.Rect) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  let gap_x ← geom.gap_x a b
-  let gap_y ← geom.gap_y a b
-  if gap_x < clearance
-  then
-    if gap_y < clearance
-    then
-      let i1 ← lift (core.num.I32.saturating_sub clearance gap_x)
-      let i2 ← lift (core.num.I32.saturating_sub clearance gap_y)
-      alloc.vec.Vec.push out
-        ({
-           rule := scene.Rule.BoxOverlap,
-           a := i,
-           b := (some j),
-           dx := i1,
-           dy := i2
-         } : scene.Finding)
-    else ok out
-  else ok out
-
-/-- [tympan_kernel::check::overlaps_of]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 102:4-110:5 -/
-@[rust_loop_body]
-def check.overlaps_of_loop.body
-  (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
-  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if j < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        j
-    let out1 ←
-      match o with
-      | none => ok out
-      | some other =>
-        do
-        let b ←
-          scene.Role.Insts.CoreCmpPartialEqRole.eq other.role scene.Role.Box
-        if b
-        then
-          let b1 ← check.is_ancestor whole i j
-          if b1
-          then ok out
-          else check.require_apart whole.clearance i j rect other.rect out
-        else ok out
-    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
-    ok (cont (out1, j1))
-  else ok (done out)
-
-/-- [tympan_kernel::check::overlaps_of]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 102:4-110:5 -/
-@[rust_loop]
-def check.overlaps_of_loop
-  (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
-  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, j1) => check.overlaps_of_loop.body whole i rect out1 j1)
-    (out, j)
-
-/-- [tympan_kernel::check::overlaps_of]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 100:0-111:1 -/
-def check.overlaps_of
-  (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
-  (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  let j ← lift (core.num.Usize.saturating_add i 1#usize)
-  check.overlaps_of_loop whole i rect out j
-
-/-- [tympan_kernel::check::box_overlap]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 88:4-95:5 -/
-@[rust_loop_body]
-def check.box_overlap_loop.body
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if i < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        i
-    let out1 ←
-      match o with
-      | none => ok out
-      | some item =>
-        do
-        let b ←
-          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
-        if b
-        then check.overlaps_of whole i item.rect out
-        else ok out
-    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
-    ok (cont (out1, i2))
-  else ok (done out)
-
-/-- [tympan_kernel::check::box_overlap]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 88:4-95:5 -/
-@[rust_loop]
-def check.box_overlap_loop
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, i1) => check.box_overlap_loop.body whole out1 i1)
-    (out, i)
-
-/-- [tympan_kernel::check::box_overlap]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 86:0-96:1 -/
-@[reducible]
-def check.box_overlap
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.box_overlap_loop whole out 0#usize
-
-/-- [tympan_kernel::check::inside_parent]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 66:0-80:1 -/
-def check.inside_parent
-  (whole : scene.Scene) (i : Std.Usize) (item : scene.Item)
-  (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  let b ← scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
+  let start ← curves.start_contact whole line
+  let b ← curves.point_in target start
   if b
   then
-    match item.parent with
-    | none => ok out
-    | some p =>
-      let s := alloc.vec.Vec.deref whole.items
-      let o ←
-        core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item)
-          s p
-      match o with
-      | none => ok out
-      | some parent =>
-        let r ← check.room item
-        check.require_inside scene.Rule.OutsideParent i item.parent parent.slot
-          r out
-  else
-    let b1 ←
-      scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Label
+    let b1 ← curves.at_contact whole piece start
     if b1
-    then
-      match item.parent with
-      | none => ok out
-      | some p =>
-        let s := alloc.vec.Vec.deref whole.items
-        let o ←
-          core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-            scene.Item) s p
-        match o with
-        | none => ok out
-        | some parent =>
-          let r ← check.room item
-          check.require_inside scene.Rule.OutsideParent i item.parent
-            parent.slot r out
-    else ok out
-
-/-- [tympan_kernel::check::outside_parent]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 58:4-63:5 -/
-@[rust_loop_body]
-def check.outside_parent_loop.body
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if i < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        i
-    let out1 ←
-      match o with
-      | none => ok out
-      | some item => check.inside_parent whole i item out
-    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
-    ok (cont (out1, i2))
-  else ok (done out)
-
-/-- [tympan_kernel::check::outside_parent]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 58:4-63:5 -/
-@[rust_loop]
-def check.outside_parent_loop
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, i1) => check.outside_parent_loop.body whole out1 i1)
-    (out, i)
-
-/-- [tympan_kernel::check::outside_parent]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 56:0-64:1 -/
-@[reducible]
-def check.outside_parent
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.outside_parent_loop whole out 0#usize
-
-/-- [tympan_kernel::check::outside_canvas]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 46:4-51:5 -/
-@[rust_loop_body]
-def check.outside_canvas_loop.body
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
-    (alloc.vec.Vec scene.Finding))
-  := do
-  let i1 := alloc.vec.Vec.len whole.items
-  if i < i1
-  then
-    let s := alloc.vec.Vec.deref whole.items
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
-        i
-    let out1 ←
-      match o with
-      | none => ok out
-      | some item =>
-        do
-        let r ← check.room item
-        check.require_inside scene.Rule.OutsideCanvas i none whole.canvas r out
-    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
-    ok (cont (out1, i2))
-  else ok (done out)
-
-/-- [tympan_kernel::check::outside_canvas]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 46:4-51:5 -/
-@[rust_loop]
-def check.outside_canvas_loop
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  loop
-    (fun (out1, i1) => check.outside_canvas_loop.body whole out1 i1)
-    (out, i)
-
-/-- [tympan_kernel::check::outside_canvas]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 44:0-52:1 -/
-@[reducible]
-def check.outside_canvas
-  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
-  Result (alloc.vec.Vec scene.Finding)
-  := do
-  check.outside_canvas_loop whole out 0#usize
-
-/-- [tympan_kernel::check::check]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 27:0-40:1
-    Visibility: public -/
-def check.check
-  (admitted : scene.Admitted) : Result (alloc.vec.Vec scene.Finding) := do
-  let whole ← scene.Admitted.impl.scene admitted
-  let violations ←
-    check.outside_canvas whole (alloc.vec.Vec.new scene.Finding)
-  let violations1 ← check.outside_parent whole violations
-  let violations2 ← check.box_overlap whole violations1
-  let violations3 ← check.label_overflow whole violations2
-  let violations4 ← check.label_collision whole violations3
-  let violations5 ← route.check_routes admitted violations4
-  let violations6 ← stroke.check_strokes admitted violations5
-  let s := alloc.vec.Vec.deref violations6
-  let findings ← check.unexcused whole s
-  let s1 := alloc.vec.Vec.deref violations6
-  check.unused_allows whole s1 findings
-
-/-- [tympan_kernel::curve::CurveKind]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 24:0-39:1
-    Visibility: public -/
-@[discriminant isize]
-inductive curve.CurveKind where
-| Line : curve.CurveKind
-| Quad : geom.Point → curve.CurveKind
-| Cubic : geom.Point → geom.Point → curve.CurveKind
-
-/-- [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurveKind}::clone]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:9-23:14
-    Visibility: public -/
-def curve.CurveKind.Insts.CoreCloneClone.clone
-  (self : curve.CurveKind) : Result curve.CurveKind := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurveKind}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:9-23:14 -/
-@[reducible]
-def curve.CurveKind.Insts.CoreCloneClone : core.clone.Clone curve.CurveKind
-  := {
-  clone := curve.CurveKind.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::Copy for tympan_kernel::curve::CurveKind}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:16-23:20 -/
-@[reducible]
-def curve.CurveKind.Insts.CoreMarkerCopy : core.marker.Copy curve.CurveKind
-  := {
-  cloneInst := curve.CurveKind.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::StructuralPartialEq for tympan_kernel::curve::CurveKind}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:22-23:31 -/
-@[reducible]
-def curve.CurveKind.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq curve.CurveKind := {
-}
-
-/-- [tympan_kernel::geom::{impl core::cmp::PartialEq<tympan_kernel::geom::Point> for tympan_kernel::geom::Point}::eq]:
-    Source: 'crates/tympan-kernel/src/geom.rs', lines 10:22-10:31
-    Visibility: public -/
-def geom.Point.Insts.CoreCmpPartialEqPoint.eq
-  (self : geom.Point) (other : geom.Point) : Result Bool := do
-  if self.x = other.x
-  then ok (self.y = other.y)
-  else ok false
-
-/-- Trait implementation: [tympan_kernel::geom::{impl core::cmp::PartialEq<tympan_kernel::geom::Point> for tympan_kernel::geom::Point}]
-    Source: 'crates/tympan-kernel/src/geom.rs', lines 10:22-10:31 -/
-@[reducible]
-def geom.Point.Insts.CoreCmpPartialEqPoint : core.cmp.PartialEq geom.Point
-  geom.Point := {
-  eq := geom.Point.Insts.CoreCmpPartialEqPoint.eq
-}
-
-/-- [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurveKind> for tympan_kernel::curve::CurveKind}::eq]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:22-23:31
-    Visibility: public -/
-def curve.CurveKind.Insts.CoreCmpPartialEqCurveKind.eq
-  (self : curve.CurveKind) (other : curve.CurveKind) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  if self1 = other1
-  then
-    match self with
-    | curve.CurveKind.Line => ok true
-    | curve.CurveKind.Quad __self_0 =>
-      match other with
-      | curve.CurveKind.Line => ok true
-      | curve.CurveKind.Quad __arg1_0 =>
-        geom.Point.Insts.CoreCmpPartialEqPoint.eq __self_0 __arg1_0
-      | curve.CurveKind.Cubic _ _ => ok true
-    | curve.CurveKind.Cubic __self_0 __self_1 =>
-      match other with
-      | curve.CurveKind.Line => ok true
-      | curve.CurveKind.Quad _ => ok true
-      | curve.CurveKind.Cubic __arg1_0 __arg1_1 =>
-        let b ← geom.Point.Insts.CoreCmpPartialEqPoint.eq __self_0 __arg1_0
-        if b
-        then geom.Point.Insts.CoreCmpPartialEqPoint.eq __self_1 __arg1_1
-        else ok false
-  else ok false
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurveKind> for tympan_kernel::curve::CurveKind}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:22-23:31 -/
-@[reducible]
-def curve.CurveKind.Insts.CoreCmpPartialEqCurveKind : core.cmp.PartialEq
-  curve.CurveKind curve.CurveKind := {
-  eq := curve.CurveKind.Insts.CoreCmpPartialEqCurveKind.eq
-}
-
-/-- [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurveKind}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:33-23:35
-    Visibility: public -/
-def curve.CurveKind.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : curve.CurveKind) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurveKind}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:33-23:35 -/
-@[reducible]
-def curve.CurveKind.Insts.CoreCmpEq : core.cmp.Eq curve.CurveKind := {
-  partialEqInst := curve.CurveKind.Insts.CoreCmpPartialEqCurveKind
-  assert_fields_are_eq := curve.CurveKind.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tympan_kernel::curve::CurvePiece]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 43:0-52:1
-    Visibility: public -/
-structure curve.CurvePiece where
-  p0 : geom.Point
-  p3 : geom.Point
-  kind : curve.CurveKind
-  half : Std.I32
-
-/-- [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurvePiece}::clone]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:9-42:14
-    Visibility: public -/
-def curve.CurvePiece.Insts.CoreCloneClone.clone
-  (self : curve.CurvePiece) : Result curve.CurvePiece := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurvePiece}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:9-42:14 -/
-@[reducible]
-def curve.CurvePiece.Insts.CoreCloneClone : core.clone.Clone curve.CurvePiece
-  := {
-  clone := curve.CurvePiece.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::Copy for tympan_kernel::curve::CurvePiece}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:16-42:20 -/
-@[reducible]
-def curve.CurvePiece.Insts.CoreMarkerCopy : core.marker.Copy curve.CurvePiece
-  := {
-  cloneInst := curve.CurvePiece.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::StructuralPartialEq for tympan_kernel::curve::CurvePiece}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:22-42:31 -/
-@[reducible]
-def curve.CurvePiece.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq curve.CurvePiece := {
-}
-
-/-- [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurvePiece> for tympan_kernel::curve::CurvePiece}::eq]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:22-42:31
-    Visibility: public -/
-def curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece.eq
-  (self : curve.CurvePiece) (other : curve.CurvePiece) : Result Bool := do
-  if self.half = other.half
-  then
-    let b ← geom.Point.Insts.CoreCmpPartialEqPoint.eq self.p0 other.p0
-    if b
-    then
-      let b1 ← geom.Point.Insts.CoreCmpPartialEqPoint.eq self.p3 other.p3
-      if b1
-      then
-        curve.CurveKind.Insts.CoreCmpPartialEqCurveKind.eq self.kind other.kind
+    then ok true
+    else
+      let «end» ← curves.end_contact whole line
+      let b2 ← curves.point_in target «end»
+      if b2
+      then curves.at_contact whole piece «end»
       else ok false
+  else
+    let «end» ← curves.end_contact whole line
+    let b1 ← curves.point_in target «end»
+    if b1
+    then curves.at_contact whole piece «end»
+    else ok false
+
+/-- [tympan_kernel::curves::axis_of]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 235:0-247:1 -/
+def curves.axis_of (r : geom.Rect) : Result curve.CurvePiece := do
+  let i ← geom.width r
+  let i1 ← geom.height r
+  if i >= i1
+  then
+    ok
+      {
+        p0 := { x := r.x0, y := r.y0 },
+        p3 := { x := r.x1, y := r.y0 },
+        kind := curve.CurveKind.Line,
+        half := 0#i32
+      }
+  else
+    ok
+      {
+        p0 := { x := r.x0, y := r.y0 },
+        p3 := { x := r.x0, y := r.y1 },
+        kind := curve.CurveKind.Line,
+        half := 0#i32
+      }
+
+/-- [tympan_kernel::curve::is_still]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 401:0-403:1 -/
+def curve.is_still (v : geom.Point) : Result Bool := do
+  if v.x = 0#i32
+  then ok (v.y = 0#i32)
+  else ok false
+
+/-- [tympan_kernel::curve::step]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 394:0-399:1 -/
+def curve.step (a : geom.Point) (b : geom.Point) : Result geom.Point := do
+  let i ← lift (core.num.I32.saturating_sub b.x a.x)
+  let i1 ← lift (core.num.I32.saturating_sub b.y a.y)
+  ok { x := i, y := i1 }
+
+/-- [tympan_kernel::curve::leg]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 375:0-392:1 -/
+def curve.leg
+  (piece : curve.CurvePiece) (i : Std.Usize) : Result geom.Point := do
+  match piece.kind with
+  | curve.CurveKind.Line =>
+    match i.val with
+    | 0 => curve.step piece.p0 piece.p3
+    | _ => ok { x := 0#i32, y := 0#i32 }
+  | curve.CurveKind.Quad ctrl =>
+    match i.val with
+    | 0 => curve.step piece.p0 ctrl
+    | 1 => curve.step ctrl piece.p3
+    | _ => ok { x := 0#i32, y := 0#i32 }
+  | curve.CurveKind.Cubic c1 c2 =>
+    match i.val with
+    | 0 => curve.step piece.p0 c1
+    | 1 => curve.step c1 c2
+    | _ => curve.step c2 piece.p3
+
+/-- [tympan_kernel::curve::times_i128]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 428:0-433:1 -/
+def curve.times_i128 (a : Std.I128) (b : Std.I128) : Result Std.I128 := do
+  let o ← lift (I128.checked_mul a b)
+  match o with
+  | none => ok 0#i128
+  | some product => ok product
+
+/-- [tympan_kernel::curve::is_apart]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 409:0-426:1 -/
+def curve.is_apart
+  (u : geom.Point) (v : geom.Point) (turned : Bool) : Result Bool := do
+  let ux ← lift (core.convert.num.FromI64I32.from u.x)
+  let uy ← lift (core.convert.num.FromI64I32.from u.y)
+  let vx ← lift (core.convert.num.FromI64I32.from v.x)
+  let vy ← lift (core.convert.num.FromI64I32.from v.y)
+  let i ← snap.times ux vy
+  let i1 ← snap.times uy vx
+  let cross ← lift (core.num.I64.saturating_sub i i1)
+  if turned
+  then
+    if cross > 0#i64
+    then ok false
+    else
+      let cross1 ← lift (core.convert.num.FromI128I64.from cross)
+      let i2 ← snap.times ux ux
+      let i3 ← snap.times uy uy
+      let i4 ← lift (core.num.I64.saturating_add i2 i3)
+      let n1 ← lift (core.convert.num.FromI128I64.from i4)
+      let i5 ← snap.times vx vx
+      let i6 ← snap.times vy vy
+      let i7 ← lift (core.num.I64.saturating_add i5 i6)
+      let n2 ← lift (core.convert.num.FromI128I64.from i7)
+      let i8 ← curve.times_i128 cross1 cross1
+      let lhs ← curve.times_i128 i8 4#i128
+      let rhs ← curve.times_i128 n1 n2
+      ok (lhs >= rhs)
+  else
+    if cross < 0#i64
+    then ok false
+    else
+      let cross1 ← lift (core.convert.num.FromI128I64.from cross)
+      let i2 ← snap.times ux ux
+      let i3 ← snap.times uy uy
+      let i4 ← lift (core.num.I64.saturating_add i2 i3)
+      let n1 ← lift (core.convert.num.FromI128I64.from i4)
+      let i5 ← snap.times vx vx
+      let i6 ← snap.times vy vy
+      let i7 ← lift (core.num.I64.saturating_add i5 i6)
+      let n2 ← lift (core.convert.num.FromI128I64.from i7)
+      let i8 ← curve.times_i128 cross1 cross1
+      let lhs ← curve.times_i128 i8 4#i128
+      let rhs ← curve.times_i128 n1 n2
+      ok (lhs >= rhs)
+
+/-- [tympan_kernel::curve::leg_apart]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 364:0-372:1 -/
+def curve.leg_apart
+  (first : curve.CurvePiece) (v : geom.Point) (turned : Bool) :
+  Result Bool
+  := do
+  let p ← curve.leg first 0#usize
+  let b ← curve.is_apart p v turned
+  if b
+  then
+    let p1 ← curve.leg first 1#usize
+    let b1 ← curve.is_apart p1 v turned
+    if b1
+    then let p2 ← curve.leg first 2#usize
+         curve.is_apart p2 v turned
     else ok false
   else ok false
 
-/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurvePiece> for tympan_kernel::curve::CurvePiece}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:22-42:31 -/
-@[reducible]
-def curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece : core.cmp.PartialEq
-  curve.CurvePiece curve.CurvePiece := {
-  eq := curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece.eq
-}
+/-- [tympan_kernel::curve::legs_apart]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 354:0-362:1 -/
+def curve.legs_apart
+  (first : curve.CurvePiece) (second : curve.CurvePiece) (turned : Bool) :
+  Result Bool
+  := do
+  let p ← curve.leg second 0#usize
+  let b ← curve.leg_apart first p turned
+  if b
+  then
+    let p1 ← curve.leg second 1#usize
+    let b1 ← curve.leg_apart first p1 turned
+    if b1
+    then let p2 ← curve.leg second 2#usize
+         curve.leg_apart first p2 turned
+    else ok false
+  else ok false
 
-/-- [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurvePiece}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:33-42:35
+/-- [tympan_kernel::curve::transverse_crossing]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 339:0-350:1
     Visibility: public -/
-def curve.CurvePiece.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : curve.CurvePiece) : Result Unit := do
-  ok ()
+def curve.transverse_crossing
+  (first : curve.CurvePiece) (second : curve.CurvePiece) : Result Bool := do
+  let p ← curve.step first.p0 first.p3
+  let b ← curve.is_still p
+  if b
+  then ok false
+  else
+    let p1 ← curve.step second.p0 second.p3
+    let b1 ← curve.is_still p1
+    if b1
+    then ok false
+    else
+      let b2 ← curve.legs_apart first second false
+      if b2
+      then ok true
+      else curve.legs_apart first second true
 
-/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurvePiece}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:33-42:35 -/
-@[reducible]
-def curve.CurvePiece.Insts.CoreCmpEq : core.cmp.Eq curve.CurvePiece := {
-  partialEqInst := curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece
-  assert_fields_are_eq := curve.CurvePiece.Insts.CoreCmpEq.assert_fields_are_eq
-}
+/-- [tympan_kernel::curve::side_i64]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 264:0-270:1 -/
+def curve.side_i64
+  (a : geom.Point) (b : geom.Point) (x : Std.I64) (y : Std.I64) :
+  Result Std.I64
+  := do
+  let ax ← lift (core.convert.num.FromI64I32.from a.x)
+  let ay ← lift (core.convert.num.FromI64I32.from a.y)
+  let i ← lift (core.convert.num.FromI64I32.from b.x)
+  let dx ← lift (core.num.I64.saturating_sub i ax)
+  let i1 ← lift (core.convert.num.FromI64I32.from b.y)
+  let dy ← lift (core.num.I64.saturating_sub i1 ay)
+  let i2 ← lift (core.num.I64.saturating_sub y ay)
+  let i3 ← snap.times dx i2
+  let i4 ← lift (core.num.I64.saturating_sub x ax)
+  let i5 ← snap.times dy i4
+  ok (core.num.I64.saturating_sub i3 i5)
+
+/-- [tympan_kernel::curve::any_neg]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 251:0-262:1 -/
+def curve.any_neg
+  (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) : Result Bool := do
+  if a < 0#i64
+  then ok true
+  else
+    if b < 0#i64
+    then ok true
+    else if c < 0#i64
+         then ok true
+         else ok (d < 0#i64)
+
+/-- [tympan_kernel::curve::any_pos]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 238:0-249:1 -/
+def curve.any_pos
+  (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) : Result Bool := do
+  if a > 0#i64
+  then ok true
+  else
+    if b > 0#i64
+    then ok true
+    else if c > 0#i64
+         then ok true
+         else ok (d > 0#i64)
+
+/-- [tympan_kernel::curve::Wide]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 169:0-174:1 -/
+structure curve.Wide where
+  x0 : Std.I64
+  y0 : Std.I64
+  x1 : Std.I64
+  y1 : Std.I64
+
+/-- [tympan_kernel::curve::straddles]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 230:0-236:1 -/
+def curve.straddles
+  (a : geom.Point) (b : geom.Point) (r : curve.Wide) : Result Bool := do
+  let s0 ← curve.side_i64 a b r.x0 r.y0
+  let s1 ← curve.side_i64 a b r.x1 r.y0
+  let s2 ← curve.side_i64 a b r.x1 r.y1
+  let s3 ← curve.side_i64 a b r.x0 r.y1
+  let b1 ← curve.any_pos s0 s1 s2 s3
+  if b1
+  then curve.any_neg s0 s1 s2 s3
+  else ok false
+
+/-- [tympan_kernel::curve::is_chord_point]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 226:0-228:1 -/
+def curve.is_chord_point (piece : curve.CurvePiece) : Result Bool := do
+  if piece.p0.x = piece.p3.x
+  then ok (piece.p0.y = piece.p3.y)
+  else ok false
+
+/-- [tympan_kernel::curve::spans]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 222:0-224:1 -/
+def curve.spans
+  (a : Std.I32) (b : Std.I32) (low : Std.I64) (high : Std.I64) :
+  Result Bool
+  := do
+  let i ← curve.greater_i32 a b
+  let i1 ← lift (core.convert.num.FromI64I32.from i)
+  if i1 > low
+  then
+    let i2 ← curve.lesser_i32 a b
+    let i3 ← lift (core.convert.num.FromI64I32.from i2)
+    ok (i3 < high)
+  else ok false
+
+/-- [tympan_kernel::curve::hull_near_rect]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 215:0-220:1 -/
+def curve.hull_near_rect
+  (hull : geom.Rect) (target : geom.Rect) (gap : Std.I64) : Result Bool := do
+  let i ← lift (core.convert.num.FromI64I32.from hull.x1)
+  let i1 ← lift (core.num.I64.saturating_add i gap)
+  let i2 ← lift (core.convert.num.FromI64I32.from target.x0)
+  if i1 > i2
+  then
+    let i3 ← lift (core.convert.num.FromI64I32.from hull.x0)
+    let i4 ← lift (core.num.I64.saturating_sub i3 gap)
+    let i5 ← lift (core.convert.num.FromI64I32.from target.x1)
+    if i4 < i5
+    then
+      let i6 ← lift (core.convert.num.FromI64I32.from hull.y1)
+      let i7 ← lift (core.num.I64.saturating_add i6 gap)
+      let i8 ← lift (core.convert.num.FromI64I32.from target.y0)
+      if i7 > i8
+      then
+        let i9 ← lift (core.convert.num.FromI64I32.from hull.y0)
+        let i10 ← lift (core.num.I64.saturating_sub i9 gap)
+        let i11 ← lift (core.convert.num.FromI64I32.from target.y1)
+        ok (i10 < i11)
+      else ok false
+    else ok false
+  else ok false
 
 /-- [tympan_kernel::curve::greater_i64]:
     Source: 'crates/tympan-kernel/src/curve.rs', lines 126:0-128:1 -/
@@ -4297,215 +3926,6 @@ def curve.wang_err (piece : curve.CurvePiece) : Result geom.Point := do
     let i1 ← curve.cubic_err_1d piece.p0.y c1.y c2.y piece.p3.y
     ok { x := i, y := i1 }
 
-/-- [tympan_kernel::curve::lesser_i32]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 114:0-116:1 -/
-def curve.lesser_i32 (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
-  if a <= b
-  then ok a
-  else ok b
-
-/-- [tympan_kernel::curve::greater_i32]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 118:0-120:1 -/
-def curve.greater_i32 (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
-  if a >= b
-  then ok a
-  else ok b
-
-/-- [tympan_kernel::curve::lesser_i64]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 122:0-124:1 -/
-def curve.lesser_i64 (a : Std.I64) (b : Std.I64) : Result Std.I64 := do
-  if a <= b
-  then ok a
-  else ok b
-
-/-- [tympan_kernel::curve::control_hull_ink]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 133:0-160:1
-    Visibility: public -/
-def curve.control_hull_ink (piece : curve.CurvePiece) : Result geom.Rect := do
-  let (lo_x, hi_x, lo_y, hi_y) ←
-    match piece.kind with
-    | curve.CurveKind.Line =>
-      do
-      let i ← curve.lesser_i32 piece.p0.x piece.p3.x
-      let i1 ← curve.greater_i32 piece.p0.x piece.p3.x
-      let i2 ← curve.lesser_i32 piece.p0.y piece.p3.y
-      let i3 ← curve.greater_i32 piece.p0.y piece.p3.y
-      ok (i, i1, i2, i3)
-    | curve.CurveKind.Quad ctrl =>
-      do
-      let i ← curve.lesser_i32 piece.p0.x piece.p3.x
-      let i1 ← curve.lesser_i32 i ctrl.x
-      let i2 ← curve.greater_i32 piece.p0.x piece.p3.x
-      let i3 ← curve.greater_i32 i2 ctrl.x
-      let i4 ← curve.lesser_i32 piece.p0.y piece.p3.y
-      let i5 ← curve.lesser_i32 i4 ctrl.y
-      let i6 ← curve.greater_i32 piece.p0.y piece.p3.y
-      let i7 ← curve.greater_i32 i6 ctrl.y
-      ok (i1, i3, i5, i7)
-    | curve.CurveKind.Cubic c1 c2 =>
-      do
-      let i ← curve.lesser_i32 piece.p0.x piece.p3.x
-      let i1 ← curve.lesser_i32 c1.x c2.x
-      let i2 ← curve.lesser_i32 i i1
-      let i3 ← curve.greater_i32 piece.p0.x piece.p3.x
-      let i4 ← curve.greater_i32 c1.x c2.x
-      let i5 ← curve.greater_i32 i3 i4
-      let i6 ← curve.lesser_i32 piece.p0.y piece.p3.y
-      let i7 ← curve.lesser_i32 c1.y c2.y
-      let i8 ← curve.lesser_i32 i6 i7
-      let i9 ← curve.greater_i32 piece.p0.y piece.p3.y
-      let i10 ← curve.greater_i32 c1.y c2.y
-      let i11 ← curve.greater_i32 i9 i10
-      ok (i2, i5, i8, i11)
-  let i ← lift (core.num.I32.saturating_sub lo_x piece.half)
-  let i1 ← lift (core.num.I32.saturating_sub lo_y piece.half)
-  let i2 ← lift (core.num.I32.saturating_add hi_x piece.half)
-  let i3 ← lift (core.num.I32.saturating_add hi_y piece.half)
-  ok { x0 := i, y0 := i1, x1 := i2, y1 := i3 }
-
-/-- [tympan_kernel::curve::curve_in_rect]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 164:0-166:1
-    Visibility: public -/
-def curve.curve_in_rect
-  (piece : curve.CurvePiece) (outer : geom.Rect) : Result Bool := do
-  let r ← curve.control_hull_ink piece
-  geom.contains outer r
-
-/-- [tympan_kernel::curve::Wide]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 169:0-174:1 -/
-structure curve.Wide where
-  x0 : Std.I64
-  y0 : Std.I64
-  x1 : Std.I64
-  y1 : Std.I64
-
-/-- [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::Wide}::clone]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 168:9-168:14
-    Visibility: public -/
-def curve.Wide.Insts.CoreCloneClone.clone
-  (self : curve.Wide) : Result curve.Wide := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::Wide}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 168:9-168:14 -/
-@[reducible]
-def curve.Wide.Insts.CoreCloneClone : core.clone.Clone curve.Wide := {
-  clone := curve.Wide.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::Copy for tympan_kernel::curve::Wide}]
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 168:16-168:20 -/
-@[reducible]
-def curve.Wide.Insts.CoreMarkerCopy : core.marker.Copy curve.Wide := {
-  cloneInst := curve.Wide.Insts.CoreCloneClone
-}
-
-/-- [tympan_kernel::curve::side_i64]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 264:0-270:1 -/
-def curve.side_i64
-  (a : geom.Point) (b : geom.Point) (x : Std.I64) (y : Std.I64) :
-  Result Std.I64
-  := do
-  let ax ← lift (core.convert.num.FromI64I32.from a.x)
-  let ay ← lift (core.convert.num.FromI64I32.from a.y)
-  let i ← lift (core.convert.num.FromI64I32.from b.x)
-  let dx ← lift (core.num.I64.saturating_sub i ax)
-  let i1 ← lift (core.convert.num.FromI64I32.from b.y)
-  let dy ← lift (core.num.I64.saturating_sub i1 ay)
-  let i2 ← lift (core.num.I64.saturating_sub y ay)
-  let i3 ← snap.times dx i2
-  let i4 ← lift (core.num.I64.saturating_sub x ax)
-  let i5 ← snap.times dy i4
-  ok (core.num.I64.saturating_sub i3 i5)
-
-/-- [tympan_kernel::curve::any_neg]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 251:0-262:1 -/
-def curve.any_neg
-  (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) : Result Bool := do
-  if a < 0#i64
-  then ok true
-  else
-    if b < 0#i64
-    then ok true
-    else if c < 0#i64
-         then ok true
-         else ok (d < 0#i64)
-
-/-- [tympan_kernel::curve::any_pos]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 238:0-249:1 -/
-def curve.any_pos
-  (a : Std.I64) (b : Std.I64) (c : Std.I64) (d : Std.I64) : Result Bool := do
-  if a > 0#i64
-  then ok true
-  else
-    if b > 0#i64
-    then ok true
-    else if c > 0#i64
-         then ok true
-         else ok (d > 0#i64)
-
-/-- [tympan_kernel::curve::straddles]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 230:0-236:1 -/
-def curve.straddles
-  (a : geom.Point) (b : geom.Point) (r : curve.Wide) : Result Bool := do
-  let s0 ← curve.side_i64 a b r.x0 r.y0
-  let s1 ← curve.side_i64 a b r.x1 r.y0
-  let s2 ← curve.side_i64 a b r.x1 r.y1
-  let s3 ← curve.side_i64 a b r.x0 r.y1
-  let b1 ← curve.any_pos s0 s1 s2 s3
-  if b1
-  then curve.any_neg s0 s1 s2 s3
-  else ok false
-
-/-- [tympan_kernel::curve::is_chord_point]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 226:0-228:1 -/
-def curve.is_chord_point (piece : curve.CurvePiece) : Result Bool := do
-  if piece.p0.x = piece.p3.x
-  then ok (piece.p0.y = piece.p3.y)
-  else ok false
-
-/-- [tympan_kernel::curve::spans]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 222:0-224:1 -/
-def curve.spans
-  (a : Std.I32) (b : Std.I32) (low : Std.I64) (high : Std.I64) :
-  Result Bool
-  := do
-  let i ← curve.greater_i32 a b
-  let i1 ← lift (core.convert.num.FromI64I32.from i)
-  if i1 > low
-  then
-    let i2 ← curve.lesser_i32 a b
-    let i3 ← lift (core.convert.num.FromI64I32.from i2)
-    ok (i3 < high)
-  else ok false
-
-/-- [tympan_kernel::curve::hull_near_rect]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 215:0-220:1 -/
-def curve.hull_near_rect
-  (hull : geom.Rect) (target : geom.Rect) (gap : Std.I64) : Result Bool := do
-  let i ← lift (core.convert.num.FromI64I32.from hull.x1)
-  let i1 ← lift (core.num.I64.saturating_add i gap)
-  let i2 ← lift (core.convert.num.FromI64I32.from target.x0)
-  if i1 > i2
-  then
-    let i3 ← lift (core.convert.num.FromI64I32.from hull.x0)
-    let i4 ← lift (core.num.I64.saturating_sub i3 gap)
-    let i5 ← lift (core.convert.num.FromI64I32.from target.x1)
-    if i4 < i5
-    then
-      let i6 ← lift (core.convert.num.FromI64I32.from hull.y1)
-      let i7 ← lift (core.num.I64.saturating_add i6 gap)
-      let i8 ← lift (core.convert.num.FromI64I32.from target.y0)
-      if i7 > i8
-      then
-        let i9 ← lift (core.convert.num.FromI64I32.from hull.y0)
-        let i10 ← lift (core.num.I64.saturating_sub i9 gap)
-        let i11 ← lift (core.convert.num.FromI64I32.from target.y1)
-        ok (i10 < i11)
-      else ok false
-    else ok false
-  else ok false
-
 /-- [tympan_kernel::curve::curve_meets_rect_gap]:
     Source: 'crates/tympan-kernel/src/curve.rs', lines 182:0-207:1
     Visibility: public -/
@@ -4563,6 +3983,1896 @@ def curve.curve_meets_rect_gap
 def curve.curve_meets_rect
   (piece : curve.CurvePiece) (target : geom.Rect) : Result Bool := do
   curve.curve_meets_rect_gap piece target INK_GAP
+
+/-- [tympan_kernel::curves::piece_clashes]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 224:0-232:1 -/
+def curves.piece_clashes
+  (piece : curve.CurvePiece) (other : scene.Item) : Result Bool := do
+  let b ← curve.curve_meets_rect piece other.rect
+  if b
+  then
+    let b1 ←
+      core.cmp.PartialEq.ne.trait_default scene.Role.Insts.CoreCmpPartialEqRole
+        other.role scene.Role.Segment
+    if b1
+    then ok true
+    else
+      let cp ← curves.axis_of other.rect
+      let b2 ← curve.transverse_crossing piece cp
+      ok (¬ b2)
+  else ok false
+
+/-- [tympan_kernel::curves::pieces_clash]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 212:4-222:1 -/
+@[rust_loop_body]
+def curves.pieces_clash_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (k : Std.Usize) (i3 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (other : scene.Item) (k1 : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i4 ←
+    curves.end_of
+      {
+        item := i,
+        «from» := i1,
+        «to» := i2,
+        first := k,
+        count := i3,
+        head := o,
+        tail := o1
+      }
+  if k1 < i4
+  then
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s k1
+    match o2 with
+    | none =>
+      let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+      ok (cont k2)
+    | some piece =>
+      let b ← curves.piece_clashes piece other
+      if b
+      then
+        let b1 ←
+          curves.joins_there whole
+            {
+              item := i,
+              «from» := i1,
+              «to» := i2,
+              first := k,
+              count := i3,
+              head := o,
+              tail := o1
+            } piece other.rect
+        if b1
+        then
+          let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+          ok (cont k2)
+        else ok (done true)
+      else
+        let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+        ok (cont k2)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::pieces_clash]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 212:4-222:1 -/
+@[rust_loop]
+def curves.pieces_clash_loop
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (k : Std.Usize) (i3 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (other : scene.Item) (k1 : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k2 => curves.pieces_clash_loop.body whole i i1 i2 k i3 o o1 other k2)
+    k1
+
+/-- [tympan_kernel::curves::pieces_clash]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 210:0-222:1 -/
+@[reducible]
+def curves.pieces_clash
+  (whole : scene.Scene) (line : scene.Curve) (other : scene.Item) :
+  Result Bool
+  := do
+  curves.pieces_clash_loop whole line.item line.from line.to line.first
+    line.count line.head line.tail other line.first
+
+/-- [tympan_kernel::curves::rects_near]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 176:0-181:1 -/
+def curves.rects_near
+  (a : geom.Rect) (b : geom.Rect) (gap : Std.I32) : Result Bool := do
+  let i ← geom.width b
+  if i <= 0#i32
+  then ok false
+  else
+    let i1 ← geom.height b
+    if i1 <= 0#i32
+    then ok false
+    else
+      let i2 ← geom.gap_x a b
+      if i2 < gap
+      then let i3 ← geom.gap_y a b
+           ok (i3 < gap)
+      else ok false
+
+/-- [tympan_kernel::curves::loose_head_near]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 203:0-208:1 -/
+def curves.loose_head_near
+  (head : Option scene.Head) (target : geom.Rect) : Result Bool := do
+  match head with
+  | none => ok false
+  | some head1 =>
+    let b ← curves.rects_near head1.ink target INK_GAP
+    if b
+    then let b1 ← curves.point_in target head1.tip
+         ok (¬ b1)
+    else ok false
+
+/-- [tympan_kernel::curves::hits_route]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 186:0-200:1 -/
+def curves.hits_route
+  (whole : scene.Scene) (line : scene.Curve) (j : Std.Usize)
+  (other : scene.Item) :
+  Result Bool
+  := do
+  let b ←
+    core.cmp.PartialEq.ne.trait_default scene.Role.Insts.CoreCmpPartialEqRole
+      other.role scene.Role.Segment
+  if b
+  then
+    let b1 ←
+      core.cmp.PartialEq.ne.trait_default scene.Role.Insts.CoreCmpPartialEqRole
+        other.role scene.Role.Mark
+    if b1
+    then ok false
+    else
+      if j = line.from
+      then ok false
+      else
+        if j = line.to
+        then ok false
+        else
+          let b2 ← curves.loose_head_near line.head other.rect
+          if b2
+          then ok true
+          else
+            let b3 ← curves.loose_head_near line.tail other.rect
+            if b3
+            then ok true
+            else curves.pieces_clash whole line other
+  else
+    if j = line.from
+    then ok false
+    else
+      if j = line.to
+      then ok false
+      else
+        let b1 ← curves.loose_head_near line.head other.rect
+        if b1
+        then ok true
+        else
+          let b2 ← curves.loose_head_near line.tail other.rect
+          if b2
+          then ok true
+          else curves.pieces_clash whole line other
+
+/-- [tympan_kernel::curves::head_near]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 169:0-174:1 -/
+def curves.head_near
+  (head : Option scene.Head) (target : geom.Rect) (gap : Std.I32) :
+  Result Bool
+  := do
+  match head with
+  | none => ok false
+  | some head1 => curves.rects_near head1.ink target gap
+
+/-- [tympan_kernel::curves::pieces_near]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 157:4-166:1 -/
+@[rust_loop_body]
+def curves.pieces_near_loop.body
+  (whole : scene.Scene) («end» : Std.Usize) (target : geom.Rect)
+  (gap : Std.I32) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if k < «end»
+  then
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some piece =>
+      let b ← curve.curve_meets_rect_gap piece target gap
+      if b
+      then ok (done true)
+      else
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::pieces_near]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 157:4-166:1 -/
+@[rust_loop]
+def curves.pieces_near_loop
+  (whole : scene.Scene) («end» : Std.Usize) (target : geom.Rect)
+  (gap : Std.I32) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k1 => curves.pieces_near_loop.body whole «end» target gap k1)
+    k
+
+/-- [tympan_kernel::curves::pieces_near]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 155:0-166:1 -/
+@[reducible]
+def curves.pieces_near
+  (whole : scene.Scene) (first : Std.Usize) («end» : Std.Usize)
+  (target : geom.Rect) (gap : Std.I32) :
+  Result Bool
+  := do
+  curves.pieces_near_loop whole «end» target gap first
+
+/-- [tympan_kernel::curves::ink_meets]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 141:0-149:1 -/
+def curves.ink_meets
+  (whole : scene.Scene) (line : scene.Curve) (target : geom.Rect)
+  (gap : Std.I32) :
+  Result Bool
+  := do
+  let b ← curves.head_near line.head target gap
+  if b
+  then ok true
+  else
+    let b1 ← curves.head_near line.tail target gap
+    if b1
+    then ok true
+    else
+      let i ← curves.end_of line
+      curves.pieces_near whole line.first i target gap
+
+/-- [tympan_kernel::curves::own_words]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 133:0-138:1 -/
+def curves.own_words
+  (whole : scene.Scene) («end» : Std.Usize) (other : Std.Usize)
+  (j : Std.Usize) :
+  Result Bool
+  := do
+  if j = «end»
+  then ok true
+  else
+    let b ← check.is_ancestor whole «end» j
+    if b
+    then let b1 ← check.is_ancestor whole «end» other
+         ok (¬ b1)
+    else ok false
+
+/-- [tympan_kernel::curves::gap_to_label]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 123:0-131:1 -/
+def curves.gap_to_label
+  (whole : scene.Scene) (line : scene.Curve) (j : Std.Usize) :
+  Result Std.I32
+  := do
+  let b ← curves.own_words whole line.from line.to j
+  if b
+  then ok 0#i32
+  else
+    let b1 ← curves.own_words whole line.to line.from j
+    if b1
+    then ok 0#i32
+    else ok INK_GAP
+
+/-- [tympan_kernel::curves::hits_label]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 114:0-119:1 -/
+def curves.hits_label
+  (whole : scene.Scene) (line : scene.Curve) (j : Std.Usize)
+  (other : scene.Item) :
+  Result Bool
+  := do
+  let b ←
+    core.cmp.PartialEq.ne.trait_default scene.Role.Insts.CoreCmpPartialEqRole
+      other.role scene.Role.Label
+  if b
+  then ok false
+  else
+    let r ← check.room other
+    let i ← curves.gap_to_label whole line j
+    curves.ink_meets whole line r i
+
+/-- [tympan_kernel::curves::holds]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 105:0-110:1 -/
+def curves.holds
+  (whole : scene.Scene) (j : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  if j = «end»
+  then ok true
+  else check.is_ancestor whole j «end»
+
+/-- [tympan_kernel::curves::hits_box]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 91:0-102:1 -/
+def curves.hits_box
+  (whole : scene.Scene) (line : scene.Curve) (j : Std.Usize)
+  (other : scene.Item) :
+  Result Bool
+  := do
+  let b ←
+    core.cmp.PartialEq.ne.trait_default scene.Role.Insts.CoreCmpPartialEqRole
+      other.role scene.Role.Box
+  if b
+  then ok false
+  else
+    let b1 ← curves.holds whole j line.from
+    if b1
+    then ok false
+    else
+      let b2 ← curves.holds whole j line.to
+      if b2
+      then ok false
+      else curves.ink_meets whole line other.rect INK_GAP
+
+/-- [tympan_kernel::curves::hits]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 81:0-88:1 -/
+def curves.hits
+  (whole : scene.Scene) (line : scene.Curve) (j : Std.Usize)
+  (other : scene.Item) (rule : scene.Rule) :
+  Result Bool
+  := do
+  match rule with
+  | scene.Rule.OutsideCanvas => ok false
+  | scene.Rule.OutsideParent => ok false
+  | scene.Rule.BoxOverlap => ok false
+  | scene.Rule.LabelOverflow => ok false
+  | scene.Rule.LabelCollision => ok false
+  | scene.Rule.EdgeThroughBox => ok false
+  | scene.Rule.EdgeOverlap => ok false
+  | scene.Rule.EdgeOverLabel => ok false
+  | scene.Rule.RouteBroken => ok false
+  | scene.Rule.StrokeOutsideCanvas => ok false
+  | scene.Rule.StrokeOutsideParent => ok false
+  | scene.Rule.LabelOnStroke => ok false
+  | scene.Rule.StrokeThroughBox => ok false
+  | scene.Rule.StrokeBroken => ok false
+  | scene.Rule.CurveThroughBox => curves.hits_box whole line j other
+  | scene.Rule.CurveOverRoute => curves.hits_route whole line j other
+  | scene.Rule.CurveOverLabel => curves.hits_label whole line j other
+  | scene.Rule.CurvesMeet => ok false
+  | scene.Rule.RouteOffOutline => ok false
+  | scene.Rule.CurveBroken => ok false
+  | scene.Rule.ShapeOverflow => ok false
+  | scene.Rule.UnusedAllow => ok false
+
+/-- [tympan_kernel::curves::finding]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 48:0-56:1 -/
+def curves.finding
+  (rule : scene.Rule) (a : Std.Usize) (b : Option Std.Usize) :
+  Result scene.Finding
+  := do
+  ok { rule, a, b, dx := 0#i32, dy := 0#i32 }
+
+/-- [tympan_kernel::curves::items_on]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 71:4-78:5 -/
+@[rust_loop_body]
+def curves.items_on_loop.body
+  (whole : scene.Scene) (rule : scene.Rule) (line : scene.Curve)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (ControlFlow (scene.Curve × (alloc.vec.Vec scene.Finding) ×
+    Std.Usize) (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.items
+  if j < i
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        j
+    let (line1, out1) ←
+      match o with
+      | none => ok (line, out)
+      | some other =>
+        do
+        let b ← curves.hits whole line j other rule
+        if b
+        then
+          let f ← curves.finding rule line.item (some j)
+          let out2 ← alloc.vec.Vec.push out f
+          ok (line, out2)
+        else ok (line, out)
+    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
+    ok (cont (line1, out1, j1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::items_on]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 71:4-78:5 -/
+@[rust_loop]
+def curves.items_on_loop
+  (whole : scene.Scene) (line : scene.Curve) (rule : scene.Rule)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (line1, out1, j1) => curves.items_on_loop.body whole rule line1 out1
+      j1)
+    (line, out, j)
+
+/-- [tympan_kernel::curves::items_on]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 69:0-79:1 -/
+@[reducible]
+def curves.items_on
+  (whole : scene.Scene) (line : scene.Curve) (rule : scene.Rule)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.items_on_loop whole line rule out 0#usize
+
+/-- [tympan_kernel::curves::on_items]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 61:4-66:5 -/
+@[rust_loop_body]
+def curves.on_items_loop.body
+  (whole : scene.Scene) (rule : scene.Rule) (out : alloc.vec.Vec scene.Finding)
+  (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.curves
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s k
+    let out1 ←
+      match o with
+      | none => ok out
+      | some line => curves.items_on whole line rule out
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (out1, k1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::on_items]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 61:4-66:5 -/
+@[rust_loop]
+def curves.on_items_loop
+  (whole : scene.Scene) (rule : scene.Rule) (out : alloc.vec.Vec scene.Finding)
+  (k : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, k1) => curves.on_items_loop.body whole rule out1 k1)
+    (out, k)
+
+/-- [tympan_kernel::curves::on_items]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 59:0-67:1 -/
+@[reducible]
+def curves.on_items
+  (whole : scene.Scene) (rule : scene.Rule) (out : alloc.vec.Vec scene.Finding)
+  :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.on_items_loop whole rule out 0#usize
+
+/-- [tympan_kernel::shape::slot_clears_boundaries]: loop body 0:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 197:4-204:5 -/
+@[rust_loop_body]
+def shape.slot_clears_boundaries_loop.body
+  (slot : geom.Rect) (boundaries : Slice curve.CurvePiece)
+  («end» : Std.Usize) (clear : Bool) (k : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  if k < «end»
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) boundaries k
+    let clear1 ←
+      match o with
+      | none => ok clear
+      | some piece =>
+        do
+        let b ← curve.curve_meets_rect_gap piece slot 0#i32
+        if b
+        then ok false
+        else ok clear
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (clear1, k1))
+  else ok (done clear)
+
+/-- [tympan_kernel::shape::slot_clears_boundaries]: loop 0:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 197:4-204:5 -/
+@[rust_loop]
+def shape.slot_clears_boundaries_loop
+  (slot : geom.Rect) (boundaries : Slice curve.CurvePiece)
+  («end» : Std.Usize) (clear : Bool) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (clear1, k1) => shape.slot_clears_boundaries_loop.body slot boundaries
+      «end» clear1 k1)
+    (clear, k)
+
+/-- [tympan_kernel::shape::slot_clears_boundaries]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 190:0-206:1 -/
+def shape.slot_clears_boundaries
+  (slot : geom.Rect) (env : shape.ShapeEnvelope)
+  (boundaries : Slice curve.CurvePiece) :
+  Result Bool
+  := do
+  let «end» ←
+    lift (core.num.Usize.saturating_add env.first_boundary env.boundary_count)
+  let i := Slice.len boundaries
+  if «end» > i
+  then ok false
+  else
+    shape.slot_clears_boundaries_loop slot boundaries «end» true
+      env.first_boundary
+
+/-- [tympan_kernel::shape::point_in_halfplane]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 122:0-126:1 -/
+def shape.point_in_halfplane
+  (x : Std.I32) (y : Std.I32) (hp : shape.HalfPlane) : Result Bool := do
+  let i ← lift (core.convert.num.FromI64I32.from hp.nx)
+  let i1 ← lift (core.convert.num.FromI64I32.from x)
+  let i2 ← snap.times i i1
+  let i3 ← lift (core.convert.num.FromI64I32.from hp.ny)
+  let i4 ← lift (core.convert.num.FromI64I32.from y)
+  let i5 ← snap.times i3 i4
+  let lhs ← lift (core.num.I64.saturating_add i2 i5)
+  ok (lhs <= hp.c)
+
+/-- [tympan_kernel::shape::rect_in_halfplane]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 115:0-120:1
+    Visibility: public -/
+def shape.rect_in_halfplane
+  (r : geom.Rect) (hp : shape.HalfPlane) : Result Bool := do
+  let b ← shape.point_in_halfplane r.x0 r.y0 hp
+  if b
+  then
+    let b1 ← shape.point_in_halfplane r.x1 r.y0 hp
+    if b1
+    then
+      let b2 ← shape.point_in_halfplane r.x1 r.y1 hp
+      if b2
+      then shape.point_in_halfplane r.x0 r.y1 hp
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::shape::rect_in_part]: loop body 0:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 140:4-147:5
+    Visibility: public -/
+@[rust_loop_body]
+def shape.rect_in_part_loop.body
+  (r : geom.Rect) (planes : Slice shape.HalfPlane) («end» : Std.Usize)
+  (all_ok : Bool) (k : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  if k < «end»
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        shape.HalfPlane) planes k
+    let all_ok1 ←
+      match o with
+      | none => ok all_ok
+      | some hp =>
+        do
+        let b ← shape.rect_in_halfplane r hp
+        if b
+        then ok all_ok
+        else ok false
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (all_ok1, k1))
+  else ok (done all_ok)
+
+/-- [tympan_kernel::shape::rect_in_part]: loop 0:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 140:4-147:5
+    Visibility: public -/
+@[rust_loop]
+def shape.rect_in_part_loop
+  (r : geom.Rect) (planes : Slice shape.HalfPlane) («end» : Std.Usize)
+  (all_ok : Bool) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (all_ok1, k1) => shape.rect_in_part_loop.body r planes «end» all_ok1
+      k1)
+    (all_ok, k)
+
+/-- [tympan_kernel::shape::rect_in_part]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 130:0-149:1
+    Visibility: public -/
+def shape.rect_in_part
+  (r : geom.Rect) (part : shape.ConvexPart) (planes : Slice shape.HalfPlane) :
+  Result Bool
+  := do
+  let b ← geom.contains part.bounds r
+  if b
+  then
+    let «end» ←
+      lift (core.num.Usize.saturating_add part.first_plane part.plane_count)
+    let i := Slice.len planes
+    if «end» > i
+    then ok false
+    else shape.rect_in_part_loop r planes «end» true part.first_plane
+  else ok false
+
+/-- [tympan_kernel::shape::slot_in_some_part]: loop body 0:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 179:4-186:5 -/
+@[rust_loop_body]
+def shape.slot_in_some_part_loop.body
+  (slot : geom.Rect) (parts : Slice shape.ConvexPart)
+  (planes : Slice shape.HalfPlane) («end» : Std.Usize) (found : Bool)
+  (k : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  if k < «end»
+  then
+    if found
+    then ok (done found)
+    else
+      let o ←
+        core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+          shape.ConvexPart) parts k
+      let found1 ←
+        match o with
+        | none => ok found
+        | some part =>
+          do
+          let b ← shape.rect_in_part slot part planes
+          if b
+          then ok true
+          else ok found
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont (found1, k1))
+  else ok (done found)
+
+/-- [tympan_kernel::shape::slot_in_some_part]: loop 0:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 179:4-186:5 -/
+@[rust_loop]
+def shape.slot_in_some_part_loop
+  (slot : geom.Rect) (parts : Slice shape.ConvexPart)
+  (planes : Slice shape.HalfPlane) («end» : Std.Usize) (found : Bool)
+  (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, k1) => shape.slot_in_some_part_loop.body slot parts planes
+      «end» found1 k1)
+    (found, k)
+
+/-- [tympan_kernel::shape::slot_in_some_part]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 167:0-188:1 -/
+def shape.slot_in_some_part
+  (slot : geom.Rect) (env : shape.ShapeEnvelope)
+  (parts : Slice shape.ConvexPart) (planes : Slice shape.HalfPlane) :
+  Result Bool
+  := do
+  let «end» ←
+    lift (core.num.Usize.saturating_add env.first_part env.part_count)
+  let i := Slice.len parts
+  if «end» > i
+  then ok false
+  else
+    shape.slot_in_some_part_loop slot parts planes «end» false env.first_part
+
+/-- [tympan_kernel::shape::slot_in_shape]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 154:0-165:1
+    Visibility: public -/
+def shape.slot_in_shape
+  (slot : geom.Rect) (env : shape.ShapeEnvelope)
+  (parts : Slice shape.ConvexPart) (planes : Slice shape.HalfPlane)
+  (boundaries : Slice curve.CurvePiece) :
+  Result Bool
+  := do
+  if env.part_count > 0#usize
+  then
+    let b ← shape.slot_in_some_part slot env parts planes
+    if b
+    then shape.slot_clears_boundaries slot env boundaries
+    else ok false
+  else shape.slot_clears_boundaries slot env boundaries
+
+/-- [tympan_kernel::curves::ends::overfull]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 410:4-424:5 -/
+@[rust_loop_body]
+def curves.ends.overfull_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.shapes
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.shapes
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Shape)
+        s k
+    let out1 ←
+      match o with
+      | none => ok out
+      | some outline =>
+        do
+        let s1 := alloc.vec.Vec.deref whole.items
+        let o1 ←
+          core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+            scene.Item) s1 outline.item
+        match o1 with
+        | none => ok out
+        | some item =>
+          let s2 := alloc.vec.Vec.deref whole.curved.parts
+          let s3 := alloc.vec.Vec.deref whole.curved.planes
+          let s4 := alloc.vec.Vec.deref whole.curved.boundaries
+          let b ← shape.slot_in_shape item.slot outline.envelope s2 s3 s4
+          if b
+          then ok out
+          else
+            let f ← curves.finding scene.Rule.ShapeOverflow outline.item none
+            alloc.vec.Vec.push out f
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (out1, k1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::ends::overfull]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 410:4-424:5 -/
+@[rust_loop]
+def curves.ends.overfull_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, k1) => curves.ends.overfull_loop.body whole out1 k1)
+    (out, k)
+
+/-- [tympan_kernel::curves::ends::overfull]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 408:0-425:1 -/
+@[reducible]
+def curves.ends.overfull
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.ends.overfull_loop whole out 0#usize
+
+/-- [tympan_kernel::curves::ends::clears_own_heads]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 390:0-405:1 -/
+def curves.ends.clears_own_heads
+  (whole : scene.Scene) (line : scene.Curve) : Result Bool := do
+  let «end» ← curves.end_of line
+  let after_tail ← lift (core.num.Usize.saturating_add line.first 2#usize)
+  let before_head ← lift (core.num.Usize.saturating_sub «end» 2#usize)
+  match line.head with
+  | none =>
+    match line.tail with
+    | none => ok true
+    | some tail =>
+      let b ← curves.pieces_near whole after_tail «end» tail.ink INK_GAP
+      if b
+      then ok false
+      else ok true
+  | some head =>
+    let b ← curves.pieces_near whole line.first before_head head.ink INK_GAP
+    if b
+    then ok false
+    else
+      match line.tail with
+      | none => ok true
+      | some tail =>
+        let b1 ← curves.pieces_near whole after_tail «end» tail.ink INK_GAP
+        if b1
+        then ok false
+        else ok true
+
+/-- [tympan_kernel::curves::ends::side]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 379:0-387:1 -/
+def curves.ends.side
+  (a : geom.Point) (b : geom.Point) (nx : Std.I32) (ny : Std.I32) :
+  Result shape.PortSpan
+  := do
+  ok { a, b, nx, ny, on_boundary := 0#usize }
+
+/-- [tympan_kernel::shape::outward_dot]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 243:0-247:1
+    Visibility: public -/
+def shape.outward_dot
+  (p0 : geom.Point) (q : geom.Point) (port : shape.PortSpan) :
+  Result Std.I64
+  := do
+  let i ← lift (core.convert.num.FromI64I32.from q.x)
+  let i1 ← lift (core.convert.num.FromI64I32.from p0.x)
+  let dx ← lift (core.num.I64.saturating_sub i i1)
+  let i2 ← lift (core.convert.num.FromI64I32.from q.y)
+  let i3 ← lift (core.convert.num.FromI64I32.from p0.y)
+  let dy ← lift (core.num.I64.saturating_sub i2 i3)
+  let i4 ← lift (core.convert.num.FromI64I32.from port.nx)
+  let i5 ← snap.times i4 dx
+  let i6 ← lift (core.convert.num.FromI64I32.from port.ny)
+  let i7 ← snap.times i6 dy
+  ok (core.num.I64.saturating_add i5 i7)
+
+/-- [tympan_kernel::shape::greater]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 290:0-292:1 -/
+def shape.greater (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a >= b
+  then ok a
+  else ok b
+
+/-- [tympan_kernel::shape::lesser]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 286:0-288:1 -/
+def shape.lesser (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
+  if a <= b
+  then ok a
+  else ok b
+
+/-- [tympan_kernel::shape::point_on_port]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 210:0-223:1
+    Visibility: public -/
+def shape.point_on_port
+  (p : geom.Point) (port : shape.PortSpan) : Result Bool := do
+  let lo_x ← shape.lesser port.a.x port.b.x
+  let hi_x ← shape.greater port.a.x port.b.x
+  let lo_y ← shape.lesser port.a.y port.b.y
+  let hi_y ← shape.greater port.a.y port.b.y
+  if p.x < lo_x
+  then ok false
+  else
+    if p.x > hi_x
+    then ok false
+    else
+      if p.y < lo_y
+      then ok false
+      else
+        if p.y > hi_y
+        then ok false
+        else
+          let i ← lift (core.convert.num.FromI64I32.from port.b.x)
+          let i1 ← lift (core.convert.num.FromI64I32.from port.a.x)
+          let abx ← lift (core.num.I64.saturating_sub i i1)
+          let i2 ← lift (core.convert.num.FromI64I32.from port.b.y)
+          let i3 ← lift (core.convert.num.FromI64I32.from port.a.y)
+          let aby ← lift (core.num.I64.saturating_sub i2 i3)
+          let i4 ← lift (core.convert.num.FromI64I32.from p.x)
+          let i5 ← lift (core.convert.num.FromI64I32.from port.a.x)
+          let apx ← lift (core.num.I64.saturating_sub i4 i5)
+          let i6 ← lift (core.convert.num.FromI64I32.from p.y)
+          let i7 ← lift (core.convert.num.FromI64I32.from port.a.y)
+          let apy ← lift (core.num.I64.saturating_sub i6 i7)
+          let i8 ← snap.times abx apy
+          let i9 ← snap.times aby apx
+          ok (i8 = i9)
+
+/-- [tympan_kernel::shape::port_departure_ok]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 232:0-239:1
+    Visibility: public -/
+def shape.port_departure_ok
+  (p0 : geom.Point) (ctrl1 : geom.Point) (ctrl2 : geom.Point) (p3 : geom.Point)
+  (port : shape.PortSpan) :
+  Result Bool
+  := do
+  let b ← shape.point_on_port p0 port
+  if b
+  then
+    let i ← shape.outward_dot p0 ctrl1 port
+    if i >= 0#i64
+    then
+      let i1 ← shape.outward_dot p0 ctrl2 port
+      if i1 >= 0#i64
+      then let i2 ← shape.outward_dot p0 p3 port
+           ok (i2 > 0#i64)
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::curves::ends::turned]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 353:0-359:1 -/
+def curves.ends.turned (port : shape.PortSpan) : Result shape.PortSpan := do
+  let i ← lift (core.num.I32.saturating_sub 0#i32 port.nx)
+  let i1 ← lift (core.num.I32.saturating_sub 0#i32 port.ny)
+  ok { port with nx := i, ny := i1 }
+
+/-- [tympan_kernel::curves::ends::Arrival]
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 174:0-180:1 -/
+structure curves.ends.Arrival where
+  contact : geom.Point
+  near : geom.Point
+  next : geom.Point
+  after : geom.Point
+  far : geom.Point
+
+/-- [tympan_kernel::curves::ends::leaves]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 341:0-351:1 -/
+def curves.ends.leaves
+  (port : shape.PortSpan) (inward : Bool) (arrival : curves.ends.Arrival) :
+  Result Bool
+  := do
+  let port1 ← if inward
+                then curves.ends.turned port
+                else ok port
+  let i ← shape.outward_dot arrival.contact arrival.near port1
+  if i >= 0#i64
+  then
+    shape.port_departure_ok arrival.contact arrival.next arrival.after
+      arrival.far port1
+  else ok false
+
+/-- [tympan_kernel::curves::ends::departs_rect]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 362:0-377:1 -/
+def curves.ends.departs_rect
+  (r : geom.Rect) (inward : Bool) (arrival : curves.ends.Arrival) :
+  Result Bool
+  := do
+  let ps ←
+    curves.ends.side { x := r.x0, y := r.y0 } { x := r.x1, y := r.y0 } 0#i32
+      (-1)#i32
+  let b ← curves.ends.leaves ps inward arrival
+  if b
+  then ok true
+  else
+    let ps1 ←
+      curves.ends.side { x := r.x1, y := r.y0 } { x := r.x1, y := r.y1 } 1#i32
+        0#i32
+    let b1 ← curves.ends.leaves ps1 inward arrival
+    if b1
+    then ok true
+    else
+      let ps2 ←
+        curves.ends.side { x := r.x0, y := r.y1 } { x := r.x1, y := r.y1 }
+          0#i32 1#i32
+      let b2 ← curves.ends.leaves ps2 inward arrival
+      if b2
+      then ok true
+      else
+        let ps3 ←
+          curves.ends.side { x := r.x0, y := r.y0 } { x := r.x0, y := r.y1 }
+            (-1)#i32 0#i32
+        curves.ends.leaves ps3 inward arrival
+
+/-- [tympan_kernel::curves::clash::same_point]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 97:0-99:1 -/
+def curves.clash.same_point
+  (a : geom.Point) (b : geom.Point) : Result Bool := do
+  if a.x = b.x
+  then ok (a.y = b.y)
+  else ok false
+
+/-- [tympan_kernel::curves::ends::at_end_of]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 332:0-337:1 -/
+def curves.ends.at_end_of
+  (piece : curve.CurvePiece) (p : geom.Point) : Result Bool := do
+  let b ← curves.clash.same_point piece.p0 p
+  if b
+  then ok true
+  else curves.clash.same_point piece.p3 p
+
+/-- [tympan_kernel::curves::ends::on_piece]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 319:0-330:1 -/
+def curves.ends.on_piece
+  (piece : curve.CurvePiece) (p : geom.Point) : Result Bool := do
+  shape.point_on_port p
+    {
+      a := piece.p0,
+      b := piece.p3,
+      nx := 0#i32,
+      ny := 0#i32,
+      on_boundary := 0#usize
+    }
+
+/-- [tympan_kernel::curves::ends::on_outline]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 300:0-317:1 -/
+def curves.ends.on_outline
+  (whole : scene.Scene) (outline : scene.Shape) (port : shape.PortSpan) :
+  Result Bool
+  := do
+  if port.on_boundary >= outline.envelope.boundary_count
+  then ok false
+  else
+    let «at» ←
+      lift (core.num.Usize.saturating_add outline.envelope.first_boundary
+        port.on_boundary)
+    let s := alloc.vec.Vec.deref whole.curved.boundaries
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s «at»
+    match o with
+    | none => ok false
+    | some piece =>
+      match piece.kind with
+      | curve.CurveKind.Line =>
+        let b ← curves.ends.on_piece piece port.a
+        if b
+        then curves.ends.on_piece piece port.b
+        else ok false
+      | curve.CurveKind.Quad _ =>
+        let b ← curves.clash.same_point port.a port.b
+        if b
+        then curves.ends.at_end_of piece port.a
+        else ok false
+      | curve.CurveKind.Cubic _ _ =>
+        let b ← curves.clash.same_point port.a port.b
+        if b
+        then curves.ends.at_end_of piece port.a
+        else ok false
+
+/-- [tympan_kernel::curves::ends::departs_shape]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 286:4-296:1 -/
+@[rust_loop_body]
+def curves.ends.departs_shape_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (i3 : Std.Usize) (i4 : Std.Usize) (b : Bool) (k : Std.Usize) (i5 : Std.Usize)
+  (inward : Bool) (arrival : curves.ends.Arrival) («end» : Std.Usize)
+  (k1 : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if k1 < «end»
+  then
+    let s := alloc.vec.Vec.deref whole.curved.ports
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        shape.PortSpan) s k1
+    match o with
+    | none =>
+      let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+      ok (cont k2)
+    | some port =>
+      let b1 ←
+        curves.ends.on_outline whole
+          {
+            item := i,
+            envelope :=
+              {
+                first_part := i1,
+                part_count := i2,
+                first_boundary := i3,
+                boundary_count := i4,
+                closed := b,
+                first_port := k,
+                port_count := i5
+              }
+          } port
+      if b1
+      then
+        let b2 ← curves.ends.leaves port inward arrival
+        if b2
+        then ok (done true)
+        else
+          let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+          ok (cont k2)
+      else
+        let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+        ok (cont k2)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::ends::departs_shape]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 286:4-296:1 -/
+@[rust_loop]
+def curves.ends.departs_shape_loop
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (i3 : Std.Usize) (i4 : Std.Usize) (b : Bool) (k : Std.Usize) (i5 : Std.Usize)
+  (inward : Bool) (arrival : curves.ends.Arrival) («end» : Std.Usize)
+  (k1 : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k2 => curves.ends.departs_shape_loop.body whole i i1 i2 i3 i4 b k i5
+      inward arrival «end» k2)
+    k1
+
+/-- [tympan_kernel::curves::ends::departs_shape]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 280:0-296:1 -/
+def curves.ends.departs_shape
+  (whole : scene.Scene) (outline : scene.Shape) (inward : Bool)
+  (arrival : curves.ends.Arrival) :
+  Result Bool
+  := do
+  let «end» ←
+    lift (core.num.Usize.saturating_add outline.envelope.first_port
+      outline.envelope.port_count)
+  curves.ends.departs_shape_loop whole outline.item outline.envelope.first_part
+    outline.envelope.part_count outline.envelope.first_boundary
+    outline.envelope.boundary_count outline.envelope.closed
+    outline.envelope.first_port outline.envelope.port_count inward arrival
+    «end» outline.envelope.first_port
+
+/-- [tympan_kernel::curves::ends::shape_of]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 269:4-278:1 -/
+@[rust_loop_body]
+def curves.ends.shape_of_loop.body
+  (whole : scene.Scene) (item : Std.Usize) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option scene.Shape))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.shapes
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.shapes
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Shape)
+        s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some outline =>
+      if outline.item = item
+      then ok (done o)
+      else
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+  else ok (done none)
+
+/-- [tympan_kernel::curves::ends::shape_of]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 269:4-278:1 -/
+@[rust_loop]
+def curves.ends.shape_of_loop
+  (whole : scene.Scene) (item : Std.Usize) (k : Std.Usize) :
+  Result (Option scene.Shape)
+  := do
+  loop
+    (fun k1 => curves.ends.shape_of_loop.body whole item k1)
+    k
+
+/-- [tympan_kernel::curves::ends::shape_of]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 267:0-278:1 -/
+@[reducible]
+def curves.ends.shape_of
+  (whole : scene.Scene) (item : Std.Usize) : Result (Option scene.Shape) := do
+  curves.ends.shape_of_loop whole item 0#usize
+
+/-- [tympan_kernel::curves::ends::departs]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 260:0-265:1 -/
+def curves.ends.departs
+  (whole : scene.Scene) («end» : Std.Usize) (item : scene.Item)
+  (inward : Bool) (arrival : curves.ends.Arrival) :
+  Result Bool
+  := do
+  let o ← curves.ends.shape_of whole «end»
+  match o with
+  | none => curves.ends.departs_rect item.rect inward arrival
+  | some outline => curves.ends.departs_shape whole outline inward arrival
+
+/-- [tympan_kernel::curves::LEAD_GAP]
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 33:0-33:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def curves.LEAD_GAP : Result Std.I32 := 4#i32 * INK_GAP
+
+/-- [tympan_kernel::curves::ends::leads_to]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 248:0-256:1 -/
+def curves.ends.leads_to
+  (target : geom.Rect) (p : geom.Point) : Result Bool := do
+  let i ← geom.gap_x { x0 := p.x, y0 := p.y, x1 := p.x, y1 := p.y } target
+  let i1 ← curves.LEAD_GAP
+  if i <= i1
+  then
+    let i2 ← geom.gap_y { x0 := p.x, y0 := p.y, x1 := p.x, y1 := p.y } target
+    ok (i2 <= i1)
+  else ok false
+
+/-- [tympan_kernel::curves::ends::reaches]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 236:0-246:1 -/
+def curves.ends.reaches
+  (whole : scene.Scene) («end» : Std.Usize) (other : Std.Usize)
+  (arrival : curves.ends.Arrival) :
+  Result Bool
+  := do
+  let s := alloc.vec.Vec.deref whole.items
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+      «end»
+  match o with
+  | none => ok false
+  | some item =>
+    match item.role with
+    | scene.Role.Box =>
+      let b ← check.is_ancestor whole «end» other
+      curves.ends.departs whole «end» item b arrival
+    | scene.Role.Label =>
+      let r ← check.room item
+      curves.ends.leads_to r arrival.contact
+    | scene.Role.Segment => curves.point_in item.rect arrival.contact
+    | scene.Role.Mark => ok false
+    | scene.Role.Curve => ok false
+
+/-- [tympan_kernel::curves::ends::head_holds]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 226:0-231:1 -/
+def curves.ends.head_holds
+  (head : Option scene.Head) (arrival : curves.ends.Arrival) :
+  Result Bool
+  := do
+  match head with
+  | none => ok true
+  | some head1 =>
+    let b ← curves.point_in head1.ink arrival.contact
+    if b
+    then curves.point_in head1.ink arrival.near
+    else ok false
+
+/-- [tympan_kernel::curves::ends::controls]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 217:0-223:1 -/
+def curves.ends.controls
+  (piece : curve.CurvePiece) : Result (geom.Point × geom.Point) := do
+  match piece.kind with
+  | curve.CurveKind.Line => ok (piece.p0, piece.p3)
+  | curve.CurveKind.Quad ctrl => ok (ctrl, ctrl)
+  | curve.CurveKind.Cubic c1 c2 => ok (c1, c2)
+
+/-- [tympan_kernel::curves::ends::ends_well]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 199:0-214:1 -/
+def curves.ends.ends_well
+  (whole : scene.Scene) (line : scene.Curve) : Result Bool := do
+  let s := alloc.vec.Vec.deref whole.curved.pieces
+  let i ← curves.end_of line
+  let i1 ← lift (core.num.Usize.saturating_sub i 1#usize)
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+      curve.CurvePiece) s i1
+  match o with
+  | none => ok false
+  | some piece =>
+    let (after, next) ← curves.ends.controls piece
+    let p ← curves.end_contact whole line
+    let b ←
+      curves.ends.head_holds line.head
+        { contact := p, near := piece.p3, next, after, far := piece.p0 }
+    if b
+    then
+      curves.ends.reaches whole line.to line.from
+        { contact := p, near := piece.p3, next, after, far := piece.p0 }
+    else ok false
+
+/-- [tympan_kernel::curves::ends::starts_well]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 182:0-197:1 -/
+def curves.ends.starts_well
+  (whole : scene.Scene) (line : scene.Curve) : Result Bool := do
+  let s := alloc.vec.Vec.deref whole.curved.pieces
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+      curve.CurvePiece) s line.first
+  match o with
+  | none => ok false
+  | some piece =>
+    let (next, after) ← curves.ends.controls piece
+    let p ← curves.start_contact whole line
+    let b ←
+      curves.ends.head_holds line.tail
+        { contact := p, near := piece.p0, next, after, far := piece.p3 }
+    if b
+    then
+      curves.ends.reaches whole line.from line.to
+        { contact := p, near := piece.p0, next, after, far := piece.p3 }
+    else ok false
+
+/-- [tympan_kernel::curves::ends::chained]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 160:4-170:1 -/
+@[rust_loop_body]
+def curves.ends.chained_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (i3 : Std.Usize) (i4 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i5 ←
+    curves.end_of
+      {
+        item := i,
+        «from» := i1,
+        «to» := i2,
+        first := i3,
+        count := i4,
+        head := o,
+        tail := o1
+      }
+  if k < i5
+  then
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s k
+    match o2 with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some piece =>
+      let s1 := alloc.vec.Vec.deref whole.curved.pieces
+      let i6 ← lift (core.num.Usize.saturating_sub k 1#usize)
+      let o3 ←
+        core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+          curve.CurvePiece) s1 i6
+      match o3 with
+      | none =>
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      | some before =>
+        let b ← curves.clash.same_point before.p3 piece.p0
+        if b
+        then
+          let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+          ok (cont k1)
+        else ok (done false)
+  else ok (done true)
+
+/-- [tympan_kernel::curves::ends::chained]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 160:4-170:1 -/
+@[rust_loop]
+def curves.ends.chained_loop
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (i3 : Std.Usize) (i4 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k1 => curves.ends.chained_loop.body whole i i1 i2 i3 i4 o o1 k1)
+    k
+
+/-- [tympan_kernel::curves::ends::chained]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 158:0-170:1 -/
+def curves.ends.chained
+  (whole : scene.Scene) (line : scene.Curve) : Result Bool := do
+  let k ← lift (core.num.Usize.saturating_add line.first 1#usize)
+  curves.ends.chained_loop whole line.item line.from line.to line.first
+    line.count line.head line.tail k
+
+/-- [tympan_kernel::curves::ends::joined]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 144:0-155:1 -/
+def curves.ends.joined
+  (whole : scene.Scene) (line : scene.Curve) : Result Bool := do
+  let b ← curves.ends.chained whole line
+  if b
+  then
+    let b1 ← curves.ends.starts_well whole line
+    if b1
+    then
+      let b2 ← curves.ends.ends_well whole line
+      if b2
+      then curves.ends.clears_own_heads whole line
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::curves::ends::broken]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 134:4-141:5 -/
+@[rust_loop_body]
+def curves.ends.broken_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.curves
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s k
+    let out1 ←
+      match o with
+      | none => ok out
+      | some line =>
+        do
+        let b ← curves.ends.joined whole line
+        if b
+        then ok out
+        else
+          let f ← curves.finding scene.Rule.CurveBroken line.item none
+          alloc.vec.Vec.push out f
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (out1, k1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::ends::broken]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 134:4-141:5 -/
+@[rust_loop]
+def curves.ends.broken_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, k1) => curves.ends.broken_loop.body whole out1 k1)
+    (out, k)
+
+/-- [tympan_kernel::curves::ends::broken]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 132:0-142:1 -/
+@[reducible]
+def curves.ends.broken
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.ends.broken_loop whole out 0#usize
+
+/-- [tympan_kernel::curves::ends::on_one_port]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 117:4-128:1 -/
+@[rust_loop_body]
+def curves.ends.on_one_port_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (i3 : Std.Usize) (i4 : Std.Usize) (b : Bool) (k : Std.Usize) (i5 : Std.Usize)
+  (a : geom.Point) (b1 : geom.Point) («end» : Std.Usize) (k1 : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if k1 < «end»
+  then
+    let s := alloc.vec.Vec.deref whole.curved.ports
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        shape.PortSpan) s k1
+    match o with
+    | none =>
+      let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+      ok (cont k2)
+    | some port =>
+      let b2 ←
+        curves.ends.on_outline whole
+          {
+            item := i,
+            envelope :=
+              {
+                first_part := i1,
+                part_count := i2,
+                first_boundary := i3,
+                boundary_count := i4,
+                closed := b,
+                first_port := k,
+                port_count := i5
+              }
+          } port
+      if b2
+      then
+        let b3 ← shape.point_on_port a port
+        if b3
+        then
+          let b4 ← shape.point_on_port b1 port
+          if b4
+          then ok (done true)
+          else
+            let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+            ok (cont k2)
+        else
+          let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+          ok (cont k2)
+      else
+        let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+        ok (cont k2)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::ends::on_one_port]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 117:4-128:1 -/
+@[rust_loop]
+def curves.ends.on_one_port_loop
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (i3 : Std.Usize) (i4 : Std.Usize) (b : Bool) (k : Std.Usize) (i5 : Std.Usize)
+  (a : geom.Point) (b1 : geom.Point) («end» : Std.Usize) (k1 : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k2 => curves.ends.on_one_port_loop.body whole i i1 i2 i3 i4 b k i5 a
+      b1 «end» k2)
+    k1
+
+/-- [tympan_kernel::curves::ends::on_one_port]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 111:0-128:1 -/
+def curves.ends.on_one_port
+  (whole : scene.Scene) (outline : scene.Shape) (a : geom.Point)
+  (b : geom.Point) :
+  Result Bool
+  := do
+  let «end» ←
+    lift (core.num.Usize.saturating_add outline.envelope.first_port
+      outline.envelope.port_count)
+  curves.ends.on_one_port_loop whole outline.item outline.envelope.first_part
+    outline.envelope.part_count outline.envelope.first_boundary
+    outline.envelope.boundary_count outline.envelope.closed
+    outline.envelope.first_port outline.envelope.port_count a b «end»
+    outline.envelope.first_port
+
+/-- [tympan_kernel::curves::ends::ends_on_outline]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 79:0-109:1 -/
+def curves.ends.ends_on_outline
+  (whole : scene.Scene) (outline : scene.Shape) (ink : geom.Rect)
+  (frame : geom.Rect) :
+  Result Bool
+  := do
+  if ink.y1 = frame.y0
+  then
+    curves.ends.on_one_port whole outline { x := ink.x0, y := ink.y1 }
+      { x := ink.x1, y := ink.y1 }
+  else
+    if ink.y0 = frame.y1
+    then
+      curves.ends.on_one_port whole outline { x := ink.x0, y := ink.y0 }
+        { x := ink.x1, y := ink.y0 }
+    else
+      if ink.x1 = frame.x0
+      then
+        curves.ends.on_one_port whole outline { x := ink.x1, y := ink.y0 }
+          { x := ink.x1, y := ink.y1 }
+      else
+        if ink.x0 = frame.x1
+        then
+          curves.ends.on_one_port whole outline { x := ink.x0, y := ink.y0 }
+            { x := ink.x0, y := ink.y1 }
+        else ok false
+
+/-- [tympan_kernel::curves::ends::joins_both]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 71:0-76:1 -/
+def curves.ends.joins_both
+  (line : scene.Curve) (i : Std.Usize) (j : Std.Usize) : Result Bool := do
+  if line.from = i
+  then ok (line.to = j)
+  else if line.to = i
+       then ok (line.from = j)
+       else ok false
+
+/-- [tympan_kernel::curves::ends::goes_on]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 60:4-69:1 -/
+@[rust_loop_body]
+def curves.ends.goes_on_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := alloc.vec.Vec.len whole.curved.curves
+  if k < i1
+  then
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some line =>
+      let b ← curves.ends.joins_both line i j
+      if b
+      then ok (done true)
+      else
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::ends::goes_on]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 60:4-69:1 -/
+@[rust_loop]
+def curves.ends.goes_on_loop
+  (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k1 => curves.ends.goes_on_loop.body whole i j k1)
+    k
+
+/-- [tympan_kernel::curves::ends::goes_on]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 58:0-69:1 -/
+@[reducible]
+def curves.ends.goes_on
+  (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) : Result Bool := do
+  curves.ends.goes_on_loop whole i j 0#usize
+
+/-- [tympan_kernel::curves::ends::stops_short]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 45:0-55:1 -/
+def curves.ends.stops_short
+  (whole : scene.Scene) (i : Std.Usize) (ink : geom.Rect) (j : Std.Usize)
+  (frame : geom.Rect) :
+  Result Bool
+  := do
+  let o ← curves.ends.shape_of whole j
+  match o with
+  | none => ok false
+  | some outline =>
+    let b ← curves.ends.goes_on whole i j
+    if b
+    then ok false
+    else
+      let b1 ← curves.ends.ends_on_outline whole outline ink frame
+      ok (¬ b1)
+
+/-- [tympan_kernel::curves::ends::ends_off]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 34:4-42:5 -/
+@[rust_loop_body]
+def curves.ends.ends_off_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (edge : scene.Edge) (item : scene.Item)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (ControlFlow (scene.Item × (alloc.vec.Vec scene.Finding) ×
+    Std.Usize) (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if j < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        j
+    let (item1, out1) ←
+      match o with
+      | none => ok (item, out)
+      | some other =>
+        do
+        let b ← route.either_end i edge j
+        if b
+        then
+          let b1 ← curves.ends.stops_short whole i item.rect j other.rect
+          let v ←
+            if b1
+            then
+              do
+              let f ← curves.finding scene.Rule.RouteOffOutline i (some j)
+              alloc.vec.Vec.push out f
+            else ok out
+          ok (item, v)
+        else ok (item, out)
+    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
+    ok (cont (item1, out1, j1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::ends::ends_off]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 34:4-42:5 -/
+@[rust_loop]
+def curves.ends.ends_off_loop
+  (whole : scene.Scene) (i : Std.Usize) (item : scene.Item) (edge : scene.Edge)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (item1, out1, j1) => curves.ends.ends_off_loop.body whole i edge item1
+      out1 j1)
+    (item, out, j)
+
+/-- [tympan_kernel::curves::ends::ends_off]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 32:0-43:1 -/
+@[reducible]
+def curves.ends.ends_off
+  (whole : scene.Scene) (i : Std.Usize) (item : scene.Item) (edge : scene.Edge)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.ends.ends_off_loop whole i item edge out 0#usize
+
+/-- [tympan_kernel::curves::ends::routes_off]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 20:4-29:5 -/
+@[rust_loop_body]
+def curves.ends.routes_off_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        i
+    let out1 ←
+      match o with
+      | none => ok out
+      | some item =>
+        do
+        let b ←
+          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Segment
+        if b
+        then
+          match item.edge with
+          | none => ok out
+          | some e =>
+            let s1 := alloc.vec.Vec.deref whole.edges
+            let o1 ←
+              core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+                scene.Edge) s1 e
+            match o1 with
+            | none => ok out
+            | some edge => curves.ends.ends_off whole i item edge out
+        else ok out
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::ends::routes_off]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 20:4-29:5 -/
+@[rust_loop]
+def curves.ends.routes_off_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, i1) => curves.ends.routes_off_loop.body whole out1 i1)
+    (out, i)
+
+/-- [tympan_kernel::curves::ends::routes_off]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 18:0-30:1 -/
+@[reducible]
+def curves.ends.routes_off
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.ends.routes_off_loop whole out 0#usize
+
+/-- [tympan_kernel::curves::clash::passes_head]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 143:4-153:1 -/
+@[rust_loop_body]
+def curves.clash.passes_head_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (k : Std.Usize) (i3 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (ink : geom.Rect) (tip : geom.Rect) (k1 : Std.Usize)
+  :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i4 ←
+    curves.end_of
+      {
+        item := i,
+        «from» := i1,
+        «to» := i2,
+        first := k,
+        count := i3,
+        head := o,
+        tail := o1
+      }
+  if k1 < i4
+  then
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s k1
+    match o2 with
+    | none =>
+      let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+      ok (cont k2)
+    | some piece =>
+      let b ← curve.curve_meets_rect_gap piece ink INK_GAP
+      if b
+      then
+        let b1 ←
+          curves.joins_there whole
+            {
+              item := i,
+              «from» := i1,
+              «to» := i2,
+              first := k,
+              count := i3,
+              head := o,
+              tail := o1
+            } piece tip
+        if b1
+        then
+          let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+          ok (cont k2)
+        else ok (done true)
+      else
+        let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+        ok (cont k2)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::clash::passes_head]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 143:4-153:1 -/
+@[rust_loop]
+def curves.clash.passes_head_loop
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (k : Std.Usize) (i3 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (ink : geom.Rect) (tip : geom.Rect) (k1 : Std.Usize)
+  :
+  Result Bool
+  := do
+  loop
+    (fun k2 => curves.clash.passes_head_loop.body whole i i1 i2 k i3 o o1 ink
+      tip k2)
+    k1
+
+/-- [tympan_kernel::curves::clash::passes_head]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 141:0-153:1 -/
+@[reducible]
+def curves.clash.passes_head
+  (whole : scene.Scene) (line : scene.Curve) (ink : geom.Rect)
+  (tip : geom.Rect) :
+  Result Bool
+  := do
+  curves.clash.passes_head_loop whole line.item line.from line.to line.first
+    line.count line.head line.tail ink tip line.first
+
+/-- [tympan_kernel::curves::clash::foreign_head]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 132:0-139:1 -/
+def curves.clash.foreign_head
+  (second : Option scene.Head) (head : scene.Head) : Result Bool := do
+  match second with
+  | none => ok false
+  | some second1 =>
+    let b ← curves.rects_near second1.ink head.ink INK_GAP
+    if b
+    then let b1 ← curves.clash.same_point second1.tip head.tip
+         ok (¬ b1)
+    else ok false
+
+/-- [tympan_kernel::curves::clash::head_meets]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 110:0-129:1 -/
+def curves.clash.head_meets
+  (whole : scene.Scene) (head : Option scene.Head) (other : scene.Curve) :
+  Result Bool
+  := do
+  match head with
+  | none => ok false
+  | some head1 =>
+    let b ← curves.clash.foreign_head other.head head1
+    if b
+    then ok true
+    else
+      let b1 ← curves.clash.foreign_head other.tail head1
+      if b1
+      then ok true
+      else
+        curves.clash.passes_head whole other head1.ink
+          {
+            x0 := head1.tip.x,
+            y0 := head1.tip.y,
+            x1 := head1.tip.x,
+            y1 := head1.tip.y
+          }
+
+/-- [tympan_kernel::curves::clash::heads_clash]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 103:0-108:1 -/
+def curves.clash.heads_clash
+  (whole : scene.Scene) (line : scene.Curve) (other : scene.Curve) :
+  Result Bool
+  := do
+  let b ← curves.clash.head_meets whole line.head other
+  if b
+  then ok true
+  else curves.clash.head_meets whole line.tail other
+
+/-- [tympan_kernel::curves::clash::both_at]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 93:0-95:1 -/
+def curves.clash.both_at
+  (whole : scene.Scene) (piece : curve.CurvePiece) (second : curve.CurvePiece)
+  (p : geom.Point) :
+  Result Bool
+  := do
+  let b ← curves.at_contact whole piece p
+  if b
+  then curves.at_contact whole second p
+  else ok false
+
+/-- [tympan_kernel::curves::clash::share_port]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 74:0-91:1 -/
+def curves.clash.share_port
+  (whole : scene.Scene) (p : (scene.Curve × curve.CurvePiece))
+  (p1 : (scene.Curve × curve.CurvePiece)) :
+  Result Bool
+  := do
+  let (line, piece) := p
+  let (other, second) := p1
+  let start ← curves.start_contact whole line
+  let «end» ← curves.end_contact whole line
+  let «from» ← curves.start_contact whole other
+  let «to» ← curves.end_contact whole other
+  let b ← curves.clash.same_point start «from»
+  if b
+  then
+    let b1 ← curves.clash.same_point «end» «to»
+    if b1
+    then ok false
+    else curves.clash.both_at whole piece second start
+  else
+    let b1 ← curves.clash.same_point «end» «to»
+    if b1
+    then curves.clash.both_at whole piece second «end»
+    else
+      let b2 ← curves.clash.same_point start «to»
+      if b2
+      then
+        let b3 ← curves.clash.same_point «end» «from»
+        if b3
+        then ok false
+        else curves.clash.both_at whole piece second start
+      else
+        let b3 ← curves.clash.same_point «end» «from»
+        if b3
+        then curves.clash.both_at whole piece second «end»
+        else ok false
+
+/-- [tympan_kernel::curve::lesser_i64]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 122:0-124:1 -/
+def curve.lesser_i64 (a : Std.I64) (b : Std.I64) : Result Std.I64 := do
+  if a <= b
+  then ok a
+  else ok b
 
 /-- [tympan_kernel::curve::normal_overlap]:
     Source: 'crates/tympan-kernel/src/curve.rs', lines 316:0-328:1 -/
@@ -4694,113 +6004,1258 @@ def curve.pieces_meet
   (first : curve.CurvePiece) (second : curve.CurvePiece) : Result Bool := do
   curve.pieces_meet_gap first second INK_GAP
 
-/-- [tympan_kernel::curve::times_i128]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 352:0-357:1 -/
-def curve.times_i128 (a : Std.I128) (b : Std.I128) : Result Std.I128 := do
-  let o ← lift (I128.checked_mul a b)
-  match o with
-  | none => ok 0#i128
-  | some product => ok product
-
-/-- [tympan_kernel::curve::transverse_crossing]:
-    Source: 'crates/tympan-kernel/src/curve.rs', lines 336:0-350:1
-    Visibility: public -/
-def curve.transverse_crossing
-  (first : curve.CurvePiece) (second : curve.CurvePiece) : Result Bool := do
-  let i ← lift (core.convert.num.FromI64I32.from first.p3.x)
-  let i1 ← lift (core.convert.num.FromI64I32.from first.p0.x)
-  let dx1 ← lift (core.num.I64.saturating_sub i i1)
-  let i2 ← lift (core.convert.num.FromI64I32.from first.p3.y)
-  let i3 ← lift (core.convert.num.FromI64I32.from first.p0.y)
-  let dy1 ← lift (core.num.I64.saturating_sub i2 i3)
-  let i4 ← lift (core.convert.num.FromI64I32.from second.p3.x)
-  let i5 ← lift (core.convert.num.FromI64I32.from second.p0.x)
-  let dx2 ← lift (core.num.I64.saturating_sub i4 i5)
-  let i6 ← lift (core.convert.num.FromI64I32.from second.p3.y)
-  let i7 ← lift (core.convert.num.FromI64I32.from second.p0.y)
-  let dy2 ← lift (core.num.I64.saturating_sub i6 i7)
-  if dx1 = 0#i64
+/-- [tympan_kernel::curves::clash::piece_clashes_line]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 58:4-69:1 -/
+@[rust_loop_body]
+def curves.clash.piece_clashes_line_loop.body
+  (whole : scene.Scene) (line : scene.Curve) (piece : curve.CurvePiece)
+  (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize) (n : Std.Usize)
+  (i3 : Std.Usize) (o : Option scene.Head) (o1 : Option scene.Head)
+  (n1 : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i4 ←
+    curves.end_of
+      {
+        item := i,
+        «from» := i1,
+        «to» := i2,
+        first := n,
+        count := i3,
+        head := o,
+        tail := o1
+      }
+  if n1 < i4
   then
-    if dy1 = 0#i64
-    then ok false
-    else
-      if dx2 = 0#i64
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s n1
+    match o2 with
+    | none =>
+      let n2 ← lift (core.num.Usize.saturating_add n1 1#usize)
+      ok (cont n2)
+    | some second =>
+      let b ← curve.pieces_meet piece second
+      if b
       then
-        if dy2 = 0#i64
-        then ok false
+        let b1 ← curve.transverse_crossing piece second
+        if b1
+        then
+          let n2 ← lift (core.num.Usize.saturating_add n1 1#usize)
+          ok (cont n2)
         else
-          let i8 ← snap.times dx1 dy2
-          let i9 ← snap.times dy1 dx2
-          let i10 ← lift (core.num.I64.saturating_sub i8 i9)
-          let cross ← lift (core.convert.num.FromI128I64.from i10)
-          let i11 ← snap.times dx1 dx1
-          let i12 ← snap.times dy1 dy1
-          let i13 ← lift (core.num.I64.saturating_add i11 i12)
-          let n1 ← lift (core.convert.num.FromI128I64.from i13)
-          let i14 ← snap.times dx2 dx2
-          let i15 ← snap.times dy2 dy2
-          let i16 ← lift (core.num.I64.saturating_add i14 i15)
-          let n2 ← lift (core.convert.num.FromI128I64.from i16)
-          let i17 ← curve.times_i128 cross cross
-          let lhs ← curve.times_i128 i17 4#i128
-          let rhs ← curve.times_i128 n1 n2
-          ok (lhs >= rhs)
+          let b2 ←
+            curves.clash.share_port whole (line, piece)
+              ({
+                 item := i,
+                 «from» := i1,
+                 «to» := i2,
+                 first := n,
+                 count := i3,
+                 head := o,
+                 tail := o1
+               }, second)
+          if b2
+          then
+            let n2 ← lift (core.num.Usize.saturating_add n1 1#usize)
+            ok (cont n2)
+          else ok (done true)
       else
-        let i8 ← snap.times dx1 dy2
-        let i9 ← snap.times dy1 dx2
-        let i10 ← lift (core.num.I64.saturating_sub i8 i9)
-        let cross ← lift (core.convert.num.FromI128I64.from i10)
-        let i11 ← snap.times dx1 dx1
-        let i12 ← snap.times dy1 dy1
-        let i13 ← lift (core.num.I64.saturating_add i11 i12)
-        let n1 ← lift (core.convert.num.FromI128I64.from i13)
-        let i14 ← snap.times dx2 dx2
-        let i15 ← snap.times dy2 dy2
-        let i16 ← lift (core.num.I64.saturating_add i14 i15)
-        let n2 ← lift (core.convert.num.FromI128I64.from i16)
-        let i17 ← curve.times_i128 cross cross
-        let lhs ← curve.times_i128 i17 4#i128
-        let rhs ← curve.times_i128 n1 n2
-        ok (lhs >= rhs)
+        let n2 ← lift (core.num.Usize.saturating_add n1 1#usize)
+        ok (cont n2)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::clash::piece_clashes_line]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 58:4-69:1 -/
+@[rust_loop]
+def curves.clash.piece_clashes_line_loop
+  (whole : scene.Scene) (line : scene.Curve) (piece : curve.CurvePiece)
+  (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize) (n : Std.Usize)
+  (i3 : Std.Usize) (o : Option scene.Head) (o1 : Option scene.Head)
+  (n1 : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun n2 => curves.clash.piece_clashes_line_loop.body whole line piece i i1
+      i2 n i3 o o1 n2)
+    n1
+
+/-- [tympan_kernel::curves::clash::piece_clashes_line]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 56:0-69:1 -/
+@[reducible]
+def curves.clash.piece_clashes_line
+  (whole : scene.Scene) (line : scene.Curve) (piece : curve.CurvePiece)
+  (other : scene.Curve) :
+  Result Bool
+  := do
+  curves.clash.piece_clashes_line_loop whole line piece other.item other.from
+    other.to other.first other.count other.head other.tail other.first
+
+/-- [tympan_kernel::curves::clash::lines_clash]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 45:4-54:1 -/
+@[rust_loop_body]
+def curves.clash.lines_clash_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (k : Std.Usize) (i3 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (other : scene.Curve) (k1 : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i4 ←
+    curves.end_of
+      {
+        item := i,
+        «from» := i1,
+        «to» := i2,
+        first := k,
+        count := i3,
+        head := o,
+        tail := o1
+      }
+  if k1 < i4
+  then
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s k1
+    match o2 with
+    | none =>
+      let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+      ok (cont k2)
+    | some piece =>
+      let b ←
+        curves.clash.piece_clashes_line whole
+          {
+            item := i,
+            «from» := i1,
+            «to» := i2,
+            first := k,
+            count := i3,
+            head := o,
+            tail := o1
+          } piece other
+      if b
+      then ok (done true)
+      else
+        let k2 ← lift (core.num.Usize.saturating_add k1 1#usize)
+        ok (cont k2)
+  else ok (done false)
+
+/-- [tympan_kernel::curves::clash::lines_clash]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 45:4-54:1 -/
+@[rust_loop]
+def curves.clash.lines_clash_loop
+  (whole : scene.Scene) (i : Std.Usize) (i1 : Std.Usize) (i2 : Std.Usize)
+  (k : Std.Usize) (i3 : Std.Usize) (o : Option scene.Head)
+  (o1 : Option scene.Head) (other : scene.Curve) (k1 : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k2 => curves.clash.lines_clash_loop.body whole i i1 i2 k i3 o o1 other
+      k2)
+    k1
+
+/-- [tympan_kernel::curves::clash::lines_clash]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 37:0-54:1 -/
+def curves.clash.lines_clash
+  (whole : scene.Scene) (line : scene.Curve) (other : scene.Curve) :
+  Result Bool
+  := do
+  let b ← curves.clash.heads_clash whole line other
+  if b
+  then ok true
   else
-    if dx2 = 0#i64
-    then
-      if dy2 = 0#i64
-      then ok false
-      else
-        let i8 ← snap.times dx1 dy2
-        let i9 ← snap.times dy1 dx2
-        let i10 ← lift (core.num.I64.saturating_sub i8 i9)
-        let cross ← lift (core.convert.num.FromI128I64.from i10)
-        let i11 ← snap.times dx1 dx1
-        let i12 ← snap.times dy1 dy1
-        let i13 ← lift (core.num.I64.saturating_add i11 i12)
-        let n1 ← lift (core.convert.num.FromI128I64.from i13)
-        let i14 ← snap.times dx2 dx2
-        let i15 ← snap.times dy2 dy2
-        let i16 ← lift (core.num.I64.saturating_add i14 i15)
-        let n2 ← lift (core.convert.num.FromI128I64.from i16)
-        let i17 ← curve.times_i128 cross cross
-        let lhs ← curve.times_i128 i17 4#i128
-        let rhs ← curve.times_i128 n1 n2
-        ok (lhs >= rhs)
+    let b1 ← curves.clash.heads_clash whole other line
+    if b1
+    then ok true
     else
-      let i8 ← snap.times dx1 dy2
-      let i9 ← snap.times dy1 dx2
-      let i10 ← lift (core.num.I64.saturating_sub i8 i9)
-      let cross ← lift (core.convert.num.FromI128I64.from i10)
-      let i11 ← snap.times dx1 dx1
-      let i12 ← snap.times dy1 dy1
-      let i13 ← lift (core.num.I64.saturating_add i11 i12)
-      let n1 ← lift (core.convert.num.FromI128I64.from i13)
-      let i14 ← snap.times dx2 dx2
-      let i15 ← snap.times dy2 dy2
-      let i16 ← lift (core.num.I64.saturating_add i14 i15)
-      let n2 ← lift (core.convert.num.FromI128I64.from i16)
-      let i17 ← curve.times_i128 cross cross
-      let lhs ← curve.times_i128 i17 4#i128
-      let rhs ← curve.times_i128 n1 n2
-      ok (lhs >= rhs)
+      curves.clash.lines_clash_loop whole line.item line.from line.to
+        line.first line.count line.head line.tail other line.first
+
+/-- [tympan_kernel::curves::clash::later_met]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 25:4-32:5 -/
+@[rust_loop_body]
+def curves.clash.later_met_loop.body
+  (whole : scene.Scene) (line : scene.Curve)
+  (out : alloc.vec.Vec scene.Finding) (n : Std.Usize) :
+  Result (ControlFlow (scene.Curve × (alloc.vec.Vec scene.Finding) ×
+    Std.Usize) (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.curves
+  if n < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s n
+    let (line1, out1) ←
+      match o with
+      | none => ok (line, out)
+      | some other =>
+        do
+        let b ← curves.clash.lines_clash whole line other
+        if b
+        then
+          let f ←
+            curves.finding scene.Rule.CurvesMeet line.item (some other.item)
+          let out2 ← alloc.vec.Vec.push out f
+          ok (line, out2)
+        else ok (line, out)
+    let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
+    ok (cont (line1, out1, n1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::clash::later_met]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 25:4-32:5 -/
+@[rust_loop]
+def curves.clash.later_met_loop
+  (whole : scene.Scene) (line : scene.Curve)
+  (out : alloc.vec.Vec scene.Finding) (n : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (line1, out1, n1) => curves.clash.later_met_loop.body whole line1 out1
+      n1)
+    (line, out, n)
+
+/-- [tympan_kernel::curves::clash::later_met]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 23:0-33:1 -/
+def curves.clash.later_met
+  (whole : scene.Scene) (k : Std.Usize) (line : scene.Curve)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  let n ← lift (core.num.Usize.saturating_add k 1#usize)
+  curves.clash.later_met_loop whole line out n
+
+/-- [tympan_kernel::curves::clash::between]: loop body 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 15:4-20:5 -/
+@[rust_loop_body]
+def curves.clash.between_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.curves
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s k
+    let out1 ←
+      match o with
+      | none => ok out
+      | some line => curves.clash.later_met whole k line out
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (out1, k1))
+  else ok (done out)
+
+/-- [tympan_kernel::curves::clash::between]: loop 0:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 15:4-20:5 -/
+@[rust_loop]
+def curves.clash.between_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, k1) => curves.clash.between_loop.body whole out1 k1)
+    (out, k)
+
+/-- [tympan_kernel::curves::clash::between]:
+    Source: 'crates/tympan-kernel/src/curves/clash.rs', lines 13:0-21:1 -/
+@[reducible]
+def curves.clash.between
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  curves.clash.between_loop whole out 0#usize
+
+/-- [tympan_kernel::curves::check_curves]:
+    Source: 'crates/tympan-kernel/src/curves.rs', lines 37:0-46:1
+    Visibility: public -/
+def curves.check_curves
+  (admitted : scene.Admitted) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  let whole ← scene.Admitted.impl.scene admitted
+  let out1 ← curves.on_items whole scene.Rule.CurveThroughBox out
+  let out2 ← curves.on_items whole scene.Rule.CurveOverRoute out1
+  let out3 ← curves.on_items whole scene.Rule.CurveOverLabel out2
+  let out4 ← curves.clash.between whole out3
+  let out5 ← curves.ends.routes_off whole out4
+  let out6 ← curves.ends.broken whole out5
+  curves.ends.overfull whole out6
+
+/-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Rule> for tympan_kernel::scene::Rule}::eq]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:22-92:31
+    Visibility: public -/
+def scene.Rule.Insts.CoreCmpPartialEqRule.eq
+  (self : scene.Rule) (other : scene.Rule) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [tympan_kernel::check::either_order]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 293:0-298:1 -/
+def check.either_order (rule : scene.Rule) : Result Bool := do
+  let b ←
+    match rule with
+    | scene.Rule.OutsideCanvas => ok false
+    | scene.Rule.OutsideParent => ok false
+    | scene.Rule.BoxOverlap => ok false
+    | scene.Rule.LabelOverflow => ok false
+    | scene.Rule.LabelCollision => ok false
+    | scene.Rule.EdgeThroughBox => ok false
+    | scene.Rule.EdgeOverlap => ok false
+    | scene.Rule.EdgeOverLabel => ok false
+    | scene.Rule.RouteBroken => ok false
+    | scene.Rule.StrokeOutsideCanvas => ok false
+    | scene.Rule.StrokeOutsideParent => ok true
+    | scene.Rule.LabelOnStroke => ok true
+    | scene.Rule.StrokeThroughBox => ok true
+    | scene.Rule.StrokeBroken => ok false
+    | scene.Rule.CurveThroughBox => ok false
+    | scene.Rule.CurveOverRoute => ok false
+    | scene.Rule.CurveOverLabel => ok false
+    | scene.Rule.CurvesMeet => ok false
+    | scene.Rule.RouteOffOutline => ok false
+    | scene.Rule.CurveBroken => ok false
+    | scene.Rule.ShapeOverflow => ok false
+    | scene.Rule.UnusedAllow => ok false
+  ok (¬ b)
+
+/-- [tympan_kernel::check::names]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 283:0-289:1 -/
+def check.names
+  (allow : scene.Allow) (finding : scene.Finding) : Result Bool := do
+  let straight ←
+    if allow.a = finding.a
+    then scene.same_index allow.b finding.b
+    else ok false
+  let b ← check.either_order finding.rule
+  let swapped ←
+    if b
+    then
+      do
+      let b1 ← scene.same_index allow.b (some finding.a)
+      if b1
+      then scene.same_index finding.b (some allow.a)
+      else ok false
+    else ok false
+  let b1 ← scene.Rule.Insts.CoreCmpPartialEqRule.eq allow.rule finding.rule
+  if b1
+  then if straight
+       then ok true
+       else ok swapped
+  else ok false
+
+/-- [tympan_kernel::check::is_used]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 321:4-330:1 -/
+@[rust_loop_body]
+def check.is_used_loop.body
+  (allow : scene.Allow) (violations : Slice scene.Finding) (n : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len violations
+  if n < i
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        scene.Finding) violations n
+    match o with
+    | none =>
+      let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
+      ok (cont n1)
+    | some finding =>
+      let b ← check.names allow finding
+      if b
+      then ok (done true)
+      else
+        let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
+        ok (cont n1)
+  else ok (done false)
+
+/-- [tympan_kernel::check::is_used]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 321:4-330:1 -/
+@[rust_loop]
+def check.is_used_loop
+  (allow : scene.Allow) (violations : Slice scene.Finding) (n : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun n1 => check.is_used_loop.body allow violations n1)
+    n
+
+/-- [tympan_kernel::check::is_used]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 319:0-330:1 -/
+@[reducible]
+def check.is_used
+  (allow : scene.Allow) (violations : Slice scene.Finding) : Result Bool := do
+  check.is_used_loop allow violations 0#usize
+
+/-- [tympan_kernel::check::unused_allows]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 303:4-316:5 -/
+@[rust_loop_body]
+def check.unused_allows_loop.body
+  (whole : scene.Scene) (violations : Slice scene.Finding)
+  (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i := alloc.vec.Vec.len whole.allows
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.allows
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Allow)
+        s k
+    let out1 ←
+      match o with
+      | none => ok out
+      | some allow =>
+        do
+        let b ← check.is_used allow violations
+        if b
+        then ok out
+        else
+          alloc.vec.Vec.push out
+            ({
+               rule := scene.Rule.UnusedAllow,
+               a := k,
+               b := none,
+               dx := 0#i32,
+               dy := 0#i32
+             } : scene.Finding)
+    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+    ok (cont (out1, k1))
+  else ok (done out)
+
+/-- [tympan_kernel::check::unused_allows]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 303:4-316:5 -/
+@[rust_loop]
+def check.unused_allows_loop
+  (whole : scene.Scene) (violations : Slice scene.Finding)
+  (out : alloc.vec.Vec scene.Finding) (k : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, k1) => check.unused_allows_loop.body whole violations out1 k1)
+    (out, k)
+
+/-- [tympan_kernel::check::unused_allows]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 301:0-317:1 -/
+@[reducible]
+def check.unused_allows
+  (whole : scene.Scene) (violations : Slice scene.Finding)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.unused_allows_loop whole violations out 0#usize
+
+/-- [tympan_kernel::check::is_excused]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 270:4-279:1 -/
+@[rust_loop_body]
+def check.is_excused_loop.body
+  (whole : scene.Scene) (finding : scene.Finding) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := alloc.vec.Vec.len whole.allows
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.allows
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Allow)
+        s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some allow =>
+      let b ← check.names allow finding
+      if b
+      then ok (done true)
+      else
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+  else ok (done false)
+
+/-- [tympan_kernel::check::is_excused]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 270:4-279:1 -/
+@[rust_loop]
+def check.is_excused_loop
+  (whole : scene.Scene) (finding : scene.Finding) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k1 => check.is_excused_loop.body whole finding k1)
+    k
+
+/-- [tympan_kernel::check::is_excused]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 268:0-279:1 -/
+@[reducible]
+def check.is_excused
+  (whole : scene.Scene) (finding : scene.Finding) : Result Bool := do
+  check.is_excused_loop whole finding 0#usize
+
+/-- [tympan_kernel::check::unexcused]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 257:4-264:5 -/
+@[rust_loop_body]
+def check.unexcused_loop.body
+  (whole : scene.Scene) (violations : Slice scene.Finding)
+  (out : alloc.vec.Vec scene.Finding) (n : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i := Slice.len violations
+  if n < i
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        scene.Finding) violations n
+    let out1 ←
+      match o with
+      | none => ok out
+      | some finding =>
+        do
+        let b ← check.is_excused whole finding
+        if b
+        then ok out
+        else alloc.vec.Vec.push out finding
+    let n1 ← lift (core.num.Usize.saturating_add n 1#usize)
+    ok (cont (out1, n1))
+  else ok (done out)
+
+/-- [tympan_kernel::check::unexcused]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 257:4-264:5 -/
+@[rust_loop]
+def check.unexcused_loop
+  (whole : scene.Scene) (violations : Slice scene.Finding)
+  (out : alloc.vec.Vec scene.Finding) (n : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, n1) => check.unexcused_loop.body whole violations out1 n1)
+    (out, n)
+
+/-- [tympan_kernel::check::unexcused]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 254:0-266:1 -/
+@[reducible]
+def check.unexcused
+  (whole : scene.Scene) (violations : Slice scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.unexcused_loop whole violations (alloc.vec.Vec.new scene.Finding)
+    0#usize
+
+/-- [tympan_kernel::check::obstructs]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 179:0-185:1 -/
+def check.obstructs
+  (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (role : scene.Role) :
+  Result Bool
+  := do
+  match role with
+  | scene.Role.Box => let b ← check.is_ancestor whole j i
+                      ok (¬ b)
+  | scene.Role.Label => ok (i < j)
+  | scene.Role.Segment => ok false
+  | scene.Role.Mark => ok false
+  | scene.Role.Curve => ok false
+
+/-- [tympan_kernel::check::collisions_of]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 160:4-174:5 -/
+@[rust_loop_body]
+def check.collisions_of_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if j < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        j
+    let out1 ←
+      match o with
+      | none => ok out
+      | some other =>
+        do
+        let b ← check.obstructs whole i j other.role
+        if b
+        then
+          let r ← check.room other
+          let o1 ← geom.intersection label r
+          match o1 with
+          | none => ok out
+          | some common =>
+            let i2 ← geom.width common
+            let i3 ← geom.height common
+            alloc.vec.Vec.push out
+              ({
+                 rule := scene.Rule.LabelCollision,
+                 a := i,
+                 b := (some j),
+                 dx := i2,
+                 dy := i3
+               } : scene.Finding)
+        else ok out
+    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
+    ok (cont (out1, j1))
+  else ok (done out)
+
+/-- [tympan_kernel::check::collisions_of]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 160:4-174:5 -/
+@[rust_loop]
+def check.collisions_of_loop
+  (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, j1) => check.collisions_of_loop.body whole i label out1 j1)
+    (out, j)
+
+/-- [tympan_kernel::check::collisions_of]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 158:0-175:1 -/
+@[reducible]
+def check.collisions_of
+  (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.collisions_of_loop whole i label out 0#usize
+
+/-- [tympan_kernel::check::label_collision]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 148:4-155:5 -/
+@[rust_loop_body]
+def check.label_collision_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        i
+    let out1 ←
+      match o with
+      | none => ok out
+      | some item =>
+        do
+        let b ←
+          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Label
+        if b
+        then let r ← check.room item
+             check.collisions_of whole i r out
+        else ok out
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [tympan_kernel::check::label_collision]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 148:4-155:5 -/
+@[rust_loop]
+def check.label_collision_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, i1) => check.label_collision_loop.body whole out1 i1)
+    (out, i)
+
+/-- [tympan_kernel::check::label_collision]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 146:0-156:1 -/
+@[reducible]
+def check.label_collision
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.label_collision_loop whole out 0#usize
+
+/-- [tympan_kernel::check::excess]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 246:0-251:1 -/
+def check.excess
+  («from» : Std.I32) («to» : Std.I32) (low : Std.I32) (high : Std.I32) :
+  Result Std.I32
+  := do
+  let i ← lift (core.num.I32.saturating_sub «from» low)
+  let i1 ← lift (core.num.I32.saturating_sub high «to»)
+  let i2 ← check.greater i i1
+  check.greater 0#i32 i2
+
+/-- [tympan_kernel::check::require_inside]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 226:0-243:1 -/
+def check.require_inside
+  (rule : scene.Rule) (a : Std.Usize) (b : Option Std.Usize)
+  (outer : geom.Rect) (inner : geom.Rect) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  let b1 ← geom.contains outer inner
+  if b1
+  then ok out
+  else
+    let i ← check.excess outer.x0 outer.x1 inner.x0 inner.x1
+    let i1 ← check.excess outer.y0 outer.y1 inner.y0 inner.y1
+    alloc.vec.Vec.push out ({ rule, a, b, dx := i, dy := i1 } : scene.Finding)
+
+/-- [tympan_kernel::check::label_overflow]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 133:4-140:5 -/
+@[rust_loop_body]
+def check.label_overflow_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        i
+    let out1 ←
+      match o with
+      | none => ok out
+      | some item =>
+        do
+        let b ←
+          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Label
+        if b
+        then
+          check.require_inside scene.Rule.LabelOverflow i none item.slot
+            item.rect out
+        else ok out
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [tympan_kernel::check::label_overflow]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 133:4-140:5 -/
+@[rust_loop]
+def check.label_overflow_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, i1) => check.label_overflow_loop.body whole out1 i1)
+    (out, i)
+
+/-- [tympan_kernel::check::label_overflow]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 131:0-141:1 -/
+@[reducible]
+def check.label_overflow
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.label_overflow_loop whole out 0#usize
+
+/-- [tympan_kernel::check::require_apart]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 115:0-127:1 -/
+def check.require_apart
+  (clearance : Std.I32) (i : Std.Usize) (j : Std.Usize) (a : geom.Rect)
+  (b : geom.Rect) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  let gap_x ← geom.gap_x a b
+  let gap_y ← geom.gap_y a b
+  if gap_x < clearance
+  then
+    if gap_y < clearance
+    then
+      let i1 ← lift (core.num.I32.saturating_sub clearance gap_x)
+      let i2 ← lift (core.num.I32.saturating_sub clearance gap_y)
+      alloc.vec.Vec.push out
+        ({
+           rule := scene.Rule.BoxOverlap,
+           a := i,
+           b := (some j),
+           dx := i1,
+           dy := i2
+         } : scene.Finding)
+    else ok out
+  else ok out
+
+/-- [tympan_kernel::check::overlaps_of]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 104:4-112:5 -/
+@[rust_loop_body]
+def check.overlaps_of_loop.body
+  (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if j < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        j
+    let out1 ←
+      match o with
+      | none => ok out
+      | some other =>
+        do
+        let b ←
+          scene.Role.Insts.CoreCmpPartialEqRole.eq other.role scene.Role.Box
+        if b
+        then
+          let b1 ← check.is_ancestor whole i j
+          if b1
+          then ok out
+          else check.require_apart whole.clearance i j rect other.rect out
+        else ok out
+    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
+    ok (cont (out1, j1))
+  else ok (done out)
+
+/-- [tympan_kernel::check::overlaps_of]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 104:4-112:5 -/
+@[rust_loop]
+def check.overlaps_of_loop
+  (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
+  (out : alloc.vec.Vec scene.Finding) (j : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, j1) => check.overlaps_of_loop.body whole i rect out1 j1)
+    (out, j)
+
+/-- [tympan_kernel::check::overlaps_of]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 102:0-113:1 -/
+def check.overlaps_of
+  (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  let j ← lift (core.num.Usize.saturating_add i 1#usize)
+  check.overlaps_of_loop whole i rect out j
+
+/-- [tympan_kernel::check::box_overlap]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 90:4-97:5 -/
+@[rust_loop_body]
+def check.box_overlap_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        i
+    let out1 ←
+      match o with
+      | none => ok out
+      | some item =>
+        do
+        let b ←
+          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
+        if b
+        then check.overlaps_of whole i item.rect out
+        else ok out
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [tympan_kernel::check::box_overlap]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 90:4-97:5 -/
+@[rust_loop]
+def check.box_overlap_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, i1) => check.box_overlap_loop.body whole out1 i1)
+    (out, i)
+
+/-- [tympan_kernel::check::box_overlap]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 88:0-98:1 -/
+@[reducible]
+def check.box_overlap
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.box_overlap_loop whole out 0#usize
+
+/-- [tympan_kernel::check::inside_parent]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 68:0-82:1 -/
+def check.inside_parent
+  (whole : scene.Scene) (i : Std.Usize) (item : scene.Item)
+  (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  let b ← scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
+  if b
+  then
+    match item.parent with
+    | none => ok out
+    | some p =>
+      let s := alloc.vec.Vec.deref whole.items
+      let o ←
+        core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item)
+          s p
+      match o with
+      | none => ok out
+      | some parent =>
+        let r ← check.room item
+        check.require_inside scene.Rule.OutsideParent i item.parent parent.slot
+          r out
+  else
+    let b1 ←
+      scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Label
+    if b1
+    then
+      match item.parent with
+      | none => ok out
+      | some p =>
+        let s := alloc.vec.Vec.deref whole.items
+        let o ←
+          core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+            scene.Item) s p
+        match o with
+        | none => ok out
+        | some parent =>
+          let r ← check.room item
+          check.require_inside scene.Rule.OutsideParent i item.parent
+            parent.slot r out
+    else ok out
+
+/-- [tympan_kernel::check::outside_parent]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 60:4-65:5 -/
+@[rust_loop_body]
+def check.outside_parent_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        i
+    let out1 ←
+      match o with
+      | none => ok out
+      | some item => check.inside_parent whole i item out
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [tympan_kernel::check::outside_parent]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 60:4-65:5 -/
+@[rust_loop]
+def check.outside_parent_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, i1) => check.outside_parent_loop.body whole out1 i1)
+    (out, i)
+
+/-- [tympan_kernel::check::outside_parent]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 58:0-66:1 -/
+@[reducible]
+def check.outside_parent
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.outside_parent_loop whole out 0#usize
+
+/-- [tympan_kernel::check::outside_canvas]: loop body 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 48:4-53:5 -/
+@[rust_loop_body]
+def check.outside_canvas_loop.body
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec scene.Finding) × Std.Usize)
+    (alloc.vec.Vec scene.Finding))
+  := do
+  let i1 := alloc.vec.Vec.len whole.items
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref whole.items
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s
+        i
+    let out1 ←
+      match o with
+      | none => ok out
+      | some item =>
+        do
+        let r ← check.room item
+        check.require_inside scene.Rule.OutsideCanvas i none whole.canvas r out
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [tympan_kernel::check::outside_canvas]: loop 0:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 48:4-53:5 -/
+@[rust_loop]
+def check.outside_canvas_loop
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  loop
+    (fun (out1, i1) => check.outside_canvas_loop.body whole out1 i1)
+    (out, i)
+
+/-- [tympan_kernel::check::outside_canvas]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 46:0-54:1 -/
+@[reducible]
+def check.outside_canvas
+  (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
+  Result (alloc.vec.Vec scene.Finding)
+  := do
+  check.outside_canvas_loop whole out 0#usize
+
+/-- [tympan_kernel::check::check]:
+    Source: 'crates/tympan-kernel/src/check.rs', lines 28:0-42:1
+    Visibility: public -/
+def check.check
+  (admitted : scene.Admitted) : Result (alloc.vec.Vec scene.Finding) := do
+  let whole ← scene.Admitted.impl.scene admitted
+  let violations ←
+    check.outside_canvas whole (alloc.vec.Vec.new scene.Finding)
+  let violations1 ← check.outside_parent whole violations
+  let violations2 ← check.box_overlap whole violations1
+  let violations3 ← check.label_overflow whole violations2
+  let violations4 ← check.label_collision whole violations3
+  let violations5 ← route.check_routes admitted violations4
+  let violations6 ← stroke.check_strokes admitted violations5
+  let violations7 ← curves.check_curves admitted violations6
+  let s := alloc.vec.Vec.deref violations7
+  let findings ← check.unexcused whole s
+  let s1 := alloc.vec.Vec.deref violations7
+  check.unused_allows whole s1 findings
+
+/-- [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurveKind}::clone]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:9-23:14
+    Visibility: public -/
+def curve.CurveKind.Insts.CoreCloneClone.clone
+  (self : curve.CurveKind) : Result curve.CurveKind := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurveKind}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:9-23:14 -/
+@[reducible]
+def curve.CurveKind.Insts.CoreCloneClone : core.clone.Clone curve.CurveKind
+  := {
+  clone := curve.CurveKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::Copy for tympan_kernel::curve::CurveKind}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:16-23:20 -/
+@[reducible]
+def curve.CurveKind.Insts.CoreMarkerCopy : core.marker.Copy curve.CurveKind
+  := {
+  cloneInst := curve.CurveKind.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::StructuralPartialEq for tympan_kernel::curve::CurveKind}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:22-23:31 -/
+@[reducible]
+def curve.CurveKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq curve.CurveKind := {
+}
+
+/-- [tympan_kernel::geom::{impl core::cmp::PartialEq<tympan_kernel::geom::Point> for tympan_kernel::geom::Point}::eq]:
+    Source: 'crates/tympan-kernel/src/geom.rs', lines 10:22-10:31
+    Visibility: public -/
+def geom.Point.Insts.CoreCmpPartialEqPoint.eq
+  (self : geom.Point) (other : geom.Point) : Result Bool := do
+  if self.x = other.x
+  then ok (self.y = other.y)
+  else ok false
+
+/-- Trait implementation: [tympan_kernel::geom::{impl core::cmp::PartialEq<tympan_kernel::geom::Point> for tympan_kernel::geom::Point}]
+    Source: 'crates/tympan-kernel/src/geom.rs', lines 10:22-10:31 -/
+@[reducible]
+impl_def geom.Point.Insts.CoreCmpPartialEqPoint : core.cmp.PartialEq geom.Point
+  geom.Point := {
+  eq := geom.Point.Insts.CoreCmpPartialEqPoint.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    geom.Point.Insts.CoreCmpPartialEqPoint
+}
+
+/-- [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurveKind> for tympan_kernel::curve::CurveKind}::eq]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:22-23:31
+    Visibility: public -/
+def curve.CurveKind.Insts.CoreCmpPartialEqCurveKind.eq
+  (self : curve.CurveKind) (other : curve.CurveKind) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | curve.CurveKind.Line => ok true
+    | curve.CurveKind.Quad __self_0 =>
+      match other with
+      | curve.CurveKind.Line => ok true
+      | curve.CurveKind.Quad __arg1_0 =>
+        geom.Point.Insts.CoreCmpPartialEqPoint.eq __self_0 __arg1_0
+      | curve.CurveKind.Cubic _ _ => ok true
+    | curve.CurveKind.Cubic __self_0 __self_1 =>
+      match other with
+      | curve.CurveKind.Line => ok true
+      | curve.CurveKind.Quad _ => ok true
+      | curve.CurveKind.Cubic __arg1_0 __arg1_1 =>
+        let b ← geom.Point.Insts.CoreCmpPartialEqPoint.eq __self_0 __arg1_0
+        if b
+        then geom.Point.Insts.CoreCmpPartialEqPoint.eq __self_1 __arg1_1
+        else ok false
+  else ok false
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurveKind> for tympan_kernel::curve::CurveKind}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:22-23:31 -/
+@[reducible]
+impl_def curve.CurveKind.Insts.CoreCmpPartialEqCurveKind : core.cmp.PartialEq
+  curve.CurveKind curve.CurveKind := {
+  eq := curve.CurveKind.Insts.CoreCmpPartialEqCurveKind.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    curve.CurveKind.Insts.CoreCmpPartialEqCurveKind
+}
+
+/-- [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurveKind}::assert_fields_are_eq]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:33-23:35
+    Visibility: public -/
+def curve.CurveKind.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : curve.CurveKind) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurveKind}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 23:33-23:35 -/
+@[reducible]
+def curve.CurveKind.Insts.CoreCmpEq : core.cmp.Eq curve.CurveKind := {
+  partialEqInst := curve.CurveKind.Insts.CoreCmpPartialEqCurveKind
+  assert_fields_are_eq := curve.CurveKind.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurvePiece}::clone]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:9-42:14
+    Visibility: public -/
+def curve.CurvePiece.Insts.CoreCloneClone.clone
+  (self : curve.CurvePiece) : Result curve.CurvePiece := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::CurvePiece}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:9-42:14 -/
+@[reducible]
+def curve.CurvePiece.Insts.CoreCloneClone : core.clone.Clone curve.CurvePiece
+  := {
+  clone := curve.CurvePiece.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::Copy for tympan_kernel::curve::CurvePiece}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:16-42:20 -/
+@[reducible]
+def curve.CurvePiece.Insts.CoreMarkerCopy : core.marker.Copy curve.CurvePiece
+  := {
+  cloneInst := curve.CurvePiece.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::StructuralPartialEq for tympan_kernel::curve::CurvePiece}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:22-42:31 -/
+@[reducible]
+def curve.CurvePiece.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq curve.CurvePiece := {
+}
+
+/-- [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurvePiece> for tympan_kernel::curve::CurvePiece}::eq]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:22-42:31
+    Visibility: public -/
+def curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece.eq
+  (self : curve.CurvePiece) (other : curve.CurvePiece) : Result Bool := do
+  if self.half = other.half
+  then
+    let b ← geom.Point.Insts.CoreCmpPartialEqPoint.eq self.p0 other.p0
+    if b
+    then
+      let b1 ← geom.Point.Insts.CoreCmpPartialEqPoint.eq self.p3 other.p3
+      if b1
+      then
+        curve.CurveKind.Insts.CoreCmpPartialEqCurveKind.eq self.kind other.kind
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::PartialEq<tympan_kernel::curve::CurvePiece> for tympan_kernel::curve::CurvePiece}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:22-42:31 -/
+@[reducible]
+impl_def curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece : core.cmp.PartialEq
+  curve.CurvePiece curve.CurvePiece := {
+  eq := curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece
+}
+
+/-- [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurvePiece}::assert_fields_are_eq]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:33-42:35
+    Visibility: public -/
+def curve.CurvePiece.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : curve.CurvePiece) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::cmp::Eq for tympan_kernel::curve::CurvePiece}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 42:33-42:35 -/
+@[reducible]
+def curve.CurvePiece.Insts.CoreCmpEq : core.cmp.Eq curve.CurvePiece := {
+  partialEqInst := curve.CurvePiece.Insts.CoreCmpPartialEqCurvePiece
+  assert_fields_are_eq := curve.CurvePiece.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::Wide}::clone]:
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 168:9-168:14
+    Visibility: public -/
+def curve.Wide.Insts.CoreCloneClone.clone
+  (self : curve.Wide) : Result curve.Wide := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::clone::Clone for tympan_kernel::curve::Wide}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 168:9-168:14 -/
+@[reducible]
+def curve.Wide.Insts.CoreCloneClone : core.clone.Clone curve.Wide := {
+  clone := curve.Wide.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::curve::{impl core::marker::Copy for tympan_kernel::curve::Wide}]
+    Source: 'crates/tympan-kernel/src/curve.rs', lines 168:16-168:20 -/
+@[reducible]
+def curve.Wide.Insts.CoreMarkerCopy : core.marker.Copy curve.Wide := {
+  cloneInst := curve.Wide.Insts.CoreCloneClone
+}
+
+/-- [tympan_kernel::curves::ends::{impl core::clone::Clone for tympan_kernel::curves::ends::Arrival}::clone]:
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 173:9-173:14
+    Visibility: public -/
+def curves.ends.Arrival.Insts.CoreCloneClone.clone
+  (self : curves.ends.Arrival) : Result curves.ends.Arrival := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::curves::ends::{impl core::clone::Clone for tympan_kernel::curves::ends::Arrival}]
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 173:9-173:14 -/
+@[reducible]
+def curves.ends.Arrival.Insts.CoreCloneClone : core.clone.Clone
+  curves.ends.Arrival := {
+  clone := curves.ends.Arrival.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::curves::ends::{impl core::marker::Copy for tympan_kernel::curves::ends::Arrival}]
+    Source: 'crates/tympan-kernel/src/curves/ends.rs', lines 173:16-173:20 -/
+@[reducible]
+def curves.ends.Arrival.Insts.CoreMarkerCopy : core.marker.Copy
+  curves.ends.Arrival := {
+  cloneInst := curves.ends.Arrival.Insts.CoreCloneClone
+}
 
 /-- [tympan_kernel::fit::Lines]
     Source: 'crates/tympan-kernel/src/fit.rs', lines 18:0-25:1
@@ -4852,9 +7307,11 @@ def fit.Lines.Insts.CoreCmpPartialEqLines.eq
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Lines> for tympan_kernel::fit::Lines}]
     Source: 'crates/tympan-kernel/src/fit.rs', lines 17:22-17:31 -/
 @[reducible]
-def fit.Lines.Insts.CoreCmpPartialEqLines : core.cmp.PartialEq fit.Lines
+impl_def fit.Lines.Insts.CoreCmpPartialEqLines : core.cmp.PartialEq fit.Lines
   fit.Lines := {
   eq := fit.Lines.Insts.CoreCmpPartialEqLines.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    fit.Lines.Insts.CoreCmpPartialEqLines
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Lines}::assert_fields_are_eq]:
@@ -4919,9 +7376,11 @@ def fit.Takes.Insts.CoreCmpPartialEqTakes.eq
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Takes> for tympan_kernel::fit::Takes}]
     Source: 'crates/tympan-kernel/src/fit.rs', lines 28:22-28:31 -/
 @[reducible]
-def fit.Takes.Insts.CoreCmpPartialEqTakes : core.cmp.PartialEq fit.Takes
+impl_def fit.Takes.Insts.CoreCmpPartialEqTakes : core.cmp.PartialEq fit.Takes
   fit.Takes := {
   eq := fit.Takes.Insts.CoreCmpPartialEqTakes.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    fit.Takes.Insts.CoreCmpPartialEqTakes
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Takes}::assert_fields_are_eq]:
@@ -5005,8 +7464,10 @@ def fit.Fit.Insts.CoreCmpPartialEqFit.eq
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Fit> for tympan_kernel::fit::Fit}]
     Source: 'crates/tympan-kernel/src/fit.rs', lines 37:22-37:31 -/
 @[reducible]
-def fit.Fit.Insts.CoreCmpPartialEqFit : core.cmp.PartialEq fit.Fit fit.Fit := {
+impl_def fit.Fit.Insts.CoreCmpPartialEqFit : core.cmp.PartialEq fit.Fit fit.Fit
+  := {
   eq := fit.Fit.Insts.CoreCmpPartialEqFit.eq
+  ne := core.cmp.PartialEq.ne.trait_default fit.Fit.Insts.CoreCmpPartialEqFit
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Fit}::assert_fields_are_eq]:
@@ -5344,9 +7805,11 @@ def geom.Rect.Insts.CoreCmpPartialEqRect.eq
 /-- Trait implementation: [tympan_kernel::geom::{impl core::cmp::PartialEq<tympan_kernel::geom::Rect> for tympan_kernel::geom::Rect}]
     Source: 'crates/tympan-kernel/src/geom.rs', lines 22:22-22:31 -/
 @[reducible]
-def geom.Rect.Insts.CoreCmpPartialEqRect : core.cmp.PartialEq geom.Rect
+impl_def geom.Rect.Insts.CoreCmpPartialEqRect : core.cmp.PartialEq geom.Rect
   geom.Rect := {
   eq := geom.Rect.Insts.CoreCmpPartialEqRect.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    geom.Rect.Insts.CoreCmpPartialEqRect
 }
 
 /-- [tympan_kernel::geom::{impl core::cmp::Eq for tympan_kernel::geom::Rect}::assert_fields_are_eq]:
@@ -5373,12 +7836,12 @@ def geom.ordered (r : geom.Rect) : Result Bool := do
   else ok false
 
 /-- [tympan_kernel::CANVAS_LIMIT_UNITS]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 64:0-64:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 66:0-66:43
     Visibility: public -/
 @[global_simps, irreducible] def CANVAS_LIMIT_UNITS : Std.I32 := 65536#i32
 
 /-- [tympan_kernel::COORD_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 68:0-68:72
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 70:0-70:72
     Visibility: public -/
 @[global_simps, irreducible]
 def COORD_LIMIT : Result Std.I32 := do
@@ -5428,13 +7891,13 @@ def geom.Rect.new
   else ok none
 
 /-- [tympan_kernel::SCALE_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 71:0-71:37
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 73:0-73:37
     Visibility: public -/
 @[global_simps, irreducible]
 def SCALE_LIMIT : Result Std.I64 := 1#i64 <<< 16#i32
 
 /-- [tympan_kernel::_]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 74:0-87:2 -/
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 76:0-89:2 -/
 @[global_simps, irreducible]
 def «_» : Result Unit := do
   let limit ← 1#i64 <<< 27#i32
@@ -5526,9 +7989,11 @@ def route.convention.Axis.Insts.CoreCmpPartialEqAxis.eq
 /-- Trait implementation: [tympan_kernel::route::convention::{impl core::cmp::PartialEq<tympan_kernel::route::convention::Axis> for tympan_kernel::route::convention::Axis}]
     Source: 'crates/tympan-kernel/src/route/convention.rs', lines 6:22-6:31 -/
 @[reducible]
-def route.convention.Axis.Insts.CoreCmpPartialEqAxis : core.cmp.PartialEq
+impl_def route.convention.Axis.Insts.CoreCmpPartialEqAxis : core.cmp.PartialEq
   route.convention.Axis route.convention.Axis := {
   eq := route.convention.Axis.Insts.CoreCmpPartialEqAxis.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    route.convention.Axis.Insts.CoreCmpPartialEqAxis
 }
 
 /-- Trait implementation: [tympan_kernel::route::convention::{impl core::cmp::Eq for tympan_kernel::route::convention::Axis}]
@@ -5585,9 +8050,11 @@ def route.convention.End.Insts.CoreCmpPartialEqEnd.eq
 /-- Trait implementation: [tympan_kernel::route::convention::{impl core::cmp::PartialEq<tympan_kernel::route::convention::End> for tympan_kernel::route::convention::End}]
     Source: 'crates/tympan-kernel/src/route/convention.rs', lines 12:22-12:31 -/
 @[reducible]
-def route.convention.End.Insts.CoreCmpPartialEqEnd : core.cmp.PartialEq
+impl_def route.convention.End.Insts.CoreCmpPartialEqEnd : core.cmp.PartialEq
   route.convention.End route.convention.End := {
   eq := route.convention.End.Insts.CoreCmpPartialEqEnd.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    route.convention.End.Insts.CoreCmpPartialEqEnd
 }
 
 /-- Trait implementation: [tympan_kernel::route::convention::{impl core::cmp::Eq for tympan_kernel::route::convention::End}]
@@ -5640,9 +8107,11 @@ def route.legs.Run.Insts.CoreCmpPartialEqRun.eq
 /-- Trait implementation: [tympan_kernel::route::legs::{impl core::cmp::PartialEq<tympan_kernel::route::legs::Run> for tympan_kernel::route::legs::Run}]
     Source: 'crates/tympan-kernel/src/route/legs.rs', lines 37:22-37:31 -/
 @[reducible]
-def route.legs.Run.Insts.CoreCmpPartialEqRun : core.cmp.PartialEq
+impl_def route.legs.Run.Insts.CoreCmpPartialEqRun : core.cmp.PartialEq
   route.legs.Run route.legs.Run := {
   eq := route.legs.Run.Insts.CoreCmpPartialEqRun.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    route.legs.Run.Insts.CoreCmpPartialEqRun
 }
 
 /-- Trait implementation: [tympan_kernel::route::legs::{impl core::cmp::Eq for tympan_kernel::route::legs::Run}]
@@ -5712,8 +8181,9 @@ def route.crossings_between_loop.body
   (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
   (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
   (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (e : Std.Usize) (f : Std.Usize) (second : scene.Edge) («end» : Std.Usize)
-  (out : alloc.vec.Vec (Std.Usize × Std.Usize)) (i1 : Std.Usize) :
+  (c : scene.Curved) (e : Std.Usize) (f : Std.Usize) (second : scene.Edge)
+  («end» : Std.Usize) (out : alloc.vec.Vec (Std.Usize × Std.Usize))
+  (i1 : Std.Usize) :
   Result (ControlFlow ((alloc.vec.Vec (Std.Usize × Std.Usize)) × Std.Usize)
     (alloc.vec.Vec (Std.Usize × Std.Usize)))
   := do
@@ -5728,7 +8198,8 @@ def route.crossings_between_loop.body
           edges := v1,
           allows := v2,
           strokes := v3,
-          groups := v4
+          groups := v4,
+          curved := c
         } i1
     let out1 ←
       match o with
@@ -5742,7 +8213,8 @@ def route.crossings_between_loop.body
             edges := v1,
             allows := v2,
             strokes := v3,
-            groups := v4
+            groups := v4,
+            curved := c
           } ink second (e, f) out
     let i2 ← lift (core.num.Usize.saturating_add i1 1#usize)
     ok (cont (out1, i2))
@@ -5755,14 +8227,14 @@ def route.crossings_between_loop
   (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
   (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
   (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (e : Std.Usize) (f : Std.Usize)
+  (c : scene.Curved) (e : Std.Usize) (f : Std.Usize)
   (out : alloc.vec.Vec (Std.Usize × Std.Usize)) (second : scene.Edge)
   («end» : Std.Usize) (i1 : Std.Usize) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize))
   := do
   loop
-    (fun (out1, i2) => route.crossings_between_loop.body r i v v1 v2 v3 v4 e f
-      second «end» out1 i2)
+    (fun (out1, i2) => route.crossings_between_loop.body r i v v1 v2 v3 v4 c e
+      f second «end» out1 i2)
     (out, i1)
 
 /-- [tympan_kernel::route::crossings_between]:
@@ -5788,8 +8260,8 @@ def route.crossings_between
       let «end» ←
         lift (core.num.Usize.saturating_add first.first first.count)
       route.crossings_between_loop whole.canvas whole.clearance whole.items
-        whole.edges whole.allows whole.strokes whole.groups e f out second
-        «end» first.first
+        whole.edges whole.allows whole.strokes whole.groups whole.curved e f
+        out second «end» first.first
 
 /-- [tympan_kernel::route::crossings_of]: loop body 0:
     Source: 'crates/tympan-kernel/src/route.rs', lines 313:4-316:5 -/
@@ -5872,371 +8344,8 @@ def route.crossings
   route.crossings_loop whole1 (alloc.vec.Vec.new (Std.Usize × Std.Usize))
     0#usize
 
-/-- [tympan_kernel::scene::ITEM_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 13:0-13:35
-    Visibility: public -/
-@[global_simps, irreducible] def scene.ITEM_LIMIT : Std.Usize := 4096#usize
-
-/-- [tympan_kernel::scene::ALLOW_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 16:0-16:38
-    Visibility: public -/
-@[global_simps, irreducible] def scene.ALLOW_LIMIT : Std.Usize := 65536#usize
-
-/-- [tympan_kernel::scene::STROKE_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:0-19:39
-    Visibility: public -/
-@[global_simps, irreducible] def scene.STROKE_LIMIT : Std.Usize := 65536#usize
-
-/-- [tympan_kernel::scene::GROUP_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:0-22:36
-    Visibility: public -/
-@[global_simps, irreducible] def scene.GROUP_LIMIT : Std.Usize := 1024#usize
-
-/-- [tympan_kernel::scene::HALF_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 25:0-25:38
-    Visibility: public -/
-@[global_simps, irreducible] def scene.HALF_LIMIT : Std.I32 := 1048576#i32
-
-/-- [tympan_kernel::scene::CANVAS_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 28:0-28:69
-    Visibility: public -/
-@[global_simps, irreducible]
-def scene.CANVAS_LIMIT : Result Std.I32 :=
-  CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Role}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:9-31:14
-    Visibility: public -/
-def scene.Role.Insts.CoreCloneClone.clone
-  (self : scene.Role) : Result scene.Role := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:9-31:14 -/
-@[reducible]
-def scene.Role.Insts.CoreCloneClone : core.clone.Clone scene.Role := {
-  clone := scene.Role.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:16-31:20 -/
-@[reducible]
-def scene.Role.Insts.CoreMarkerCopy : core.marker.Copy scene.Role := {
-  cloneInst := scene.Role.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:22-31:31 -/
-@[reducible]
-def scene.Role.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Role := {
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Role> for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:22-31:31 -/
-@[reducible]
-def scene.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq scene.Role
-  scene.Role := {
-  eq := scene.Role.Insts.CoreCmpPartialEqRole.eq
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:33-31:35 -/
-@[reducible]
-impl_def scene.Role.Insts.CoreCmpEq : core.cmp.Eq scene.Role := {
-  partialEqInst := scene.Role.Insts.CoreCmpPartialEqRole
-  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
-    scene.Role.Insts.CoreCmpEq
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Item}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 44:9-44:14
-    Visibility: public -/
-def scene.Item.Insts.CoreCloneClone.clone
-  (self : scene.Item) : Result scene.Item := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Item}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 44:9-44:14 -/
-@[reducible]
-def scene.Item.Insts.CoreCloneClone : core.clone.Clone scene.Item := {
-  clone := scene.Item.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Item}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 44:16-44:20 -/
-@[reducible]
-def scene.Item.Insts.CoreMarkerCopy : core.marker.Copy scene.Item := {
-  cloneInst := scene.Item.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Item}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 44:22-44:31 -/
-@[reducible]
-def scene.Item.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Item := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Edge}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 61:9-61:14
-    Visibility: public -/
-def scene.Edge.Insts.CoreCloneClone.clone
-  (self : scene.Edge) : Result scene.Edge := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Edge}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 61:9-61:14 -/
-@[reducible]
-def scene.Edge.Insts.CoreCloneClone : core.clone.Clone scene.Edge := {
-  clone := scene.Edge.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Edge}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 61:16-61:20 -/
-@[reducible]
-def scene.Edge.Insts.CoreMarkerCopy : core.marker.Copy scene.Edge := {
-  cloneInst := scene.Edge.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Edge}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 61:22-61:31 -/
-@[reducible]
-def scene.Edge.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Edge := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Rule}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:9-77:14
-    Visibility: public -/
-def scene.Rule.Insts.CoreCloneClone.clone
-  (self : scene.Rule) : Result scene.Rule := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:9-77:14 -/
-@[reducible]
-def scene.Rule.Insts.CoreCloneClone : core.clone.Clone scene.Rule := {
-  clone := scene.Rule.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:16-77:20 -/
-@[reducible]
-def scene.Rule.Insts.CoreMarkerCopy : core.marker.Copy scene.Rule := {
-  cloneInst := scene.Rule.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:22-77:31 -/
-@[reducible]
-def scene.Rule.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Rule := {
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Rule> for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:22-77:31 -/
-@[reducible]
-def scene.Rule.Insts.CoreCmpPartialEqRule : core.cmp.PartialEq scene.Rule
-  scene.Rule := {
-  eq := scene.Rule.Insts.CoreCmpPartialEqRule.eq
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 77:33-77:35 -/
-@[reducible]
-impl_def scene.Rule.Insts.CoreCmpEq : core.cmp.Eq scene.Rule := {
-  partialEqInst := scene.Rule.Insts.CoreCmpPartialEqRule
-  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
-    scene.Rule.Insts.CoreCmpEq
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Allow}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 112:9-112:14
-    Visibility: public -/
-def scene.Allow.Insts.CoreCloneClone.clone
-  (self : scene.Allow) : Result scene.Allow := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Allow}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 112:9-112:14 -/
-@[reducible]
-def scene.Allow.Insts.CoreCloneClone : core.clone.Clone scene.Allow := {
-  clone := scene.Allow.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Allow}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 112:16-112:20 -/
-@[reducible]
-def scene.Allow.Insts.CoreMarkerCopy : core.marker.Copy scene.Allow := {
-  cloneInst := scene.Allow.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Allow}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 112:22-112:31 -/
-@[reducible]
-def scene.Allow.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Allow := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Stroke}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 125:9-125:14
-    Visibility: public -/
-def scene.Stroke.Insts.CoreCloneClone.clone
-  (self : scene.Stroke) : Result scene.Stroke := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Stroke}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 125:9-125:14 -/
-@[reducible]
-def scene.Stroke.Insts.CoreCloneClone : core.clone.Clone scene.Stroke := {
-  clone := scene.Stroke.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Stroke}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 125:16-125:20 -/
-@[reducible]
-def scene.Stroke.Insts.CoreMarkerCopy : core.marker.Copy scene.Stroke := {
-  cloneInst := scene.Stroke.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Stroke}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 125:22-125:31 -/
-@[reducible]
-def scene.Stroke.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Stroke := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroupKind}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 141:9-141:14
-    Visibility: public -/
-def scene.StrokeGroupKind.Insts.CoreCloneClone.clone
-  (self : scene.StrokeGroupKind) : Result scene.StrokeGroupKind := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroupKind}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 141:9-141:14 -/
-@[reducible]
-def scene.StrokeGroupKind.Insts.CoreCloneClone : core.clone.Clone
-  scene.StrokeGroupKind := {
-  clone := scene.StrokeGroupKind.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::StrokeGroupKind}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 141:16-141:20 -/
-@[reducible]
-def scene.StrokeGroupKind.Insts.CoreMarkerCopy : core.marker.Copy
-  scene.StrokeGroupKind := {
-  cloneInst := scene.StrokeGroupKind.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::StrokeGroupKind}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 141:22-141:31 -/
-@[reducible]
-def scene.StrokeGroupKind.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.StrokeGroupKind := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroup}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 158:9-158:14
-    Visibility: public -/
-def scene.StrokeGroup.Insts.CoreCloneClone.clone
-  (self : scene.StrokeGroup) : Result scene.StrokeGroup := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroup}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 158:9-158:14 -/
-@[reducible]
-def scene.StrokeGroup.Insts.CoreCloneClone : core.clone.Clone scene.StrokeGroup
-  := {
-  clone := scene.StrokeGroup.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::StrokeGroup}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 158:16-158:20 -/
-@[reducible]
-def scene.StrokeGroup.Insts.CoreMarkerCopy : core.marker.Copy scene.StrokeGroup
-  := {
-  cloneInst := scene.StrokeGroup.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::StrokeGroup}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 158:22-158:31 -/
-@[reducible]
-def scene.StrokeGroup.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.StrokeGroup := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Scene}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 167:9-167:14
-    Visibility: public -/
-def scene.Scene.Insts.CoreCloneClone.clone
-  (self : scene.Scene) : Result scene.Scene := do
-  let r ← geom.Rect.Insts.CoreCloneClone.clone self.canvas
-  let i ← lift (core.clone.impls.CloneI32.clone self.clearance)
-  let v ← alloc.vec.CloneVec.clone scene.Item.Insts.CoreCloneClone self.items
-  let v1 ←
-    alloc.vec.CloneVec.clone scene.Edge.Insts.CoreCloneClone self.edges
-  let v2 ←
-    alloc.vec.CloneVec.clone scene.Allow.Insts.CoreCloneClone self.allows
-  let v3 ←
-    alloc.vec.CloneVec.clone scene.Stroke.Insts.CoreCloneClone self.strokes
-  let v4 ←
-    alloc.vec.CloneVec.clone scene.StrokeGroup.Insts.CoreCloneClone self.groups
-  ok
-    {
-      canvas := r,
-      clearance := i,
-      items := v,
-      edges := v1,
-      allows := v2,
-      strokes := v3,
-      groups := v4
-    }
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Scene}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 167:9-167:14 -/
-@[reducible]
-def scene.Scene.Insts.CoreCloneClone : core.clone.Clone scene.Scene := {
-  clone := scene.Scene.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Scene}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 167:16-167:25 -/
-@[reducible]
-def scene.Scene.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Scene := {
-}
-
-/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Finding}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 186:9-186:14
-    Visibility: public -/
-def scene.Finding.Insts.CoreCloneClone.clone
-  (self : scene.Finding) : Result scene.Finding := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Finding}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 186:9-186:14 -/
-@[reducible]
-def scene.Finding.Insts.CoreCloneClone : core.clone.Clone scene.Finding := {
-  clone := scene.Finding.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Finding}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 186:16-186:20 -/
-@[reducible]
-def scene.Finding.Insts.CoreMarkerCopy : core.marker.Copy scene.Finding := {
-  cloneInst := scene.Finding.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Finding}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 186:22-186:31 -/
-@[reducible]
-def scene.Finding.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq scene.Finding := {
-}
-
 /-- [tympan_kernel::scene::Refusal]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 202:0-236:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 290:0-340:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.Refusal where
@@ -6254,37 +8363,1416 @@ inductive scene.Refusal where
 | BadStroke : Std.Usize → scene.Refusal
 | TooManyGroups : scene.Refusal
 | BadGroup : Std.Usize → scene.Refusal
+| TooManyPieces : scene.Refusal
+| BadPiece : Std.Usize → scene.Refusal
+| BadCurve : Std.Usize → scene.Refusal
+| BadBoundary : Std.Usize → scene.Refusal
+| BadPort : Std.Usize → scene.Refusal
+| BadShape : Std.Usize → scene.Refusal
+
+/-- [tympan_kernel::scene::is_box]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 452:0-457:1 -/
+def scene.is_box (whole : scene.Scene) (i : Std.Usize) : Result Bool := do
+  let s := alloc.vec.Vec.deref whole.items
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s i
+  match o with
+  | none => ok false
+  | some item =>
+    scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
+
+/-- [tympan_kernel::scene::admits::run_within]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 240:0-245:1 -/
+def scene.admits.run_within
+  (first : Std.Usize) (count : Std.Usize) (len : Std.Usize) : Result Bool := do
+  let o ← lift (Usize.checked_add first count)
+  match o with
+  | none => ok false
+  | some «end» => ok («end» <= len)
+
+/-- [tympan_kernel::scene::admits::shape_follows]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 230:0-238:1 -/
+def scene.admits.shape_follows
+  (whole : scene.Scene) (k : Std.Usize) (item : Std.Usize) : Result Bool := do
+  if k = 0#usize
+  then ok true
+  else
+    let s := alloc.vec.Vec.deref whole.curved.shapes
+    let i ← lift (core.num.Usize.saturating_sub k 1#usize)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Shape)
+        s i
+    match o with
+    | none => ok false
+    | some before => ok (before.item < item)
+
+/-- [tympan_kernel::scene::admits::shape_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 213:0-228:1 -/
+def scene.admits.shape_ok
+  (whole : scene.Scene) (k : Std.Usize) (outline : scene.Shape) :
+  Result Bool
+  := do
+  let b ← scene.is_box whole outline.item
+  if b
+  then
+    let b1 ← scene.admits.shape_follows whole k outline.item
+    if b1
+    then
+      if outline.envelope.part_count = 0#usize
+      then
+        let i := alloc.vec.Vec.len whole.curved.boundaries
+        let b2 ←
+          scene.admits.run_within outline.envelope.first_boundary
+            outline.envelope.boundary_count i
+        if b2
+        then
+          let i1 := alloc.vec.Vec.len whole.curved.ports
+          scene.admits.run_within outline.envelope.first_port
+            outline.envelope.port_count i1
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::scene::admits::refused_shape]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 202:4-211:1 -/
+@[rust_loop_body]
+def scene.admits.refused_shape_loop.body
+  (whole : scene.Scene) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option scene.Refusal))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.shapes
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.shapes
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Shape)
+        s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some outline =>
+      let b ← scene.admits.shape_ok whole k outline
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done (some (scene.Refusal.BadShape k)))
+  else ok (done none)
+
+/-- [tympan_kernel::scene::admits::refused_shape]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 202:4-211:1 -/
+@[rust_loop]
+def scene.admits.refused_shape_loop
+  (whole : scene.Scene) (k : Std.Usize) : Result (Option scene.Refusal) := do
+  loop
+    (fun k1 => scene.admits.refused_shape_loop.body whole k1)
+    k
+
+/-- [tympan_kernel::scene::admits::refused_shape]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 200:0-211:1 -/
+@[reducible]
+def scene.admits.refused_shape
+  (whole : scene.Scene) : Result (Option scene.Refusal) := do
+  scene.admits.refused_shape_loop whole 0#usize
+
+/-- [tympan_kernel::scene::admits::point_in_range]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 312:0-319:1 -/
+def scene.admits.point_in_range (p : geom.Point) : Result Bool := do
+  geom.in_range { x0 := p.x, y0 := p.y, x1 := p.x, y1 := p.y }
+
+/-- [tympan_kernel::shape::HALFPLANE_NORM_LIMIT]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 21:0-21:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def shape.HALFPLANE_NORM_LIMIT : Std.I32 := 65536#i32
+
+/-- [tympan_kernel::scene::admits::normal_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 193:0-198:1 -/
+def scene.admits.normal_ok (n : Std.I32) : Result Bool := do
+  if n > shape.HALFPLANE_NORM_LIMIT
+  then ok false
+  else
+    let i ← lift (core.num.I32.saturating_sub 0#i32 n)
+    ok (i <= shape.HALFPLANE_NORM_LIMIT)
+
+/-- [tympan_kernel::scene::admits::port_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 189:0-191:1 -/
+def scene.admits.port_ok (port : shape.PortSpan) : Result Bool := do
+  let b ← scene.admits.point_in_range port.a
+  if b
+  then
+    let b1 ← scene.admits.point_in_range port.b
+    if b1
+    then
+      let b2 ← scene.admits.normal_ok port.nx
+      if b2
+      then scene.admits.normal_ok port.ny
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::scene::admits::refused_port]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 178:4-187:1 -/
+@[rust_loop_body]
+def scene.admits.refused_port_loop.body
+  (whole : scene.Scene) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option scene.Refusal))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.ports
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.ports
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        shape.PortSpan) s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some port =>
+      let b ← scene.admits.port_ok port
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done (some (scene.Refusal.BadPort k)))
+  else ok (done none)
+
+/-- [tympan_kernel::scene::admits::refused_port]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 178:4-187:1 -/
+@[rust_loop]
+def scene.admits.refused_port_loop
+  (whole : scene.Scene) (k : Std.Usize) : Result (Option scene.Refusal) := do
+  loop
+    (fun k1 => scene.admits.refused_port_loop.body whole k1)
+    k
+
+/-- [tympan_kernel::scene::admits::refused_port]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 176:0-187:1 -/
+@[reducible]
+def scene.admits.refused_port
+  (whole : scene.Scene) : Result (Option scene.Refusal) := do
+  scene.admits.refused_port_loop whole 0#usize
+
+/-- [tympan_kernel::scene::admits::ink_within]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 165:4-174:1 -/
+@[rust_loop_body]
+def scene.admits.ink_within_loop.body
+  (whole : scene.Scene) («end» : Std.Usize) (outer : geom.Rect)
+  (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if k < «end»
+  then
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some piece =>
+      let b ← curve.curve_in_rect piece outer
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done false)
+  else ok (done true)
+
+/-- [tympan_kernel::scene::admits::ink_within]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 165:4-174:1 -/
+@[rust_loop]
+def scene.admits.ink_within_loop
+  (whole : scene.Scene) («end» : Std.Usize) (outer : geom.Rect)
+  (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k1 => scene.admits.ink_within_loop.body whole «end» outer k1)
+    k
+
+/-- [tympan_kernel::scene::admits::ink_within]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 163:0-174:1 -/
+@[reducible]
+def scene.admits.ink_within
+  (whole : scene.Scene) (first : Std.Usize) («end» : Std.Usize)
+  (outer : geom.Rect) :
+  Result Bool
+  := do
+  scene.admits.ink_within_loop whole «end» outer first
+
+/-- [tympan_kernel::scene::admits::head_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 150:0-160:1 -/
+def scene.admits.head_ok
+  (head : Option scene.Head) (outer : geom.Rect) : Result Bool := do
+  match head with
+  | none => ok true
+  | some head1 =>
+    let b ← geom.in_range head1.ink
+    if b
+    then
+      let b1 ← geom.ordered head1.ink
+      if b1
+      then
+        let b2 ← geom.contains outer head1.ink
+        if b2
+        then scene.admits.point_in_range head1.tip
+        else ok false
+      else ok false
+    else ok false
+
+/-- [tympan_kernel::scene::admits::curve_follows]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 140:0-148:1 -/
+def scene.admits.curve_follows
+  (whole : scene.Scene) (k : Std.Usize) (item : Std.Usize) : Result Bool := do
+  if k = 0#usize
+  then ok true
+  else
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let i ← lift (core.num.Usize.saturating_sub k 1#usize)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s i
+    match o with
+    | none => ok false
+    | some before => ok (before.item < item)
+
+/-- [tympan_kernel::scene::admits::end_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 133:0-138:1 -/
+def scene.admits.end_ok
+  (whole : scene.Scene) (i : Std.Usize) : Result Bool := do
+  let s := alloc.vec.Vec.deref whole.items
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s i
+  match o with
+  | none => ok false
+  | some item =>
+    match item.role with
+    | scene.Role.Box => ok true
+    | scene.Role.Label => ok true
+    | scene.Role.Segment => ok true
+    | scene.Role.Mark => ok false
+    | scene.Role.Curve => ok false
+
+/-- [tympan_kernel::scene::admits::curve_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 108:0-130:1 -/
+def scene.admits.curve_ok
+  (whole : scene.Scene) (k : Std.Usize) (line : scene.Curve) :
+  Result Bool
+  := do
+  let b ← scene.admits.end_ok whole line.from
+  if b
+  then
+    let b1 ← scene.admits.end_ok whole line.to
+    if b1
+    then
+      if line.count = 0#usize
+      then ok false
+      else
+        let b2 ← scene.admits.curve_follows whole k line.item
+        if b2
+        then
+          let o ← lift (Usize.checked_add line.first line.count)
+          match o with
+          | none => ok false
+          | some «end» =>
+            let i := alloc.vec.Vec.len whole.curved.pieces
+            if «end» > i
+            then ok false
+            else
+              let s := alloc.vec.Vec.deref whole.items
+              let o1 ←
+                core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+                  scene.Item) s line.item
+              match o1 with
+              | none => ok false
+              | some item =>
+                let b3 ←
+                  scene.Role.Insts.CoreCmpPartialEqRole.eq item.role
+                    scene.Role.Curve
+                if b3
+                then
+                  let b4 ← scene.admits.head_ok line.head item.rect
+                  if b4
+                  then
+                    let b5 ← scene.admits.head_ok line.tail item.rect
+                    if b5
+                    then
+                      scene.admits.ink_within whole line.first «end»
+                        item.rect
+                    else ok false
+                  else ok false
+                else ok false
+        else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::scene::admits::curve_items]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 97:4-104:5 -/
+@[rust_loop_body]
+def scene.admits.curve_items_loop.body
+  (items : Slice scene.Item) (found : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let i1 := Slice.len items
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item)
+        items i
+    let found1 ←
+      match o with
+      | none => ok found
+      | some item =>
+        do
+        let b ←
+          scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Curve
+        if b
+        then ok (core.num.Usize.saturating_add found 1#usize)
+        else ok found
+    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [tympan_kernel::scene::admits::curve_items]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 97:4-104:5 -/
+@[rust_loop]
+def scene.admits.curve_items_loop
+  (items : Slice scene.Item) (found : Std.Usize) (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (found1, i1) => scene.admits.curve_items_loop.body items found1 i1)
+    (found, i)
+
+/-- [tympan_kernel::scene::admits::curve_items]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 94:0-106:1 -/
+@[reducible]
+def scene.admits.curve_items
+  (items : Slice scene.Item) : Result Std.Usize := do
+  scene.admits.curve_items_loop items 0#usize 0#usize
+
+/-- [tympan_kernel::scene::admits::refused_curve]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 79:4-92:1 -/
+@[rust_loop_body]
+def scene.admits.refused_curve_loop.body
+  (whole : scene.Scene) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option scene.Refusal))
+  := do
+  let i := alloc.vec.Vec.len whole.curved.curves
+  if k < i
+  then
+    let s := alloc.vec.Vec.deref whole.curved.curves
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Curve)
+        s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some line =>
+      let b ← scene.admits.curve_ok whole k line
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done (some (scene.Refusal.BadCurve k)))
+  else
+    let s := alloc.vec.Vec.deref whole.items
+    let i1 ← scene.admits.curve_items s
+    let i2 := alloc.vec.Vec.len whole.curved.curves
+    if i1 != i2
+    then
+      let i3 := alloc.vec.Vec.len whole.curved.curves
+      ok (done (some (scene.Refusal.BadCurve i3)))
+    else ok (done none)
+
+/-- [tympan_kernel::scene::admits::refused_curve]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 79:4-92:1 -/
+@[rust_loop]
+def scene.admits.refused_curve_loop
+  (whole : scene.Scene) (k : Std.Usize) : Result (Option scene.Refusal) := do
+  loop
+    (fun k1 => scene.admits.refused_curve_loop.body whole k1)
+    k
+
+/-- [tympan_kernel::scene::admits::refused_curve]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 77:0-92:1 -/
+@[reducible]
+def scene.admits.refused_curve
+  (whole : scene.Scene) : Result (Option scene.Refusal) := do
+  scene.admits.refused_curve_loop whole 0#usize
+
+/-- [tympan_kernel::scene::HALF_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 37:0-37:38
+    Visibility: public -/
+@[global_simps, irreducible] def scene.HALF_LIMIT : Std.I32 := 1048576#i32
+
+/-- [tympan_kernel::scene::admits::half_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 321:0-326:1 -/
+def scene.admits.half_ok (half : Std.I32) : Result Bool := do
+  if half < 0#i32
+  then ok false
+  else ok (half <= scene.HALF_LIMIT)
+
+/-- [tympan_kernel::scene::admits::kind_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 69:0-75:1 -/
+def scene.admits.kind_ok (kind : curve.CurveKind) : Result Bool := do
+  match kind with
+  | curve.CurveKind.Line => ok true
+  | curve.CurveKind.Quad ctrl => scene.admits.point_in_range ctrl
+  | curve.CurveKind.Cubic c1 c2 =>
+    let b ← scene.admits.point_in_range c1
+    if b
+    then scene.admits.point_in_range c2
+    else ok false
+
+/-- [tympan_kernel::scene::admits::piece_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 62:0-67:1 -/
+def scene.admits.piece_ok (piece : curve.CurvePiece) : Result Bool := do
+  let b ← scene.admits.point_in_range piece.p0
+  if b
+  then
+    let b1 ← scene.admits.point_in_range piece.p3
+    if b1
+    then
+      let b2 ← scene.admits.half_ok piece.half
+      if b2
+      then scene.admits.kind_ok piece.kind
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::scene::admits::bad_piece]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 51:4-60:1 -/
+@[rust_loop_body]
+def scene.admits.bad_piece_loop.body
+  (pieces : Slice curve.CurvePiece) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option Std.Usize))
+  := do
+  let i := Slice.len pieces
+  if k < i
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        curve.CurvePiece) pieces k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some piece =>
+      let b ← scene.admits.piece_ok piece
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done (some k))
+  else ok (done none)
+
+/-- [tympan_kernel::scene::admits::bad_piece]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 51:4-60:1 -/
+@[rust_loop]
+def scene.admits.bad_piece_loop
+  (pieces : Slice curve.CurvePiece) (k : Std.Usize) :
+  Result (Option Std.Usize)
+  := do
+  loop
+    (fun k1 => scene.admits.bad_piece_loop.body pieces k1)
+    k
+
+/-- [tympan_kernel::scene::admits::bad_piece]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 49:0-60:1 -/
+@[reducible]
+def scene.admits.bad_piece
+  (pieces : Slice curve.CurvePiece) : Result (Option Std.Usize) := do
+  scene.admits.bad_piece_loop pieces 0#usize
+
+/-- [tympan_kernel::scene::PIECE_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 34:0-34:38
+    Visibility: public -/
+@[global_simps, irreducible] def scene.PIECE_LIMIT : Std.Usize := 65536#usize
+
+/-- [tympan_kernel::scene::CURVE_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 31:0-31:36
+    Visibility: public -/
+@[global_simps, irreducible] def scene.CURVE_LIMIT : Std.Usize := 1024#usize
+
+/-- [tympan_kernel::scene::ITEM_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:0-19:35
+    Visibility: public -/
+@[global_simps, irreducible] def scene.ITEM_LIMIT : Std.Usize := 4096#usize
+
+/-- [tympan_kernel::scene::admits::too_many_pieces]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 32:0-46:1 -/
+def scene.admits.too_many_pieces (curved : scene.Curved) : Result Bool := do
+  let i := alloc.vec.Vec.len curved.curves
+  if i > scene.CURVE_LIMIT
+  then ok true
+  else
+    let i1 := alloc.vec.Vec.len curved.pieces
+    if i1 > scene.PIECE_LIMIT
+    then ok true
+    else
+      let i2 := alloc.vec.Vec.len curved.shapes
+      if i2 > scene.ITEM_LIMIT
+      then ok true
+      else
+        let i3 := alloc.vec.Vec.len curved.boundaries
+        if i3 > scene.PIECE_LIMIT
+        then ok true
+        else
+          let i4 := alloc.vec.Vec.len curved.ports
+          ok (i4 > scene.PIECE_LIMIT)
+
+/-- [tympan_kernel::scene::admits::refused_curved]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 13:0-30:1 -/
+def scene.admits.refused_curved
+  (whole : scene.Scene) : Result (Option scene.Refusal) := do
+  let b ← scene.admits.too_many_pieces whole.curved
+  if b
+  then ok (some scene.Refusal.TooManyPieces)
+  else
+    let s := alloc.vec.Vec.deref whole.curved.pieces
+    let o ← scene.admits.bad_piece s
+    match o with
+    | none =>
+      let o1 ← scene.admits.refused_curve whole
+      match o1 with
+      | none =>
+        let s1 := alloc.vec.Vec.deref whole.curved.boundaries
+        let o2 ← scene.admits.bad_piece s1
+        match o2 with
+        | none =>
+          let o3 ← scene.admits.refused_port whole
+          match o3 with
+          | none => scene.admits.refused_shape whole
+          | some _ => ok o3
+        | some k => ok (some (scene.Refusal.BadBoundary k))
+      | some _ => ok o1
+    | some k => ok (some (scene.Refusal.BadPiece k))
+
+/-- [tympan_kernel::scene::GROUP_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 28:0-28:36
+    Visibility: public -/
+@[global_simps, irreducible] def scene.GROUP_LIMIT : Std.Usize := 1024#usize
+
+/-- [tympan_kernel::scene::admits::group_follows]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 277:0-285:1 -/
+def scene.admits.group_follows
+  (whole : scene.Scene) (k : Std.Usize) (entry : scene.StrokeGroup) :
+  Result Bool
+  := do
+  if k = 0#usize
+  then ok true
+  else
+    let s := alloc.vec.Vec.deref whole.groups
+    let i ← lift (core.num.Usize.saturating_sub k 1#usize)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        scene.StrokeGroup) s i
+    match o with
+    | none => ok false
+    | some before => ok (before.group < entry.group)
+
+/-- [tympan_kernel::scene::admits::group_kind_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 267:0-275:1 -/
+def scene.admits.group_kind_ok
+  (kind : scene.StrokeGroupKind) : Result Bool := do
+  match kind with
+  | scene.StrokeGroupKind.Line => ok true
+  | scene.StrokeGroupKind.PassBox => ok true
+  | scene.StrokeGroupKind.Arrow from_group to_group =>
+    if from_group < scene.GROUP_LIMIT
+    then ok (to_group < scene.GROUP_LIMIT)
+    else ok false
+
+/-- [tympan_kernel::scene::admits::group_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 263:0-265:1 -/
+def scene.admits.group_ok
+  (whole : scene.Scene) (k : Std.Usize) (entry : scene.StrokeGroup) :
+  Result Bool
+  := do
+  if entry.group < scene.GROUP_LIMIT
+  then
+    let b ← scene.admits.group_kind_ok entry.kind
+    if b
+    then scene.admits.group_follows whole k entry
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::scene::admits::refused_group]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 252:4-261:1 -/
+@[rust_loop_body]
+def scene.admits.refused_group_loop.body
+  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
+  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
+  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
+  (c : scene.Curved) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option scene.Refusal))
+  := do
+  let i1 := alloc.vec.Vec.len v4
+  if k < i1
+  then
+    let s := alloc.vec.Vec.deref v4
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+        scene.StrokeGroup) s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some entry =>
+      let b ←
+        scene.admits.group_ok
+          {
+            canvas := r,
+            clearance := i,
+            items := v,
+            edges := v1,
+            allows := v2,
+            strokes := v3,
+            groups := v4,
+            curved := c
+          } k entry
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done (some (scene.Refusal.BadGroup k)))
+  else ok (done none)
+
+/-- [tympan_kernel::scene::admits::refused_group]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 252:4-261:1 -/
+@[rust_loop]
+def scene.admits.refused_group_loop
+  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
+  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
+  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
+  (c : scene.Curved) (k : Std.Usize) :
+  Result (Option scene.Refusal)
+  := do
+  loop
+    (fun k1 => scene.admits.refused_group_loop.body r i v v1 v2 v3 v4 c k1)
+    k
+
+/-- [tympan_kernel::scene::admits::refused_group]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 247:0-261:1 -/
+def scene.admits.refused_group
+  (whole : scene.Scene) : Result (Option scene.Refusal) := do
+  let i := alloc.vec.Vec.len whole.groups
+  if i > scene.GROUP_LIMIT
+  then ok (some scene.Refusal.TooManyGroups)
+  else
+    scene.admits.refused_group_loop whole.canvas whole.clearance whole.items
+      whole.edges whole.allows whole.strokes whole.groups whole.curved 0#usize
+
+/-- [tympan_kernel::scene::STROKE_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 25:0-25:39
+    Visibility: public -/
+@[global_simps, irreducible] def scene.STROKE_LIMIT : Std.Usize := 65536#usize
+
+/-- [tympan_kernel::scene::admits::follows]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 337:0-351:1 -/
+def scene.admits.follows
+  (whole : scene.Scene) (k : Std.Usize) (piece : scene.Stroke) :
+  Result Bool
+  := do
+  if k = 0#usize
+  then ok true
+  else
+    let s := alloc.vec.Vec.deref whole.strokes
+    let i ← lift (core.num.Usize.saturating_sub k 1#usize)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Stroke)
+        s i
+    match o with
+    | none => ok true
+    | some before =>
+      if before.group = piece.group
+      then scene.same_index before.parent piece.parent
+      else ok (before.group < piece.group)
+
+/-- [tympan_kernel::scene::admits::stroke_parent_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 328:0-333:1 -/
+def scene.admits.stroke_parent_ok
+  (whole : scene.Scene) (parent : Option Std.Usize) : Result Bool := do
+  match parent with
+  | none => ok true
+  | some p => scene.is_box whole p
+
+/-- [tympan_kernel::scene::admits::stroke_ok]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 303:0-310:1 -/
+def scene.admits.stroke_ok
+  (whole : scene.Scene) (k : Std.Usize) (piece : scene.Stroke) :
+  Result Bool
+  := do
+  let b ← scene.admits.point_in_range piece.a
+  if b
+  then
+    let b1 ← scene.admits.point_in_range piece.b
+    if b1
+    then
+      let b2 ← scene.admits.half_ok piece.half
+      if b2
+      then
+        if piece.group < scene.GROUP_LIMIT
+        then
+          let b3 ← scene.admits.stroke_parent_ok whole piece.parent
+          if b3
+          then scene.admits.follows whole k piece
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::scene::admits::refused_stroke]: loop body 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 292:4-301:1 -/
+@[rust_loop_body]
+def scene.admits.refused_stroke_loop.body
+  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
+  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
+  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
+  (c : scene.Curved) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize (Option scene.Refusal))
+  := do
+  let i1 := alloc.vec.Vec.len v3
+  if k < i1
+  then
+    let s := alloc.vec.Vec.deref v3
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Stroke)
+        s k
+    match o with
+    | none =>
+      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+      ok (cont k1)
+    | some piece =>
+      let b ←
+        scene.admits.stroke_ok
+          {
+            canvas := r,
+            clearance := i,
+            items := v,
+            edges := v1,
+            allows := v2,
+            strokes := v3,
+            groups := v4,
+            curved := c
+          } k piece
+      if b
+      then
+        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+        ok (cont k1)
+      else ok (done (some (scene.Refusal.BadStroke k)))
+  else ok (done none)
+
+/-- [tympan_kernel::scene::admits::refused_stroke]: loop 0:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 292:4-301:1 -/
+@[rust_loop]
+def scene.admits.refused_stroke_loop
+  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
+  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
+  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
+  (c : scene.Curved) (k : Std.Usize) :
+  Result (Option scene.Refusal)
+  := do
+  loop
+    (fun k1 => scene.admits.refused_stroke_loop.body r i v v1 v2 v3 v4 c k1)
+    k
+
+/-- [tympan_kernel::scene::admits::refused_stroke]:
+    Source: 'crates/tympan-kernel/src/scene/admits.rs', lines 287:0-301:1 -/
+def scene.admits.refused_stroke
+  (whole : scene.Scene) : Result (Option scene.Refusal) := do
+  let i := alloc.vec.Vec.len whole.strokes
+  if i > scene.STROKE_LIMIT
+  then ok (some scene.Refusal.TooManyStrokes)
+  else
+    scene.admits.refused_stroke_loop whole.canvas whole.clearance whole.items
+      whole.edges whole.allows whole.strokes whole.groups whole.curved 0#usize
+
+/-- [tympan_kernel::scene::ALLOW_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:0-22:38
+    Visibility: public -/
+@[global_simps, irreducible] def scene.ALLOW_LIMIT : Std.Usize := 65536#usize
+
+/-- [tympan_kernel::scene::CANVAS_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 40:0-40:69
+    Visibility: public -/
+@[global_simps, irreducible]
+def scene.CANVAS_LIMIT : Result Std.I32 :=
+  CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Role}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:9-43:14
+    Visibility: public -/
+def scene.Role.Insts.CoreCloneClone.clone
+  (self : scene.Role) : Result scene.Role := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Role}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:9-43:14 -/
+@[reducible]
+def scene.Role.Insts.CoreCloneClone : core.clone.Clone scene.Role := {
+  clone := scene.Role.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Role}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:16-43:20 -/
+@[reducible]
+def scene.Role.Insts.CoreMarkerCopy : core.marker.Copy scene.Role := {
+  cloneInst := scene.Role.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Role}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:22-43:31 -/
+@[reducible]
+def scene.Role.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Role := {
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Role}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 43:33-43:35 -/
+@[reducible]
+impl_def scene.Role.Insts.CoreCmpEq : core.cmp.Eq scene.Role := {
+  partialEqInst := scene.Role.Insts.CoreCmpPartialEqRole
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    scene.Role.Insts.CoreCmpEq
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Item}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 59:9-59:14
+    Visibility: public -/
+def scene.Item.Insts.CoreCloneClone.clone
+  (self : scene.Item) : Result scene.Item := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Item}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 59:9-59:14 -/
+@[reducible]
+def scene.Item.Insts.CoreCloneClone : core.clone.Clone scene.Item := {
+  clone := scene.Item.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Item}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 59:16-59:20 -/
+@[reducible]
+def scene.Item.Insts.CoreMarkerCopy : core.marker.Copy scene.Item := {
+  cloneInst := scene.Item.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Item}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 59:22-59:31 -/
+@[reducible]
+def scene.Item.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Item := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Edge}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 76:9-76:14
+    Visibility: public -/
+def scene.Edge.Insts.CoreCloneClone.clone
+  (self : scene.Edge) : Result scene.Edge := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Edge}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 76:9-76:14 -/
+@[reducible]
+def scene.Edge.Insts.CoreCloneClone : core.clone.Clone scene.Edge := {
+  clone := scene.Edge.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Edge}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 76:16-76:20 -/
+@[reducible]
+def scene.Edge.Insts.CoreMarkerCopy : core.marker.Copy scene.Edge := {
+  cloneInst := scene.Edge.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Edge}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 76:22-76:31 -/
+@[reducible]
+def scene.Edge.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Edge := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Rule}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:9-92:14
+    Visibility: public -/
+def scene.Rule.Insts.CoreCloneClone.clone
+  (self : scene.Rule) : Result scene.Rule := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Rule}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:9-92:14 -/
+@[reducible]
+def scene.Rule.Insts.CoreCloneClone : core.clone.Clone scene.Rule := {
+  clone := scene.Rule.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Rule}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:16-92:20 -/
+@[reducible]
+def scene.Rule.Insts.CoreMarkerCopy : core.marker.Copy scene.Rule := {
+  cloneInst := scene.Rule.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Rule}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:22-92:31 -/
+@[reducible]
+def scene.Rule.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Rule := {
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Rule> for tympan_kernel::scene::Rule}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:22-92:31 -/
+@[reducible]
+impl_def scene.Rule.Insts.CoreCmpPartialEqRule : core.cmp.PartialEq scene.Rule
+  scene.Rule := {
+  eq := scene.Rule.Insts.CoreCmpPartialEqRule.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    scene.Rule.Insts.CoreCmpPartialEqRule
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Rule}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:33-92:35 -/
+@[reducible]
+impl_def scene.Rule.Insts.CoreCmpEq : core.cmp.Eq scene.Rule := {
+  partialEqInst := scene.Rule.Insts.CoreCmpPartialEqRule
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    scene.Rule.Insts.CoreCmpEq
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Allow}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 142:9-142:14
+    Visibility: public -/
+def scene.Allow.Insts.CoreCloneClone.clone
+  (self : scene.Allow) : Result scene.Allow := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Allow}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 142:9-142:14 -/
+@[reducible]
+def scene.Allow.Insts.CoreCloneClone : core.clone.Clone scene.Allow := {
+  clone := scene.Allow.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Allow}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 142:16-142:20 -/
+@[reducible]
+def scene.Allow.Insts.CoreMarkerCopy : core.marker.Copy scene.Allow := {
+  cloneInst := scene.Allow.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Allow}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 142:22-142:31 -/
+@[reducible]
+def scene.Allow.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Allow := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Stroke}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 155:9-155:14
+    Visibility: public -/
+def scene.Stroke.Insts.CoreCloneClone.clone
+  (self : scene.Stroke) : Result scene.Stroke := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Stroke}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 155:9-155:14 -/
+@[reducible]
+def scene.Stroke.Insts.CoreCloneClone : core.clone.Clone scene.Stroke := {
+  clone := scene.Stroke.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Stroke}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 155:16-155:20 -/
+@[reducible]
+def scene.Stroke.Insts.CoreMarkerCopy : core.marker.Copy scene.Stroke := {
+  cloneInst := scene.Stroke.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Stroke}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 155:22-155:31 -/
+@[reducible]
+def scene.Stroke.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Stroke := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroupKind}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 171:9-171:14
+    Visibility: public -/
+def scene.StrokeGroupKind.Insts.CoreCloneClone.clone
+  (self : scene.StrokeGroupKind) : Result scene.StrokeGroupKind := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroupKind}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 171:9-171:14 -/
+@[reducible]
+def scene.StrokeGroupKind.Insts.CoreCloneClone : core.clone.Clone
+  scene.StrokeGroupKind := {
+  clone := scene.StrokeGroupKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::StrokeGroupKind}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 171:16-171:20 -/
+@[reducible]
+def scene.StrokeGroupKind.Insts.CoreMarkerCopy : core.marker.Copy
+  scene.StrokeGroupKind := {
+  cloneInst := scene.StrokeGroupKind.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::StrokeGroupKind}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 171:22-171:31 -/
+@[reducible]
+def scene.StrokeGroupKind.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.StrokeGroupKind := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroup}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 188:9-188:14
+    Visibility: public -/
+def scene.StrokeGroup.Insts.CoreCloneClone.clone
+  (self : scene.StrokeGroup) : Result scene.StrokeGroup := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::StrokeGroup}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 188:9-188:14 -/
+@[reducible]
+def scene.StrokeGroup.Insts.CoreCloneClone : core.clone.Clone scene.StrokeGroup
+  := {
+  clone := scene.StrokeGroup.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::StrokeGroup}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 188:16-188:20 -/
+@[reducible]
+def scene.StrokeGroup.Insts.CoreMarkerCopy : core.marker.Copy scene.StrokeGroup
+  := {
+  cloneInst := scene.StrokeGroup.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::StrokeGroup}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 188:22-188:31 -/
+@[reducible]
+def scene.StrokeGroup.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.StrokeGroup := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Head}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:9-197:14
+    Visibility: public -/
+def scene.Head.Insts.CoreCloneClone.clone
+  (self : scene.Head) : Result scene.Head := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Head}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:9-197:14 -/
+@[reducible]
+def scene.Head.Insts.CoreCloneClone : core.clone.Clone scene.Head := {
+  clone := scene.Head.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Head}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:16-197:20 -/
+@[reducible]
+def scene.Head.Insts.CoreMarkerCopy : core.marker.Copy scene.Head := {
+  cloneInst := scene.Head.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Head}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:22-197:31 -/
+@[reducible]
+def scene.Head.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Head := {
+}
+
+/-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Head> for tympan_kernel::scene::Head}::eq]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:22-197:31
+    Visibility: public -/
+def scene.Head.Insts.CoreCmpPartialEqHead.eq
+  (self : scene.Head) (other : scene.Head) : Result Bool := do
+  let b ← geom.Point.Insts.CoreCmpPartialEqPoint.eq self.tip other.tip
+  if b
+  then geom.Rect.Insts.CoreCmpPartialEqRect.eq self.ink other.ink
+  else ok false
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Head> for tympan_kernel::scene::Head}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:22-197:31 -/
+@[reducible]
+impl_def scene.Head.Insts.CoreCmpPartialEqHead : core.cmp.PartialEq scene.Head
+  scene.Head := {
+  eq := scene.Head.Insts.CoreCmpPartialEqHead.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    scene.Head.Insts.CoreCmpPartialEqHead
+}
+
+/-- [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Head}::assert_fields_are_eq]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:33-197:35
+    Visibility: public -/
+def scene.Head.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : scene.Head) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Head}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 197:33-197:35 -/
+@[reducible]
+def scene.Head.Insts.CoreCmpEq : core.cmp.Eq scene.Head := {
+  partialEqInst := scene.Head.Insts.CoreCmpPartialEqHead
+  assert_fields_are_eq := scene.Head.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Curve}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 206:9-206:14
+    Visibility: public -/
+def scene.Curve.Insts.CoreCloneClone.clone
+  (self : scene.Curve) : Result scene.Curve := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Curve}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 206:9-206:14 -/
+@[reducible]
+def scene.Curve.Insts.CoreCloneClone : core.clone.Clone scene.Curve := {
+  clone := scene.Curve.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Curve}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 206:16-206:20 -/
+@[reducible]
+def scene.Curve.Insts.CoreMarkerCopy : core.marker.Copy scene.Curve := {
+  cloneInst := scene.Curve.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Curve}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 206:22-206:31 -/
+@[reducible]
+def scene.Curve.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Curve := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Shape}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 225:9-225:14
+    Visibility: public -/
+def scene.Shape.Insts.CoreCloneClone.clone
+  (self : scene.Shape) : Result scene.Shape := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Shape}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 225:9-225:14 -/
+@[reducible]
+def scene.Shape.Insts.CoreCloneClone : core.clone.Clone scene.Shape := {
+  clone := scene.Shape.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Shape}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 225:16-225:20 -/
+@[reducible]
+def scene.Shape.Insts.CoreMarkerCopy : core.marker.Copy scene.Shape := {
+  cloneInst := scene.Shape.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Shape}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 225:22-225:31 -/
+@[reducible]
+def scene.Shape.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Shape := {
+}
+
+/-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::PortSpan}::clone]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 63:9-63:14
+    Visibility: public -/
+def shape.PortSpan.Insts.CoreCloneClone.clone
+  (self : shape.PortSpan) : Result shape.PortSpan := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::PortSpan}]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 63:9-63:14 -/
+@[reducible]
+def shape.PortSpan.Insts.CoreCloneClone : core.clone.Clone shape.PortSpan := {
+  clone := shape.PortSpan.Insts.CoreCloneClone.clone
+}
+
+/-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::ConvexPart}::clone]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 51:9-51:14
+    Visibility: public -/
+def shape.ConvexPart.Insts.CoreCloneClone.clone
+  (self : shape.ConvexPart) : Result shape.ConvexPart := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::ConvexPart}]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 51:9-51:14 -/
+@[reducible]
+def shape.ConvexPart.Insts.CoreCloneClone : core.clone.Clone shape.ConvexPart
+  := {
+  clone := shape.ConvexPart.Insts.CoreCloneClone.clone
+}
+
+/-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::HalfPlane}::clone]:
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 40:9-40:14
+    Visibility: public -/
+def shape.HalfPlane.Insts.CoreCloneClone.clone
+  (self : shape.HalfPlane) : Result shape.HalfPlane := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::HalfPlane}]
+    Source: 'crates/tympan-kernel/src/shape.rs', lines 40:9-40:14 -/
+@[reducible]
+def shape.HalfPlane.Insts.CoreCloneClone : core.clone.Clone shape.HalfPlane
+  := {
+  clone := shape.HalfPlane.Insts.CoreCloneClone.clone
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Curved}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 234:9-234:14
+    Visibility: public -/
+def scene.Curved.Insts.CoreCloneClone.clone
+  (self : scene.Curved) : Result scene.Curved := do
+  let v ←
+    alloc.vec.CloneVec.clone scene.Curve.Insts.CoreCloneClone self.curves
+  let v1 ←
+    alloc.vec.CloneVec.clone curve.CurvePiece.Insts.CoreCloneClone self.pieces
+  let v2 ←
+    alloc.vec.CloneVec.clone scene.Shape.Insts.CoreCloneClone self.shapes
+  let v3 ←
+    alloc.vec.CloneVec.clone curve.CurvePiece.Insts.CoreCloneClone
+      self.boundaries
+  let v4 ←
+    alloc.vec.CloneVec.clone shape.PortSpan.Insts.CoreCloneClone self.ports
+  let v5 ←
+    alloc.vec.CloneVec.clone shape.ConvexPart.Insts.CoreCloneClone self.parts
+  let v6 ←
+    alloc.vec.CloneVec.clone shape.HalfPlane.Insts.CoreCloneClone self.planes
+  ok
+    {
+      curves := v,
+      pieces := v1,
+      shapes := v2,
+      boundaries := v3,
+      ports := v4,
+      parts := v5,
+      planes := v6
+    }
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Curved}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 234:9-234:14 -/
+@[reducible]
+def scene.Curved.Insts.CoreCloneClone : core.clone.Clone scene.Curved := {
+  clone := scene.Curved.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Curved}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 234:16-234:25 -/
+@[reducible]
+def scene.Curved.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Curved := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Scene}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 253:9-253:14
+    Visibility: public -/
+def scene.Scene.Insts.CoreCloneClone.clone
+  (self : scene.Scene) : Result scene.Scene := do
+  let r ← geom.Rect.Insts.CoreCloneClone.clone self.canvas
+  let i ← lift (core.clone.impls.CloneI32.clone self.clearance)
+  let v ← alloc.vec.CloneVec.clone scene.Item.Insts.CoreCloneClone self.items
+  let v1 ←
+    alloc.vec.CloneVec.clone scene.Edge.Insts.CoreCloneClone self.edges
+  let v2 ←
+    alloc.vec.CloneVec.clone scene.Allow.Insts.CoreCloneClone self.allows
+  let v3 ←
+    alloc.vec.CloneVec.clone scene.Stroke.Insts.CoreCloneClone self.strokes
+  let v4 ←
+    alloc.vec.CloneVec.clone scene.StrokeGroup.Insts.CoreCloneClone self.groups
+  let c ← scene.Curved.Insts.CoreCloneClone.clone self.curved
+  ok
+    {
+      canvas := r,
+      clearance := i,
+      items := v,
+      edges := v1,
+      allows := v2,
+      strokes := v3,
+      groups := v4,
+      curved := c
+    }
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Scene}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 253:9-253:14 -/
+@[reducible]
+def scene.Scene.Insts.CoreCloneClone : core.clone.Clone scene.Scene := {
+  clone := scene.Scene.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Scene}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 253:16-253:25 -/
+@[reducible]
+def scene.Scene.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Scene := {
+}
+
+/-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Finding}::clone]:
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 274:9-274:14
+    Visibility: public -/
+def scene.Finding.Insts.CoreCloneClone.clone
+  (self : scene.Finding) : Result scene.Finding := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Finding}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 274:9-274:14 -/
+@[reducible]
+def scene.Finding.Insts.CoreCloneClone : core.clone.Clone scene.Finding := {
+  clone := scene.Finding.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Finding}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 274:16-274:20 -/
+@[reducible]
+def scene.Finding.Insts.CoreMarkerCopy : core.marker.Copy scene.Finding := {
+  cloneInst := scene.Finding.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Finding}]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 274:22-274:31 -/
+@[reducible]
+def scene.Finding.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq scene.Finding := {
+}
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Refusal}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:9-201:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:9-289:14
     Visibility: public -/
 def scene.Refusal.Insts.CoreCloneClone.clone
   (self : scene.Refusal) : Result scene.Refusal := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:9-201:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:9-289:14 -/
 @[reducible]
 def scene.Refusal.Insts.CoreCloneClone : core.clone.Clone scene.Refusal := {
   clone := scene.Refusal.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:16-201:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:16-289:20 -/
 @[reducible]
 def scene.Refusal.Insts.CoreMarkerCopy : core.marker.Copy scene.Refusal := {
   cloneInst := scene.Refusal.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:22-201:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:22-289:31 -/
 @[reducible]
 def scene.Refusal.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Refusal := {
 }
 
 /-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Refusal> for tympan_kernel::scene::Refusal}::eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:22-201:31
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:22-289:31
     Visibility: public -/
 def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
   (self : scene.Refusal) (other : scene.Refusal) : Result Bool := do
@@ -6314,6 +9802,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.BadStroke _ => ok true
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.MalformedRect __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
@@ -6331,6 +9825,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.BadStroke _ => ok true
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.BadParent __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
@@ -6348,6 +9848,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.BadStroke _ => ok true
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.BadItemEdge __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
@@ -6365,6 +9871,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.BadStroke _ => ok true
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.BadEdge __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
@@ -6382,6 +9894,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.BadStroke _ => ok true
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.BadAllow __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
@@ -6399,6 +9917,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.BadStroke _ => ok true
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.TooManyStrokes => ok true
     | scene.Refusal.BadStroke __self_0 =>
       match other with
@@ -6417,6 +9941,12 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
         lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
     | scene.Refusal.TooManyGroups => ok true
     | scene.Refusal.BadGroup __self_0 =>
       match other with
@@ -6435,25 +9965,149 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
       | scene.Refusal.TooManyGroups => ok true
       | scene.Refusal.BadGroup __arg1_0 =>
         lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
+    | scene.Refusal.TooManyPieces => ok true
+    | scene.Refusal.BadPiece __self_0 =>
+      match other with
+      | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
+      | scene.Refusal.NegativeClearance => ok true
+      | scene.Refusal.BadCanvas => ok true
+      | scene.Refusal.OutOfRange _ => ok true
+      | scene.Refusal.MalformedRect _ => ok true
+      | scene.Refusal.BadParent _ => ok true
+      | scene.Refusal.BadItemEdge _ => ok true
+      | scene.Refusal.BadEdge _ => ok true
+      | scene.Refusal.BadAllow _ => ok true
+      | scene.Refusal.TooManyStrokes => ok true
+      | scene.Refusal.BadStroke _ => ok true
+      | scene.Refusal.TooManyGroups => ok true
+      | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece __arg1_0 =>
+        lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
+    | scene.Refusal.BadCurve __self_0 =>
+      match other with
+      | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
+      | scene.Refusal.NegativeClearance => ok true
+      | scene.Refusal.BadCanvas => ok true
+      | scene.Refusal.OutOfRange _ => ok true
+      | scene.Refusal.MalformedRect _ => ok true
+      | scene.Refusal.BadParent _ => ok true
+      | scene.Refusal.BadItemEdge _ => ok true
+      | scene.Refusal.BadEdge _ => ok true
+      | scene.Refusal.BadAllow _ => ok true
+      | scene.Refusal.TooManyStrokes => ok true
+      | scene.Refusal.BadStroke _ => ok true
+      | scene.Refusal.TooManyGroups => ok true
+      | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve __arg1_0 =>
+        lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
+    | scene.Refusal.BadBoundary __self_0 =>
+      match other with
+      | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
+      | scene.Refusal.NegativeClearance => ok true
+      | scene.Refusal.BadCanvas => ok true
+      | scene.Refusal.OutOfRange _ => ok true
+      | scene.Refusal.MalformedRect _ => ok true
+      | scene.Refusal.BadParent _ => ok true
+      | scene.Refusal.BadItemEdge _ => ok true
+      | scene.Refusal.BadEdge _ => ok true
+      | scene.Refusal.BadAllow _ => ok true
+      | scene.Refusal.TooManyStrokes => ok true
+      | scene.Refusal.BadStroke _ => ok true
+      | scene.Refusal.TooManyGroups => ok true
+      | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary __arg1_0 =>
+        lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape _ => ok true
+    | scene.Refusal.BadPort __self_0 =>
+      match other with
+      | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
+      | scene.Refusal.NegativeClearance => ok true
+      | scene.Refusal.BadCanvas => ok true
+      | scene.Refusal.OutOfRange _ => ok true
+      | scene.Refusal.MalformedRect _ => ok true
+      | scene.Refusal.BadParent _ => ok true
+      | scene.Refusal.BadItemEdge _ => ok true
+      | scene.Refusal.BadEdge _ => ok true
+      | scene.Refusal.BadAllow _ => ok true
+      | scene.Refusal.TooManyStrokes => ok true
+      | scene.Refusal.BadStroke _ => ok true
+      | scene.Refusal.TooManyGroups => ok true
+      | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort __arg1_0 =>
+        lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
+      | scene.Refusal.BadShape _ => ok true
+    | scene.Refusal.BadShape __self_0 =>
+      match other with
+      | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
+      | scene.Refusal.NegativeClearance => ok true
+      | scene.Refusal.BadCanvas => ok true
+      | scene.Refusal.OutOfRange _ => ok true
+      | scene.Refusal.MalformedRect _ => ok true
+      | scene.Refusal.BadParent _ => ok true
+      | scene.Refusal.BadItemEdge _ => ok true
+      | scene.Refusal.BadEdge _ => ok true
+      | scene.Refusal.BadAllow _ => ok true
+      | scene.Refusal.TooManyStrokes => ok true
+      | scene.Refusal.BadStroke _ => ok true
+      | scene.Refusal.TooManyGroups => ok true
+      | scene.Refusal.BadGroup _ => ok true
+      | scene.Refusal.TooManyPieces => ok true
+      | scene.Refusal.BadPiece _ => ok true
+      | scene.Refusal.BadCurve _ => ok true
+      | scene.Refusal.BadBoundary _ => ok true
+      | scene.Refusal.BadPort _ => ok true
+      | scene.Refusal.BadShape __arg1_0 =>
+        lift (core.cmp.impls.PartialEqUsize.eq __self_0 __arg1_0)
   else ok false
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Refusal> for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:22-201:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:22-289:31 -/
 @[reducible]
-def scene.Refusal.Insts.CoreCmpPartialEqRefusal : core.cmp.PartialEq
+impl_def scene.Refusal.Insts.CoreCmpPartialEqRefusal : core.cmp.PartialEq
   scene.Refusal scene.Refusal := {
   eq := scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    scene.Refusal.Insts.CoreCmpPartialEqRefusal
 }
 
 /-- [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Refusal}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:33-201:35
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:33-289:35
     Visibility: public -/
 def scene.Refusal.Insts.CoreCmpEq.assert_fields_are_eq
   (self : scene.Refusal) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 201:33-201:35 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 289:33-289:35 -/
 @[reducible]
 def scene.Refusal.Insts.CoreCmpEq : core.cmp.Eq scene.Refusal := {
   partialEqInst := scene.Refusal.Insts.CoreCmpPartialEqRefusal
@@ -6461,7 +10115,7 @@ def scene.Refusal.Insts.CoreCmpEq : core.cmp.Eq scene.Refusal := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Admitted}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 239:9-239:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 343:9-343:14
     Visibility: public -/
 def scene.Admitted.Insts.CoreCloneClone.clone
   (self : scene.Admitted) : Result scene.Admitted := do
@@ -6469,21 +10123,21 @@ def scene.Admitted.Insts.CoreCloneClone.clone
   ok { scene := s }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Admitted}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 239:9-239:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 343:9-343:14 -/
 @[reducible]
 def scene.Admitted.Insts.CoreCloneClone : core.clone.Clone scene.Admitted := {
   clone := scene.Admitted.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Admitted}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 239:16-239:25 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 343:16-343:25 -/
 @[reducible]
 def scene.Admitted.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Admitted := {
 }
 
 /-- [tympan_kernel::scene::some_below]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 582:0-587:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 590:0-595:1 -/
 def scene.some_below
   (b : Option Std.Usize) (limit : Std.Usize) : Result Bool := do
   match b with
@@ -6491,7 +10145,7 @@ def scene.some_below
   | some b1 => ok (b1 < limit)
 
 /-- [tympan_kernel::scene::allow_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 553:0-580:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 554:0-588:1 -/
 def scene.allow_ok
   (whole : scene.Scene) (allow : scene.Allow) : Result Bool := do
   let items := alloc.vec.Vec.len whole.items
@@ -6588,6 +10242,62 @@ def scene.allow_ok
     if allow.a < scene.GROUP_LIMIT
     then ok (core.option.Option.is_none allow.b)
     else ok false
+  | scene.Rule.CurveThroughBox =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
+  | scene.Rule.CurveOverRoute =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
+  | scene.Rule.CurveOverLabel =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
+  | scene.Rule.CurvesMeet =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
+  | scene.Rule.RouteOffOutline =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
+  | scene.Rule.CurveBroken =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
+  | scene.Rule.ShapeOverflow =>
+    let second ←
+      match allow.b with
+      | none => ok true
+      | some b => ok (b < items)
+    if allow.a < items
+    then ok second
+    else ok false
   | scene.Rule.UnusedAllow =>
     let second ←
       match allow.b with
@@ -6598,7 +10308,7 @@ def scene.allow_ok
     else ok false
 
 /-- [tympan_kernel::scene::refused_allow]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 541:4-550:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 542:4-551:1 -/
 @[rust_loop_body]
 def scene.refused_allow_loop.body
   (whole : scene.Scene) (k : Std.Usize) :
@@ -6625,7 +10335,7 @@ def scene.refused_allow_loop.body
   else ok (done none)
 
 /-- [tympan_kernel::scene::refused_allow]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 541:4-550:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 542:4-551:1 -/
 @[rust_loop]
 def scene.refused_allow_loop
   (whole : scene.Scene) (k : Std.Usize) : Result (Option scene.Refusal) := do
@@ -6634,14 +10344,14 @@ def scene.refused_allow_loop
     k
 
 /-- [tympan_kernel::scene::refused_allow]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 539:0-550:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 540:0-551:1 -/
 @[reducible]
 def scene.refused_allow
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   scene.refused_allow_loop whole 0#usize
 
 /-- [tympan_kernel::scene::is_segment_of]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 522:0-527:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 523:0-528:1 -/
 def scene.is_segment_of
   (whole : scene.Scene) (i : Std.Usize) (e : Std.Usize) : Result Bool := do
   let s := alloc.vec.Vec.deref whole.items
@@ -6657,7 +10367,7 @@ def scene.is_segment_of
     else ok false
 
 /-- [tympan_kernel::scene::run_ok]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 513:4-520:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 514:4-521:1 -/
 @[rust_loop_body]
 def scene.run_ok_loop.body
   (whole : scene.Scene) (e : Std.Usize) («end» : Std.Usize) (i : Std.Usize) :
@@ -6673,7 +10383,7 @@ def scene.run_ok_loop.body
   else ok (done true)
 
 /-- [tympan_kernel::scene::run_ok]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 513:4-520:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 514:4-521:1 -/
 @[rust_loop]
 def scene.run_ok_loop
   (whole : scene.Scene) (e : Std.Usize) («end» : Std.Usize) (i : Std.Usize) :
@@ -6684,7 +10394,7 @@ def scene.run_ok_loop
     i
 
 /-- [tympan_kernel::scene::run_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 511:0-520:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 512:0-521:1 -/
 @[reducible]
 def scene.run_ok
   (whole : scene.Scene) (e : Std.Usize) (first : Std.Usize)
@@ -6693,19 +10403,8 @@ def scene.run_ok
   := do
   scene.run_ok_loop whole e «end» first
 
-/-- [tympan_kernel::scene::is_box]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 451:0-456:1 -/
-def scene.is_box (whole : scene.Scene) (i : Std.Usize) : Result Bool := do
-  let s := alloc.vec.Vec.deref whole.items
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Item) s i
-  match o with
-  | none => ok false
-  | some item =>
-    scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
-
 /-- [tympan_kernel::scene::edge_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 500:0-508:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 501:0-509:1 -/
 def scene.edge_ok
   (whole : scene.Scene) (e : Std.Usize) (edge : scene.Edge) : Result Bool := do
   let b ← scene.is_box whole edge.from
@@ -6729,7 +10428,7 @@ def scene.edge_ok
   else ok false
 
 /-- [tympan_kernel::scene::refused_edge]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 489:4-498:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 490:4-499:1 -/
 @[rust_loop_body]
 def scene.refused_edge_loop.body
   (whole : scene.Scene) (e : Std.Usize) :
@@ -6756,7 +10455,7 @@ def scene.refused_edge_loop.body
   else ok (done none)
 
 /-- [tympan_kernel::scene::refused_edge]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 489:4-498:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 490:4-499:1 -/
 @[rust_loop]
 def scene.refused_edge_loop
   (whole : scene.Scene) (e : Std.Usize) : Result (Option scene.Refusal) := do
@@ -6765,14 +10464,14 @@ def scene.refused_edge_loop
     e
 
 /-- [tympan_kernel::scene::refused_edge]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 487:0-498:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 488:0-499:1 -/
 @[reducible]
 def scene.refused_edge
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   scene.refused_edge_loop whole 0#usize
 
 /-- [tympan_kernel::scene::in_run]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 477:0-485:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 478:0-486:1 -/
 def scene.in_run
   (whole : scene.Scene) (e : Std.Usize) (i : Std.Usize) : Result Bool := do
   let s := alloc.vec.Vec.deref whole.edges
@@ -6789,7 +10488,7 @@ def scene.in_run
                       else ok false
 
 /-- [tympan_kernel::scene::item_edge_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 458:0-474:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 459:0-475:1 -/
 def scene.item_edge_ok
   (whole : scene.Scene) (i : Std.Usize) (item : scene.Item) : Result Bool := do
   match item.role with
@@ -6808,9 +10507,10 @@ def scene.item_edge_ok
     | none => ok false
     | some e => let i1 := alloc.vec.Vec.len whole.edges
                 ok (e < i1)
+  | scene.Role.Curve => ok (core.option.Option.is_none item.edge)
 
 /-- [tympan_kernel::scene::parent_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 444:0-449:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 445:0-450:1 -/
 def scene.parent_ok
   (whole : scene.Scene) (i : Std.Usize) (parent : Option Std.Usize) :
   Result Bool
@@ -6822,7 +10522,7 @@ def scene.parent_ok
               else ok false
 
 /-- [tympan_kernel::scene::slot_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 436:0-442:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 437:0-443:1 -/
 def scene.slot_ok (item : scene.Item) : Result Bool := do
   match item.role with
   | scene.Role.Box => geom.contains item.rect item.slot
@@ -6831,9 +10531,11 @@ def scene.slot_ok (item : scene.Item) : Result Bool := do
     geom.Rect.Insts.CoreCmpPartialEqRect.eq item.slot item.rect
   | scene.Role.Mark =>
     geom.Rect.Insts.CoreCmpPartialEqRect.eq item.slot item.rect
+  | scene.Role.Curve =>
+    geom.Rect.Insts.CoreCmpPartialEqRect.eq item.slot item.rect
 
 /-- [tympan_kernel::scene::item_refusal]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 420:0-434:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 421:0-435:1 -/
 def scene.item_refusal
   (whole : scene.Scene) (i : Std.Usize) (item : scene.Item) :
   Result (Option scene.Refusal)
@@ -6868,7 +10570,7 @@ def scene.item_refusal
   else ok (some (scene.Refusal.OutOfRange i))
 
 /-- [tympan_kernel::scene::refused_item]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 408:4-418:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 409:4-419:1 -/
 @[rust_loop_body]
 def scene.refused_item_loop.body
   (whole : scene.Scene) (i : Std.Usize) :
@@ -6896,7 +10598,7 @@ def scene.refused_item_loop.body
   else ok (done none)
 
 /-- [tympan_kernel::scene::refused_item]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 408:4-418:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 409:4-419:1 -/
 @[rust_loop]
 def scene.refused_item_loop
   (whole : scene.Scene) (i : Std.Usize) : Result (Option scene.Refusal) := do
@@ -6905,14 +10607,14 @@ def scene.refused_item_loop
     i
 
 /-- [tympan_kernel::scene::refused_item]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 406:0-418:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 407:0-419:1 -/
 @[reducible]
 def scene.refused_item
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   scene.refused_item_loop whole 0#usize
 
 /-- [tympan_kernel::scene::canvas_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 399:0-404:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 400:0-405:1 -/
 def scene.canvas_ok (canvas : geom.Rect) : Result Bool := do
   let b ← geom.in_range canvas
   if b
@@ -6929,248 +10631,8 @@ def scene.canvas_ok (canvas : geom.Rect) : Result Bool := do
     else ok false
   else ok false
 
-/-- [tympan_kernel::scene::follows]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 383:0-397:1 -/
-def scene.follows
-  (whole : scene.Scene) (k : Std.Usize) (piece : scene.Stroke) :
-  Result Bool
-  := do
-  if k = 0#usize
-  then ok true
-  else
-    let s := alloc.vec.Vec.deref whole.strokes
-    let i ← lift (core.num.Usize.saturating_sub k 1#usize)
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Stroke)
-        s i
-    match o with
-    | none => ok true
-    | some before =>
-      if before.group = piece.group
-      then scene.same_index before.parent piece.parent
-      else ok (before.group < piece.group)
-
-/-- [tympan_kernel::scene::stroke_parent_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 374:0-379:1 -/
-def scene.stroke_parent_ok
-  (whole : scene.Scene) (parent : Option Std.Usize) : Result Bool := do
-  match parent with
-  | none => ok true
-  | some p => scene.is_box whole p
-
-/-- [tympan_kernel::scene::half_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 367:0-372:1 -/
-def scene.half_ok (half : Std.I32) : Result Bool := do
-  if half < 0#i32
-  then ok false
-  else ok (half <= scene.HALF_LIMIT)
-
-/-- [tympan_kernel::scene::point_in_range]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 358:0-365:1 -/
-def scene.point_in_range (p : geom.Point) : Result Bool := do
-  geom.in_range { x0 := p.x, y0 := p.y, x1 := p.x, y1 := p.y }
-
-/-- [tympan_kernel::scene::stroke_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 349:0-356:1 -/
-def scene.stroke_ok
-  (whole : scene.Scene) (k : Std.Usize) (piece : scene.Stroke) :
-  Result Bool
-  := do
-  let b ← scene.point_in_range piece.a
-  if b
-  then
-    let b1 ← scene.point_in_range piece.b
-    if b1
-    then
-      let b2 ← scene.half_ok piece.half
-      if b2
-      then
-        if piece.group < scene.GROUP_LIMIT
-        then
-          let b3 ← scene.stroke_parent_ok whole piece.parent
-          if b3
-          then scene.follows whole k piece
-          else ok false
-        else ok false
-      else ok false
-    else ok false
-  else ok false
-
-/-- [tympan_kernel::scene::refused_stroke]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 338:4-347:1 -/
-@[rust_loop_body]
-def scene.refused_stroke_loop.body
-  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
-  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
-  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (k : Std.Usize) :
-  Result (ControlFlow Std.Usize (Option scene.Refusal))
-  := do
-  let i1 := alloc.vec.Vec.len v3
-  if k < i1
-  then
-    let s := alloc.vec.Vec.deref v3
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.Stroke)
-        s k
-    match o with
-    | none =>
-      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-      ok (cont k1)
-    | some piece =>
-      let b ←
-        scene.stroke_ok
-          {
-            canvas := r,
-            clearance := i,
-            items := v,
-            edges := v1,
-            allows := v2,
-            strokes := v3,
-            groups := v4
-          } k piece
-      if b
-      then
-        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-        ok (cont k1)
-      else ok (done (some (scene.Refusal.BadStroke k)))
-  else ok (done none)
-
-/-- [tympan_kernel::scene::refused_stroke]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 338:4-347:1 -/
-@[rust_loop]
-def scene.refused_stroke_loop
-  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
-  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
-  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (k : Std.Usize) :
-  Result (Option scene.Refusal)
-  := do
-  loop
-    (fun k1 => scene.refused_stroke_loop.body r i v v1 v2 v3 v4 k1)
-    k
-
-/-- [tympan_kernel::scene::refused_stroke]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 333:0-347:1 -/
-def scene.refused_stroke
-  (whole : scene.Scene) : Result (Option scene.Refusal) := do
-  let i := alloc.vec.Vec.len whole.strokes
-  if i > scene.STROKE_LIMIT
-  then ok (some scene.Refusal.TooManyStrokes)
-  else
-    scene.refused_stroke_loop whole.canvas whole.clearance whole.items
-      whole.edges whole.allows whole.strokes whole.groups 0#usize
-
-/-- [tympan_kernel::scene::group_follows]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 323:0-331:1 -/
-def scene.group_follows
-  (whole : scene.Scene) (k : Std.Usize) (entry : scene.StrokeGroup) :
-  Result Bool
-  := do
-  if k = 0#usize
-  then ok true
-  else
-    let s := alloc.vec.Vec.deref whole.groups
-    let i ← lift (core.num.Usize.saturating_sub k 1#usize)
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-        scene.StrokeGroup) s i
-    match o with
-    | none => ok false
-    | some before => ok (before.group < entry.group)
-
-/-- [tympan_kernel::scene::group_kind_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 313:0-321:1 -/
-def scene.group_kind_ok (kind : scene.StrokeGroupKind) : Result Bool := do
-  match kind with
-  | scene.StrokeGroupKind.Line => ok true
-  | scene.StrokeGroupKind.PassBox => ok true
-  | scene.StrokeGroupKind.Arrow from_group to_group =>
-    if from_group < scene.GROUP_LIMIT
-    then ok (to_group < scene.GROUP_LIMIT)
-    else ok false
-
-/-- [tympan_kernel::scene::group_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 309:0-311:1 -/
-def scene.group_ok
-  (whole : scene.Scene) (k : Std.Usize) (entry : scene.StrokeGroup) :
-  Result Bool
-  := do
-  if entry.group < scene.GROUP_LIMIT
-  then
-    let b ← scene.group_kind_ok entry.kind
-    if b
-    then scene.group_follows whole k entry
-    else ok false
-  else ok false
-
-/-- [tympan_kernel::scene::refused_group]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 298:4-307:1 -/
-@[rust_loop_body]
-def scene.refused_group_loop.body
-  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
-  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
-  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (k : Std.Usize) :
-  Result (ControlFlow Std.Usize (Option scene.Refusal))
-  := do
-  let i1 := alloc.vec.Vec.len v4
-  if k < i1
-  then
-    let s := alloc.vec.Vec.deref v4
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-        scene.StrokeGroup) s k
-    match o with
-    | none =>
-      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-      ok (cont k1)
-    | some entry =>
-      let b ←
-        scene.group_ok
-          {
-            canvas := r,
-            clearance := i,
-            items := v,
-            edges := v1,
-            allows := v2,
-            strokes := v3,
-            groups := v4
-          } k entry
-      if b
-      then
-        let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-        ok (cont k1)
-      else ok (done (some (scene.Refusal.BadGroup k)))
-  else ok (done none)
-
-/-- [tympan_kernel::scene::refused_group]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 298:4-307:1 -/
-@[rust_loop]
-def scene.refused_group_loop
-  (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
-  (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
-  (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (k : Std.Usize) :
-  Result (Option scene.Refusal)
-  := do
-  loop
-    (fun k1 => scene.refused_group_loop.body r i v v1 v2 v3 v4 k1)
-    k
-
-/-- [tympan_kernel::scene::refused_group]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 293:0-307:1 -/
-def scene.refused_group
-  (whole : scene.Scene) : Result (Option scene.Refusal) := do
-  let i := alloc.vec.Vec.len whole.groups
-  if i > scene.GROUP_LIMIT
-  then ok (some scene.Refusal.TooManyGroups)
-  else
-    scene.refused_group_loop whole.canvas whole.clearance whole.items
-      whole.edges whole.allows whole.strokes whole.groups 0#usize
-
 /-- [tympan_kernel::scene::first_refusal]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 265:0-291:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 369:0-398:1 -/
 def scene.first_refusal
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   let i := alloc.vec.Vec.len whole.items
@@ -7196,9 +10658,13 @@ def scene.first_refusal
               let o2 ← scene.refused_allow whole
               match o2 with
               | none =>
-                let o3 ← scene.refused_stroke whole
+                let o3 ← scene.admits.refused_stroke whole
                 match o3 with
-                | none => scene.refused_group whole
+                | none =>
+                  let o4 ← scene.admits.refused_group whole
+                  match o4 with
+                  | none => scene.admits.refused_curved whole
+                  | some _ => ok o4
                 | some _ => ok o3
               | some _ => ok o2
             | some _ => ok o1
@@ -7206,7 +10672,7 @@ def scene.first_refusal
         else ok (some scene.Refusal.BadCanvas)
 
 /-- [tympan_kernel::scene::admit]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 258:0-263:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 362:0-367:1
     Visibility: public -/
 def scene.admit
   (whole : scene.Scene) :
@@ -7216,12 +10682,6 @@ def scene.admit
   match o with
   | none => ok (core.result.Result.Ok { scene := whole })
   | some refusal => ok (core.result.Result.Err refusal)
-
-/-- [tympan_kernel::shape::HALFPLANE_NORM_LIMIT]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 21:0-21:45
-    Visibility: public -/
-@[global_simps, irreducible]
-def shape.HALFPLANE_NORM_LIMIT : Std.I32 := 65536#i32
 
 /-- [tympan_kernel::shape::BoxKind]
     Source: 'crates/tympan-kernel/src/shape.rs', lines 25:0-37:1
@@ -7260,72 +10720,6 @@ def shape.BoxKind.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq shape.BoxKind := {
 }
 
-/-- [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::BoxKind> for tympan_kernel::shape::BoxKind}::eq]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 24:22-24:31
-    Visibility: public -/
-def shape.BoxKind.Insts.CoreCmpPartialEqBoxKind.eq
-  (self : shape.BoxKind) (other : shape.BoxKind) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  if self1 = other1
-  then
-    match self with
-    | shape.BoxKind.Solid => ok true
-    | shape.BoxKind.BorderlessGroup => ok true
-    | shape.BoxKind.SoftBackdrop __self_0 =>
-      match other with
-      | shape.BoxKind.Solid => ok true
-      | shape.BoxKind.BorderlessGroup => ok true
-      | shape.BoxKind.SoftBackdrop __arg1_0 =>
-        core.cmp.impls.PartialEqBool.eq __self_0 __arg1_0
-  else ok false
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::BoxKind> for tympan_kernel::shape::BoxKind}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 24:22-24:31 -/
-@[reducible]
-def shape.BoxKind.Insts.CoreCmpPartialEqBoxKind : core.cmp.PartialEq
-  shape.BoxKind shape.BoxKind := {
-  eq := shape.BoxKind.Insts.CoreCmpPartialEqBoxKind.eq
-}
-
-/-- [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::BoxKind}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 24:33-24:35
-    Visibility: public -/
-def shape.BoxKind.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : shape.BoxKind) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::BoxKind}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 24:33-24:35 -/
-@[reducible]
-def shape.BoxKind.Insts.CoreCmpEq : core.cmp.Eq shape.BoxKind := {
-  partialEqInst := shape.BoxKind.Insts.CoreCmpPartialEqBoxKind
-  assert_fields_are_eq := shape.BoxKind.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tympan_kernel::shape::HalfPlane]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 41:0-48:1
-    Visibility: public -/
-structure shape.HalfPlane where
-  nx : Std.I32
-  ny : Std.I32
-  c : Std.I64
-
-/-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::HalfPlane}::clone]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 40:9-40:14
-    Visibility: public -/
-def shape.HalfPlane.Insts.CoreCloneClone.clone
-  (self : shape.HalfPlane) : Result shape.HalfPlane := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::HalfPlane}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 40:9-40:14 -/
-@[reducible]
-def shape.HalfPlane.Insts.CoreCloneClone : core.clone.Clone shape.HalfPlane
-  := {
-  clone := shape.HalfPlane.Insts.CoreCloneClone.clone
-}
-
 /-- Trait implementation: [tympan_kernel::shape::{impl core::marker::Copy for tympan_kernel::shape::HalfPlane}]
     Source: 'crates/tympan-kernel/src/shape.rs', lines 40:16-40:20 -/
 @[reducible]
@@ -7355,9 +10749,11 @@ def shape.HalfPlane.Insts.CoreCmpPartialEqHalfPlane.eq
 /-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::HalfPlane> for tympan_kernel::shape::HalfPlane}]
     Source: 'crates/tympan-kernel/src/shape.rs', lines 40:22-40:31 -/
 @[reducible]
-def shape.HalfPlane.Insts.CoreCmpPartialEqHalfPlane : core.cmp.PartialEq
+impl_def shape.HalfPlane.Insts.CoreCmpPartialEqHalfPlane : core.cmp.PartialEq
   shape.HalfPlane shape.HalfPlane := {
   eq := shape.HalfPlane.Insts.CoreCmpPartialEqHalfPlane.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    shape.HalfPlane.Insts.CoreCmpPartialEqHalfPlane
 }
 
 /-- [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::HalfPlane}::assert_fields_are_eq]:
@@ -7373,29 +10769,6 @@ def shape.HalfPlane.Insts.CoreCmpEq.assert_fields_are_eq
 def shape.HalfPlane.Insts.CoreCmpEq : core.cmp.Eq shape.HalfPlane := {
   partialEqInst := shape.HalfPlane.Insts.CoreCmpPartialEqHalfPlane
   assert_fields_are_eq := shape.HalfPlane.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tympan_kernel::shape::ConvexPart]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 52:0-59:1
-    Visibility: public -/
-structure shape.ConvexPart where
-  bounds : geom.Rect
-  first_plane : Std.Usize
-  plane_count : Std.Usize
-
-/-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::ConvexPart}::clone]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 51:9-51:14
-    Visibility: public -/
-def shape.ConvexPart.Insts.CoreCloneClone.clone
-  (self : shape.ConvexPart) : Result shape.ConvexPart := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::ConvexPart}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 51:9-51:14 -/
-@[reducible]
-def shape.ConvexPart.Insts.CoreCloneClone : core.clone.Clone shape.ConvexPart
-  := {
-  clone := shape.ConvexPart.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::shape::{impl core::marker::Copy for tympan_kernel::shape::ConvexPart}]
@@ -7429,9 +10802,11 @@ def shape.ConvexPart.Insts.CoreCmpPartialEqConvexPart.eq
 /-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::ConvexPart> for tympan_kernel::shape::ConvexPart}]
     Source: 'crates/tympan-kernel/src/shape.rs', lines 51:22-51:31 -/
 @[reducible]
-def shape.ConvexPart.Insts.CoreCmpPartialEqConvexPart : core.cmp.PartialEq
+impl_def shape.ConvexPart.Insts.CoreCmpPartialEqConvexPart : core.cmp.PartialEq
   shape.ConvexPart shape.ConvexPart := {
   eq := shape.ConvexPart.Insts.CoreCmpPartialEqConvexPart.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    shape.ConvexPart.Insts.CoreCmpPartialEqConvexPart
 }
 
 /-- [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::ConvexPart}::assert_fields_are_eq]:
@@ -7447,30 +10822,6 @@ def shape.ConvexPart.Insts.CoreCmpEq.assert_fields_are_eq
 def shape.ConvexPart.Insts.CoreCmpEq : core.cmp.Eq shape.ConvexPart := {
   partialEqInst := shape.ConvexPart.Insts.CoreCmpPartialEqConvexPart
   assert_fields_are_eq := shape.ConvexPart.Insts.CoreCmpEq.assert_fields_are_eq
-}
-
-/-- [tympan_kernel::shape::PortSpan]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 64:0-75:1
-    Visibility: public -/
-structure shape.PortSpan where
-  a : geom.Point
-  b : geom.Point
-  nx : Std.I32
-  ny : Std.I32
-  on_boundary : Std.Usize
-
-/-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::PortSpan}::clone]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 63:9-63:14
-    Visibility: public -/
-def shape.PortSpan.Insts.CoreCloneClone.clone
-  (self : shape.PortSpan) : Result shape.PortSpan := do
-  ok self
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::PortSpan}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 63:9-63:14 -/
-@[reducible]
-def shape.PortSpan.Insts.CoreCloneClone : core.clone.Clone shape.PortSpan := {
-  clone := shape.PortSpan.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::shape::{impl core::marker::Copy for tympan_kernel::shape::PortSpan}]
@@ -7510,9 +10861,11 @@ def shape.PortSpan.Insts.CoreCmpPartialEqPortSpan.eq
 /-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::PortSpan> for tympan_kernel::shape::PortSpan}]
     Source: 'crates/tympan-kernel/src/shape.rs', lines 63:22-63:31 -/
 @[reducible]
-def shape.PortSpan.Insts.CoreCmpPartialEqPortSpan : core.cmp.PartialEq
+impl_def shape.PortSpan.Insts.CoreCmpPartialEqPortSpan : core.cmp.PartialEq
   shape.PortSpan shape.PortSpan := {
   eq := shape.PortSpan.Insts.CoreCmpPartialEqPortSpan.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    shape.PortSpan.Insts.CoreCmpPartialEqPortSpan
 }
 
 /-- [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::PortSpan}::assert_fields_are_eq]:
@@ -7529,18 +10882,6 @@ def shape.PortSpan.Insts.CoreCmpEq : core.cmp.Eq shape.PortSpan := {
   partialEqInst := shape.PortSpan.Insts.CoreCmpPartialEqPortSpan
   assert_fields_are_eq := shape.PortSpan.Insts.CoreCmpEq.assert_fields_are_eq
 }
-
-/-- [tympan_kernel::shape::ShapeEnvelope]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 79:0-94:1
-    Visibility: public -/
-structure shape.ShapeEnvelope where
-  first_part : Std.Usize
-  part_count : Std.Usize
-  first_boundary : Std.Usize
-  boundary_count : Std.Usize
-  closed : Bool
-  first_port : Std.Usize
-  port_count : Std.Usize
 
 /-- [tympan_kernel::shape::{impl core::clone::Clone for tympan_kernel::shape::ShapeEnvelope}::clone]:
     Source: 'crates/tympan-kernel/src/shape.rs', lines 78:9-78:14
@@ -7570,56 +10911,6 @@ def shape.ShapeEnvelope.Insts.CoreMarkerCopy : core.marker.Copy
 @[reducible]
 def shape.ShapeEnvelope.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq shape.ShapeEnvelope := {
-}
-
-/-- [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::ShapeEnvelope> for tympan_kernel::shape::ShapeEnvelope}::eq]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 78:22-78:31
-    Visibility: public -/
-def shape.ShapeEnvelope.Insts.CoreCmpPartialEqShapeEnvelope.eq
-  (self : shape.ShapeEnvelope) (other : shape.ShapeEnvelope) :
-  Result Bool
-  := do
-  if self.closed = other.closed
-  then
-    if self.first_part = other.first_part
-    then
-      if self.part_count = other.part_count
-      then
-        if self.first_boundary = other.first_boundary
-        then
-          if self.boundary_count = other.boundary_count
-          then
-            if self.first_port = other.first_port
-            then ok (self.port_count = other.port_count)
-            else ok false
-          else ok false
-        else ok false
-      else ok false
-    else ok false
-  else ok false
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::ShapeEnvelope> for tympan_kernel::shape::ShapeEnvelope}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 78:22-78:31 -/
-@[reducible]
-def shape.ShapeEnvelope.Insts.CoreCmpPartialEqShapeEnvelope :
-  core.cmp.PartialEq shape.ShapeEnvelope shape.ShapeEnvelope := {
-  eq := shape.ShapeEnvelope.Insts.CoreCmpPartialEqShapeEnvelope.eq
-}
-
-/-- [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::ShapeEnvelope}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 78:33-78:35
-    Visibility: public -/
-def shape.ShapeEnvelope.Insts.CoreCmpEq.assert_fields_are_eq
-  (self : shape.ShapeEnvelope) : Result Unit := do
-  ok ()
-
-/-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::ShapeEnvelope}]
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 78:33-78:35 -/
-@[reducible]
-def shape.ShapeEnvelope.Insts.CoreCmpEq : core.cmp.Eq shape.ShapeEnvelope := {
-  partialEqInst := shape.ShapeEnvelope.Insts.CoreCmpPartialEqShapeEnvelope
-  assert_fields_are_eq :=
-    shape.ShapeEnvelope.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
 /-- [tympan_kernel::shape::CaptionStatus]
@@ -7676,9 +10967,11 @@ def shape.CaptionStatus.Insts.CoreCmpPartialEqCaptionStatus.eq
 /-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::PartialEq<tympan_kernel::shape::CaptionStatus> for tympan_kernel::shape::CaptionStatus}]
     Source: 'crates/tympan-kernel/src/shape.rs', lines 97:22-97:31 -/
 @[reducible]
-def shape.CaptionStatus.Insts.CoreCmpPartialEqCaptionStatus :
+impl_def shape.CaptionStatus.Insts.CoreCmpPartialEqCaptionStatus :
   core.cmp.PartialEq shape.CaptionStatus shape.CaptionStatus := {
   eq := shape.CaptionStatus.Insts.CoreCmpPartialEqCaptionStatus.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    shape.CaptionStatus.Insts.CoreCmpPartialEqCaptionStatus
 }
 
 /-- Trait implementation: [tympan_kernel::shape::{impl core::cmp::Eq for tympan_kernel::shape::CaptionStatus}]
@@ -7690,319 +10983,6 @@ impl_def shape.CaptionStatus.Insts.CoreCmpEq : core.cmp.Eq shape.CaptionStatus
   assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
     shape.CaptionStatus.Insts.CoreCmpEq
 }
-
-/-- [tympan_kernel::shape::point_in_halfplane]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 122:0-126:1 -/
-def shape.point_in_halfplane
-  (x : Std.I32) (y : Std.I32) (hp : shape.HalfPlane) : Result Bool := do
-  let i ← lift (core.convert.num.FromI64I32.from hp.nx)
-  let i1 ← lift (core.convert.num.FromI64I32.from x)
-  let i2 ← snap.times i i1
-  let i3 ← lift (core.convert.num.FromI64I32.from hp.ny)
-  let i4 ← lift (core.convert.num.FromI64I32.from y)
-  let i5 ← snap.times i3 i4
-  let lhs ← lift (core.num.I64.saturating_add i2 i5)
-  ok (lhs <= hp.c)
-
-/-- [tympan_kernel::shape::rect_in_halfplane]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 115:0-120:1
-    Visibility: public -/
-def shape.rect_in_halfplane
-  (r : geom.Rect) (hp : shape.HalfPlane) : Result Bool := do
-  let b ← shape.point_in_halfplane r.x0 r.y0 hp
-  if b
-  then
-    let b1 ← shape.point_in_halfplane r.x1 r.y0 hp
-    if b1
-    then
-      let b2 ← shape.point_in_halfplane r.x1 r.y1 hp
-      if b2
-      then shape.point_in_halfplane r.x0 r.y1 hp
-      else ok false
-    else ok false
-  else ok false
-
-/-- [tympan_kernel::shape::rect_in_part]: loop body 0:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 140:4-147:5
-    Visibility: public -/
-@[rust_loop_body]
-def shape.rect_in_part_loop.body
-  (r : geom.Rect) (planes : Slice shape.HalfPlane) («end» : Std.Usize)
-  (all_ok : Bool) (k : Std.Usize) :
-  Result (ControlFlow (Bool × Std.Usize) Bool)
-  := do
-  if k < «end»
-  then
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-        shape.HalfPlane) planes k
-    let all_ok1 ←
-      match o with
-      | none => ok all_ok
-      | some hp =>
-        do
-        let b ← shape.rect_in_halfplane r hp
-        if b
-        then ok all_ok
-        else ok false
-    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-    ok (cont (all_ok1, k1))
-  else ok (done all_ok)
-
-/-- [tympan_kernel::shape::rect_in_part]: loop 0:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 140:4-147:5
-    Visibility: public -/
-@[rust_loop]
-def shape.rect_in_part_loop
-  (r : geom.Rect) (planes : Slice shape.HalfPlane) («end» : Std.Usize)
-  (all_ok : Bool) (k : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun (all_ok1, k1) => shape.rect_in_part_loop.body r planes «end» all_ok1
-      k1)
-    (all_ok, k)
-
-/-- [tympan_kernel::shape::rect_in_part]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 130:0-149:1
-    Visibility: public -/
-def shape.rect_in_part
-  (r : geom.Rect) (part : shape.ConvexPart) (planes : Slice shape.HalfPlane) :
-  Result Bool
-  := do
-  let b ← geom.contains part.bounds r
-  if b
-  then
-    let «end» ←
-      lift (core.num.Usize.saturating_add part.first_plane part.plane_count)
-    let i := Slice.len planes
-    if «end» > i
-    then ok false
-    else shape.rect_in_part_loop r planes «end» true part.first_plane
-  else ok false
-
-/-- [tympan_kernel::shape::slot_clears_boundaries]: loop body 0:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 197:4-204:5 -/
-@[rust_loop_body]
-def shape.slot_clears_boundaries_loop.body
-  (slot : geom.Rect) (boundaries : Slice curve.CurvePiece)
-  («end» : Std.Usize) (clear : Bool) (k : Std.Usize) :
-  Result (ControlFlow (Bool × Std.Usize) Bool)
-  := do
-  if k < «end»
-  then
-    let o ←
-      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-        curve.CurvePiece) boundaries k
-    let clear1 ←
-      match o with
-      | none => ok clear
-      | some piece =>
-        do
-        let b ← curve.curve_meets_rect_gap piece slot 0#i32
-        if b
-        then ok false
-        else ok clear
-    let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-    ok (cont (clear1, k1))
-  else ok (done clear)
-
-/-- [tympan_kernel::shape::slot_clears_boundaries]: loop 0:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 197:4-204:5 -/
-@[rust_loop]
-def shape.slot_clears_boundaries_loop
-  (slot : geom.Rect) (boundaries : Slice curve.CurvePiece)
-  («end» : Std.Usize) (clear : Bool) (k : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun (clear1, k1) => shape.slot_clears_boundaries_loop.body slot boundaries
-      «end» clear1 k1)
-    (clear, k)
-
-/-- [tympan_kernel::shape::slot_clears_boundaries]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 190:0-206:1 -/
-def shape.slot_clears_boundaries
-  (slot : geom.Rect) (env : shape.ShapeEnvelope)
-  (boundaries : Slice curve.CurvePiece) :
-  Result Bool
-  := do
-  let «end» ←
-    lift (core.num.Usize.saturating_add env.first_boundary env.boundary_count)
-  let i := Slice.len boundaries
-  if «end» > i
-  then ok false
-  else
-    shape.slot_clears_boundaries_loop slot boundaries «end» true
-      env.first_boundary
-
-/-- [tympan_kernel::shape::slot_in_some_part]: loop body 0:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 179:4-186:5 -/
-@[rust_loop_body]
-def shape.slot_in_some_part_loop.body
-  (slot : geom.Rect) (parts : Slice shape.ConvexPart)
-  (planes : Slice shape.HalfPlane) («end» : Std.Usize) (found : Bool)
-  (k : Std.Usize) :
-  Result (ControlFlow (Bool × Std.Usize) Bool)
-  := do
-  if k < «end»
-  then
-    if found
-    then ok (done found)
-    else
-      let o ←
-        core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-          shape.ConvexPart) parts k
-      let found1 ←
-        match o with
-        | none => ok found
-        | some part =>
-          do
-          let b ← shape.rect_in_part slot part planes
-          if b
-          then ok true
-          else ok found
-      let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
-      ok (cont (found1, k1))
-  else ok (done found)
-
-/-- [tympan_kernel::shape::slot_in_some_part]: loop 0:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 179:4-186:5 -/
-@[rust_loop]
-def shape.slot_in_some_part_loop
-  (slot : geom.Rect) (parts : Slice shape.ConvexPart)
-  (planes : Slice shape.HalfPlane) («end» : Std.Usize) (found : Bool)
-  (k : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun (found1, k1) => shape.slot_in_some_part_loop.body slot parts planes
-      «end» found1 k1)
-    (found, k)
-
-/-- [tympan_kernel::shape::slot_in_some_part]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 167:0-188:1 -/
-def shape.slot_in_some_part
-  (slot : geom.Rect) (env : shape.ShapeEnvelope)
-  (parts : Slice shape.ConvexPart) (planes : Slice shape.HalfPlane) :
-  Result Bool
-  := do
-  let «end» ←
-    lift (core.num.Usize.saturating_add env.first_part env.part_count)
-  let i := Slice.len parts
-  if «end» > i
-  then ok false
-  else
-    shape.slot_in_some_part_loop slot parts planes «end» false env.first_part
-
-/-- [tympan_kernel::shape::slot_in_shape]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 154:0-165:1
-    Visibility: public -/
-def shape.slot_in_shape
-  (slot : geom.Rect) (env : shape.ShapeEnvelope)
-  (parts : Slice shape.ConvexPart) (planes : Slice shape.HalfPlane)
-  (boundaries : Slice curve.CurvePiece) :
-  Result Bool
-  := do
-  if env.part_count > 0#usize
-  then
-    let b ← shape.slot_in_some_part slot env parts planes
-    if b
-    then shape.slot_clears_boundaries slot env boundaries
-    else ok false
-  else shape.slot_clears_boundaries slot env boundaries
-
-/-- [tympan_kernel::shape::greater]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 290:0-292:1 -/
-def shape.greater (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
-  if a >= b
-  then ok a
-  else ok b
-
-/-- [tympan_kernel::shape::lesser]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 286:0-288:1 -/
-def shape.lesser (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
-  if a <= b
-  then ok a
-  else ok b
-
-/-- [tympan_kernel::shape::point_on_port]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 210:0-223:1
-    Visibility: public -/
-def shape.point_on_port
-  (p : geom.Point) (port : shape.PortSpan) : Result Bool := do
-  let lo_x ← shape.lesser port.a.x port.b.x
-  let hi_x ← shape.greater port.a.x port.b.x
-  let lo_y ← shape.lesser port.a.y port.b.y
-  let hi_y ← shape.greater port.a.y port.b.y
-  if p.x < lo_x
-  then ok false
-  else
-    if p.x > hi_x
-    then ok false
-    else
-      if p.y < lo_y
-      then ok false
-      else
-        if p.y > hi_y
-        then ok false
-        else
-          let i ← lift (core.convert.num.FromI64I32.from port.b.x)
-          let i1 ← lift (core.convert.num.FromI64I32.from port.a.x)
-          let abx ← lift (core.num.I64.saturating_sub i i1)
-          let i2 ← lift (core.convert.num.FromI64I32.from port.b.y)
-          let i3 ← lift (core.convert.num.FromI64I32.from port.a.y)
-          let aby ← lift (core.num.I64.saturating_sub i2 i3)
-          let i4 ← lift (core.convert.num.FromI64I32.from p.x)
-          let i5 ← lift (core.convert.num.FromI64I32.from port.a.x)
-          let apx ← lift (core.num.I64.saturating_sub i4 i5)
-          let i6 ← lift (core.convert.num.FromI64I32.from p.y)
-          let i7 ← lift (core.convert.num.FromI64I32.from port.a.y)
-          let apy ← lift (core.num.I64.saturating_sub i6 i7)
-          let i8 ← snap.times abx apy
-          let i9 ← snap.times aby apx
-          ok (i8 = i9)
-
-/-- [tympan_kernel::shape::outward_dot]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 243:0-247:1
-    Visibility: public -/
-def shape.outward_dot
-  (p0 : geom.Point) (q : geom.Point) (port : shape.PortSpan) :
-  Result Std.I64
-  := do
-  let i ← lift (core.convert.num.FromI64I32.from q.x)
-  let i1 ← lift (core.convert.num.FromI64I32.from p0.x)
-  let dx ← lift (core.num.I64.saturating_sub i i1)
-  let i2 ← lift (core.convert.num.FromI64I32.from q.y)
-  let i3 ← lift (core.convert.num.FromI64I32.from p0.y)
-  let dy ← lift (core.num.I64.saturating_sub i2 i3)
-  let i4 ← lift (core.convert.num.FromI64I32.from port.nx)
-  let i5 ← snap.times i4 dx
-  let i6 ← lift (core.convert.num.FromI64I32.from port.ny)
-  let i7 ← snap.times i6 dy
-  ok (core.num.I64.saturating_add i5 i7)
-
-/-- [tympan_kernel::shape::port_departure_ok]:
-    Source: 'crates/tympan-kernel/src/shape.rs', lines 232:0-239:1
-    Visibility: public -/
-def shape.port_departure_ok
-  (p0 : geom.Point) (ctrl1 : geom.Point) (ctrl2 : geom.Point) (p3 : geom.Point)
-  (port : shape.PortSpan) :
-  Result Bool
-  := do
-  let b ← shape.point_on_port p0 port
-  if b
-  then
-    let i ← shape.outward_dot p0 ctrl1 port
-    if i >= 0#i64
-    then
-      let i1 ← shape.outward_dot p0 ctrl2 port
-      if i1 >= 0#i64
-      then let i2 ← shape.outward_dot p0 p3 port
-           ok (i2 > 0#i64)
-      else ok false
-    else ok false
-  else ok false
 
 /-- [tympan_kernel::shape::check_anchored_caption]: loop body 0:
     Source: 'crates/tympan-kernel/src/shape.rs', lines 270:4-278:5
@@ -8126,9 +11106,11 @@ def snap.Ratio.Insts.CoreCmpPartialEqRatio.eq
 /-- Trait implementation: [tympan_kernel::snap::{impl core::cmp::PartialEq<tympan_kernel::snap::Ratio> for tympan_kernel::snap::Ratio}]
     Source: 'crates/tympan-kernel/src/snap.rs', lines 19:22-19:31 -/
 @[reducible]
-def snap.Ratio.Insts.CoreCmpPartialEqRatio : core.cmp.PartialEq snap.Ratio
+impl_def snap.Ratio.Insts.CoreCmpPartialEqRatio : core.cmp.PartialEq snap.Ratio
   snap.Ratio := {
   eq := snap.Ratio.Insts.CoreCmpPartialEqRatio.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    snap.Ratio.Insts.CoreCmpPartialEqRatio
 }
 
 /-- [tympan_kernel::snap::{impl core::cmp::Eq for tympan_kernel::snap::Ratio}::assert_fields_are_eq]:
@@ -8231,7 +11213,7 @@ def snap.snap_span
   ok (low1, i7)
 
 /-- [tympan_kernel::snap::names_pair]:
-    Source: 'crates/tympan-kernel/src/snap.rs', lines 214:0-220:1 -/
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 215:0-221:1 -/
 def snap.names_pair
   (allow : scene.Allow) (i : Std.Usize) (j : Std.Usize) : Result Bool := do
   if allow.a = i
@@ -8247,7 +11229,7 @@ def snap.names_pair
        else ok false
 
 /-- [tympan_kernel::snap::pair_excused]: loop body 0:
-    Source: 'crates/tympan-kernel/src/snap.rs', lines 203:4-212:1 -/
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 204:4-213:1 -/
 @[rust_loop_body]
 def snap.pair_excused_loop.body
   (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (k : Std.Usize) :
@@ -8274,7 +11256,7 @@ def snap.pair_excused_loop.body
   else ok (done false)
 
 /-- [tympan_kernel::snap::pair_excused]: loop 0:
-    Source: 'crates/tympan-kernel/src/snap.rs', lines 203:4-212:1 -/
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 204:4-213:1 -/
 @[rust_loop]
 def snap.pair_excused_loop
   (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (k : Std.Usize) :
@@ -8285,14 +11267,14 @@ def snap.pair_excused_loop
     k
 
 /-- [tympan_kernel::snap::pair_excused]:
-    Source: 'crates/tympan-kernel/src/snap.rs', lines 201:0-212:1 -/
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 202:0-213:1 -/
 @[reducible]
 def snap.pair_excused
   (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) : Result Bool := do
   snap.pair_excused_loop whole i j 0#usize
 
 /-- [tympan_kernel::snap::must_part]:
-    Source: 'crates/tympan-kernel/src/snap.rs', lines 192:0-199:1 -/
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 192:0-200:1 -/
 def snap.must_part
   (whole : scene.Scene) (i : Std.Usize) (a : scene.Item) (j : Std.Usize)
   (b : scene.Item) :
@@ -8307,6 +11289,7 @@ def snap.must_part
                           ok (¬ b1)
     | scene.Role.Segment => ok false
     | scene.Role.Mark => ok false
+    | scene.Role.Curve => ok false
   | scene.Role.Label =>
     match b.role with
     | scene.Role.Box => let b1 ← check.is_ancestor whole j i
@@ -8314,8 +11297,10 @@ def snap.must_part
     | scene.Role.Label => ok true
     | scene.Role.Segment => ok false
     | scene.Role.Mark => ok false
+    | scene.Role.Curve => ok false
   | scene.Role.Segment => ok false
   | scene.Role.Mark => ok false
+  | scene.Role.Curve => ok false
 
 /-- [tympan_kernel::snap::now_merged]:
     Source: 'crates/tympan-kernel/src/snap.rs', lines 188:0-190:1 -/
@@ -8427,9 +11412,10 @@ def snap.check_merged_loop.body
   (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
   (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
   (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (r1 : geom.Rect) (i1 : Std.I32) (v5 : alloc.vec.Vec scene.Item)
-  (v6 : alloc.vec.Vec scene.Edge) (v7 : alloc.vec.Vec scene.Allow)
-  (v8 : alloc.vec.Vec scene.Stroke) (v9 : alloc.vec.Vec scene.StrokeGroup)
+  (c : scene.Curved) (r1 : geom.Rect) (i1 : Std.I32)
+  (v5 : alloc.vec.Vec scene.Item) (v6 : alloc.vec.Vec scene.Edge)
+  (v7 : alloc.vec.Vec scene.Allow) (v8 : alloc.vec.Vec scene.Stroke)
+  (v9 : alloc.vec.Vec scene.StrokeGroup) (c1 : scene.Curved)
   (pairs : alloc.vec.Vec (Std.Usize × Std.Usize)) (i2 : Std.Usize) :
   Result (ControlFlow ((alloc.vec.Vec (Std.Usize × Std.Usize)) × Std.Usize)
     (alloc.vec.Vec (Std.Usize × Std.Usize)))
@@ -8461,7 +11447,8 @@ def snap.check_merged_loop.body
               edges := v1,
               allows := v2,
               strokes := v3,
-              groups := v4
+              groups := v4,
+              curved := c
             }
             {
               canvas := r1,
@@ -8470,7 +11457,8 @@ def snap.check_merged_loop.body
               edges := v6,
               allows := v7,
               strokes := v8,
-              groups := v9
+              groups := v9,
+              curved := c1
             } i2 a sa pairs
     let i4 ← lift (core.num.Usize.saturating_add i2 1#usize)
     ok (cont (pairs1, i4))
@@ -8484,15 +11472,16 @@ def snap.check_merged_loop
   (r : geom.Rect) (i : Std.I32) (v : alloc.vec.Vec scene.Item)
   (v1 : alloc.vec.Vec scene.Edge) (v2 : alloc.vec.Vec scene.Allow)
   (v3 : alloc.vec.Vec scene.Stroke) (v4 : alloc.vec.Vec scene.StrokeGroup)
-  (r1 : geom.Rect) (i1 : Std.I32) (v5 : alloc.vec.Vec scene.Item)
-  (v6 : alloc.vec.Vec scene.Edge) (v7 : alloc.vec.Vec scene.Allow)
-  (v8 : alloc.vec.Vec scene.Stroke) (v9 : alloc.vec.Vec scene.StrokeGroup)
+  (c : scene.Curved) (r1 : geom.Rect) (i1 : Std.I32)
+  (v5 : alloc.vec.Vec scene.Item) (v6 : alloc.vec.Vec scene.Edge)
+  (v7 : alloc.vec.Vec scene.Allow) (v8 : alloc.vec.Vec scene.Stroke)
+  (v9 : alloc.vec.Vec scene.StrokeGroup) (c1 : scene.Curved)
   (pairs : alloc.vec.Vec (Std.Usize × Std.Usize)) (i2 : Std.Usize) :
   Result (alloc.vec.Vec (Std.Usize × Std.Usize))
   := do
   loop
-    (fun (pairs1, i3) => snap.check_merged_loop.body r i v v1 v2 v3 v4 r1 i1 v5
-      v6 v7 v8 v9 pairs1 i3)
+    (fun (pairs1, i3) => snap.check_merged_loop.body r i v v1 v2 v3 v4 c r1 i1
+      v5 v6 v7 v8 v9 c1 pairs1 i3)
     (pairs, i2)
 
 /-- [tympan_kernel::snap::check_merged]:
@@ -8510,9 +11499,9 @@ def snap.check_merged
   then ok (alloc.vec.Vec.new (Std.Usize × Std.Usize))
   else
     snap.check_merged_loop was.canvas was.clearance was.items was.edges
-      was.allows was.strokes was.groups now.canvas now.clearance now.items
-      now.edges now.allows now.strokes now.groups (alloc.vec.Vec.new (Std.Usize
-      × Std.Usize)) 0#usize
+      was.allows was.strokes was.groups was.curved now.canvas now.clearance
+      now.items now.edges now.allows now.strokes now.groups now.curved
+      (alloc.vec.Vec.new (Std.Usize × Std.Usize)) 0#usize
 
 /-- [tympan_kernel::stroke::{impl core::clone::Clone for tympan_kernel::stroke::Wide}::clone]:
     Source: 'crates/tympan-kernel/src/stroke.rs', lines 264:9-264:14
@@ -8617,9 +11606,11 @@ def tracks.Placed.Insts.CoreCmpPartialEqPlaced.eq
 /-- Trait implementation: [tympan_kernel::tracks::{impl core::cmp::PartialEq<tympan_kernel::tracks::Placed> for tympan_kernel::tracks::Placed}]
     Source: 'crates/tympan-kernel/src/tracks.rs', lines 23:22-23:31 -/
 @[reducible]
-def tracks.Placed.Insts.CoreCmpPartialEqPlaced : core.cmp.PartialEq
+impl_def tracks.Placed.Insts.CoreCmpPartialEqPlaced : core.cmp.PartialEq
   tracks.Placed tracks.Placed := {
   eq := tracks.Placed.Insts.CoreCmpPartialEqPlaced.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    tracks.Placed.Insts.CoreCmpPartialEqPlaced
 }
 
 /-- [tympan_kernel::tracks::{impl core::cmp::Eq for tympan_kernel::tracks::Placed}::assert_fields_are_eq]:
@@ -8739,9 +11730,11 @@ def tracks.TrackError.Insts.CoreCmpPartialEqTrackError.eq
 /-- Trait implementation: [tympan_kernel::tracks::{impl core::cmp::PartialEq<tympan_kernel::tracks::TrackError> for tympan_kernel::tracks::TrackError}]
     Source: 'crates/tympan-kernel/src/tracks.rs', lines 32:22-32:31 -/
 @[reducible]
-def tracks.TrackError.Insts.CoreCmpPartialEqTrackError : core.cmp.PartialEq
-  tracks.TrackError tracks.TrackError := {
+impl_def tracks.TrackError.Insts.CoreCmpPartialEqTrackError :
+  core.cmp.PartialEq tracks.TrackError tracks.TrackError := {
   eq := tracks.TrackError.Insts.CoreCmpPartialEqTrackError.eq
+  ne := core.cmp.PartialEq.ne.trait_default
+    tracks.TrackError.Insts.CoreCmpPartialEqTrackError
 }
 
 /-- [tympan_kernel::tracks::{impl core::cmp::Eq for tympan_kernel::tracks::TrackError}::assert_fields_are_eq]:

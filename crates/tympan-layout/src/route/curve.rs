@@ -28,7 +28,7 @@ fn normal(side: Side) -> (i64, i64) {
 
 /// Builds a smooth normal-departing cubic Bézier from `p0` (leaving `leave`) to `p3_draw`
 /// (entering `enter`, already inset for any arrowhead), subdivided via exact integer de Casteljau
-/// into `4` tight [`CurvePiece`]s.
+/// into tight [`CurvePiece`]s ([`pieces_for`]).
 ///
 /// When `whisker` is true, uses a tighter tangential S-curve suitable for multi-source fan-in
 /// or fan-out tributaries sharing one port side.
@@ -106,8 +106,7 @@ pub(super) fn build_cubic(
         kind: CurveKind::Cubic { c1, c2 },
         half,
     };
-    // Three rounds of exact integer de Casteljau midpoint subdivision -> 8 tight pieces.
-    subdivide_cubic_8(root)
+    subdivided(root)
 }
 
 /// Builds an aspect-aware cubic that clears every foreign `obstacle` box via the proved kernel
@@ -161,7 +160,7 @@ pub(super) fn build_cubic_clear(
                 },
                 half,
             };
-            let cand = subdivide_cubic_8(root);
+            let cand = subdivided(root);
             if pieces_clear_boxes(&cand, obstacles) {
                 best = Some((cost, cand));
             }
@@ -189,15 +188,32 @@ fn pieces_clear_boxes(pieces: &[CurvePiece], obstacles: &[Rect]) -> bool {
         .all(|p| obstacles.iter().all(|b| curve_box_clear(*p, *b)))
 }
 
-fn subdivide_cubic_8(root: CurvePiece) -> Vec<CurvePiece> {
-    let (left, right) = split_cubic(root);
-    let (l0, l1) = split_cubic(left);
-    let (r0, r1) = split_cubic(right);
-    let (a, b) = split_cubic(l0);
-    let (c, d) = split_cubic(l1);
-    let (e, f) = split_cubic(r0);
-    let (g, hh) = split_cubic(r1);
-    vec![a, b, c, d, e, f, g, hh]
+/// How many pieces a line from `a` to `b` is cut into: 8, and twice as many until each spans at
+/// most 16 units, 64 at the most. What the checker excuses near a shared port and what it asks
+/// of a crossing it asks piece by piece, so a piece has to stay short on a long line.
+fn pieces_for(a: Point, b: Point) -> u32 {
+    let far = i64::from(a.x)
+        .abs_diff(i64::from(b.x))
+        .max(i64::from(a.y).abs_diff(i64::from(b.y)));
+    let mut pieces = 8_u32;
+    while pieces < 64 && far > u64::from(pieces).saturating_mul(16 * 1024) {
+        pieces = pieces.saturating_mul(2);
+    }
+    pieces
+}
+
+/// A cubic cut in halves by exact integer de Casteljau into [`pieces_for`] pieces.
+fn subdivided(root: CurvePiece) -> Vec<CurvePiece> {
+    let wanted = pieces_for(root.p0, root.p3);
+    let mut pieces = vec![root];
+    let mut count = 1_u32;
+    while count < wanted {
+        pieces = (pieces.into_iter())
+            .flat_map(|piece| <[CurvePiece; 2]>::from(split_cubic(piece)))
+            .collect();
+        count = count.saturating_mul(2);
+    }
+    pieces
 }
 
 /// Builds a direct straight angled segment from `p0` to `p3_tip`, shortened at `p3` by
@@ -256,19 +272,20 @@ pub(super) fn build_direct(
         [p3_tip, one, two]
     });
 
-    // Subdivide straight angled segment into 8 tight collinear pieces so axis-aligned
+    // Cut into tight collinear pieces so axis-aligned
     // `control_hull_ink` rectangles hug the diagonal closely.
-    let mut pieces = Vec::with_capacity(8);
+    let cuts = i64::from(pieces_for(start, end));
+    let mut pieces = Vec::new();
     let sdx = i64::from(end.x).saturating_sub(i64::from(start.x));
     let sdy = i64::from(end.y).saturating_sub(i64::from(start.y));
     let mut prev = start;
-    for k in 1..=8_i64 {
-        let next = if k == 8 {
+    for k in 1..=cuts {
+        let next = if k == cuts {
             end
         } else {
             Point {
-                x: narrow(i64::from(start.x).saturating_add(sdx.saturating_mul(k) / 8)),
-                y: narrow(i64::from(start.y).saturating_add(sdy.saturating_mul(k) / 8)),
+                x: narrow(i64::from(start.x).saturating_add(sdx.saturating_mul(k) / cuts)),
+                y: narrow(i64::from(start.y).saturating_add(sdy.saturating_mul(k) / cuts)),
             }
         };
         pieces.push(CurvePiece {

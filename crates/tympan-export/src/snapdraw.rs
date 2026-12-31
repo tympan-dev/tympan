@@ -21,8 +21,10 @@
 //!
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
+mod curved;
 mod heads;
 mod ink;
+mod moved;
 mod op;
 mod route;
 mod scale;
@@ -35,6 +37,7 @@ use tympan_model::border::join;
 use tympan_model::drawing::{CROSSING_GAP, Drawing, Op, apply_crossings, has_crossings};
 use tympan_model::text::FontInstance;
 
+pub use curved::snapped_figure;
 pub use ink::{glyph_ink, symbol_ink};
 pub use scene::snapped_scene;
 

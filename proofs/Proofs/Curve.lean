@@ -1,17 +1,18 @@
 import Proofs.CurveGeom
-import Proofs.Total
+import Proofs.Returns
 
 /-!
 # Certified curve geometry (`tympan_kernel::curve`)
 
-Total and exact specifications plus rational soundness theorems for every public function in
+Total and exact specifications plus rational soundness theorems for the public functions of
 `crates/tympan-kernel/src/curve.rs`:
 
 - `quad_err_1d`, `cubic_err_1d`, `wang_err` (outward-rounded Wang-Trisection `L_∞` flatness)
 - `control_hull_ink`, `curve_in_rect` (Bernstein convex-hull containment)
 - `curve_meets_rect_gap`, `curve_meets_rect` (conservative swept-curve vs rectangle clearance)
 - `pieces_meet_gap`, `pieces_meet` (4-axis Minkowski/Helly SAT between two swept curves)
-- `transverse_crossing` (exact `i128` 30-degree transverse chord cone)
+
+`transverse_crossing` is in `Crossing.lean`.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -20,16 +21,6 @@ open tympan_kernel
 namespace Tympan.Kernel
 
 /-! ## Curve admissibility and rational lift -/
-
-/-- All control points of `piece` lie within `COORD_LIMIT` (`2^27`) and its stroke half-width is
-within `[0, 2^20]`. -/
-def PieceAdmissible (piece : curve.CurvePiece) : Prop :=
-  PointInRange piece.p0 ∧ PointInRange piece.p3 ∧
-  0 ≤ piece.half.val ∧ piece.half.val ≤ 1048576 ∧
-  match piece.kind with
-  | .Line => True
-  | .Quad ctrl => PointInRange ctrl
-  | .Cubic c1 c2 => PointInRange c1 ∧ PointInRange c2
 
 /-- Lift an integer `CurvePiece` to a pure rational `CurveGeom.PieceQ`. -/
 def pieceToQ (piece : curve.CurvePiece) : CurveGeom.PieceQ :=
@@ -101,16 +92,6 @@ theorem int_abs_le {x b : Int} (h1 : -b ≤ x) (h2 : x ≤ b) : |x| ≤ b :=
   abs_le.mpr ⟨h1, h2⟩
 
 /-! ## Low-level helpers -/
-
-theorem curve_lesser_i32_spec (a b : I32) :
-    curve.lesser_i32 a b ⦃ r => r.val = min a.val b.val ⦄ := by
-  unfold curve.lesser_i32
-  split <;> simp only [WP.spec_ok] <;> scalar_tac
-
-theorem curve_greater_i32_spec (a b : I32) :
-    curve.greater_i32 a b ⦃ r => r.val = max a.val b.val ⦄ := by
-  unfold curve.greater_i32
-  split <;> simp only [WP.spec_ok] <;> scalar_tac
 
 theorem curve_lesser_i64_spec (a b : I64) :
     curve.lesser_i64 a b ⦃ r => r.val = min a.val b.val ⦄ := by
@@ -366,44 +347,6 @@ theorem wang_err_spec (piece : curve.CurvePiece) (hp : PieceAdmissible piece) :
 
 /-! ## `control_hull_ink` and `curve_in_rect` -/
 
-theorem control_hull_ink_total (piece : curve.CurvePiece) :
-    curve.control_hull_ink piece ⦃ _ => True ⦄ := by
-  unfold curve.control_hull_ink
-  apply WP.spec_bind (Pₘ := fun _ => True)
-  · cases piece.kind with
-    | Line =>
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      simp [WP.spec_ok]
-    | Quad ctrl =>
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      simp [WP.spec_ok]
-    | Cubic c1 c2 =>
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_lesser_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      apply WP.spec_bind (curve_greater_i32_spec _ _); intro _ _
-      simp [WP.spec_ok]
-  · rintro ⟨_, _, _, _⟩ _
-    simp [lift, Std.bind_ok, WP.spec_ok]
-
 theorem control_hull_ink_spec (piece : curve.CurvePiece) (hp : PieceAdmissible piece) :
     curve.control_hull_ink piece ⦃ h =>
       h.x0.val = pieceMinX piece - piece.half.val ∧
@@ -490,13 +433,6 @@ theorem pieceToQ_fields (piece : curve.CurvePiece) :
     (pieceToQ piece).p3y = (piece.p3.y.val : ℚ) ∧
     (pieceToQ piece).half = (piece.half.val : ℚ) :=
   ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-theorem curve_in_rect_total (piece : curve.CurvePiece) (outer : geom.Rect) :
-    curve.curve_in_rect piece outer ⦃ _ => True ⦄ := by
-  unfold curve.curve_in_rect
-  apply WP.spec_bind (control_hull_ink_total piece)
-  intro r _
-  exact WP.spec_mono (contains_spec outer r) (fun _ _ => trivial)
 
 theorem curve_in_rect_spec (piece : curve.CurvePiece) (outer : geom.Rect)
     (hp : PieceAdmissible piece) :
@@ -1520,7 +1456,7 @@ theorem pieces_meet_sound (first second : curve.CurvePiece)
   intro m hm hfalse x1 y1 x2 y2 hs1 hs2
   simpa only [inkGap, hgap] using hm hfalse x1 y1 x2 y2 hs1 hs2
 
-/-! ## `transverse_crossing` -/
+/-! ## `times_i128` -/
 
 theorem i128_from_i64 (x : I64) : (core.convert.num.FromI128I64.from x).val = x.val := by
   show (x.bv.signExtend 128).toInt = x.bv.toInt
@@ -1546,213 +1482,5 @@ theorem curve_times_i128_spec (a b : I128)
     have e' : I128.checked_mul a b = some z := e
     simp only [lift, Std.bind_ok, e', WP.spec_ok]
     exact h.2.2.1
-
-theorem transverse_body_total (dx1 dy1 dx2 dy2 : I64) :
-    (do
-      let i8 ← snap.times dx1 dy2
-      let i9 ← snap.times dy1 dx2
-      let i11 ← snap.times dx1 dx1
-      let i12 ← snap.times dy1 dy1
-      let i14 ← snap.times dx2 dx2
-      let i15 ← snap.times dy2 dy2
-      let i17 ← curve.times_i128 (core.convert.num.FromI128I64.from (core.num.I64.saturating_sub i8 i9))
-        (core.convert.num.FromI128I64.from (core.num.I64.saturating_sub i8 i9))
-      let lhs ← curve.times_i128 i17 4#i128
-      let rhs ← curve.times_i128 (core.convert.num.FromI128I64.from (core.num.I64.saturating_add i11 i12))
-        (core.convert.num.FromI128I64.from (core.num.I64.saturating_add i14 i15))
-      ok (decide (lhs >= rhs))) ⦃ _ => True ⦄ := by
-  apply WP.spec_bind (times_total _ _); intro _ _
-  apply WP.spec_bind (times_total _ _); intro _ _
-  apply WP.spec_bind (times_total _ _); intro _ _
-  apply WP.spec_bind (times_total _ _); intro _ _
-  apply WP.spec_bind (times_total _ _); intro _ _
-  apply WP.spec_bind (times_total _ _); intro _ _
-  apply WP.spec_bind (curve_times_i128_total _ _); intro _ _
-  apply WP.spec_bind (curve_times_i128_total _ _); intro _ _
-  apply WP.spec_bind (curve_times_i128_total _ _); intro _ _
-  simp [WP.spec_ok]
-
-theorem transverse_crossing_total (first second : curve.CurvePiece) :
-    curve.transverse_crossing first second ⦃ _ => True ⦄ := by
-  unfold curve.transverse_crossing
-  simp only [lift, Std.bind_ok]
-  split
-  · split
-    · simp [WP.spec_ok]
-    · split
-      · split
-        · simp [WP.spec_ok]
-        · exact transverse_body_total _ _ _ _
-      · exact transverse_body_total _ _ _ _
-  · split
-    · split
-      · simp [WP.spec_ok]
-      · exact transverse_body_total _ _ _ _
-    · exact transverse_body_total _ _ _ _
-
-theorem transverse_body_spec (dx1 dy1 dx2 dy2 : I64)
-    (hx1 : -268435456 ≤ dx1.val ∧ dx1.val ≤ 268435456)
-    (hy1 : -268435456 ≤ dy1.val ∧ dy1.val ≤ 268435456)
-    (hx2 : -268435456 ≤ dx2.val ∧ dx2.val ≤ 268435456)
-    (hy2 : -268435456 ≤ dy2.val ∧ dy2.val ≤ 268435456) :
-    (do
-      let i8 ← snap.times dx1 dy2
-      let i9 ← snap.times dy1 dx2
-      let i11 ← snap.times dx1 dx1
-      let i12 ← snap.times dy1 dy1
-      let i14 ← snap.times dx2 dx2
-      let i15 ← snap.times dy2 dy2
-      let i17 ← curve.times_i128 (core.convert.num.FromI128I64.from (core.num.I64.saturating_sub i8 i9))
-        (core.convert.num.FromI128I64.from (core.num.I64.saturating_sub i8 i9))
-      let lhs ← curve.times_i128 i17 4#i128
-      let rhs ← curve.times_i128 (core.convert.num.FromI128I64.from (core.num.I64.saturating_add i11 i12))
-        (core.convert.num.FromI128I64.from (core.num.I64.saturating_add i14 i15))
-      ok (decide (lhs >= rhs))) ⦃ b =>
-      b = true ↔
-        4 * ((dx1.val * dy2.val - dy1.val * dx2.val) * (dx1.val * dy2.val - dy1.val * dx2.val)) ≥
-          (dx1.val * dx1.val + dy1.val * dy1.val) * (dx2.val * dx2.val + dy2.val * dy2.val) ⦄ := by
-  have b1 := mul_bound hx1.1 hx1.2 hy2.1 hy2.2
-  have b2 := mul_bound hy1.1 hy1.2 hx2.1 hx2.2
-  have b3 := mul_bound hx1.1 hx1.2 hx1.1 hx1.2
-  have b4 := mul_bound hy1.1 hy1.2 hy1.1 hy1.2
-  have b5 := mul_bound hx2.1 hx2.2 hx2.1 hx2.2
-  have b6 := mul_bound hy2.1 hy2.2 hy2.1 hy2.2
-  apply WP.spec_bind (times_spec dx1 dy2 (by omega) (by omega)); intro p1 hp1
-  apply WP.spec_bind (times_spec dy1 dx2 (by omega) (by omega)); intro p2 hp2
-  apply WP.spec_bind (times_spec dx1 dx1 (by omega) (by omega)); intro p3 hp3
-  apply WP.spec_bind (times_spec dy1 dy1 (by omega) (by omega)); intro p4 hp4
-  apply WP.spec_bind (times_spec dx2 dx2 (by omega) (by omega)); intro p5 hp5
-  apply WP.spec_bind (times_spec dy2 dy2 (by omega) (by omega)); intro p6 hp6
-  set c64 := core.num.I64.saturating_sub p1 p2 with hc64
-  have hc64v : c64.val = dx1.val * dy2.val - dy1.val * dx2.val := by
-    rw [hc64, i64_sat_sub] <;> omega
-  set cross := core.convert.num.FromI128I64.from c64 with hcross
-  have hcrossv : cross.val = dx1.val * dy2.val - dy1.val * dx2.val := by
-    rw [hcross, i128_from_i64, hc64v]
-  set n1_64 := core.num.I64.saturating_add p3 p4 with hn1_64
-  have hn1_64v : n1_64.val = dx1.val * dx1.val + dy1.val * dy1.val := by
-    rw [hn1_64, i64_sat_add] <;> omega
-  set n1 := core.convert.num.FromI128I64.from n1_64 with hn1
-  have hn1v : n1.val = dx1.val * dx1.val + dy1.val * dy1.val := by
-    rw [hn1, i128_from_i64, hn1_64v]
-  set n2_64 := core.num.I64.saturating_add p5 p6 with hn2_64
-  have hn2_64v : n2_64.val = dx2.val * dx2.val + dy2.val * dy2.val := by
-    rw [hn2_64, i64_sat_add] <;> omega
-  set n2 := core.convert.num.FromI128I64.from n2_64 with hn2
-  have hn2v : n2.val = dx2.val * dx2.val + dy2.val * dy2.val := by
-    rw [hn2, i128_from_i64, hn2_64v]
-  have bc := mul_bound (a := cross.val) (b := cross.val)
-    (m := 144115188075855872) (n := 144115188075855872)
-    (by omega) (by omega) (by omega) (by omega)
-  have bn := mul_bound (a := n1.val) (b := n2.val)
-    (m := 144115188075855872) (n := 144115188075855872)
-    (by omega) (by omega) (by omega) (by omega)
-  have k4 : (4#i128).val = 4 := by simp
-  apply WP.spec_bind (curve_times_i128_spec cross cross (by omega) (by omega)); intro csq hcsq
-  apply WP.spec_bind (curve_times_i128_spec csq 4#i128 (by rw [hcsq, k4]; omega)
-    (by rw [hcsq, k4]; omega)); intro lhs hlhs
-  apply WP.spec_bind (curve_times_i128_spec n1 n2 (by omega) (by omega)); intro rhs hrhs
-  simp only [WP.spec_ok, decide_eq_true_eq, ge_iff_le, IScalar.le_equiv]
-  rw [hlhs, hcsq, k4, hrhs, hcrossv, hn1v, hn2v]
-  have e : (dx1.val * dy2.val - dy1.val * dx2.val) * (dx1.val * dy2.val - dy1.val * dx2.val) * 4 =
-      4 * ((dx1.val * dy2.val - dy1.val * dx2.val) * (dx1.val * dy2.val - dy1.val * dx2.val)) := by
-    ring
-  rw [e]
-
-/-- Exact specification of `transverse_crossing` on admitted chord endpoints: returns `true` iff
-both chords are non-degenerate and `4 * (d1 × d2)^2 ≥ ||d1||^2 * ||d2||^2`. -/
-theorem transverse_crossing_spec (first second : curve.CurvePiece)
-    (h1 : PointInRange first.p0) (h2 : PointInRange first.p3)
-    (h3 : PointInRange second.p0) (h4 : PointInRange second.p3) :
-    curve.transverse_crossing first second ⦃ b =>
-      let dx1 := first.p3.x.val - first.p0.x.val
-      let dy1 := first.p3.y.val - first.p0.y.val
-      let dx2 := second.p3.x.val - second.p0.x.val
-      let dy2 := second.p3.y.val - second.p0.y.val
-      let cross := dx1 * dy2 - dy1 * dx2
-      let n1 := dx1 * dx1 + dy1 * dy1
-      let n2 := dx2 * dx2 + dy2 * dy2
-      b = true ↔ ¬(dx1 = 0 ∧ dy1 = 0) ∧ ¬(dx2 = 0 ∧ dy2 = 0) ∧
-        4 * (cross * cross) ≥ n1 * n2 ⦄ := by
-  unfold PointInRange InRange Admissible limit at h1 h2 h3 h4
-  dsimp only at h1 h2 h3 h4
-  unfold curve.transverse_crossing
-  simp only [lift, Std.bind_ok]
-  set dx1 := core.num.I64.saturating_sub (core.convert.num.FromI64I32.from first.p3.x)
-    (core.convert.num.FromI64I32.from first.p0.x) with hdx1_def
-  set dy1 := core.num.I64.saturating_sub (core.convert.num.FromI64I32.from first.p3.y)
-    (core.convert.num.FromI64I32.from first.p0.y) with hdy1_def
-  set dx2 := core.num.I64.saturating_sub (core.convert.num.FromI64I32.from second.p3.x)
-    (core.convert.num.FromI64I32.from second.p0.x) with hdx2_def
-  set dy2 := core.num.I64.saturating_sub (core.convert.num.FromI64I32.from second.p3.y)
-    (core.convert.num.FromI64I32.from second.p0.y) with hdy2_def
-  have ex1 : dx1.val = first.p3.x.val - first.p0.x.val := by
-    rw [hdx1_def, i64_sat_sub] <;> simp only [i64_of_i32] <;> omega
-  have ey1 : dy1.val = first.p3.y.val - first.p0.y.val := by
-    rw [hdy1_def, i64_sat_sub] <;> simp only [i64_of_i32] <;> omega
-  have ex2 : dx2.val = second.p3.x.val - second.p0.x.val := by
-    rw [hdx2_def, i64_sat_sub] <;> simp only [i64_of_i32] <;> omega
-  have ey2 : dy2.val = second.p3.y.val - second.p0.y.val := by
-    rw [hdy2_def, i64_sat_sub] <;> simp only [i64_of_i32] <;> omega
-  have zero : (0#i64).val = 0 := by simp
-  have body := transverse_body_spec dx1 dy1 dx2 dy2
-    (by omega) (by omega) (by omega) (by omega)
-  split
-  · have hx10 : dx1.val = 0 := by scalar_tac
-    split
-    · have hy10 : dy1.val = 0 := by scalar_tac
-      simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
-      rintro ⟨hnd1, _⟩
-      exact hnd1 ⟨by omega, by omega⟩
-    · have hy1ne : dy1.val ≠ 0 := by
-        intro h; apply ‹¬dy1 = 0#i64›; apply IScalar.eq_of_val_eq; omega
-      split
-      · have hx20 : dx2.val = 0 := by scalar_tac
-        split
-        · have hy20 : dy2.val = 0 := by scalar_tac
-          simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
-          rintro ⟨_, hnd2, _⟩
-          exact hnd2 ⟨by omega, by omega⟩
-        · have hy2ne : dy2.val ≠ 0 := by
-            intro h; apply ‹¬dy2 = 0#i64›; apply IScalar.eq_of_val_eq; omega
-          apply WP.spec_mono body
-          intro b hb
-          rw [hb, ex1, ey1, ex2, ey2]
-          constructor
-          · intro h; exact ⟨fun ⟨_, h'⟩ => hy1ne (by omega), fun ⟨_, h'⟩ => hy2ne (by omega), h⟩
-          · rintro ⟨_, _, h⟩; exact h
-      · have hx2ne : dx2.val ≠ 0 := by
-          intro h; apply ‹¬dx2 = 0#i64›; apply IScalar.eq_of_val_eq; omega
-        apply WP.spec_mono body
-        intro b hb
-        rw [hb, ex1, ey1, ex2, ey2]
-        constructor
-        · intro h; exact ⟨fun ⟨_, h'⟩ => hy1ne (by omega), fun ⟨h', _⟩ => hx2ne (by omega), h⟩
-        · rintro ⟨_, _, h⟩; exact h
-  · have hx1ne : dx1.val ≠ 0 := by
-      intro h; apply ‹¬dx1 = 0#i64›; apply IScalar.eq_of_val_eq; omega
-    split
-    · have hx20 : dx2.val = 0 := by scalar_tac
-      split
-      · have hy20 : dy2.val = 0 := by scalar_tac
-        simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
-        rintro ⟨_, hnd2, _⟩
-        exact hnd2 ⟨by omega, by omega⟩
-      · have hy2ne : dy2.val ≠ 0 := by
-          intro h; apply ‹¬dy2 = 0#i64›; apply IScalar.eq_of_val_eq; omega
-        apply WP.spec_mono body
-        intro b hb
-        rw [hb, ex1, ey1, ex2, ey2]
-        constructor
-        · intro h; exact ⟨fun ⟨h', _⟩ => hx1ne (by omega), fun ⟨_, h'⟩ => hy2ne (by omega), h⟩
-        · rintro ⟨_, _, h⟩; exact h
-    · have hx2ne : dx2.val ≠ 0 := by
-        intro h; apply ‹¬dx2 = 0#i64›; apply IScalar.eq_of_val_eq; omega
-      apply WP.spec_mono body
-      intro b hb
-      rw [hb, ex1, ey1, ex2, ey2]
-      constructor
-      · intro h; exact ⟨fun ⟨h', _⟩ => hx1ne (by omega), fun ⟨h', _⟩ => hx2ne (by omega), h⟩
-      · rintro ⟨_, _, h⟩; exact h
 
 end Tympan.Kernel

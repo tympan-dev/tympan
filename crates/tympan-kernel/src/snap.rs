@@ -194,7 +194,8 @@ fn must_part(whole: &Scene, i: usize, a: Item, j: usize, b: Item) -> bool {
         (Role::Box, Role::Box) | (Role::Box, Role::Label) => !is_ancestor(whole, i, j),
         (Role::Label, Role::Box) => !is_ancestor(whole, j, i),
         (Role::Label, Role::Label) => true,
-        (Role::Segment | Role::Mark, _) | (_, Role::Segment | Role::Mark) => false,
+        (Role::Segment | Role::Mark | Role::Curve, _)
+        | (_, Role::Segment | Role::Mark | Role::Curve) => false,
     }
 }
 

@@ -31,6 +31,7 @@ impl Lines<'_, '_> {
             }
             Role::Mark if self.is_bend(index) => Some(format!("a bend of {}", party.name)),
             Role::Mark => Some(party.name.clone()),
+            Role::Curve => Some(format!("the curve of {}", party.name)),
             Role::Box | Role::Label => None,
         }
     }
@@ -251,7 +252,7 @@ impl Lines<'_, '_> {
                     ),
                     None => "touches a bend or mark of its own route".to_owned(),
                 },
-                Role::Box | Role::Label => return None,
+                Role::Box | Role::Label | Role::Curve => return None,
             };
             let message = format!("{what} {state}{}", set_here(&[&edge]));
             let mut diagnostic = self.run.diagnostic(finding, &message, &[&edge]);
@@ -327,7 +328,7 @@ impl Lines<'_, '_> {
                 diagnostic.measurements.set("gap_y", Units(gap_y));
                 Some(diagnostic)
             }
-            Role::Label | Role::Mark => None,
+            Role::Label | Role::Mark | Role::Curve => None,
         }
     }
 }

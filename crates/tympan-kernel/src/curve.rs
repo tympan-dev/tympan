@@ -327,23 +327,99 @@ fn normal_overlap(a0: Point, a1: Point, b0: Point, b1: Point, hx: i64, hy: i64) 
     lo < rad && hi > 0_i64.saturating_sub(rad)
 }
 
-/// Whether two curve chords cross transversely at angle at least 30 degrees:
-/// `4 * (d1 × d2)^2 >= ||d1||^2 * ||d2||^2` with both chords non-degenerate.
+/// Whether two pieces cross cleanly: at every point of the one and every point of the other,
+/// their directions are 30 degrees or more apart, and always to the same side.
 ///
-/// Exact on admitted coordinates (`|d| <= 2^28`): `||d||^2 <= 2^57`, so
-/// `||d1||^2 * ||d2||^2 <= 2^114 < i128::MAX` and `4 * (d1 × d2)^2 <= 2^116 < i128::MAX`.
+/// The direction of a Bézier piece at any point is a sum of the legs of its control polygon with
+/// weights that are not negative, and the directions at 30 to 150 degrees to one side of a given
+/// one are a convex cone. So it is enough to ask it of every leg of the one and every leg of the
+/// other. The chords, which are sums of the legs too, say nothing by themselves: a curve can go
+/// out along a line and come back. A piece that ends where it starts crosses nothing cleanly.
 #[must_use]
 pub fn transverse_crossing(first: CurvePiece, second: CurvePiece) -> bool {
-    let dx1 = i64::from(first.p3.x).saturating_sub(i64::from(first.p0.x));
-    let dy1 = i64::from(first.p3.y).saturating_sub(i64::from(first.p0.y));
-    let dx2 = i64::from(second.p3.x).saturating_sub(i64::from(second.p0.x));
-    let dy2 = i64::from(second.p3.y).saturating_sub(i64::from(second.p0.y));
-    if (dx1 == 0 && dy1 == 0) || (dx2 == 0 && dy2 == 0) {
+    if is_still(step(first.p0, first.p3)) {
         return false;
     }
-    let cross = i128::from(times(dx1, dy2).saturating_sub(times(dy1, dx2)));
-    let n1 = i128::from(times(dx1, dx1).saturating_add(times(dy1, dy1)));
-    let n2 = i128::from(times(dx2, dx2).saturating_add(times(dy2, dy2)));
+    if is_still(step(second.p0, second.p3)) {
+        return false;
+    }
+    if legs_apart(first, second, false) {
+        return true;
+    }
+    legs_apart(first, second, true)
+}
+
+/// Whether every leg of `second` is 30 to 150 degrees from every leg of `first`: anticlockwise of
+/// it in a plane with `y` upward, or clockwise when `turned`.
+fn legs_apart(first: CurvePiece, second: CurvePiece, turned: bool) -> bool {
+    if !leg_apart(first, leg(second, 0), turned) {
+        return false;
+    }
+    if !leg_apart(first, leg(second, 1), turned) {
+        return false;
+    }
+    leg_apart(first, leg(second, 2), turned)
+}
+
+fn leg_apart(first: CurvePiece, v: Point, turned: bool) -> bool {
+    if !is_apart(leg(first, 0), v, turned) {
+        return false;
+    }
+    if !is_apart(leg(first, 1), v, turned) {
+        return false;
+    }
+    is_apart(leg(first, 2), v, turned)
+}
+
+/// Leg `i` of the control polygon, from its start to its end; nothing where it has fewer.
+fn leg(piece: CurvePiece, i: usize) -> Point {
+    match piece.kind {
+        CurveKind::Line => match i {
+            0 => step(piece.p0, piece.p3),
+            _ => Point { x: 0, y: 0 },
+        },
+        CurveKind::Quad { ctrl } => match i {
+            0 => step(piece.p0, ctrl),
+            1 => step(ctrl, piece.p3),
+            _ => Point { x: 0, y: 0 },
+        },
+        CurveKind::Cubic { c1, c2 } => match i {
+            0 => step(piece.p0, c1),
+            1 => step(c1, c2),
+            _ => step(c2, piece.p3),
+        },
+    }
+}
+
+fn step(a: Point, b: Point) -> Point {
+    Point {
+        x: b.x.saturating_sub(a.x),
+        y: b.y.saturating_sub(a.y),
+    }
+}
+
+fn is_still(v: Point) -> bool {
+    v.x == 0 && v.y == 0
+}
+
+/// `2 (u × v) >= |u| |v|`, with the sign of the product turned round when `turned`.
+///
+/// Exact on admitted coordinates (`|u|, |v| <= 2^28` on each axis): `|u|^2 <= 2^57`, so
+/// `|u|^2 |v|^2 <= 2^114 < i128::MAX` and `4 (u × v)^2 <= 2^116 < i128::MAX`.
+fn is_apart(u: Point, v: Point, turned: bool) -> bool {
+    let (ux, uy) = (i64::from(u.x), i64::from(u.y));
+    let (vx, vy) = (i64::from(v.x), i64::from(v.y));
+    let cross = times(ux, vy).saturating_sub(times(uy, vx));
+    if turned {
+        if cross > 0 {
+            return false;
+        }
+    } else if cross < 0 {
+        return false;
+    }
+    let cross = i128::from(cross);
+    let n1 = i128::from(times(ux, ux).saturating_add(times(uy, uy)));
+    let n2 = i128::from(times(vx, vx).saturating_add(times(vy, vy)));
     let lhs = times_i128(times_i128(cross, cross), 4);
     let rhs = times_i128(n1, n2);
     lhs >= rhs
@@ -456,6 +532,45 @@ mod tests {
         assert!(pieces_meet(horiz, shallow));
         // ~2.9 degrees: rejected as grazing!
         assert!(!transverse_crossing(horiz, shallow));
+
+        // The chords stand at 90 degrees, but the curve goes 130 units along the line first (#523).
+        let u = 1024;
+        let out_and_back = CurvePiece {
+            p0: p(0, 0),
+            p3: p(100 * u, 0),
+            kind: CurveKind::Cubic {
+                c1: p(0, 300 * u),
+                c2: p(0, 300 * u),
+            },
+            half: 512,
+        };
+        let beside = CurvePiece {
+            p0: p(u / 2, 10 * u),
+            p3: p(u / 2, 140 * u),
+            kind: CurveKind::Line,
+            half: 512,
+        };
+        assert!(pieces_meet(out_and_back, beside));
+        assert!(!transverse_crossing(out_and_back, beside));
+        assert!(!transverse_crossing(beside, out_and_back));
+
+        // Every leg is steep, but to either side: the direction turns through the line's own.
+        let round = CurvePiece {
+            p0: p(0, 0),
+            p3: p(0, 100),
+            kind: CurveKind::Quad { ctrl: p(50, 50) },
+            half: 1,
+        };
+        assert!(!transverse_crossing(round, vert));
+        // A bend that stays on one side crosses.
+        let bend = CurvePiece {
+            p0: p(0, 0),
+            p3: p(100, 40),
+            kind: CurveKind::Quad { ctrl: p(50, 0) },
+            half: 1,
+        };
+        assert!(transverse_crossing(bend, vert));
+        assert!(transverse_crossing(vert, bend));
         // 3000 - 1024 > 1024 (INK_GAP): clear!
         assert!(!pieces_meet(horiz, far_parallel));
     }

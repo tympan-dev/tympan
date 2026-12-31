@@ -64,12 +64,7 @@ pub(super) fn conflict(
     plans: &[Plan<'_>],
 ) -> Result<Option<(usize, Option<usize>)>, Vec<Diagnostic>> {
     let out = &sketch.out;
-    let scene = scene::scene(
-        measured,
-        arrangement,
-        out.items.clone(),
-        sketch.edges.clone(),
-    );
+    let scene = scene::scene(measured, arrangement, out, sketch.edges.clone());
     let admitted = admit(scene).map_err(|refusal| {
         vec![of_file(
             measured.figure,

@@ -5,6 +5,31 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Curved and straight slanted lines are checked by the kernel (`#502`):** A line with
+  `route = "curve"` or `"direct"`, a whisker, the leader of a callout and their arrowheads are items
+  of the checked scene, like the legs of any other route. Before, they were looked at beside it, by a
+  rule of thumb about where a line ends. They are judged again on the pixel grid of an export, so a
+  collision that only a narrow width makes is `X002` and nothing is written, and the finding names the
+  line in the source. That no such collision is missed is proved. With `--geometry` the report
+  lists each under `geometry.items` with the new `role` `curve`.
+- **Lines from one port have to part (`#502`):** Two curved or slanted lines that share a port may touch
+  within four clearances of it. Further on, one along the other is `G007`; before, that passed.
+
+### Fixed
+
+- **A line starts on the outline that is drawn (`#502`):** From the slanted side of a parallelogram,
+  or another shape of a pack, a line started at the rectangle around the shape, some units off, and
+  the report was `ok`. It now starts and ends on the outline, and the checker refuses one that does not.
+- **The codes of a curve's findings (`#502`):** A curve over a label was reported as `G007` and two
+  curves along each other as `G008`, the reverse of what the catalogue says. They are `G008` and `G007`.
+- **An arrowhead of a curve near a label, a box or another line (`#502`):** Only that it stays in the
+  canvas was looked at.
+- **A crossing of two curves is judged along them (`#523`):** The angle was taken between the ends of the
+  two pieces, so curves that ran together in between could pass as a clean crossing. Now they have to
+  stand at 30 degrees or more to one another all along, which is proved.
+
 ## [0.12.2]
 
 ### Changed

@@ -14,6 +14,7 @@ extern crate alloc;
 
 pub mod check;
 pub mod curve;
+pub mod curves;
 pub mod fit;
 pub mod geom;
 pub mod print;
@@ -30,13 +31,14 @@ pub use curve::{
     CurveKind, CurvePiece, control_hull_ink, cubic_err_1d, curve_in_rect, curve_meets_rect,
     curve_meets_rect_gap, pieces_meet, pieces_meet_gap, quad_err_1d, transverse_crossing, wang_err,
 };
+pub use curves::{LEAD_GAP, check_curves};
 pub use fit::{Fit, Lines, Takes, fit, fit_bottom, fit_lines, fit_top};
 pub use geom::{Point, Rect};
 pub use print::print_size_holds;
 pub use route::{check_routes, crossings};
 pub use scene::{
-    Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, Stroke, StrokeGroup,
-    StrokeGroupKind, admit,
+    Admitted, Allow, Curve, Curved, Edge, Finding, Head, Item, Refusal, Role, Rule, Scene, Shape,
+    Stroke, StrokeGroup, StrokeGroupKind, admit,
 };
 pub use shape::{
     BoxKind, CaptionStatus, ConvexPart, HALFPLANE_NORM_LIMIT, HalfPlane, PortSpan, ShapeEnvelope,

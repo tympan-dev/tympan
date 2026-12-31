@@ -414,7 +414,7 @@ fn without_edges(
         return Err(lost);
     }
     let (out, _) = scene::boxes(measured, arrangement)?;
-    let alone = scene::scene(measured, arrangement, out.items.clone(), Vec::new());
+    let alone = scene::scene(measured, arrangement, &out, Vec::new());
     let broken = admit(alone).is_ok_and(|scene| {
         check(&scene).iter().any(|f| {
             matches!(

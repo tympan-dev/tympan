@@ -4,7 +4,7 @@
 //! `TYMPAN_BLESS=1 cargo test -p tympan-engine --test png` rewrites the golden files.
 
 use tympan_engine::{Bare, Options, Outcome, Want, run};
-use tympan_export::{png, snapped, snapped_scene};
+use tympan_export::{png, snapped_figure, snapped_scene};
 use tympan_kernel::{Role, admit, check};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::kit::Rgb8;
@@ -274,7 +274,7 @@ fn every_line_pixel_lies_in_the_snapped_scene_and_the_scene_passes() {
     let (placed, fonts) = placed(PIPELINE);
     let canvas = placed.drawing().width;
     for pixels in (240..1700).step_by(97) {
-        let drawing = snapped(placed.drawing(), canvas, pixels).unwrap();
+        let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();
         let scene = snapped_scene(placed.scene(), placed.drawing(), &drawing, pixels).unwrap();
         assert_eq!(scene.items.len(), placed.scene().items.len());
         let lines = Drawing {
@@ -321,7 +321,7 @@ fn the_examples_pass_at_every_usual_width() {
         let (placed, _) = placed(source);
         let canvas = placed.drawing().width;
         for pixels in (400..2000).step_by(13) {
-            let drawing = snapped(placed.drawing(), canvas, pixels).unwrap();
+            let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();
             let scene = snapped_scene(placed.scene(), placed.drawing(), &drawing, pixels).unwrap();
             assert_eq!(check(&admit(scene).unwrap()), [], "{pixels}");
         }
@@ -678,7 +678,7 @@ fn a_shared_line_is_one_set_of_pixels_at_every_width() {
     let canvas = placed.drawing().width;
     let mut passed = 0;
     for pixels in 300..1700 {
-        let drawing = snapped(placed.drawing(), canvas, pixels).unwrap();
+        let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();
         let ends: Vec<(i32, i32, i32)> = drawing
             .ops
             .iter()

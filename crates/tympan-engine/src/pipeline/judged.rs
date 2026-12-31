@@ -149,7 +149,6 @@ pub(super) fn judged(figure: &Figure, kit: &Kit) -> Judged {
     found.extend(taste::target(figure, &placed));
     found.extend(taste::screen(figure, kit, &placed));
     found.extend(checked);
-    found.extend(crate::curve_check::check_curves(figure, &placed));
     found.extend(outlines::findings(figure, &placed));
     found.extend(keys::findings(figure, kit));
     found.extend(extra_findings);

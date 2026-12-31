@@ -67,7 +67,14 @@ def rank : scene.Rule → Nat
   | .LabelOnStroke => 11
   | .StrokeThroughBox => 12
   | .StrokeBroken => 13
-  | .UnusedAllow => 14
+  | .CurveThroughBox => 14
+  | .CurveOverRoute => 15
+  | .CurveOverLabel => 16
+  | .CurvesMeet => 17
+  | .RouteOffOutline => 18
+  | .CurveBroken => 19
+  | .ShapeOverflow => 20
+  | .UnusedAllow => 21
 
 /-- What two runs over different ranges of rules append differs. -/
 theorem Keyed.trans {m m' lo mid hi : Nat} {a b c : List scene.Finding}
@@ -880,6 +887,7 @@ theorem break_between_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
   simp only [lift, Std.bind_ok]
   cases other.role <;> dsimp only
   case Label => exact quiet
+  case Curve => exact quiet
   case Mark => exact quiet
   case Box =>
     obtain ⟨l, hl, _⟩ := returns (last_of_spec s edge run)
@@ -1048,6 +1056,7 @@ theorem mark_break_between_once (s : scene.Scene) (w : WellFormed s) (i : Usize)
     cases other.role <;> dsimp only
     case Box => exact quiet
     case Label => exact quiet
+    case Curve => exact quiet
     case Segment =>
       apply WP.spec_bind (outside_span_spec j lo hi hlo)
       intro _ _
@@ -1124,6 +1133,7 @@ theorem route_broken_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarl
     cases hrole : it.role <;> dsimp only
     case Box => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
     case Label => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+    case Curve => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
     case Segment => exact breaks_of_once s w hs i it hit edge he'.symm o (ho hlt)
     case Mark =>
       obtain ⟨o2, ho2, ho2'⟩ := returns (stands_on_spec s i it edge g)

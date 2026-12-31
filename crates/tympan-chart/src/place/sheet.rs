@@ -366,6 +366,7 @@ pub(super) fn finished(
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     Placed::new(scene, sheet.table, drawing).map_err(|error| {
         vec![Diagnostic::new(

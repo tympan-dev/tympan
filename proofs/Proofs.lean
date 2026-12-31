@@ -10,6 +10,7 @@ import Proofs.Arith
 import Proofs.Exact
 import Proofs.ExactCheck
 import Proofs.ExactOnce
+import Proofs.ExactCurve
 import Proofs.ExactBox
 import Proofs.ExactRoute
 import Proofs.ExactStroke
@@ -17,6 +18,7 @@ import Proofs.Fit
 import Proofs.Check
 import Proofs.Geom
 import Proofs.Print
+import Proofs.Returns
 import Proofs.Route
 import Proofs.Scan
 import Proofs.Snap
@@ -28,6 +30,13 @@ import Proofs.Std
 import Proofs.Stroke
 import Proofs.StrokeGeom
 import Proofs.CurveGeom
+import Proofs.CurveHull
 import Proofs.Curve
+import Proofs.Curves
+import Proofs.Crossing
+import Proofs.CurvesEnds
+import Proofs.CurvesLines
+import Proofs.CurvesPass
+import Proofs.CurvesSound
 import Proofs.Shape
 import Proofs.Zone

@@ -1,5 +1,6 @@
 import Proofs.ExactStroke
 import Proofs.ExactOnce
+import Proofs.ExactCurve
 
 /-!
 # What `check` reports is exact (T1c)
@@ -282,16 +283,19 @@ def Claimed (s : scene.Scene) (f : scene.Finding) : Prop :=
   (f.rule = .BoxOverlap ∧ ClaimsBoxOverlap s f) ∨
   (f.rule = .LabelOverflow ∧ ClaimsLabelOverflow s f) ∨
   (f.rule = .LabelCollision ∧ ClaimsLabelCollision s f) ∨
-  RouteClaim s f ∨ StrokeClaim s f
+  RouteClaim s f ∨ StrokeClaim s f ∨ CurveClaim s f
 
 /-- A claimed violation that no exception names is faithful. -/
 theorem faithful_of_claimed (s : scene.Scene) (f : scene.Finding) (h : Claimed s f)
     (free : ¬Excused s f.rule f.a.val (f.b.map (·.val))) : Faithful s f ∧ f.rule ≠ .UnusedAllow := by
   unfold Claimed RouteClaim StrokeClaim at h
-  unfold Faithful
   rcases h with ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ |
-      (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) | (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) <;>
-    (rw [r] at free ⊢; exact ⟨⟨free, c⟩, by simp⟩)
+      (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) | (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) | h
+  case inr.inr.inr.inr.inr.inr.inr => exact faithful_of_curve s f h.1 h.2 free
+  all_goals
+    unfold Faithful
+    rw [r] at free ⊢
+    exact ⟨⟨free, c⟩, by simp⟩
 
 theorem check_exact_spec (a : scene.Admitted) (w : WellFormed a.scene) :
     check.check a ⦃ r => (∀ f ∈ r.val, Faithful a.scene f) ∧ (r.val.map subjectOf).Nodup ∧
@@ -335,8 +339,15 @@ theorem check_exact_spec (a : scene.Admitted) (w : WellFormed a.scene) :
     (check_strokes_spec a w o6 (by omega))) (check_strokes_once a w o6 (by omega)))
   rintro o7 ⟨⟨c7, a7⟩, k7⟩
   have l7 := a7.length_le
+  apply WP.spec_bind (check_curves_spec a w parents o7 (by unfold curveFindings; omega))
+  intro o8 e8
+  have c8 := e8.adds
+  have a8 := e8.appends
+  have k8 := e8.keyed
+  have l8 := a8.length_le
+  unfold curveFindings at l8 k8
   -- Every violation makes its claim.
-  have claims : ∀ f ∈ o7.val, Claimed a.scene f := by
+  have claims : ∀ f ∈ o8.val, Claimed a.scene f := by
     have d1 := c1.mono (Q := Claimed a.scene) (fun f h => Or.inl h)
     have d2 := c2.mono (Q := Claimed a.scene) (fun f h => Or.inr (Or.inl h))
     have d3 := c3.mono (Q := Claimed a.scene) (fun f h => Or.inr (Or.inr (Or.inl h)))
@@ -346,25 +357,28 @@ theorem check_exact_spec (a : scene.Admitted) (w : WellFormed a.scene) :
     have d6 := c6.mono (Q := Claimed a.scene)
       (fun f h => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))))
     have d7 := c7.mono (Q := Claimed a.scene)
-      (fun f h => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h))))))
-    have all := (((((d1.trans d2).trans d3).trans d4).trans d5).trans d6).trans d7
+      (fun f h => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))))
+    have d8 := c8.mono (Q := Claimed a.scene)
+      (fun f h => Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h)))))))
+    have all := ((((((d1.trans d2).trans d3).trans d4).trans d5).trans d6).trans d7).trans d8
     intro f hf
     exact (all.2 f hf).resolve_left (by simp [start])
   -- No subject is found twice.
-  have once : (o7.val.map subjectOf).Nodup := by
-    have all := (((((k1.trans k2 (by omega) (by omega)).trans k3 (by omega) (by omega)).trans k4
+  have once : (o8.val.map subjectOf).Nodup := by
+    have all := ((((((k1.trans k2 (by omega) (by omega)).trans k3 (by omega) (by omega)).trans k4
       (by omega) (by omega)).trans k5 (by omega) (by omega)).trans k6 (by omega) (by omega)).trans
-      k7 (by omega) (by omega)
+      k7 (by omega) (by omega)).trans k8 (by omega) (by omega)
     obtain ⟨ys, hys, _, nodup, _⟩ := all
     rw [hys, start]; simpa using nodup
   -- Every violation is among them.
-  have complete : ∀ v, Violates a.scene v → Reports o7.val v := by
+  have complete : ∀ v, Violates a.scene v → Reports o8.val v := by
     intro v hv
     obtain ⟨ys, hys, _, hrep⟩ :=
-      (((((a1.trans a2).trans a3).trans a4).trans a5).trans a6).trans a7
+      ((((((a1.trans a2).trans a3).trans a4).trans a5).trans a6).trans a7).trans a8
     have : Reports ys v := hrep v (by
-      rcases hv with (h | h | h | h | h) | h | h
-      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h)))))
+      rcases hv with (h | h | h | h | h) | h | h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h)))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
@@ -372,8 +386,8 @@ theorem check_exact_spec (a : scene.Admitted) (w : WellFormed a.scene) :
       · exact Or.inl (Or.inr h)
       · exact Or.inr h)
     exact this.mono (fun f hf => by rw [hys]; exact List.mem_append_right _ hf)
-  apply WP.spec_bind (spec_and (unexcused_exact a.scene (alloc.vec.Vec.deref o7))
-    (unexcused_spec a.scene (alloc.vec.Vec.deref o7)))
+  apply WP.spec_bind (spec_and (unexcused_exact a.scene (alloc.vec.Vec.deref o8))
+    (unexcused_spec a.scene (alloc.vec.Vec.deref o8)))
   rintro findings ⟨⟨sub, clean⟩, _, hkept⟩
   rw [vec_deref_val] at sub hkept
   have flen := sub.length_le

@@ -34,6 +34,13 @@ pub fn stroke_finding(
         | Rule::RouteBroken
         | Rule::StrokeThroughBox
         | Rule::StrokeBroken
+        | Rule::CurveThroughBox
+        | Rule::CurveOverRoute
+        | Rule::CurveOverLabel
+        | Rule::CurvesMeet
+        | Rule::RouteOffOutline
+        | Rule::CurveBroken
+        | Rule::ShapeOverflow
         | Rule::UnusedAllow => return None,
     };
     stroke_finding_in_group(figure, chart, scene, items, finding, local_group)
@@ -130,6 +137,13 @@ pub fn stroke_finding_in_group(
         | Rule::RouteBroken
         | Rule::StrokeThroughBox
         | Rule::StrokeBroken
+        | Rule::CurveThroughBox
+        | Rule::CurveOverRoute
+        | Rule::CurveOverLabel
+        | Rule::CurvesMeet
+        | Rule::RouteOffOutline
+        | Rule::CurveBroken
+        | Rule::ShapeOverflow
         | Rule::UnusedAllow => return None,
     };
     let mut diagnostic = Diagnostic::new(code, message);

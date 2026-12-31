@@ -101,6 +101,7 @@ pub(super) fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
                 Role::Label => "label",
                 Role::Segment => "segment",
                 Role::Mark => "mark",
+                Role::Curve => "curve",
             },
             rect: Bounds::from(item.rect),
             slot: (item.role == Role::Label).then(|| Bounds::from(item.slot)),

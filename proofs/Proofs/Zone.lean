@@ -1,4 +1,4 @@
-import Proofs.Curve
+import Proofs.Crossing
 import Proofs.Geom
 
 /-!
@@ -10,7 +10,7 @@ Specifications and soundness theorems for every public function in
 - `direct_incidence_cone_ok` (`|theta_n| <= 31.98 deg < 32 deg` exact integer cone)
 - `curve_box_clear` (`G006` swept-curve vs foreign box clearance)
 - `curve_label_clear` (`G007` swept-curve vs label clearance)
-- `curve_pair_clear` (`G008` swept-curve separation or `>= 30 deg` transverse crossing)
+- `curve_pair_clear` (`G007` swept-curve separation or pieces 30 degrees apart all along)
 - `soft_backdrop_member_contained` (`BoxKind::SoftBackdrop` member containment)
 - `soft_backdrop_foreign_disjoint` (`BoxKind::SoftBackdrop` foreign separation)
 - `adaptive_scallop_hull_ok` (nine-slice adaptive scallop envelope `margin ∈ [22u, 28u]`)
@@ -143,15 +143,7 @@ theorem curve_pair_clear_sound (first second : curve.CurvePiece)
         (∀ x1 y1 x2 y2 : ℚ,
           BezierSweeps first x1 y1 → BezierSweeps second x2 y2 →
           ¬(|x1 - x2| < inkGap ∧ |y1 - y2| < inkGap)) ∨
-        (let dx1 := first.p3.x.val - first.p0.x.val
-         let dy1 := first.p3.y.val - first.p0.y.val
-         let dx2 := second.p3.x.val - second.p0.x.val
-         let dy2 := second.p3.y.val - second.p0.y.val
-         let cross := dx1 * dy2 - dy1 * dx2
-         let n1 := dx1 * dx1 + dy1 * dy1
-         let n2 := dx2 * dx2 + dy2 * dy2
-         ¬(dx1 = 0 ∧ dy1 = 0) ∧ ¬(dx2 = 0 ∧ dy2 = 0) ∧
-           4 * (cross * cross) ≥ n1 * n2) ⦄ := by
+        SteepAllAlong first second ⦄ := by
   unfold zone.curve_pair_clear
   apply WP.spec_bind (pieces_meet_sound first second h1 h2)
   intro b hb
@@ -160,13 +152,8 @@ theorem curve_pair_clear_sound (first second : curve.CurvePiece)
     intro _
     exact Or.inl (hb rfl)
   · simp only [↓reduceIte]
-    have hp1 : PointInRange first.p0 := h1.1
-    have hp2 : PointInRange first.p3 := h1.2.1
-    have hp3 : PointInRange second.p0 := h2.1
-    have hp4 : PointInRange second.p3 := h2.2.1
-    apply WP.spec_mono (transverse_crossing_spec first second hp1 hp2 hp3 hp4)
-    intro t ht htrue
-    exact Or.inr (ht.mp htrue)
+    refine WP.spec_mono (transverse_crossing_sound first second h1 h2) (fun t ht yes => ?_)
+    exact Or.inr (ht yes)
 
 theorem soft_backdrop_member_contained_spec (member inner : geom.Rect) :
     zone.soft_backdrop_member_contained member inner ⦃ b =>

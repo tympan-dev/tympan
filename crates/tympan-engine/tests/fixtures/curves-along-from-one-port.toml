@@ -1,0 +1,24 @@
+# Two straight lines leave one port and are still one line more than four clearances from it.
+[figure]
+gap = 640
+row_gap = 16
+areas = """
+  orchard  press
+  orchard  hive
+"""
+[box]
+orchard.label = "Orchard"
+press.label = "Cider press"
+hive.label = "Hive"
+[[edge]]
+from = "orchard"
+to = "press"
+from_port = "e:1/2"
+to_port = "w:3/4"
+route = "direct"
+[[edge]]
+from = "orchard"
+to = "hive"
+from_port = "e:1/2"
+to_port = "w:1/4"
+route = "direct"

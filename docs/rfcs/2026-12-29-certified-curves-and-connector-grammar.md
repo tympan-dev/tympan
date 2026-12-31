@@ -69,7 +69,8 @@ casts, and zero axioms beyond `[propext, Classical.choice, Quot.sound]`:
    least `INK_GAP` clearance from the label rectangle.
 3. **`scene_curve_curve_sound`**: When `tympan_kernel::check` reports no `G008` for two non-shared
    curves $C_1, C_2$ in `Scene.curves`, their strokes either keep at least `INK_GAP` separation or
-   intersect strictly inside the proved $\ge 30^\circ$ transverse crossing cone.
+   intersect strictly inside the proved $\ge 30^\circ$ transverse crossing cone (of the chords only until
+   `#523`; of the curves all along since).
 4. **`direct_incidence_cone_sound`**: For a direct segment with boundary tangent/normal components
    $(d_{\tan}, d_{\text{norm}})$ (`d_norm > 0`), the exact integer gate
    $$100 \cdot d_{\tan}^2 \le 39 \cdot d_{\text{norm}}^2$$

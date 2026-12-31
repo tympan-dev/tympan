@@ -13,8 +13,8 @@ mod said;
 use said::{advice, findings};
 
 use tympan_export::{
-    ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size, snapped,
-    snapped_scene,
+    ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size,
+    snapped_figure, snapped_scene,
 };
 use tympan_kernel::geom::intersects;
 use tympan_kernel::{Finding, Rule, Scene, admit, check, check_merged};
@@ -246,7 +246,7 @@ fn attempt(
     placed: &Placed,
     pixels: i32,
 ) -> Result<(Drawing, Vec<Problem>), ExportError> {
-    let drawing = snapped(placed.drawing(), placed.drawing().width, pixels)?;
+    let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels)?;
     let mut scene = placed.scene().clone();
     scene.allows.clear();
     // The figure passed with these exceptions; they are applied to the snapped scene too.
@@ -658,6 +658,7 @@ most = [10, 20, 20, 20, 20]
                 allows: Vec::new(),
                 strokes: Vec::new(),
                 groups: Vec::new(),
+                curved: tympan_kernel::Curved::default(),
             }
         };
         // Apart before, and on the grid flush.
@@ -703,6 +704,7 @@ most = [10, 20, 20, 20, 20]
             allows: Vec::new(),
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         };
         let texts = scene(vec![
             item(Role::Label, rect(0, 10), None),
@@ -759,6 +761,7 @@ most = [10, 20, 20, 20, 20]
             allows: Vec::new(),
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         };
         let found = |inner: Rect, radius: i32| {
             let op = |item, rect, radius| Op {
@@ -816,6 +819,7 @@ most = [10, 20, 20, 20, 20]
             allows: Vec::new(),
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         };
         let black = Rgb8 { r: 0, g: 0, b: 0 };
         let found = |kind: OpKind| {

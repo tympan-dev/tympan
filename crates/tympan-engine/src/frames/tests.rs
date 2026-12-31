@@ -67,6 +67,7 @@ fn whole() -> (Scene, Vec<u8>) {
         ],
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     // The third box is in frame 3, the second in frame 2.
     (scene, vec![1, 2, 3, 3, 2])

@@ -19,7 +19,6 @@ mod contrast_bg;
 mod corners;
 mod crossing;
 mod crowding;
-mod curve_check;
 mod detour;
 mod drawing;
 pub mod embed;

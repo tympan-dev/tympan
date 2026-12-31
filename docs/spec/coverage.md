@@ -46,5 +46,5 @@ features, apart from the requests below ([P38](decisions.md#accepted-after-the-c
 | Links | yes | yes | links later, outside the inline text work (#87); selectable text later (#36) |
 | Math | LaTeX by MathJax | native | a LaTeX subset between dollars: scripts, symbols, fractions, roots, limits, delimiters, accents; matrices and environments later (#95) |
 | Placing boxes without being told where | yes, three engines | no | active: `tympan arrange` to propose a grid (#42); the saved grid stays explicit |
-| Curved and slanted lines | partly | yes | active in `0.8.0`: opt-in `route = "curve"` (cubic Bézier) and `route = "direct"` (angled) proved via Wang-Trisection flatness in `tympan-kernel` (#423, #428) |
+| Curved and slanted lines | partly | yes | active in `0.8.0`: opt-in `route = "curve"` (cubic Bézier) and `route = "direct"` (angled) proved via Wang-Trisection flatness in `tympan-kernel` (#423, #428); since #502 items of the checked scene, arrowheads and the outlines they leave included, on the pixel grid too |
 | Free drawing, 3D, hand-drawn look | partly | CeTZ | not planned |

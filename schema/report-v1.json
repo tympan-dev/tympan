@@ -1614,7 +1614,8 @@
             "box",
             "label",
             "segment",
-            "mark"
+            "mark",
+            "curve"
           ]
         },
         "rect": {

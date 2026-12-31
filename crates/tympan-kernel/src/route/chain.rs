@@ -24,7 +24,7 @@ pub(super) fn route_broken(whole: &Scene, out: &mut Vec<Finding>) {
                     Some(span) => own_mark_breaks(whole, i, *item, edge, span, out),
                     None => loose_mark(whole, i, item.rect, edge, out),
                 },
-                Role::Box | Role::Label => {}
+                Role::Box | Role::Label | Role::Curve => {}
             }
         }
         i = i.saturating_add(1);
@@ -76,7 +76,7 @@ fn break_between(
                 out.push(broken(i, Some(j)));
             }
         }
-        Role::Label | Role::Mark => {}
+        Role::Label | Role::Mark | Role::Curve => {}
     }
 }
 
@@ -149,7 +149,7 @@ fn mark_break_between(
                 require_separated(Rule::RouteBroken, i, j, item.rect, other.rect, out);
             }
         }
-        Role::Box | Role::Label => {}
+        Role::Box | Role::Label | Role::Curve => {}
     }
 }
 

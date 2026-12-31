@@ -608,6 +608,25 @@ theorem holds_an_end_spec (s : scene.Scene) (hs : ParentsEarlier s) (j : Usize)
   simp only [hx, hy, Std.bind_ok, ← hx', ← hy']
   cases x <;> simp [WP.spec_ok]
 
+/-- Whether segment `i` is the end of the edge that `j` is at. -/
+theorem either_end_spec (s : scene.Scene) (i : Usize) (edge : scene.Edge) (j : Usize)
+    (h : edge.first.val + edge.count.val ≤ s.items.val.length) :
+    route.either_end i edge j ⦃ b => (b = true ↔ JoinedTo i.val .Segment edge j.val) ⦄ := by
+  unfold route.either_end JoinedTo
+  obtain ⟨l, hl, hl'⟩ := returns (last_of_spec s edge h)
+  have a : (i = edge.first) ↔ i.val = edge.first.val := by
+    constructor <;> intro t <;> scalar_tac
+  have b : (j = edge.«from») ↔ j.val = edge.«from».val := by
+    constructor <;> intro t <;> scalar_tac
+  have c : (i = l) ↔ i.val = lastOf edge := by
+    rw [← hl']; constructor <;> intro t <;> scalar_tac
+  have d : (j = edge.to) ↔ j.val = edge.to.val := by
+    constructor <;> intro t <;> scalar_tac
+  simp only [hl, Std.bind_ok, a, c]
+  repeat' split
+  all_goals simp_all [WP.spec_ok]
+  all_goals split <;> simp_all [WP.spec_ok]
+
 theorem least_from_box_spec (s : scene.Scene) (i : Usize) (role : scene.Role)
     (edge : scene.Edge) (j : Usize) (h : edge.first.val + edge.count.val ≤ s.items.val.length) :
     route.least_from_box i role edge j ⦃ r =>
@@ -630,24 +649,9 @@ theorem least_from_box_spec (s : scene.Scene) (i : Usize) (role : scene.Role)
   cases role <;> dsimp only <;> (try simp only [Std.bind_ok])
   case Box => exact finish false (by simp [JoinedTo])
   case Label => exact finish false (by simp [JoinedTo])
+  case Curve => exact finish false (by simp [JoinedTo])
   case Segment =>
-    have : route.either_end i edge j ⦃ b => (b = true ↔
-        JoinedTo i.val .Segment edge j.val) ⦄ := by
-      unfold route.either_end JoinedTo
-      obtain ⟨l, hl, hl'⟩ := returns (last_of_spec s edge h)
-      have a : (i = edge.first) ↔ i.val = edge.first.val := by
-        constructor <;> intro t <;> scalar_tac
-      have b : (j = edge.«from») ↔ j.val = edge.«from».val := by
-        constructor <;> intro t <;> scalar_tac
-      have c : (i = l) ↔ i.val = lastOf edge := by
-        rw [← hl']; constructor <;> intro t <;> scalar_tac
-      have d : (j = edge.to) ↔ j.val = edge.to.val := by
-        constructor <;> intro t <;> scalar_tac
-      simp only [hl, Std.bind_ok, a, c]
-      repeat' split
-      all_goals simp_all [WP.spec_ok]
-      all_goals split <;> simp_all [WP.spec_ok]
-    apply WP.spec_bind this
+    apply WP.spec_bind (either_end_spec s i edge j h)
     exact finish
   case Mark =>
     have : route.either_index j edge.«from» j edge.to ⦃ b => (b = true ↔
@@ -2365,6 +2369,9 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
   case Label =>
     refine quiet (fun v h => ?_)
     rcases (open_ v h).2 with ⟨h, _⟩ | ⟨h, _⟩ <;> rw [hrole] at h <;> cases h
+  case Curve =>
+    refine quiet (fun v h => ?_)
+    rcases (open_ v h).2 with ⟨h, _⟩ | ⟨h, _⟩ <;> rw [hrole] at h <;> cases h
   case Mark =>
     refine quiet (fun v h => ?_)
     rcases (open_ v h).2 with ⟨h, _⟩ | ⟨h, _⟩ <;> rw [hrole] at h <;> cases h
@@ -2705,6 +2712,9 @@ theorem mark_break_between_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
     case Label =>
       refine quiet (fun v h => ?_)
       rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨hr, _⟩ <;> rw [hrole] at hr <;> cases hr
+    case Curve =>
+      refine quiet (fun v h => ?_)
+      rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨hr, _⟩ <;> rw [hrole] at hr <;> cases hr
     case Segment =>
       apply WP.spec_bind (outside_span_spec j lo hi hlo)
       intro b1 hb1
@@ -2820,6 +2830,7 @@ theorem route_broken_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarl
       cases hrole : it.role <;> dsimp only
       case Box => exact none (Or.inr (by simp [hrole]))
       case Label => exact none (Or.inr (by simp [hrole]))
+      case Curve => exact none (Or.inr (by simp [hrole]))
       case Segment =>
         refine WP.spec_mono (breaks_of_spec s w hs i it hit hrole edge he'.symm o (ho hlt))
           (fun r hr => hr.weaken le_rfl (fun v hv => ?_))

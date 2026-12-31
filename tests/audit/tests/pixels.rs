@@ -14,7 +14,7 @@ use crate::support::overlap::{Alone, Subject, render};
 use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::{KitFiles, Options, Want, run_frames};
-use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
+use tympan_export::{per_metre, png, png_at, size, snapped_figure, snapped_scene};
 use tympan_kernel::{CurveKind, CurvePiece, Role, Scene};
 use tympan_model::border::Broken;
 use tympan_model::chart::Kind;
@@ -718,7 +718,7 @@ pub fn at_width_with(
     let asked = u64::from(width.unwrap_or(natural));
     let (across, _) = size(drawing.width, drawing.height, asked).expect("a size");
     let across = i32::try_from(across).expect("a width");
-    let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+    let on_grid = snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
     // The file says how dense it is: so that it is shown as wide as the figure's target, or
     // else at one unit to a CSS pixel.
     let pixels = u64::try_from(across).expect("a width");
@@ -1436,7 +1436,8 @@ fn cell_grid_showcase_passes_pixel_audit() {
                 let asked = u64::from(width.unwrap_or(natural));
                 let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
                 let across = i32::try_from(across).expect("width");
-                let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+                let on_grid =
+                    snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
                 let scene =
                     snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
                 words(&label, &on_grid, &scene, &fonts, &mut faults);
@@ -1525,7 +1526,8 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                 let asked = u64::from(width.unwrap_or(natural));
                 let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
                 let across = i32::try_from(across).expect("width");
-                let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+                let on_grid =
+                    snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
                 let scene =
                     snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
                 words(&label, &on_grid, &scene, &fonts, &mut faults);
@@ -1686,7 +1688,7 @@ to_label = "0..*"
             let asked = u64::from(width.unwrap_or(natural));
             let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
             let across = i32::try_from(across).expect("width");
-            let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+            let on_grid = snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
             let scene =
                 snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
             words(&label, &on_grid, &scene, &fonts, &mut faults);

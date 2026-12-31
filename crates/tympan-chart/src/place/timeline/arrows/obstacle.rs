@@ -249,7 +249,7 @@ impl Trial<'_> {
             let own = (i == 0 && n == a.index) || (i.saturating_add(1) == legs && n == b.index);
             let air = match item.role {
                 Role::Box | Role::Label => AIR,
-                Role::Segment | Role::Mark => continue,
+                Role::Segment | Role::Mark | Role::Curve => continue,
             };
             if !own && meets(ink, item.rect, air) {
                 return Some((n, common(ink, item.rect, air)));

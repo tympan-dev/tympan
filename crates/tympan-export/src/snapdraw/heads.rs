@@ -130,6 +130,8 @@ pub(super) fn plan(drawing: &Drawing, scale: &Scale) -> Result<Plan, ExportError
                 .enumerate()
                 .skip(n.saturating_add(1))
                 .take(2)
+                // What a curve carries on is not this line's.
+                .take_while(|(_, op)| !matches!(op.kind, OpKind::Curve { .. }))
                 .find_map(|(m, other)| head_at(m, other, end))
         };
         let ends = [head(last), head(first)];

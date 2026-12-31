@@ -1,0 +1,19 @@
+# At its own size the slanted line passes clear of the label; on a coarse pixel grid it does not.
+[figure]
+areas = """
+  orchard  press
+  meadow   .
+"""
+[box]
+orchard.label = "Orchard"
+press.label = "Cider press"
+meadow.label = "Meadow"
+[[edge]]
+from = "orchard"
+to = "press"
+label = "pears"
+label_offset = [102, 48]
+[[edge]]
+from = "meadow"
+to = "press"
+route = "direct"

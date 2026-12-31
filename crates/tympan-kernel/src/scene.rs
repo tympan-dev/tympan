@@ -6,8 +6,14 @@
 
 use alloc::vec::Vec;
 
+use crate::curve::CurvePiece;
 use crate::geom::{self, Point, Rect};
+use crate::shape::{ConvexPart, HalfPlane, PortSpan, ShapeEnvelope};
 use crate::{CANVAS_LIMIT_UNITS, SUBUNITS_PER_UNIT};
+
+mod admits;
+
+use admits::{refused_curved, refused_group, refused_stroke};
 
 /// The most items a scene may hold. It bounds the pairwise rules at about 2^24 tests.
 pub const ITEM_LIMIT: usize = 4096;
@@ -20,6 +26,12 @@ pub const STROKE_LIMIT: usize = 65_536;
 
 /// Stroke groups are numbered below this.
 pub const GROUP_LIMIT: usize = 1024;
+
+/// The most curves a scene may hold.
+pub const CURVE_LIMIT: usize = 1024;
+
+/// The most pieces the curves of a scene, and the outlines of its shapes, may be made of.
+pub const PIECE_LIMIT: usize = 65_536;
 
 /// The largest half width of a stroke, in sub-units.
 pub const HALF_LIMIT: i32 = 1_048_576;
@@ -38,6 +50,9 @@ pub enum Role {
     Segment,
     /// An arrowhead, a start dot, anything else an edge paints.
     Mark,
+    /// A line that is not a run of segments, its heads included: `rect` holds all its ink, and a
+    /// [`Curve`] says what it is made of.
+    Curve,
 }
 
 /// One painted thing, as the checker sees it: a rectangle that contains all of its ink.
@@ -104,6 +119,21 @@ pub enum Rule {
     StrokeThroughBox,
     /// G009: an arrow stroke group does not join its source or target stroke group.
     StrokeBroken,
+    /// G006: a curve comes within the ink gap of a box it does not belong in.
+    CurveThroughBox,
+    /// G007: a curve runs along a route.
+    CurveOverRoute,
+    /// G008: a curve comes within the ink gap of a label.
+    CurveOverLabel,
+    /// G007: two curves run along each other.
+    CurvesMeet,
+    /// G009: a route stops at the rectangle of a shaped box, short of its outline.
+    RouteOffOutline,
+    /// G009: a curve is not a chain from what it leaves to what it enters, from outline to
+    /// outline.
+    CurveBroken,
+    /// G002: the room a shaped box gives its contents reaches its outline.
+    ShapeOverflow,
     /// A001: a declared exception that excuses nothing.
     UnusedAllow,
 }
@@ -163,6 +193,62 @@ pub struct StrokeGroup {
     pub kind: StrokeGroupKind,
 }
 
+/// An arrowhead at an end of a curve.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Head {
+    /// Where it points.
+    pub tip: Point,
+    /// A rectangle containing all of its ink.
+    pub ink: Rect,
+}
+
+/// A line that does not follow the axes: a run of pieces from one item to another.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Curve {
+    /// Its item, of role [`Role::Curve`].
+    pub item: usize,
+    /// What it leaves: a box, or a segment that it goes on from.
+    pub from: usize,
+    /// What it enters: a box, a segment, or a label that it points at.
+    pub to: usize,
+    /// Index of its first piece.
+    pub first: usize,
+    /// Number of pieces, at least one.
+    pub count: usize,
+    /// The head at `to`.
+    pub head: Option<Head>,
+    /// The head at `from`.
+    pub tail: Option<Head>,
+}
+
+/// The outline of a box that is not drawn as its rectangle.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Shape {
+    /// The box.
+    pub item: usize,
+    /// Its runs of parts, outline pieces and ports.
+    pub envelope: ShapeEnvelope,
+}
+
+/// The curves of a scene and the outlines of its shaped boxes, each listed by item.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Curved {
+    /// The curves, in strictly increasing order of their items.
+    pub curves: Vec<Curve>,
+    /// The pieces the curves are made of.
+    pub pieces: Vec<CurvePiece>,
+    /// The shaped boxes, in strictly increasing order of their items.
+    pub shapes: Vec<Shape>,
+    /// The pieces the outlines are made of.
+    pub boundaries: Vec<CurvePiece>,
+    /// Where lines join the outlines.
+    pub ports: Vec<PortSpan>,
+    /// The convex parts of the shapes that state any.
+    pub parts: Vec<ConvexPart>,
+    /// The half-planes of those parts.
+    pub planes: Vec<HalfPlane>,
+}
+
 /// Everything the checker judges.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Scene {
@@ -180,6 +266,8 @@ pub struct Scene {
     pub strokes: Vec<Stroke>,
     /// Rules metadata for stroke groups, in strictly increasing order of `group`.
     pub groups: Vec<StrokeGroup>,
+    /// The lines and outlines that are not rectangles.
+    pub curved: Curved,
 }
 
 /// One violation, with the exact amount per axis in sub-units.
@@ -233,6 +321,22 @@ pub enum Refusal {
     /// A stroke group has a group or endpoint out of bounds, or is not strictly after the one
     /// before it.
     BadGroup(usize),
+    /// More than [`CURVE_LIMIT`] curves or [`PIECE_LIMIT`] pieces, or as many shapes, outline
+    /// pieces, ports, parts or half-planes.
+    TooManyPieces,
+    /// A piece of a curve is out of range or has a half width out of bounds.
+    BadPiece(usize),
+    /// A curve's item is not a [`Role::Curve`] after that of the curve before it, an end is of
+    /// the wrong kind, its run is empty or past the pieces, or ink of it is outside its item.
+    /// Past the last curve: an item of a curve has none.
+    BadCurve(usize),
+    /// A piece of an outline is out of range or has a half width out of bounds.
+    BadBoundary(usize),
+    /// A port is out of range, or its normal is.
+    BadPort(usize),
+    /// A shape's item is not a box after that of the shape before it, or a run of it is past
+    /// what it runs in. A shape states no convex parts yet.
+    BadShape(usize),
 }
 
 /// A scene that passed [`admit`]. There is no other way to make one.
@@ -287,113 +391,10 @@ fn first_refusal(whole: &Scene) -> Option<Refusal> {
     if let Some(refusal) = refused_stroke(whole) {
         return Some(refusal);
     }
-    refused_group(whole)
-}
-
-fn refused_group(whole: &Scene) -> Option<Refusal> {
-    if whole.groups.len() > GROUP_LIMIT {
-        return Some(Refusal::TooManyGroups);
+    if let Some(refusal) = refused_group(whole) {
+        return Some(refusal);
     }
-    let mut k: usize = 0;
-    while k < whole.groups.len() {
-        if let Some(entry) = whole.groups.get(k)
-            && !group_ok(whole, k, *entry)
-        {
-            return Some(Refusal::BadGroup(k));
-        }
-        k = k.saturating_add(1);
-    }
-    None
-}
-
-fn group_ok(whole: &Scene, k: usize, entry: StrokeGroup) -> bool {
-    entry.group < GROUP_LIMIT && group_kind_ok(entry.kind) && group_follows(whole, k, entry)
-}
-
-fn group_kind_ok(kind: StrokeGroupKind) -> bool {
-    match kind {
-        StrokeGroupKind::Line | StrokeGroupKind::PassBox => true,
-        StrokeGroupKind::Arrow {
-            from_group,
-            to_group,
-        } => from_group < GROUP_LIMIT && to_group < GROUP_LIMIT,
-    }
-}
-
-fn group_follows(whole: &Scene, k: usize, entry: StrokeGroup) -> bool {
-    if k == 0 {
-        return true;
-    }
-    match whole.groups.get(k.saturating_sub(1)) {
-        Some(before) => before.group < entry.group,
-        None => false,
-    }
-}
-
-fn refused_stroke(whole: &Scene) -> Option<Refusal> {
-    if whole.strokes.len() > STROKE_LIMIT {
-        return Some(Refusal::TooManyStrokes);
-    }
-    let mut k: usize = 0;
-    while k < whole.strokes.len() {
-        if let Some(piece) = whole.strokes.get(k)
-            && !stroke_ok(whole, k, *piece)
-        {
-            return Some(Refusal::BadStroke(k));
-        }
-        k = k.saturating_add(1);
-    }
-    None
-}
-
-fn stroke_ok(whole: &Scene, k: usize, piece: Stroke) -> bool {
-    point_in_range(piece.a)
-        && point_in_range(piece.b)
-        && half_ok(piece.half)
-        && piece.group < GROUP_LIMIT
-        && stroke_parent_ok(whole, piece.parent)
-        && follows(whole, k, piece)
-}
-
-fn point_in_range(p: Point) -> bool {
-    geom::in_range(Rect {
-        x0: p.x,
-        y0: p.y,
-        x1: p.x,
-        y1: p.y,
-    })
-}
-
-fn half_ok(half: i32) -> bool {
-    if half < 0 {
-        return false;
-    }
-    half <= HALF_LIMIT
-}
-
-fn stroke_parent_ok(whole: &Scene, parent: Option<usize>) -> bool {
-    match parent {
-        Some(p) => is_box(whole, p),
-        None => true,
-    }
-}
-
-/// Whether stroke `k` may come after the one before it: a later group, or the same group with
-/// the same parent.
-fn follows(whole: &Scene, k: usize, piece: Stroke) -> bool {
-    if k == 0 {
-        return true;
-    }
-    match whole.strokes.get(k.saturating_sub(1)) {
-        Some(before) => {
-            if before.group == piece.group {
-                same_index(before.parent, piece.parent)
-            } else {
-                before.group < piece.group
-            }
-        }
-        None => true,
-    }
+    refused_curved(whole)
 }
 
 fn canvas_ok(canvas: Rect) -> bool {
@@ -437,7 +438,7 @@ fn slot_ok(item: Item) -> bool {
     match item.role {
         Role::Label => true,
         Role::Box => geom::contains(item.rect, item.slot),
-        Role::Segment | Role::Mark => item.slot == item.rect,
+        Role::Segment | Role::Mark | Role::Curve => item.slot == item.rect,
     }
 }
 
@@ -457,7 +458,7 @@ fn is_box(whole: &Scene, i: usize) -> bool {
 
 fn item_edge_ok(whole: &Scene, i: usize, item: Item) -> bool {
     match item.role {
-        Role::Box => item.edge.is_none(),
+        Role::Box | Role::Curve => item.edge.is_none(),
         Role::Label => match item.edge {
             Some(e) => e < whole.edges.len(),
             None => true,
@@ -569,6 +570,13 @@ fn allow_ok(whole: &Scene, allow: Allow) -> bool {
         | Rule::EdgeOverlap
         | Rule::EdgeOverLabel
         | Rule::RouteBroken
+        | Rule::CurveThroughBox
+        | Rule::CurveOverRoute
+        | Rule::CurveOverLabel
+        | Rule::CurvesMeet
+        | Rule::RouteOffOutline
+        | Rule::CurveBroken
+        | Rule::ShapeOverflow
         | Rule::UnusedAllow => {
             let second = match allow.b {
                 Some(b) => b < items,
@@ -633,6 +641,7 @@ mod tests {
             }],
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: Curved::default(),
         }
     }
 

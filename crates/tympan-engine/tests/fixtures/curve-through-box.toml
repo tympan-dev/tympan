@@ -1,0 +1,13 @@
+# A straight line between the outer boxes goes through the one between them.
+[figure]
+areas = """
+  orchard  press  cellar
+"""
+[box]
+orchard.label = "Orchard"
+press.label = "Cider press"
+cellar.label = "Cellar"
+[[edge]]
+from = "orchard"
+to = "cellar"
+route = "direct"

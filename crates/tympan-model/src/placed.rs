@@ -9,6 +9,7 @@ use tympan_kernel::geom::contains;
 use tympan_kernel::{Allow, Item, Rect, Role, Scene};
 
 use crate::drawing::{Drawing, Op, OpKind};
+use crate::geom::union;
 use crate::id::{ItemTable, Name};
 
 /// The sizes one grid came to, in sub-units: what `columns`, `rows`, `column_gap` and
@@ -37,6 +38,9 @@ pub enum PlacedError {
     ItemCount,
     /// The entry of the drawing at this index names an item that does not exist.
     Op(usize),
+    /// The entry of the drawing at this index paints a curve that the scene does not state, or
+    /// states otherwise.
+    Curve(usize),
     /// The drawing's size is not the canvas's, or the canvas does not start at the origin.
     Canvas,
 }
@@ -67,6 +71,9 @@ fn fit(scene: &Scene, items: &ItemTable, drawing: &Drawing) -> Result<(), Placed
     {
         return Err(PlacedError::Op(i));
     }
+    if let Some(i) = drawing.ops.iter().position(|op| !stated(scene, op)) {
+        return Err(PlacedError::Curve(i));
+    }
     let canvas = scene.canvas;
     if (canvas.x0, canvas.y0, canvas.x1, canvas.y1) != (0, 0, drawing.width, drawing.height) {
         return Err(PlacedError::Canvas);
@@ -74,14 +81,17 @@ fn fit(scene: &Scene, items: &ItemTable, drawing: &Drawing) -> Result<(), Placed
     Ok(())
 }
 
-/// The smallest rectangle containing both.
-fn union(a: Rect, b: Rect) -> Rect {
-    Rect {
-        x0: a.x0.min(b.x0),
-        y0: a.y0.min(b.y0),
-        x1: a.x1.max(b.x1),
-        y1: a.y1.max(b.y1),
-    }
+/// Whether a curve that is painted is one the kernel judges, piece for piece. An entry of
+/// another kind may only name a curve's item as its head or as its straight stroke.
+fn stated(scene: &Scene, op: &Op) -> bool {
+    let line = scene.curved.curves.iter().find(|c| c.item == op.item);
+    let OpKind::Curve { pieces, .. } = &op.kind else {
+        return true;
+    };
+    line.is_some_and(|line| {
+        let end = line.first.saturating_add(line.count);
+        scene.curved.pieces.get(line.first..end) == Some(pieces.as_slice())
+    })
 }
 
 /// Gives every label the ink its text is painted with.

@@ -42,8 +42,6 @@ def Shared (a b : geom.Rect) (f : scene.Finding) : Prop :=
   f.dx.val = min a.x1.val b.x1.val - max a.x0.val b.x0.val ∧
   f.dy.val = min a.y1.val b.y1.val - max a.y0.val b.y0.val
 
-def NoAmount (f : scene.Finding) : Prop := f.dx.val = 0 ∧ f.dy.val = 0
-
 /-- The sides of a box's border that run the way a segment does, in the order they are tried. -/
 def sidesAlong (segment outer inner : geom.Rect) : List geom.Rect :=
   (if segment.y1.val - segment.y0.val ≤ segment.x1.val - segment.x0.val then
@@ -57,9 +55,6 @@ def FirstSide (segment outer inner side : geom.Rect) : Prop :=
     (∀ earlier ∈ before, ¬Nearer 1024 segment earlier) ∧ Nearer 1024 segment side
 
 /-! ## The claims, rule by rule -/
-
-/-- What a finding is about, without its amounts. -/
-def subjectOf (f : scene.Finding) : Subject := (f.rule, f.a.val, f.b.map (·.val))
 
 /-- G001 for a box, label, segment or mark. -/
 def ClaimsOutsideCanvas (s : scene.Scene) (f : scene.Finding) : Prop :=
@@ -148,6 +143,26 @@ def ClaimsStrokeThroughBox (s : scene.Scene) (f : scene.Finding) : Prop :=
 def ClaimsStrokeBroken (s : scene.Scene) (f : scene.Finding) : Prop :=
   (∃ k, ArrowBroken s k (subjectOf f)) ∧ NoAmount f
 
+/-- G006, G007 or G008 for a curve: `a` is the curve's item, `b` the item it is on. -/
+def ClaimsCurveOnItem (s : scene.Scene) (f : scene.Finding) : Prop :=
+  CurveOnItem s f.rule (subjectOf f) ∧ NoAmount f
+
+/-- G007 for two curves: `a` is the item of the earlier one, `b` that of the later. -/
+def ClaimsCurvesMeet (s : scene.Scene) (f : scene.Finding) : Prop :=
+  CurvePair s (subjectOf f) ∧ NoAmount f
+
+/-- G009 for a route at a shaped box: `a` is the segment, `b` the box. -/
+def ClaimsRouteOffOutline (s : scene.Scene) (f : scene.Finding) : Prop :=
+  RouteOff s (subjectOf f) ∧ NoAmount f
+
+/-- G009 for a curve: `a` is its item. -/
+def ClaimsCurveBroken (s : scene.Scene) (f : scene.Finding) : Prop :=
+  CurveOpen s (subjectOf f) ∧ NoAmount f
+
+/-- G002 for a shaped box: `a` is the box. -/
+def ClaimsShapeOverflow (s : scene.Scene) (f : scene.Finding) : Prop :=
+  ShapeFull s (subjectOf f) ∧ NoAmount f
+
 /-! ## Exceptions -/
 
 /-- An exception names a fault: its rule and its indexes, a pair in either order. -/
@@ -181,6 +196,11 @@ def Faithful (s : scene.Scene) (f : scene.Finding) : Prop :=
   | .LabelOnStroke => unexcused ∧ ClaimsLabelOnStroke s f
   | .StrokeThroughBox => unexcused ∧ ClaimsStrokeThroughBox s f
   | .StrokeBroken => unexcused ∧ ClaimsStrokeBroken s f
+  | .CurveThroughBox | .CurveOverRoute | .CurveOverLabel => unexcused ∧ ClaimsCurveOnItem s f
+  | .CurvesMeet => unexcused ∧ ClaimsCurvesMeet s f
+  | .RouteOffOutline => unexcused ∧ ClaimsRouteOffOutline s f
+  | .CurveBroken => unexcused ∧ ClaimsCurveBroken s f
+  | .ShapeOverflow => unexcused ∧ ClaimsShapeOverflow s f
   | .UnusedAllow => ClaimsUnusedAllow s f
 
 /-- **T1c, to be proved.** Every finding of `check` is faithful, and no fault is reported

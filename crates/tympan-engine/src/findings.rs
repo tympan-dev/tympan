@@ -10,6 +10,7 @@
 //! [kernel RFC, "Checker semantics"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#checker-semantics
 
 mod boxes;
+mod curves;
 mod labels;
 mod lines;
 mod measure;
@@ -185,6 +186,13 @@ impl Run<'_> {
                     | Rule::EdgeOverlap
                     | Rule::EdgeOverLabel
                     | Rule::RouteBroken
+                    | Rule::CurveThroughBox
+                    | Rule::CurveOverRoute
+                    | Rule::CurveOverLabel
+                    | Rule::CurvesMeet
+                    | Rule::RouteOffOutline
+                    | Rule::CurveBroken
+                    | Rule::ShapeOverflow
                     | Rule::UnusedAllow => return None,
                 };
                 self.figure
@@ -201,6 +209,13 @@ impl Run<'_> {
                         )
                     })
             }
+            Rule::CurveThroughBox
+            | Rule::CurveOverRoute
+            | Rule::CurveOverLabel
+            | Rule::CurvesMeet
+            | Rule::RouteOffOutline
+            | Rule::CurveBroken
+            | Rule::ShapeOverflow => self.curved(finding),
             Rule::UnusedAllow => self.unused_allow(finding),
         }
     }
@@ -225,7 +240,7 @@ impl Run<'_> {
                 let second = decl.second.as_ref().map(|s| &s.value);
                 let straight = first == a && second == b;
                 let swapped = Some(first) == b && second == Some(a);
-                decl.rule.value.rule() == allow.rule && (straight || swapped)
+                decl.rule.value.excuses(allow.rule) && (straight || swapped)
             })?;
         let mut named = vec![format!("'{}'", self.figure.report_id(&decl.first.value))];
         if let Some(second) = &decl.second {
