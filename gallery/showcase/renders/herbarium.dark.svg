@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="921" height="467" viewBox="0 0 921 467" role="img">
 <title>Herbarium Processing Pipeline</title>
 <desc>Specimen intake parallelogram feeding a 4-stage Curator Engine slots card, fanning out via dashed curve and direct connectors into Primary Vault (replicated) and Cold Archive enclosed in an Archive Fabric cloud backdrop, with an anchored caption and a framed Legend card.</desc>
-<metadata>tympan-digest: fnv1a128:1eb73f9d633f7e2c62531562ad0d3173</metadata>
+<metadata>tympan-digest: fnv1a128:a44b9d1af3ef7d4dc5b91111e73684d4</metadata>
 <defs>
 <path id="tcc1d699ca1545a5f-g0" d="M136 0L136 1490L416 1490L416 880L1091 880L1091 1490L1371 1490L1371 0L1091 0L1091 643L416 643L416 0Z"/>
 <path id="tcc1d699ca1545a5f-g1" d="M613 -23Q447 -23 327 48Q206 118 141 246Q76 373 76 544Q76 713 141 842Q206 970 324 1043Q442 1115 599 1115Q707 1115 801 1079Q894 1043 965 973Q1035 902 1074 798Q1113 693 1113 555L1113 476L192 476L192 656L979 656L854 606Q854 697 825 764Q795 830 739 867Q683 904 602 904Q520 904 463 867Q405 829 375 765Q344 700 344 618L344 495Q344 397 378 328Q411 259 473 223Q535 187 618 187Q676 187 722 204Q768 220 800 252Q832 284 848 329L1098 296Q1073 201 1007 129Q940 57 840 17Q739 -23 613 -23Z"/>

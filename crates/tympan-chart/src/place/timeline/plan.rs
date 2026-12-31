@@ -23,6 +23,7 @@ use crate::place::frame::{baseline, boxed, line_box, tabular, titles};
 use crate::place::geometry::{NOWHERE, U, mix, up};
 use crate::place::look::SIZE;
 use crate::place::sheet::{At, Set, Sheet};
+use crate::place::tinted;
 use crate::scale::Tick;
 
 /// What every step of one placing reads.
@@ -189,6 +190,7 @@ pub(super) fn placed(
     };
     let (edges, looks) = arrows_round(&job, &mut sheet, &lanes, &bars, plot, steps)?;
     gridlines(&job, &mut sheet, &marks, &ruler, &lanes, (top, bottom));
+    tinted::gridlines(&mut sheet.ops, kit);
 
     let drawing = Drawing {
         width: canvas.x1,

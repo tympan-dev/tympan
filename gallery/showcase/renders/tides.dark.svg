@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="814" height="459" viewBox="0 0 814 459" role="img">
 <title>Selkie Harbour, 12 and 13 June</title>
 <desc>Water level over two days: four high waters near 4.9 m and lows near 1 m; the water is below the marina sill for a few hours around each low.</desc>
-<metadata>tympan-digest: fnv1a128:4780c9326c417e7f9cf7734d75c19545</metadata>
+<metadata>tympan-digest: fnv1a128:04be71e68bf4d2ce3a3f2624b6ad6204</metadata>
 <defs>
 <path id="t74dcade7034068ec-g0" d="M671 -23Q492 -23 362 34Q231 90 159 198Q87 306 83 460L357 460Q362 380 403 325Q443 270 512 242Q581 214 670 214Q758 214 824 240Q889 265 926 312Q963 358 963 420Q963 474 932 512Q901 549 842 576Q782 602 695 622L531 663Q332 711 226 810Q120 909 120 1067Q120 1201 191 1301Q261 1400 386 1456Q510 1511 671 1511Q835 1511 957 1455Q1078 1399 1146 1298Q1214 1197 1217 1063L948 1063Q939 1163 865 1219Q790 1275 669 1275Q588 1275 528 1251Q468 1226 436 1183Q403 1139 403 1083Q403 1027 437 990Q470 952 528 928Q585 903 657 886L799 851Q895 829 977 794Q1058 759 1118 708Q1177 656 1210 586Q1243 516 1243 425Q1243 290 1175 189Q1106 88 978 33Q850 -23 671 -23Z"/>
 <path id="t74dcade7034068ec-g1" d="M613 -23Q447 -23 327 48Q206 118 141 246Q76 373 76 544Q76 713 141 842Q206 970 324 1043Q442 1115 599 1115Q707 1115 801 1079Q894 1043 965 973Q1035 902 1074 798Q1113 693 1113 555L1113 476L192 476L192 656L979 656L854 606Q854 697 825 764Q795 830 739 867Q683 904 602 904Q520 904 463 867Q405 829 375 765Q344 700 344 618L344 495Q344 397 378 328Q411 259 473 223Q535 187 618 187Q676 187 722 204Q768 220 800 252Q832 284 848 329L1098 296Q1073 201 1007 129Q940 57 840 17Q739 -23 613 -23Z"/>
@@ -88,17 +88,41 @@
 <g transform="translate(423 104) scale(0.005859375 -0.005859375)" fill="#e2e4e9"><use href="#t74dcade7034068ec-g38" x="0"/><use href="#t74dcade7034068ec-g39" x="1582"/><use href="#t74dcade7034068ec-g40" x="2159"/><use href="#t74dcade7034068ec-g41" x="3474"/><use href="#t74dcade7034068ec-g42" x="4770"/></g>
 <path d="M52.5 393.5L788.5 393.5" fill="none" stroke="#888d9e" stroke-width="1"/>
 <g transform="translate(35 398) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g43" x="0"/></g>
-<path d="M52.5 346.5L788.5 346.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M52.5 346.5L129.1669921875 346.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M129.1669921875 346.5L382.1669921875 346.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M382.1669921875 346.5L497.1669921875 346.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M497.1669921875 346.5L750.1669921875 346.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M750.1669921875 346.5L788.5 346.5" fill="none" stroke="#343c52" stroke-width="1"/>
 <g transform="translate(35 351) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g44" x="0"/></g>
-<path d="M52.5 299.5L788.5 299.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M52.5 299.5L129.1669921875 299.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M129.1669921875 299.5L382.1669921875 299.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M382.1669921875 299.5L497.1669921875 299.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M497.1669921875 299.5L750.1669921875 299.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M750.1669921875 299.5L788.5 299.5" fill="none" stroke="#343c52" stroke-width="1"/>
 <g transform="translate(35 304) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g45" x="0"/></g>
-<path d="M52.5 252.5L788.5 252.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M52.5 252.5L129.1669921875 252.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M129.1669921875 252.5L382.1669921875 252.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M382.1669921875 252.5L497.1669921875 252.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M497.1669921875 252.5L750.1669921875 252.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M750.1669921875 252.5L788.5 252.5" fill="none" stroke="#343c52" stroke-width="1"/>
 <g transform="translate(35 257) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g46" x="0"/></g>
-<path d="M52.5 205.5L788.5 205.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M52.5 205.5L129.1669921875 205.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M129.1669921875 205.5L382.1669921875 205.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M382.1669921875 205.5L497.1669921875 205.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M497.1669921875 205.5L750.1669921875 205.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M750.1669921875 205.5L788.5 205.5" fill="none" stroke="#343c52" stroke-width="1"/>
 <g transform="translate(35 210) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g47" x="0"/></g>
-<path d="M52.5 158.5L788.5 158.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M52.5 158.5L129.1669921875 158.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M129.1669921875 158.5L382.1669921875 158.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M382.1669921875 158.5L497.1669921875 158.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M497.1669921875 158.5L750.1669921875 158.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M750.1669921875 158.5L788.5 158.5" fill="none" stroke="#343c52" stroke-width="1"/>
 <g transform="translate(35 163) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g48" x="0"/></g>
-<path d="M52.5 111.5L788.5 111.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M52.5 111.5L129.1669921875 111.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M129.1669921875 111.5L382.1669921875 111.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M382.1669921875 111.5L497.1669921875 111.5" fill="none" stroke="#343c52" stroke-width="1"/>
+<path d="M497.1669921875 111.5L750.1669921875 111.5" fill="none" stroke="#232a3e" stroke-width="1"/>
+<path d="M750.1669921875 111.5L788.5 111.5" fill="none" stroke="#343c52" stroke-width="1"/>
 <g transform="translate(21 116) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g49" x="0"/><use href="#t74dcade7034068ec-g33" x="1921"/></g>
 <path d="M52.5 393.5L52.5 398.5" fill="none" stroke="#888d9e" stroke-width="1"/>
 <g transform="translate(35 416) scale(0.005859375 -0.005859375)" fill="#d9dff1"><use href="#t74dcade7034068ec-g43" x="0"/><use href="#t74dcade7034068ec-g43" x="1349"/><use href="#t74dcade7034068ec-g50" x="2699"/><use href="#t74dcade7034068ec-g43" x="3270"/><use href="#t74dcade7034068ec-g43" x="4619"/></g>

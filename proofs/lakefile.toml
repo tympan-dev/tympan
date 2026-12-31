@@ -1,5 +1,5 @@
 # Lean 4 project over the Charon/Aeneas translation of `crates/tympan-kernel`.
-# Runs inside `ghcr.io/tauten-dev/tauten-lean:v2.4.0`: Lean v4.35.0, Aeneas
+# Runs inside `ghcr.io/tauten-dev/tauten-lean:v2.5.0`: Lean v4.35.0, Aeneas
 # nightly-2026.11.07-c5eb4a2 at /opt/aeneas, prebuilt TautenMachine at
 # /opt/tauten-machine (zero network fetches), mathlib as in lake-manifest.json.
 # Keep the package name: the image's prebuilt dependencies are keyed to this

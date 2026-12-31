@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="814" height="414" viewBox="0 0 814 414" role="img">
 <title>Opening the community boathouse</title>
 <desc>Five groups prepare a boathouse from March to June: the builders repair the roof and the slip, the painters follow, volunteers collect boats and oars, the club writes its rules and trains coaches, and the town gives its permits. The plan is seen on a day early in May; Easter week is marked.</desc>
-<metadata>tympan-digest: fnv1a128:389a1ad6bc246679640b4cc3e5a51dfc</metadata>
+<metadata>tympan-digest: fnv1a128:9ad9e38bc9c93a681e8a02f27d25608b</metadata>
 <defs>
 <path id="t38bf86ea2dde4b2d-g0" d="M780 -21Q584 -21 428 71Q272 163 183 335Q93 507 93 744Q93 983 183 1155Q272 1326 428 1419Q584 1511 780 1511Q977 1511 1132 1419Q1287 1326 1377 1155Q1467 983 1467 744Q1467 506 1377 335Q1287 163 1132 71Q977 -21 780 -21ZM780 217Q902 217 997 278Q1091 339 1145 457Q1199 574 1199 744Q1199 915 1145 1033Q1091 1151 997 1212Q902 1273 780 1273Q659 1273 564 1212Q469 1151 415 1033Q360 915 360 744Q360 574 415 457Q469 339 564 278Q659 217 780 217Z"/>
 <path id="t38bf86ea2dde4b2d-g1" d="M129 -418L129 1097L382 1097L382 925L394 925Q418 970 459 1014Q500 1057 563 1086Q625 1114 714 1114Q846 1114 950 1047Q1053 980 1113 853Q1173 726 1173 547Q1173 370 1114 243Q1055 116 952 48Q848 -21 713 -21Q626 -21 564 8Q502 36 461 80Q420 124 395 171L387 171L387 -418ZM646 192Q731 192 790 237Q848 282 879 362Q910 442 910 548Q910 654 880 734Q849 813 790 857Q731 901 646 901Q562 901 502 858Q442 814 411 735Q379 655 379 548Q379 442 411 362Q442 281 502 237Q562 192 646 192Z"/>
@@ -91,10 +91,10 @@
 <rect width="814" height="414" fill="#ffffff"/>
 <path d="M242 83L276 83L276 349.5L242 349.5Z" fill="#e9eaee"/>
 <path d="M105.5 83L105.5 349.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M256.5 83L256.5 126.91796875" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M256.5 144.134765625L256.5 171" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M256.5 197L256.5 273" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M256.5 299L256.5 349.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M256.5 83L256.5 126.91796875" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M256.5 144.134765625L256.5 171" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M256.5 197L256.5 273" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M256.5 299L256.5 349.5" fill="none" stroke="#d2d5de" stroke-width="1"/>
 <path d="M402.5 83L402.5 165" fill="none" stroke="#e8eaef" stroke-width="1"/>
 <path d="M402.5 203L402.5 273" fill="none" stroke="#e8eaef" stroke-width="1"/>
 <path d="M402.5 299L402.5 315" fill="none" stroke="#e8eaef" stroke-width="1"/>
@@ -107,11 +107,21 @@
 <path d="M699.5 83L699.5 126.91796875" fill="none" stroke="#e8eaef" stroke-width="1"/>
 <path d="M699.5 146.58984375L699.5 319.26953125" fill="none" stroke="#e8eaef" stroke-width="1"/>
 <path d="M699.5 338.49609375L699.5 349.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M20 157.5L787.5 157.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M20 211.5L787.5 211.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M20 265.5L787.5 265.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M20 307.5L787.5 307.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
-<path d="M20 83.5L787.5 83.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M20 157.5L242 157.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M242 157.5L276 157.5" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M276 157.5L787.5 157.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M20 211.5L242 211.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M242 211.5L276 211.5" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M276 211.5L787.5 211.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M20 265.5L242 265.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M242 265.5L276 265.5" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M276 265.5L787.5 265.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M20 307.5L242 307.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M242 307.5L276 307.5" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M276 307.5L787.5 307.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M20 83.5L242 83.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
+<path d="M242 83.5L276 83.5" fill="none" stroke="#d2d5de" stroke-width="1"/>
+<path d="M276 83.5L787.5 83.5" fill="none" stroke="#e8eaef" stroke-width="1"/>
 <path d="M105.5 349.5L787.5 349.5" fill="none" stroke="#80858e" stroke-width="1"/>
 <path d="M432 81.49609375L432 87.49609375M432 91.18359375L432 97.18359375M432 100.8720703125L432 106.8720703125M432 110.5595703125L432 116.5595703125M432 120.248046875L432 126.248046875M432 129.935546875L432 135.935546875M432 139.6240234375L432 145.6240234375M432 149.3115234375L432 155.3115234375M432 159L432 165" fill="none" stroke="#d02940" stroke-width="2"/>
 <path d="M432 203L432 209M432 211L432 217M432 219L432 225" fill="none" stroke="#d02940" stroke-width="2"/>
