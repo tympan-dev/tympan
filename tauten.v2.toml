@@ -1,4 +1,4 @@
-# tauten 2.8.0 configuration for the Tympan workspace.
+# tauten 2.10.0 configuration for the Tympan workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
@@ -24,19 +24,19 @@ allowed_deps = ["tympan_kernel"]
 match = ["tympan_source"]
 effects = []
 external_deps = ["serde", "serde_json", "tauten", "toml", "toml_parser"]
-allowed_deps = ["tympan_model", "tympan_kernel"]
+allowed_deps = ["tympan_model"]
 
 [components.tympan_kit]
 match = ["tympan_kit"]
 effects = []
 external_deps = ["libm", "toml"]
-allowed_deps = ["tympan_model", "tympan_kernel"]
+allowed_deps = ["tympan_model"]
 
 [components.tympan_text]
 match = ["tympan_text"]
 effects = []
 external_deps = ["harfrust", "skrifa"]
-allowed_deps = ["tympan_model", "tympan_kernel"]
+allowed_deps = ["tympan_model"]
 
 [components.tympan_layout]
 match = ["tympan_layout"]
@@ -116,6 +116,23 @@ match = ["tympan::mcp", "tympan::guide"]
 effects = []
 external_deps = ["serde_json"]
 allowed_deps = ["tympan_engine", "tympan_model"]
+
+# Nowhere in the tree, however deep: the output is the same bytes for the same input, and nothing
+# opens a connection.
+[dependencies_policy]
+deny = [
+  "getrandom",
+  "rand",
+  "fastrand",
+  "openssl",
+  "openssl-sys",
+  "native-tls",
+  "reqwest",
+  "ureq",
+  "curl",
+  "curl-sys",
+  "hyper",
+]
 
 [protocol]
 deny_join_handle_drop = true
