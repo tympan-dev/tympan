@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Gridlines over a tint (`#450`):** Over a band or a span, and over a band of a timeline, a
+  gridline is now as far in tone from the tint as it is from the paper elsewhere. On the default
+  grey the two were nearly the same, in both themes. Charts without a tint are drawn as before.
+
 ## [0.12.0]
 
 ### Changed

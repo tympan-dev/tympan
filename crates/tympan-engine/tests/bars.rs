@@ -366,3 +366,85 @@ fn a_title_does_not_put_the_gridlines_under_a_band() {
         }
     }
 }
+
+/// Over the tint of a band a gridline is as far from the tint as it is from the paper (#450).
+#[test]
+fn gridlines_can_be_seen_over_a_band_of_the_default_color() {
+    use tympan_model::kit::Rgb8;
+    let apart = |a: Rgb8, b: Rgb8| {
+        let one = |a: u8, b: u8| u32::from(a.abs_diff(b));
+        one(a.r, b.r) + one(a.g, b.g) + one(a.b, b.b)
+    };
+    // Too many bars to write their values, so that the axis and its gridlines are drawn.
+    let days: Vec<String> = (1..=30).map(|n| n.to_string()).collect();
+    let days = days.join(", ");
+    let chart = |kind: &str| {
+        format!(
+            "[chart.c]\n{kind}\nx = \"day\"\nseries = [{{ column = \"n\", label = \"Rye\" }}, \
+             {{ column = \"m\", label = \"Oat\" }}]\nbands = [{{ y = [5, 25], label = \"Fair\" }}]\n\
+             [chart.c.data]\nday = [{days}]\nn = [{days}]\nm = [{days}]\n"
+        )
+    };
+    let timeline = "[chart.t]\nkind = \"timeline\"\nlanes = [\"Rye\"]\n\
+                    spans = [{ id = \"rest\", lane = \"Rye\", label = \"Rest\", \
+                    from = \"2027-01-01\", to = \"2027-06-01\" }]\n\
+                    bands = [{ x = [\"2027-01-20\", \"2027-03-20\"], label = \"Frost\" }]\n";
+    let bodies = [
+        chart("kind = \"bar\""),
+        chart("kind = \"bar\"\nhorizontal = true\nvalues = false"),
+        chart("kind = \"line\""),
+        chart("kind = \"line\"\npanels = true"),
+        timeline.to_owned(),
+    ];
+    for body in bodies {
+        for theme in ["light", "dark"] {
+            let source = format!("[figure]\nalt = \"Loaves.\"\n{body}");
+            let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+            let kit = tympan_kit::builtin(theme).expect("a kit");
+            let fonts = tympan_text::Fonts::new(&kit.typography.fonts);
+            let placed = match figure.charts().standalone() {
+                Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed"),
+                None => {
+                    let timeline = figure.timeline().expect("a timeline");
+                    tympan_chart::place_timeline(&figure, timeline, &kit, &fonts).expect("placed")
+                }
+            };
+            let paper = placed.drawing().background;
+            let mut tint = None;
+            let (mut over, mut beside) = (Vec::new(), Vec::new());
+            for op in &placed.drawing().ops {
+                match &op.kind {
+                    OpKind::Polygon { points, fill } if tint.is_none() => {
+                        tint = Some((points[0], points[2], *fill));
+                    }
+                    OpKind::Rule {
+                        from,
+                        to,
+                        color,
+                        group: 0,
+                        ..
+                    } => {
+                        let (a, b, fill) = tint.expect("the band is drawn first");
+                        let (x, y) = (from.x.midpoint(to.x), from.y.midpoint(to.y));
+                        let inside = a.x.min(b.x) < x
+                            && x < a.x.max(b.x)
+                            && a.y.min(b.y) < y
+                            && y < a.y.max(b.y);
+                        if inside {
+                            over.push(apart(*color, fill));
+                        } else {
+                            beside.push(apart(*color, paper));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let faintest = beside.iter().min().expect("a line on the paper");
+            assert!(!over.is_empty(), "{theme}: {source}");
+            assert!(
+                over.iter().all(|far| far >= faintest),
+                "{theme} {over:?} {faintest}: {source}"
+            );
+        }
+    }
+}

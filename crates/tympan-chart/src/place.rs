@@ -33,6 +33,7 @@ mod sheet;
 mod span;
 pub(crate) mod stack;
 mod timeline;
+mod tinted;
 mod words;
 mod yaxis;
 

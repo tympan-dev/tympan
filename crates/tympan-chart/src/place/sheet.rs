@@ -17,6 +17,7 @@ use tympan_model::text::{Line, Measure, capitals, whole};
 use crate::place::geometry::{EASE, U, down, grown, overlap, stretches};
 use crate::place::groups::GRID;
 use crate::place::sheet::obstacles::Obstacles;
+use crate::place::tinted;
 use crate::stroke;
 
 /// A shaped label, its baseline's start not yet chosen.
@@ -346,10 +347,11 @@ pub(super) fn origin(set: &Set, at: At, x: i32, y: i32) -> Point {
 
 /// The finished chart: its scene and its drawing.
 pub(super) fn finished(
-    sheet: Sheet<'_>,
+    mut sheet: Sheet<'_>,
     canvas: Rect,
     kit: &Kit,
 ) -> Result<Placed, Vec<Diagnostic>> {
+    tinted::gridlines(&mut sheet.ops, kit);
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
