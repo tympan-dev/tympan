@@ -5,6 +5,15 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.12.2]
+
+### Changed
+
+- **Tauten `v2.10.0`:** The checks, the proofs and the library run on it, without the parts of the
+  library that bring in randomness. Every crate from outside is named for each component that may
+  use it, and crates for randomness or a network are refused anywhere in the tree. What Tympan
+  draws and reports is unchanged.
+
 ## [0.12.1]
 
 ### Changed

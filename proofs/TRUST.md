@@ -7,14 +7,14 @@ Lean's kernel (`TautenMachine.Calibrate`) so every theorem is non-vacuous and
 breaks under well-typed semantic perturbation. Everything below is trusted,
 not proved.
 
-## Toolchain (pinned; `ghcr.io/tauten-dev/tauten-lean:v2.8.0`)
+## Toolchain (pinned; `ghcr.io/tauten-dev/tauten-lean:v2.10.0`)
 
 | Component | Pin | Trusted for |
 |---|---|---|
 | rustc / Charon | Charon `8cae8fd` on `nightly-2026-09-17` | Rust → LLBC: that the MIR it reads is what your compiler builds from the same source, and that LLBC keeps its meaning |
 | Aeneas and its Lean library | `nightly-2026.11.07-c5eb4a2` | LLBC → Lean: that the translation (`fail` for panics and overflow, `div` for divergence) models the Rust behaviour; that its models of `core`/`alloc` are right |
 | Lean 4 kernel | v4.35.0 | checking the proofs and replaying perturbations in `TautenMachine.Calibrate` |
-| `TautenMachine` | Prebuilt offline at `/opt/tauten-machine` (`v2.8.0`) | `Tauten.Total` total-theorem checks and `Tauten.Calibrate` in-Lean perturbation calibration |
+| `TautenMachine` | Prebuilt offline at `/opt/tauten-machine` (`v2.10.0`) | `Tauten.Total` total-theorem checks and `Tauten.Calibrate` in-Lean perturbation calibration |
 | mathlib | `lake-manifest.json` | lemmas used by the proofs |
 | Axioms | `propext`, `Classical.choice`, `Quot.sound` | nothing else; `Audit.lean` reads every theorem's transitive axiom closure |
 
