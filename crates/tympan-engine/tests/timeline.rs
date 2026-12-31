@@ -484,7 +484,7 @@ fn a_row_holds_the_words_beside_a_bar_as_well_as_the_bar() {
          \"2027-03-04\", to = \"2027-03-06\" }},\n]\n"
     );
     let source = format!(
-        "[figure]\ntitle = \"Plan\"\nalt = \"A plan.\"\nwrap = false\n[chart.c]\nkind = \"timeline\"\n{body}"
+        "[figure]\ntitle = \"Plan\"\nalt = \"A plan.\"\n[chart.c]\nkind = \"timeline\"\n{body}"
     );
     let options = Options {
         theme: "",

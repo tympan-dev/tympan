@@ -107,14 +107,68 @@ fn align_with(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) -> Option<
 }
 
 /// The keys a table does not take, each with why.
-const NOT_OF_A_TABLE: [(&str, &str); 6] = [
+const NOT_OF_A_TABLE: [(&str, &str); 13] = [
     ("areas", "a box is a table or holds other boxes, not both"),
     ("note", "a table has a head and rows, and no second text"),
     ("symbol", "a table has a head and rows, and no symbol"),
     ("shape", "a table is a rectangle"),
     ("style", "the look of a table is [table] of the kit"),
     ("text", "the look of a table is [table] of the kit"),
+    ("slots", "a box is a table or a card of slots, not both"),
+    ("kind", "a table is drawn with its head and rows"),
+    ("holds", "a box is a table or holds other boxes, not both"),
+    (
+        "wrap",
+        "a table's head and rows are not wrapped; write shorter ones",
+    ),
+    ("accent", "the look of a table is [table] of the kit"),
+    ("surface", "the look of a table is [table] of the kit"),
+    ("copies", "a table is drawn once"),
 ];
+
+/// The keys a box of slots does not take, each with why.
+const NOT_OF_SLOTS: [(&str, &str); 2] = [
+    ("copies", "a card of slots is drawn once"),
+    ("symbol", "a card of slots has no room for one"),
+];
+
+/// The keys that draw a frame or a fill, which an ellipsis, three dots in a gap, has not.
+const NOT_OF_AN_ELLIPSIS: [(&str, &str); 6] = [
+    ("accent", "an ellipsis has no frame"),
+    ("border", "an ellipsis has no frame"),
+    ("surface", "an ellipsis has no fill"),
+    ("role", "an ellipsis has no frame or fill"),
+    ("shape", "an ellipsis is only its dots"),
+    ("style", "an ellipsis is only its dots"),
+];
+
+/// Refuses the keys of `table` that a box of its sort would not draw.
+fn not_drawn(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) {
+    let of_slots = decl.inside.slots.is_some().then_some(&NOT_OF_SLOTS[..]);
+    let of_ellipsis =
+        (decl.inside.kind == BoxContentKind::Ellipsis).then_some(&NOT_OF_AN_ELLIPSIS[..]);
+    let words = decl.asks_words().then_some(
+        &[
+            ("accent", "words have no frame"),
+            ("surface", "words have no fill"),
+            ("role", "words have no frame or fill"),
+        ][..],
+    );
+    for (key, why) in [of_slots, of_ellipsis, words]
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if let Some(field) = table.get(key) {
+            field.error(sink, Code::S003, || {
+                format!(
+                    "`{key}` is not drawn on {}: {why}. Take the key out.",
+                    table.path
+                )
+            });
+        }
+    }
+}
 
 /// The rows of a box with `table`, and what such a box does not take.
 fn tabled(
@@ -178,6 +232,7 @@ pub(crate) fn declared(
     // Apply `use = "preset"` shallow merge (local box keys always win so `tympan fix` stays local).
     presets::merge(sink, table, &mut decl, presets, custom_shapes);
     only_words(sink, table, &decl);
+    not_drawn(sink, table, &decl);
     sizes(sink, table, &mut decl);
     placing(sink, table, &mut decl);
     let picture = container(sink, grids, table, &mut decl);
@@ -187,6 +242,9 @@ pub(crate) fn declared(
 fn known_keys(sink: &mut Sink, table: &Table<'_, '_>) {
     let valid: Vec<&str> = BOX_KEYS.iter().chain(&GRID_KEYS).copied().collect();
     table.known_keys(sink, &valid, |key, value| {
+        if matches!(key, "component" | "params") {
+            return Some(crate::pack::NO_COMPONENTS.to_owned());
+        }
         crate::foreign::Place::Box.hint(key, value).or_else(|| {
             matches!(value, DeValue::Table(_)).then(|| {
                 format!(
@@ -377,6 +435,17 @@ fn container(
     });
     match &picture {
         Some(picture) => {
+            if decl.inside.table.is_none()
+                && let Some(field) = table.get("wrap")
+            {
+                field.error(sink, Code::S003, || {
+                    format!(
+                        "`wrap` does not wrap what a container says, and {} has `areas`; break \
+                         its label with \\n and remove the key.",
+                        table.path
+                    )
+                });
+            }
             let (hdg, mode) = heading_spec(sink, table);
             decl.inside.heading_mode = mode;
             decl.inside.container = Some(Container {
@@ -394,8 +463,8 @@ fn without_grid(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
         let (_, mode) = heading_spec(sink, table);
         decl.inside.heading_mode = mode;
     }
-    for key in GRID_KEYS.iter().chain(&["heading"]) {
-        if *key == "heading" && decl.inside.slots.is_some() {
+    for key in GRID_KEYS.iter().chain(&["heading", "heading_mode"]) {
+        if key.starts_with("heading") && decl.inside.slots.is_some() {
             continue;
         }
         if let Some(field) = table.get(key) {

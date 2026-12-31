@@ -302,21 +302,10 @@ fn read_diagram(
     whole.known_keys(
         &mut sink,
         &[
-            "figure",
-            "box",
-            "chart",
-            "edge",
-            "edges",
-            "zone",
-            "callout",
-            "key",
-            "allow",
-            "colors",
-            "preset",
-            "component",
-            "shape",
+            "figure", "box", "chart", "edge", "edges", "zone", "callout", "key", "allow", "colors",
+            "preset", "shape",
         ],
-        |_, _| None,
+        |key, _| (key == "component").then(|| crate::pack::NO_COMPONENTS.to_owned()),
     );
     parts.style.colors = colors(&mut sink, top.section("colors"));
     let active_pack = declare::packs(&mut sink, input, &top, &mut parts);

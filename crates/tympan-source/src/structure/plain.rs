@@ -123,6 +123,14 @@ pub(super) fn chart_figure(
             figure.with_body(Body::Timeline(Box::new(timeline)))
         });
     }
+    // Only a timeline wraps words: any other chart would pass `wrap` over.
+    if let Some(wrap) = &parts.settings.wrap {
+        sink.error(Code::S003, None, Some(&wrap.path), wrap.span, || {
+            "`wrap` does not wrap the words of a chart, only those of a timeline; break a long \
+             title with \\n and take `wrap` out."
+                .to_owned()
+        });
+    }
     let chart = only.and_then(|(table, name)| crate::chart::chart(&mut sink, &table, name, data));
     if let Some(name) = chart.as_ref().map(|c| &c.name.value) {
         let named = edges::Named::Chart(name);

@@ -2,7 +2,7 @@
 rfc: "2026-12-31-unified-checked-scene-and-kernel-closure"
 title: "Unified CheckedScene, Euler zone closure, Voronoi label attribution, and Calibrate.lean live-caller gate"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - owner
   - antigravity

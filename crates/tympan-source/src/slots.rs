@@ -15,7 +15,7 @@ use tympan_model::id::Name;
 use tympan_model::span::{Located, Span};
 
 use crate::inside::Text;
-use crate::sink::{Sink, quote};
+use crate::sink::{Sink, list, quote};
 
 /// Parses a box's `slots = '''...'''` string into a [`SlotsCard`].
 pub(crate) fn parse_slots(
@@ -287,7 +287,11 @@ fn parse_slot_attrs(
                 }),
             },
             _ => sink.error(Code::S003, Some(box_id), Some(path), span, || {
-                format!("Unknown slot attribute {}.", quote(key))
+                format!(
+                    "Unknown slot attribute {}. Valid keys: {}.",
+                    quote(key),
+                    list(["meta", "badge", "color", "surface"])
+                )
             }),
         }
     }
