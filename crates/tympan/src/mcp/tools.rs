@@ -1,6 +1,7 @@
 //! The tools a client calls: each reads its arguments, runs the engine and answers.
 
 use super::*;
+use tympan_engine::Scale;
 
 pub(super) fn handle_tool_call(id: Value, params: Option<&Value>) -> Value {
     let Some(obj) = params.and_then(Value::as_object) else {
@@ -55,10 +56,8 @@ pub(super) fn call_check(id: Value, args: Option<&serde_json::Map<String, Value>
         .and_then(|n| u32::try_from(n).ok());
     let scale = args
         .and_then(|a| a.get("scale"))
-        .and_then(Value::as_u64)
-        .and_then(|n| u32::try_from(n).ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(1);
+        .and_then(|n| Scale::parse(&n.to_string()))
+        .unwrap_or(Scale::ONE);
     let upscale = args
         .and_then(|a| a.get("upscale"))
         .and_then(Value::as_bool)
@@ -130,10 +129,8 @@ pub(super) fn call_render(id: Value, args: Option<&serde_json::Map<String, Value
         .and_then(|n| u32::try_from(n).ok());
     let scale = args
         .and_then(|a| a.get("scale"))
-        .and_then(Value::as_u64)
-        .and_then(|n| u32::try_from(n).ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(1);
+        .and_then(|n| Scale::parse(&n.to_string()))
+        .unwrap_or(Scale::ONE);
     let upscale = args
         .and_then(|a| a.get("upscale"))
         .and_then(Value::as_bool)
@@ -206,10 +203,8 @@ pub(super) fn call_fix(id: Value, args: Option<&serde_json::Map<String, Value>>)
         .and_then(|n| u32::try_from(n).ok());
     let scale = args
         .and_then(|a| a.get("scale"))
-        .and_then(Value::as_u64)
-        .and_then(|n| u32::try_from(n).ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(1);
+        .and_then(|n| Scale::parse(&n.to_string()))
+        .unwrap_or(Scale::ONE);
     let mut codes = Vec::new();
     if let Some(arr) = args.and_then(|a| a.get("codes")).and_then(Value::as_array) {
         for item in arr {
@@ -279,10 +274,8 @@ pub(super) fn call_arrange(id: Value, args: Option<&serde_json::Map<String, Valu
         .and_then(|n| u32::try_from(n).ok());
     let scale = args
         .and_then(|a| a.get("scale"))
-        .and_then(Value::as_u64)
-        .and_then(|n| u32::try_from(n).ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(1);
+        .and_then(|n| Scale::parse(&n.to_string()))
+        .unwrap_or(Scale::ONE);
     let map_files = MapFiles::from_value(args.and_then(|a| a.get("files")));
     let kit = map_files.has_kit().then_some(&map_files as &dyn KitFiles);
     let config = ArrangeConfig {

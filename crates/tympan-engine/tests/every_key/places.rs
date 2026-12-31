@@ -793,6 +793,7 @@ fn series_chart_keys() -> Vec<Witness> {
     vec![
         w("kind", "kind = \"bar\""),
         w("subtitle", "subtitle = \"Under it\""),
+        w("source", "source = \"From a ledger\""),
         w("data", "data = { m = [1, 2], a = [2, 6], b = [1, 2] }"),
         differs("separator", "separator = \";\"\ndecimal = \",\"")
             .from("separator = \",\"\ndecimal = \",\"")
@@ -1009,6 +1010,7 @@ fn cell_charts(figure: &str, names: [&'static str; 3]) -> Vec<Place> {
         vec![
             w("kind", "kind = \"line\", "),
             w("subtitle", "subtitle = \"Under it\""),
+            w("source", "source = \"From a ledger\""),
             differs("separator", "separator = \";\"\ndecimal = \",\"")
                 .from("separator = \",\"\ndecimal = \",\"")
                 .without(&["data", "x", "y", "value"])
@@ -1071,6 +1073,7 @@ fn cell_charts(figure: &str, names: [&'static str; 3]) -> Vec<Place> {
         .takes([
             Witness::refused_elsewhere("kind", "kind = \"line\""),
             w("subtitle", "subtitle = \"Under it\""),
+            w("source", "source = \"From a ledger\""),
             w("rows", "rows = 5"),
             w("columns", "columns = 20"),
             w("parts", "parts = [{ label = \"Wheat\", count = 40 }]"),
@@ -1092,6 +1095,7 @@ fn timeline() -> Vec<Place> {
         .takes([
             Witness::refused_elsewhere("kind", "kind = \"line\""),
             w("subtitle", "subtitle = \"Under it\""),
+            w("source", "source = \"From a ledger\""),
             w("lanes", "lanes = [\"one\", \"three\"]"),
             w("spans", "spans = [{ lane = \"two\", label = \"other\", from = \"2026-03-02\", to = \"2026-03-09\" }]"),
             w("points", "points = [{ lane = \"two\", label = \"day\", at = \"2026-03-09\" }]"),

@@ -1075,7 +1075,7 @@ pub struct JudgedSize {
     /// The width before device scaling.
     pub width_px: u32,
     /// Device pixels to a pixel of the width.
-    pub scale: u32,
+    pub scale: crate::scale::Scale,
     /// The theme of the drawing checked.
     pub theme: String,
     /// Whether the snapped drawing passed at this size.

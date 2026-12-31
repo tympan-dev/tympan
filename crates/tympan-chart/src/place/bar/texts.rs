@@ -8,7 +8,7 @@ use tympan_model::text::{literal, outside_math};
 
 use super::data::{fills, sums, total_of};
 use super::job::{Job, Naming, Styles};
-use crate::place::colors::role;
+use crate::place::colors::{band_role, role};
 use crate::place::sheet::{Set, Sheet};
 use crate::place::words::{places, series_name, styled, with_level, worded};
 
@@ -159,7 +159,7 @@ pub(super) fn words(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<Words, Vec<Diagn
         let (a, b) = band.y.value;
         let a_text = styled(a, places_of.max(a.places()));
         let range = format!("{a_text} to {}", worded(chart, b, places_of));
-        let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
+        let color = band_role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let text = with_level(figure, &label.value, &range);
         let written = sheet
             .set(&text, strong, &label.path, label.span)

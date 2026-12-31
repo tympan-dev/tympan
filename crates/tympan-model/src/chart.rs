@@ -585,6 +585,8 @@ pub struct Chart {
     pub span: Span,
     /// A line under the figure's title.
     pub subtitle: Option<Located<String>>,
+    /// Where the data is from, in a line under the chart.
+    pub source: Option<Located<String>>,
     /// What the values are drawn as.
     pub kind: Kind,
     /// How bars are laid out, read only for [`Kind::Bar`]; but `stack` is read for
@@ -619,6 +621,7 @@ impl Chart {
                 self.overlays.marks.get(n)?.offset.as_ref()
             }
             ChartPart::Subtitle
+            | ChartPart::Source
             | ChartPart::YTitle
             | ChartPart::XTitle
             | ChartPart::XTick(_)

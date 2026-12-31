@@ -2,6 +2,7 @@
 //! is refused, and that whether an exception is used does not depend on the run.
 
 use std::path::{Path, PathBuf};
+use tympan_model::scale::Scale;
 
 use tympan_engine::fixes::apply;
 use tympan_engine::{Bare, KitFiles, Options, Report, Want, run};
@@ -257,7 +258,7 @@ fn an_exception_names_the_code_and_every_subject() {
 fn an_exception_is_used_or_not_whatever_the_run_asks() {
     let png = |width| Want::Png {
         width,
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     let wants = [
@@ -272,7 +273,7 @@ fn an_exception_is_used_or_not_whatever_the_run_asks() {
         },
         Want::Bare(Bare::Png {
             width: Some(120),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: true,
         }),
     ];
@@ -299,7 +300,7 @@ fn an_exception_is_used_or_not_whatever_the_run_asks() {
 fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
     let want = Want::Check {
         width: Some(1),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: false,
         plan: false,
     };
@@ -362,7 +363,7 @@ fn a_width_asked_is_warned_of_beside_what_is_excused() {
         "",
         Want::Png {
             width: Some(500),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
     );
@@ -382,7 +383,7 @@ fn a_chart_accepts_the_w014_of_its_own_page() {
     assert_eq!(excused(&checked(chart)), ["W014"]);
     let want = Want::Png {
         width: Some(250),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: false,
     };
     let narrow = report(chart, "", want);

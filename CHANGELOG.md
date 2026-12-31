@@ -5,8 +5,21 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- **A source line (#492):** `source` in a chart or a timeline writes where the data is from in a
+  quiet line under it. A report names it `chart.source`, an exception `<chart>.source`.
+- **PNG at 1.5x, and `srcset` (#488):** `--scale` takes quarters (1.25, 1.5, 1.75), each fitted to
+  its own pixel grid, where it took whole numbers. A Markdown PNG marker takes several,
+  `scale=1,1.5,2`: `md render` writes an image of each and names them in `srcset`, and `md check`
+  checks all of them. In a report, `judged[].scale` is a number and no longer only an integer.
+
 ### Changed
 
+- **Bands of a chart (#492):** A band or span with no `color` is a light tint of the accent blue,
+  where it was a grey slab of `slate`, and every span on the x axis now has a rule where it starts.
+  Its name is in the same colour, and the name of a panel's series is in the colour of its line.
+  `color = "slate"` keeps the grey. Timelines are unchanged.
 - **No key of a figure is passed over (`#463`):** A test now takes every key of the source in
   every place it may stand and shows that a value of it changes the drawing or the report, or is
   refused there. The keys it found to do nothing are now refused, with their place and what to
@@ -27,6 +40,18 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- **Whole ticks for whole data (#490):** Where every value on an axis is whole, so are its ticks,
+  on every chart with a number axis. An axis of 0 to 2 is marked 0, 1, 2 and no longer in halves,
+  and weeks 1 to 16 are no longer marked 2.5, 5.0, 7.5.
+- **Figures of one width on axes and in cells only (#491):** Words in a chart (labels, notes,
+  subtitles, names, categories) are set with the widths their figures have, so "12-hour" no longer
+  reads "12 - hour". The ticks of an axis and the values in cells still line up. Where this leaves a
+  marked point's name reachable only across the lines, the axis is now given room above for it.
+- **Two-sided heat maps (#522):** With `mid`, the steps beside the middle are now the palest and
+  each side deepens in its own hue, where the middle jumped between two saturated colours and both
+  ends were nearly black. All values of a map are written with as many decimals as the most precise
+  one (`−1.0` beside `−1.2`), and a key that goes below zero writes its ranges with "to", not
+  `−1.8––1.2`.
 - **A chart with `by` and only named series (`#463`):** It is refused with what to add, where it
   was reported as a bug of Tympan (I001).
 

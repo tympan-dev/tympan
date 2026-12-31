@@ -10,7 +10,7 @@ use tympan_model::kit::{ColorRole, Kit, Rgb8, TextStyle};
 
 use super::Need;
 use crate::place::colors::colors;
-use crate::place::frame::{box_rect, tabular, titles};
+use crate::place::frame::{box_rect, titles};
 use crate::place::geometry::{mix, up};
 use crate::place::look::SIZE;
 use crate::place::scatter;
@@ -41,8 +41,8 @@ pub(super) struct Job<'a> {
 impl<'a> Job<'a> {
     pub(super) fn of(figure: &'a Figure, chart: &'a Chart, kit: &'a Kit) -> Job<'a> {
         let text = &kit.typography.text;
-        let note = tabular(&text.note);
-        let edge = tabular(&text.edge);
+        let note = text.note.clone();
+        let edge = text.edge.clone();
         // The approved look: gridlines faint, the line under them all darker, end names bold.
         let panel = kit
             .palette

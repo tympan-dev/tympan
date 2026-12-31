@@ -16,9 +16,11 @@ use self::draw::{Axes, Scales, frames, panels_in_rows, tints, x_title};
 use self::layout::{Job, columns_of_plots, outer, rows_of_plots, y_labels};
 use self::names::{Plots, gridlines_again, marks, shared_names};
 use crate::place::colors::{no_colour, role};
+use crate::place::frame::source_line;
 use crate::place::geometry::U;
 use crate::place::look::{HUES, QUIET};
 use crate::place::sheet::{Sheet, finished};
+use crate::place::span;
 use crate::place::words::with_x_unit;
 use crate::scale;
 use crate::scale::Tick;
@@ -138,5 +140,9 @@ pub(super) fn place(
     marks(&plots, &mut sheet)?;
     shared_names(&plots, &mut sheet, &gridlines, rows.columns)?;
     gridlines_again(&plots, &mut sheet, &gridlines);
-    Ok(finished(sheet, outer.canvas, kit)?.with_axis(labels.written))
+    let edges: Vec<i32> = panels.iter().map(|panel| panel.x0).collect();
+    span::starts(&mut sheet, figure, chart, kit, &edges)?;
+    let named = (&chart.name.value, chart.source.as_ref());
+    let canvas = source_line(&mut sheet, figure, named, kit, outer.canvas)?;
+    Ok(finished(sheet, canvas, kit)?.with_axis(labels.written))
 }

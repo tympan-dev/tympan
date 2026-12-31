@@ -9,6 +9,7 @@ use tympan_kernel::{Role, admit, check};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
+use tympan_model::scale::Scale;
 use tympan_text::Fonts;
 
 const BOXES: &str = include_str!("../../../examples/boxes.toml");
@@ -30,7 +31,7 @@ fn at(source: &str, width: u32) -> Outcome {
         "",
         Want::Png {
             width: Some(width),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: true,
         },
     )
@@ -81,6 +82,10 @@ fn solid(image: &Image, from: (i64, i64), step: (i64, i64), thick: i64, what: &s
     // No partly covered row: what is beside the rule is the flat colour of the next pixel out.
     assert_eq!(before, get(-2), "{what}: blurred before");
     assert_eq!(after, get(thick + 1), "{what}: blurred after");
+}
+
+fn times(n: u32) -> Scale {
+    Scale::parse(&n.to_string()).expect("a scale")
 }
 
 #[test]
@@ -172,7 +177,7 @@ fn golden_files() {
         "dark",
         Want::Png {
             width: Some(533),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: true,
         },
     );
@@ -186,7 +191,7 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
         "",
         Want::Png {
             width: Some(415),
-            scale: 2,
+            scale: Scale::TWO,
             upscale: true,
         },
     );
@@ -199,7 +204,7 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
         "",
         Want::Png {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
     );
@@ -226,7 +231,7 @@ fn a_png_states_the_density_that_shows_it_at_the_size_of_the_figure() {
             "",
             Want::Png {
                 width: None,
-                scale,
+                scale: times(scale),
                 upscale: false,
             },
         )
@@ -347,7 +352,7 @@ fn a_size_past_the_limits_is_x001_and_draws_nothing() {
         "",
         Want::Png {
             width: Some(10_000),
-            scale: 2,
+            scale: Scale::TWO,
             upscale: true,
         },
     );
@@ -501,7 +506,7 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
             "",
             Want::Check {
                 width,
-                scale,
+                scale: times(scale),
                 upscale,
                 plan: false,
             },
@@ -511,7 +516,7 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
             "",
             Want::Png {
                 width,
-                scale,
+                scale: times(scale),
                 upscale,
             },
         );
@@ -539,7 +544,10 @@ fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
             png.report.content.judged.as_slice()
         );
         let grid = &png.report.content.judged[0];
-        assert_eq!((grid.width_px, grid.scale, grid.ok), (shown, scale, true));
+        assert_eq!(
+            (grid.width_px, grid.scale, grid.ok),
+            (shown, times(scale), true)
+        );
         assert_eq!(png.clamped_from, clamped_from);
         let image = Image::decode(png.artifact.as_deref().unwrap());
         assert_eq!(image.width, (shown * scale) as usize);
@@ -553,13 +561,13 @@ fn gif_and_snapped_svg_and_files_without_paper_use_the_same_width() {
         for want in [
             Want::Gif {
                 width: Some(width),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale,
             },
             Want::SnappedSvg { width, upscale },
             Want::Bare(Bare::Png {
                 width: Some(width),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale,
             }),
             Want::Bare(Bare::SnappedSvg { width, upscale }),
@@ -629,7 +637,7 @@ fn at_a_scale_the_width_named_is_one_that_can_be_asked_for() {
             "",
             Want::Png {
                 width: Some(width),
-                scale: 3,
+                scale: times(3),
                 upscale: true,
             },
         )
@@ -692,4 +700,34 @@ fn a_shared_line_is_one_set_of_pixels_at_every_width() {
         passed += i32::from(check(&admit(scene).unwrap()).is_empty());
     }
     assert_eq!(passed, 1400);
+}
+
+#[test]
+fn a_scale_of_one_and_a_half_is_fitted_to_its_own_pixels() {
+    let at = |width, scale| {
+        made(
+            PIPELINE,
+            "",
+            Want::Png {
+                width,
+                scale,
+                upscale: false,
+            },
+        )
+    };
+    let half_more = Scale::parse("1.5").expect("a scale");
+    let png = at(None, half_more);
+    assert!(png.report.ok());
+    let natural = png.report.content.judged[0].width_px;
+    let image = Image::decode(png.artifact.as_deref().expect("a PNG"));
+    assert_eq!(u64::try_from(image.width), Ok(half_more.pixels(natural)));
+    // Shown at the figure's own width: half as dense again as at 1.
+    assert_eq!(density(&png), 5669);
+    let report = serde_json::to_string(&png.report).expect("a report");
+    assert!(report.contains("\"scale\":1.5"), "{report}");
+    // A width that is not reached by upscaling stays the canvas's own.
+    assert_eq!(
+        at(Some(u32::MAX), half_more).report.content.judged[0].width_px,
+        natural
+    );
 }

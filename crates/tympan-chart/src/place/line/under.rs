@@ -10,9 +10,8 @@ use super::ends::runs;
 use super::job::{Head, Job};
 use super::plane::Plane;
 use crate::place::area;
-use crate::place::colors::role;
+use crate::place::colors::{band_role, role, wash};
 use crate::place::frame::baseline;
-use crate::place::geometry::mix;
 use crate::place::groups::{band_group, series_group};
 use crate::place::range;
 use crate::place::sheet::Sheet;
@@ -133,7 +132,7 @@ pub(super) fn bands(
     let one = |d: Diagnostic| vec![d];
     let mut bands = Vec::new();
     for band in &chart.overlays.bands {
-        let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
+        let color = band_role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let (low, high) = band.y.value;
         let (top, foot) = (place_y(high.parts()), place_y(low.parts()));
         let corner = |x: i32, y: i32| Point { x, y };
@@ -144,7 +143,7 @@ pub(super) fn bands(
                 corner(x1, foot),
                 corner(x0, foot),
             ],
-            fill: mix(kit.palette.paper, color.line, 14),
+            fill: wash(kit, color.line),
         });
         bands.push((top, foot, color));
     }

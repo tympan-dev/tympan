@@ -10,7 +10,7 @@ use super::plane::Plane;
 use crate::place::frame::{baseline, within_box};
 use crate::place::geometry::{U, down};
 use crate::place::range;
-use crate::place::sheet::{At, Set, Sheet};
+use crate::place::sheet::{At, Set, Sheet, set_figures};
 use crate::place::stack;
 use crate::place::words::with_x_unit;
 use crate::scale::Tick;
@@ -124,18 +124,15 @@ pub(super) fn x_axis(
         } else {
             tick.label.clone()
         };
-        let set = sheet
-            .set(&written, note, &chart.name.path, chart.span)
-            .map_err(one)?;
+        let set = set_figures(sheet, &written, note, &chart.name.path, chart.span).map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
         let y = bottom.saturating_add(22 * U);
         // A label that would leave the box ends at its edge.
         let (side, x) = within_box(&set, at, frame);
         sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
         if let Some(period) = &tick.period {
-            let set = sheet
-                .set(period, strong, &chart.name.path, chart.span)
-                .map_err(one)?;
+            let set =
+                set_figures(sheet, period, strong, &chart.name.path, chart.span).map_err(one)?;
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
             let y = bottom.saturating_add(40 * U);
             let (side, x) = within_box(&set, at, frame);

@@ -6,6 +6,7 @@ use report_schema_support::validate;
 use tympan_engine::{Options, Outcome, Want, run, run_with};
 use tympan_model::drawing::OpKind;
 use tympan_model::id::{ChartPart, ItemRef};
+use tympan_model::scale::Scale;
 
 fn figure(body: &str) -> String {
     format!(
@@ -32,7 +33,7 @@ fn report(source: &str, want: Want) -> (bool, String, bool) {
 fn a_chart_passes_and_counts_what_is_missing() {
     let png = Want::Png {
         width: None,
-        scale: 2,
+        scale: Scale::TWO,
         upscale: false,
     };
     for want in [Want::Svg, png] {
@@ -113,10 +114,10 @@ fn golden_png() {
         scale,
         upscale: true,
     };
-    golden("light.png", "light", png(1));
-    golden("light@2x.png", "light", png(2));
-    golden("dark.png", "dark", png(1));
-    golden("dark@2x.png", "dark", png(2));
+    golden("light.png", "light", png(Scale::ONE));
+    golden("light@2x.png", "light", png(Scale::TWO));
+    golden("dark.png", "dark", png(Scale::ONE));
+    golden("dark@2x.png", "dark", png(Scale::TWO));
 }
 
 #[test]
@@ -444,7 +445,7 @@ fn reference_lines_that_read_as_one_are_a_warning() {
         &figure(edge),
         Want::Png {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
     );
@@ -554,7 +555,7 @@ fn json_data_draws_the_same_chart_as_the_same_data_inline() {
         theme: "",
         want: Want::Png {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
         geometry: false,
@@ -607,7 +608,7 @@ fn points_that_share_a_pixel_column_are_a_warning_at_that_width() {
     );
     let wide = Want::Png {
         width: Some(830),
-        scale: 4,
+        scale: Scale::parse("4").expect("a scale"),
         upscale: true,
     };
     let (ok, json, drawn) = report(&source, wide);

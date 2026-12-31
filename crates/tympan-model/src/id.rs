@@ -191,6 +191,8 @@ pub(crate) fn row_id(row: &str) -> String {
 pub enum ChartPart {
     /// The line under the title.
     Subtitle,
+    /// The line under the chart that says where the data is from.
+    Source,
     /// The title of the y axis.
     YTitle,
     /// The title of the x axis.
@@ -289,6 +291,7 @@ impl fmt::Display for ItemRef {
                 ChartPart::KeySwatch(n) => write!(f, "{name}.key[{n}].swatch"),
                 ChartPart::KeyLabel(n) => write!(f, "{name}.key[{n}].label"),
                 ChartPart::Subtitle => write!(f, "{name}.subtitle"),
+                ChartPart::Source => write!(f, "{name}.source"),
                 ChartPart::YTitle => write!(f, "{name}.y.title"),
                 ChartPart::XTitle => write!(f, "{name}.x.title"),
                 ChartPart::XTick(n) => write!(f, "{name}.x[{n}]"),

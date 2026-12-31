@@ -10,6 +10,7 @@ mod scan;
 
 pub use scan::scan;
 
+use tympan_model::scale::Scale;
 use tympan_model::span::Span;
 
 /// One figure a file names.
@@ -38,12 +39,13 @@ pub struct Marker {
 }
 
 /// The size of the PNGs a marker asks for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Png {
     /// The width requested, before the scale.
     pub width: u32,
-    /// Device pixels to one pixel shown.
-    pub scale: u32,
+    /// Device pixels to one pixel shown: one scale, or several that rise from 1, an image
+    /// each, named in `srcset`.
+    pub scales: Vec<Scale>,
     /// Whether to enlarge a narrower figure. Omit to follow the command line.
     pub upscale: Option<bool>,
 }
@@ -70,14 +72,38 @@ impl Marker {
     /// The names of the two images: `dir/name.toml` gives `dir/name.<theme>.svg`, or `.png`.
     #[must_use]
     pub fn image_name(&self, theme: &str) -> String {
-        image_name(&self.source, theme, self.png.is_some())
+        image_name(&self.source, "", theme, self.png.is_some())
+    }
+
+    /// The name of the image of `theme` at `scale`: with several scales, each past the first
+    /// has its own, `dir/name@1.5x.<theme>.png`.
+    #[must_use]
+    pub fn image_name_at(&self, theme: &str, scale: Scale) -> String {
+        let past_the_first = self
+            .png
+            .as_ref()
+            .is_some_and(|png| png.scales.first() != Some(&scale));
+        let suffix = if past_the_first {
+            format!("@{scale}x")
+        } else {
+            String::new()
+        };
+        image_name(&self.source, &suffix, theme, self.png.is_some())
+    }
+
+    /// The `srcset` of the images of `theme` past the first scale, each with its descriptor.
+    fn larger(&self, theme: &str) -> Vec<String> {
+        let scales = self.png.iter().flat_map(|png| png.scales.iter().skip(1));
+        scales
+            .map(|&scale| format!("{} {scale}x", self.image_name_at(theme, scale)))
+            .collect()
     }
 }
 
-fn image_name(source: &str, theme: &str, png: bool) -> String {
+fn image_name(source: &str, suffix: &str, theme: &str, png: bool) -> String {
     let extension = if png { "png" } else { "svg" };
     format!(
-        "{}.{theme}.{extension}",
+        "{}{suffix}.{theme}.{extension}",
         source.strip_suffix(".toml").unwrap_or(source)
     )
 }
@@ -103,13 +129,21 @@ pub fn block(marker: &Marker, alt: &str, width_px: Option<u32>) -> String {
     // A PNG has a size of its own, and more pixels than it is shown at when scaled.
     let width = marker
         .png
+        .as_ref()
         .and(width_px)
         .map_or_else(String::new, |width| format!(" width=\"{width}\""));
     let alt = escape(alt);
+    let dark = [vec![dark], marker.larger("dark")].concat().join(", ");
+    let larger = marker.larger("light");
+    let larger = if larger.is_empty() {
+        String::new()
+    } else {
+        format!(" srcset=\"{}\"", larger.join(", "))
+    };
     [
         "<picture>".to_owned(),
         format!("  <source media=\"(prefers-color-scheme: dark)\" srcset=\"{dark}\">"),
-        format!("  <img alt=\"{alt}\"{width} src=\"{light}\">"),
+        format!("  <img alt=\"{alt}\"{width} src=\"{light}\"{larger}>"),
         "</picture>".to_owned(),
     ]
     .iter()
@@ -149,6 +183,8 @@ fn generated(line: &str) -> bool {
             && line.find('>') == Some(line.len().saturating_sub(1))
             && line.split_once(attribute).is_some_and(|(_, rest)| {
                 rest.split_once('"').is_some_and(|(value, _)| {
+                    // Of a `srcset` with several images, the first.
+                    let value = value.split([',', ' ']).next().unwrap_or_default();
                     [".light.svg", ".dark.svg", ".light.png", ".dark.png"]
                         .iter()
                         .any(|end| value.ends_with(end))

@@ -10,7 +10,7 @@ use tympan_model::kit::{ColorRole, Kit, Rgb8, TextStyle};
 use super::INNER;
 use super::data::span;
 use crate::place::colors::colors;
-use crate::place::frame::{tabular, too_wide};
+use crate::place::frame::too_wide;
 use crate::place::geometry::{mix, up};
 use crate::place::look::SIZE;
 
@@ -138,7 +138,7 @@ impl<'a> Job<'a> {
     ) -> Result<Job<'a>, Vec<Diagnostic>> {
         let one = |d: Diagnostic| vec![d];
         let margin = kit.spacing.margin;
-        let note = tabular(&kit.typography.text.note);
+        let note = kit.typography.text.note.clone();
         let edge = kit.typography.text.edge.clone();
         let mut strong = edge.clone();
         strong.weight = 700;

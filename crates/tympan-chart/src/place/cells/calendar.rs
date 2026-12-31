@@ -131,7 +131,7 @@ pub(super) fn place(heat: &Heat<'_>, calendar: Calendar<'_>) -> Result<Placed, V
     );
 
     opened.close(
-        figure,
+        (figure, chart),
         kit,
         (header_right.max(key_right), grid_y1.max(key_bottom)),
     )
@@ -345,7 +345,7 @@ fn cells(
         let fill = heat.fill(v);
         let item = push_box(sheet, cell_rect, radius, Some(fill), None, what);
         if spec.values {
-            let text = styled(v, v.places());
+            let text = styled(v, heat.scale.value_places);
             let set = sheet
                 .set(&text, &val_style, &chart.name.path, chart.span)
                 .map_err(|d| vec![d])?;

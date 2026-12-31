@@ -1,17 +1,19 @@
 //! Spans of the x axis: their tints and their names.
 
-use crate::place::colors::role;
+use crate::place::colors::{band_role, wash};
 use crate::place::frame::{line_box, too_wide};
-use crate::place::geometry::{U, mix, up};
+use crate::place::geometry::{U, bounds, up};
+use crate::place::groups::band_group;
 use crate::place::sheet::{At, Set, Sheet};
 use tympan_model::chart::Chart;
 use tympan_model::diag::Diagnostic;
+use tympan_model::drawing::OpKind;
 use tympan_model::figure::Figure;
+use tympan_model::geom::Rect;
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::{Kit, Rgb8, TextStyle};
 
 /// How much of its hue a span's tint takes, as a band's does.
-const TINT: u32 = 14;
 /// The least room between two names in one row.
 const APART: i32 = 12 * U;
 
@@ -26,8 +28,8 @@ pub(super) fn tints(
         .spans
         .iter()
         .map(|span| {
-            let color = role(figure, chart, kit, span.color.as_ref()).map_err(|d| vec![d])?;
-            Ok(mix(kit.palette.paper, color.line, TINT))
+            let color = band_role(figure, chart, kit, span.color.as_ref()).map_err(|d| vec![d])?;
+            Ok(wash(kit, color.line))
         })
         .collect()
 }
@@ -68,7 +70,7 @@ pub(super) fn names(
         if widest != Some(n) {
             continue;
         }
-        let color = role(figure, chart, kit, span.color.as_ref()).map_err(one)?;
+        let color = band_role(figure, chart, kit, span.color.as_ref()).map_err(one)?;
         let set = sheet
             .set(&label.value, style, &label.path, label.span)
             .map_err(one)?;
@@ -160,4 +162,63 @@ pub(super) fn label(
         let what = ItemRef::Chart(chart.name.value.clone(), ChartPart::Band(at));
         sheet.label(name.set, At::Left, left, y, name.color, Some(0), what);
     }
+}
+
+/// A rule where each span starts, in the colour of its tint, broken where a label stands. The
+/// tints are the first filled shapes of the sheet, every span's in each plot in turn, and
+/// `edges` is where each plot starts: a span that starts there has no rule.
+pub(super) fn starts(
+    sheet: &mut Sheet<'_>,
+    figure: &Figure,
+    chart: &Chart,
+    kit: &Kit,
+    edges: &[i32],
+) -> Result<(), Vec<Diagnostic>> {
+    let spans = &chart.overlays.spans;
+    if spans.is_empty() {
+        return Ok(());
+    }
+    let tints: Vec<(usize, Rect)> = (sheet.ops.iter().enumerate())
+        .filter_map(|(n, op)| match &op.kind {
+            OpKind::Polygon { points, .. } => Some((n, bounds(points))),
+            _ => None,
+        })
+        .take(spans.len().saturating_mul(edges.len()))
+        .collect();
+    let Some(&(last, _)) = tints.last() else {
+        return Ok(());
+    };
+    let mut rules = Vec::new();
+    for (n, &(_, tint)) in tints.iter().enumerate() {
+        let at = n.checked_rem(spans.len()).unwrap_or(0);
+        let plot = n.checked_div(spans.len()).unwrap_or(0);
+        let (Some(span), Some(&edge)) = (spans.get(at), edges.get(plot)) else {
+            continue;
+        };
+        let start = if chart.bars.horizontal {
+            tint.y0
+        } else {
+            tint.x0
+        };
+        if start <= edge {
+            continue;
+        }
+        let color = band_role(figure, chart, kit, span.color.as_ref()).map_err(|d| vec![d])?;
+        let mut rule = if chart.bars.horizontal {
+            sheet.broken((tint.x0, tint.x1), &[tint.y0], color.line, 2 * U)
+        } else {
+            sheet.upright((tint.y0, tint.y1), tint.x0, color.line)
+        };
+        let part = band_group(chart, chart.overlays.bands.len().saturating_add(at));
+        for op in &mut rule {
+            // Not a gridline: it keeps its colour over the tint.
+            if let OpKind::Rule { group, .. } = &mut op.kind {
+                *group = part;
+            }
+        }
+        rules.append(&mut rule);
+    }
+    let after = last.saturating_add(1);
+    sheet.ops.splice(after..after, rules);
+    Ok(())
 }

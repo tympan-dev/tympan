@@ -10,6 +10,7 @@
 //! [texts in the report RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-30-texts-in-the-report.md
 
 mod charts;
+mod timeline;
 
 use tympan_model::diag::{Location, Report};
 use tympan_model::figure::{
@@ -99,7 +100,7 @@ pub(crate) fn collect(figure: &Figure) -> Vec<TextEntry> {
         collect_sequence(&mut ctx, sequence);
     }
     if let Some(timeline) = figure.timeline() {
-        charts::collect_timeline(&mut ctx, timeline);
+        timeline::collect_timeline(&mut ctx, timeline);
     }
     for chart in figure.charts().all() {
         charts::collect_chart(&mut ctx, chart);

@@ -2,6 +2,7 @@
 
 use tympan_engine::{Bare, Options, Want, run};
 use tympan_model::diag::{Code, Report};
+use tympan_model::scale::Scale;
 
 fn check_figure(toml: &str, theme: &str) -> Report {
     run(
@@ -26,7 +27,7 @@ fn check_snapped_png(toml: &str, theme: &str, width_px: u32) -> Report {
             theme,
             want: Want::Bare(Bare::Png {
                 width: Some(width_px),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale: false,
             }),
             geometry: false,

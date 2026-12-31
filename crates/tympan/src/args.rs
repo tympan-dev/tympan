@@ -9,6 +9,7 @@ pub use settings::Settings;
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use tympan_engine::Scale;
 
 use tympan_engine::Code;
 
@@ -28,15 +29,15 @@ pub enum Output {
     /// The report alone, with an optional plan.
     Check {
         width: Option<u32>,
-        scale: u32,
+        scale: Scale,
         plan: bool,
     },
     /// An SVG, snapped for a width when one is given.
     Svg { snap_width: Option<u32> },
     /// A PNG.
-    Png { width: Option<u32>, scale: u32 },
+    Png { width: Option<u32>, scale: Scale },
     /// An animated GIF.
-    Gif { width: Option<u32>, scale: u32 },
+    Gif { width: Option<u32>, scale: Scale },
 }
 
 /// A run of `check` or `render`.
@@ -80,7 +81,7 @@ pub struct FixJob {
     /// Empty when not given.
     pub theme: String,
     pub width: Option<u32>,
-    pub scale: u32,
+    pub scale: Scale,
     pub upscale: bool,
     pub format: Format,
     pub deny_warnings: bool,
@@ -99,7 +100,7 @@ pub struct ArrangeJob {
     /// Empty when not given.
     pub theme: String,
     pub width: Option<u32>,
-    pub scale: u32,
+    pub scale: Scale,
     pub upscale: bool,
     pub format: Format,
     pub deny_warnings: bool,
@@ -282,7 +283,7 @@ fn arrange_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, St
         kit: settings.kit,
         theme: settings.drawing.theme.unwrap_or_default(),
         width: settings.drawing.width,
-        scale: settings.drawing.scale.unwrap_or(1),
+        scale: settings.drawing.scale.unwrap_or(Scale::ONE),
         upscale: settings.drawing.upscale,
         format,
         deny_warnings: settings.reporting.deny_warnings,
@@ -316,7 +317,7 @@ fn fix_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String
         kit: settings.kit,
         theme: settings.drawing.theme.unwrap_or_default(),
         width: settings.drawing.width,
-        scale: settings.drawing.scale.unwrap_or(1),
+        scale: settings.drawing.scale.unwrap_or(Scale::ONE),
         upscale: settings.drawing.upscale,
         format,
         deny_warnings: settings.reporting.deny_warnings,
@@ -347,7 +348,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         )?,
         None => Output::Check {
             width: settings.drawing.width,
-            scale: settings.drawing.scale.unwrap_or(1),
+            scale: settings.drawing.scale.unwrap_or(Scale::ONE),
             plan: settings.reporting.plan,
         },
     };
@@ -403,7 +404,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
 fn output_of(
     out: &Path,
     width: Option<u32>,
-    scale: Option<u32>,
+    scale: Option<Scale>,
     snap_width: Option<u32>,
 ) -> Result<Output, String> {
     let is = |extension: &str| {
@@ -421,7 +422,7 @@ fn output_of(
         if snap_width.is_some() {
             return Err("'--snap-width' is for SVG; a PNG or a GIF takes '--width'.".to_owned());
         }
-        let scale = scale.unwrap_or(1);
+        let scale = scale.unwrap_or(Scale::ONE);
         Ok(if is("gif") {
             Output::Gif { width, scale }
         } else {
@@ -479,14 +480,14 @@ mod tests {
             output("render a.toml -o b.PNG --width 830 --scale=2"),
             Output::Png {
                 width: Some(830),
-                scale: 2
+                scale: Scale::TWO
             }
         );
         assert_eq!(
             output("render a.toml -o b.png"),
             Output::Png {
                 width: None,
-                scale: 1
+                scale: Scale::ONE
             }
         );
         assert_eq!(
@@ -499,14 +500,14 @@ mod tests {
             output("render a.toml -o b.gif --width 600"),
             Output::Gif {
                 width: Some(600),
-                scale: 1
+                scale: Scale::ONE
             }
         );
         assert_eq!(
             output("check a.toml"),
             Output::Check {
                 width: None,
-                scale: 1,
+                scale: Scale::ONE,
                 plan: false
             }
         );
@@ -514,7 +515,7 @@ mod tests {
             output("check a.toml --width 800 --scale=2 --plan"),
             Output::Check {
                 width: Some(800),
-                scale: 2,
+                scale: Scale::TWO,
                 plan: true
             }
         );

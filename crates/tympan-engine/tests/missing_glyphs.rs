@@ -2,6 +2,7 @@
 //! missing character across diagrams, sequences, charts, timelines, tables and math (#407).
 
 use tympan_engine::{Code, Diagnostic, Options, Report, Want, run};
+use tympan_model::scale::Scale;
 
 fn check(source: &str) -> Report {
     let options = Options {
@@ -312,7 +313,7 @@ label = "✓ ✗"
             Want::Svg,
             Want::Png {
                 width: Some(830),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale: false,
             },
         ] {

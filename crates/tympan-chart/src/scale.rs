@@ -7,7 +7,7 @@ mod number;
 mod time;
 
 pub use number::{
-    Tick, along, axis_step, decade_down, group_four, log, log_ends, log_minor, log_ticks, minus,
-    multiples, numbers, points, round_down, round_up, step, up, written,
+    Tick, along, axis_step, decade_down, grain, group_four, log, log_ends, log_minor, log_ticks,
+    minus, multiples, numbers, points, round_down, round_up, step, up, written,
 };
 pub use time::{moment, x_ticks};

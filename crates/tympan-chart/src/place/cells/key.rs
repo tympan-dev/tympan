@@ -100,6 +100,8 @@ pub(super) fn heatmap_key_entries(
     let one = |d: Diagnostic| vec![d];
     let steps = ramp.len();
     let mut entries = Vec::with_capacity(steps.saturating_add(usize::from(empty_border.is_some())));
+    // A dash beside a minus sign reads as two dashes: a key that goes below zero says "to".
+    let between = if scale.min < 0 { " to " } else { "\u{2013}" };
     for (k, &fill) in ramp.iter().enumerate() {
         let low = scale.edges.get(k).copied().unwrap_or(scale.min);
         let high = scale
@@ -111,7 +113,7 @@ pub(super) fn heatmap_key_entries(
             scale.format_parts(low)
         } else {
             format!(
-                "{}\u{2013}{}",
+                "{}{between}{}",
                 scale.format_parts(low),
                 scale.format_parts(high)
             )

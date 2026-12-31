@@ -4,6 +4,7 @@
 mod report_schema_support;
 
 use std::path::PathBuf;
+use tympan_model::scale::Scale;
 
 use serde_json::Value;
 use tympan_engine::{Before, Code, Comparison, Options, Reading, Want, report, run, run_against};
@@ -97,7 +98,7 @@ fn two_charts_side_by_side_pass_and_report_both_charts() {
                 theme,
                 want: Want::Png {
                     width: Some(830),
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: false,
                 },
                 geometry: false,
@@ -484,7 +485,7 @@ label = "Proofing transfer"
             theme: "light",
             want: Want::Png {
                 width: Some(830),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale: false,
             },
             geometry: true,

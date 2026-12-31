@@ -14,7 +14,7 @@ use tympan_model::span::Located;
 use tympan_model::text::{literal, outside_math};
 
 use crate::leaders;
-use crate::place::frame::{tabular, too_wide};
+use crate::place::frame::too_wide;
 use crate::place::geometry::{U, mark_air};
 use crate::place::groups::mark_group;
 use crate::place::naming::surroundings::{MOST_PLACES, Surroundings};
@@ -66,14 +66,27 @@ pub(super) struct Marked<'a> {
     pub(super) color: Rgb8,
 }
 
-/// Places the name of a marked point, and its note; whether it found no place beside its point.
+/// A leader that crosses this many pieces of data lines runs through the chart, and the name
+/// at its end is lost among them.
+const BURIED: usize = 8;
+
+/// How a marked point's name came to stand.
+#[derive(Clone, Copy)]
+pub(super) struct Standing {
+    /// It found no place beside its point.
+    pub(super) crowded: bool,
+    /// Its leader runs through the data.
+    pub(super) buried: bool,
+}
+
+/// Places the name of a marked point, and its note; how it came to stand.
 pub(super) fn name_mark(
     sheet: &mut Sheet<'_>,
     chart: &Chart,
     kit: &Kit,
     plot: &Plot<'_>,
     point: &Marked<'_>,
-) -> Result<bool, Vec<Diagnostic>> {
+) -> Result<Standing, Vec<Diagnostic>> {
     let &Marked {
         n,
         mark,
@@ -84,8 +97,8 @@ pub(super) fn name_mark(
     } = point;
     let figure = sheet.figure;
     let one = |d: Diagnostic| vec![d];
-    let note = tabular(&kit.typography.text.note);
-    let mut strong = tabular(&kit.typography.text.edge);
+    let note = kit.typography.text.note.clone();
+    let mut strong = kit.typography.text.edge.clone();
     strong.weight = 700;
     let name = chart.name.value.clone();
     let clearance = kit.spacing.clearance;
@@ -282,6 +295,7 @@ pub(super) fn name_mark(
             (y, lead) = eased;
         }
     }
+    let buried = lead.is_some_and(|(from, to)| surroundings.crossings(from, to) >= BURIED);
     if let Some((from, to)) = lead {
         sheet.draw(OpKind::Line {
             points: vec![from, to],
@@ -297,7 +311,7 @@ pub(super) fn name_mark(
         let y = y.saturating_add(under);
         sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
     }
-    Ok(crowded)
+    Ok(Standing { crowded, buried })
 }
 
 /// Where the name of a line or band can stand in a plot, at one of the heights `rows`: first at

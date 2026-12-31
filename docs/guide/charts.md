@@ -25,7 +25,7 @@ month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"]
 people = [310, 340, nan, 980, 620]
 ```
 
-`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. A line's `x` rises: numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00` (a space for `T`, seconds and fractions to a microsecond). Times may end in `Z`, `+02:00` or `UTC` if every row ends alike; export in UTC if offsets differ. Unix time needs `x = { column = "t", time = "unix" }` (or `"unix-ms"`). A `.csv` with semicolons takes `separator = ";"`, and `decimal = ","` for `1,5`. A missing value is empty (`nan` inline, `null` in JSON) and leaves a gap; `NA` is refused. A series that ends early dates its last value. `x` as `{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit` and `scale = "log"`; a series takes `end_label = false`. A `{x}` date is as coarse as all x are. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several). `[figure] target` says where it is shown; `size = [width, height]` resizes it. Up to 8 series. `label_offset = [dx, dy]` on a mark, line or `y` band nudges it; `[[allow]]` excuses a G013 with `items = ["c.mark[0].label", "c.series[0]"]`.
+`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. A line's `x` rises: numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00` (a space for `T`, seconds and fractions to a microsecond). Times may end in `Z`, `+02:00` or `UTC` if every row ends alike; export in UTC if offsets differ. Unix time needs `x = { column = "t", time = "unix" }` (or `"unix-ms"`). A `.csv` with semicolons takes `separator = ";"`, and `decimal = ","` for `1,5`. A missing value is empty (`nan` inline, `null` in JSON) and leaves a gap; `NA` is refused. A series that ends early dates its last value. `x` as `{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit` and `scale = "log"`; a series takes `end_label = false`. A `{x}` date is as coarse as all x are. Where all values on an axis are whole, so are its ticks. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several). `[figure] target` says where it is shown; `size = [width, height]` resizes it. Up to 8 series. `label_offset = [dx, dy]` on a mark, line or `y` band nudges it; `[[allow]]` excuses a G013 with `items = ["c.mark[0].label", "c.series[0]"]`.
 
 ## A plot for each series
 
@@ -46,7 +46,7 @@ people = [310, 340, nan, 1200, 660]
 ```console
 $ tympan check chart.toml --before before.toml --format text
 chart.toml: ok, 0 error(s), 0 warning(s), canvas 814 x 459
-contrast, light: text on the paper Lc 98.7 at the least ('visits.subtitle'; needs Lc 80), lines Lc 43.9 ('visits.series[0]'; needs Lc 30)
+contrast, light: text on the paper Lc 98.7 at the least ('visits.subtitle'; needs Lc 80), lines Lc 49.3 ('visits.series[0]'; needs Lc 30)
 contrast, dark: text on the paper Lc 86.6 at the least ('visits.subtitle'; needs Lc 80), lines Lc 52.1 ('visits.line[0]'; needs Lc 30)
 reading:
   line chart; series: Visitors; x: Jan 2026 to May 2026; y: 0 to 1,200
@@ -57,9 +57,10 @@ changes against before.toml:
   point of visits.mark[0]: Apr 2026, 980 -> Apr 2026, 1,200
   stayed: the x axis
   what the edit names:
-    moved 21 down: visits.series[0].label, visits.series[0].value
     moved 8 up: visits.mark[0].label
-    resized visits.mark[0].note: 93.88 x 11.92 -> 104.92 x 11.92, its corner 11.79 left, 8 up
+    moved 1 right, 21 down: visits.series[0].label
+    resized visits.series[0].value: 21.27 x 9.41 -> 20.98 x 9.41, its corner 1 right, 21 down
+    resized visits.mark[0].note: 91.83 x 11.92 -> 101.03 x 11.92, its corner 8.13 left, 8 up
   what followed:
     moved 23 down: visits.band[0].label
     moved 40 down: visits.line[0].label
@@ -111,7 +112,7 @@ data = { town = ["Ash", "Northby", "Oxley"], people = [900, 6100, 38000], librar
 
 ## Heat maps, calendars and waffle charts
 
-`kind = "heatmap"` draws a 2D category grid (`x`, `y`, `value`, optional `x_order`/`y_order`, `color`, `steps` 2–6, `range`, diverging `mid`/`low_color`/`high_color`, `values`, `unit`), or an ISO-week calendar (7 weekday rows, up to 53 weeks) when `x` is `YYYY-MM-DD` dates and `y` is omitted. `kind = "waffle"` fills a `rows` × `columns` grid (default 10 × 10, cap 400 cells, S016) column-major bottom-to-top from `parts = [{ label, count, color }]`.
+`kind = "heatmap"` draws a 2D category grid (`x`, `y`, `value`, optional `x_order`/`y_order`, `color`, `steps` 2–6, `range`, diverging `mid`/`low_color`/`high_color` (each side deepens away from a pale middle), `values`, `unit`), or an ISO-week calendar (7 weekday rows, up to 53 weeks) when `x` is `YYYY-MM-DD` dates and `y` is omitted. `kind = "waffle"` fills a `rows` × `columns` grid (default 10 × 10, cap 400 cells, S016) column-major bottom-to-top from `parts = [{ label, count, color }]`.
 
 ```toml oven.toml
 [figure]
@@ -144,4 +145,4 @@ $ tympan check oven.toml
 
 ## Spans of x
 
-`bands` also takes `{ x = [from, to], label = "Works" }` on a line or bar chart, or `{ y = ["low", "high"], label = "8 in 10" }` for up to three nested ranges between columns in one `color` (W020 without `label`). With `math = true`, titles, units, series names and labels take math between `$`; data does not.
+`source = "…"` writes a line under the chart. A band with no `color` is a tint of blue. `bands` also takes `{ x = [from, to], label = "Works" }` (a rule marks its start) on a line or bar chart, or `{ y = ["low", "high"], label = "8 in 10" }` for up to three nested ranges between columns in one `color` (W020 without `label`). With `math = true`, titles, units, series names and labels take math between `$`; data does not.

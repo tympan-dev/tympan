@@ -104,6 +104,7 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
                 .timeline()
                 .and_then(|t| t.items.get(*n).map(|i| i.span).or(Some(t.name.span))),
             ChartPart::Subtitle
+            | ChartPart::Source
             | ChartPart::YTitle
             | ChartPart::XTitle
             | ChartPart::XTick(_)

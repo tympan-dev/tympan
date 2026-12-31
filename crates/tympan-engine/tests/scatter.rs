@@ -13,6 +13,7 @@ use tympan_model::geom::Point;
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
+use tympan_model::scale::Scale;
 
 const EXAMPLE: &str = include_str!("../../../examples/scatter.toml");
 const ISLANDS: &str = include_str!("../../../gallery/showcase/islands.toml");
@@ -133,7 +134,7 @@ fn golden_svg_in_both_themes() {
 fn golden_png_in_both_themes() {
     let png = Want::Png {
         width: None,
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     golden("scatter-light.png", "light", png);
@@ -408,7 +409,7 @@ fn the_order_of_rows_across_series_changes_no_byte() {
                 // The ids in an SVG are of the source's own digest; a PNG has none.
                 want: Want::Png {
                     width: None,
-                    scale: 2,
+                    scale: Scale::TWO,
                     upscale: false,
                 },
                 geometry: false,

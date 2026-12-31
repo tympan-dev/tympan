@@ -10,7 +10,7 @@ use super::model::{ARROW_ROOM, Failed, LEAST_BAR, NAMES, Side, Taken};
 use super::plan::Job;
 use super::words::{fit_label, role_of};
 use crate::place::geometry::{U, down, up};
-use crate::place::sheet::{Set, Sheet};
+use crate::place::sheet::{Set, Sheet, set_figures};
 
 /// One item as measured.
 pub(super) struct Measured {
@@ -85,8 +85,7 @@ pub(super) fn ruler(
             let mut half = 0;
             for (words, style) in [(Some(&tick.label), note), (tick.period.as_ref(), strong)] {
                 if let Some(words) = words {
-                    let set = sheet
-                        .set(words, style, &timeline.name.path, timeline.span)
+                    let set = set_figures(sheet, words, style, &timeline.name.path, timeline.span)
                         .map_err(one)?;
                     half = half.max(set.width() >> 1);
                 }
