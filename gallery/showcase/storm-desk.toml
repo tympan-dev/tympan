@@ -1,23 +1,21 @@
 [figure]
 title = "The storm desk, from raw sky to a phone in a pocket"
 subtitle = "How a county warns 90,000 people in under four minutes"
-alt = "Radar, gauges and spotters feed an intake that checks and stamps every reading. A forecast engine runs an ensemble, scores it and hands the risk to a forecaster, who signs a warning. Signed warnings go out through sirens, phones and radio, all replicated, and every step is written to a log that the scoring reads the next day."
-target = "wide"
+alt = "Radar, rain gauges and spotters feed an intake that checks and stamps every reading. A forecast engine runs an ensemble and a flood model, scores the runs and hands the risk by parish to a forecaster, whose signed warning goes out through sirens, phones and radio. The intake and the engine also write to a night log."
 imports = ["editorial"]
 areas = """
-radar     intake  engine  forecaster  sirens
-gauges    intake  engine  forecaster  phones
-spotters  intake  engine  forecaster  radio
-.         log     log     key         key
+radar     intake  engine      sirens
+gauges    intake  engine      phones
+spotters  intake  engine      radio
+key       log     forecaster  .
 """
 row_gap = 40
-column_gap = [64, 80, 72, 96]
+column_gap = [48, 72, 88]
 
 [box.radar]
 label = "Radar"
 note = "a sweep in 5 min"
 color = "blue"
-shape = "parallelogram"
 [box.gauges]
 label = "Rain gauges"
 note = "61 of them"
@@ -91,7 +89,7 @@ label = "Warned"
 [key]
 title = "Who acts"
 surface = "card"
-columns = 3
+columns = 1
 [[key.entry]]
 color = "blue"
 label = "Sees"
@@ -138,17 +136,23 @@ style = "thick"
 [[edge]]
 from = "forecaster"
 to = "sirens"
-route = "curve"
+trunk = "warning"
+from_port = "e"
+to_port = "w"
 color = "orange"
 [[edge]]
 from = "forecaster"
 to = "phones"
-route = "curve"
+trunk = "warning"
+from_port = "e"
+to_port = "w"
 color = "orange"
 [[edge]]
 from = "forecaster"
 to = "radio"
-route = "curve"
+trunk = "warning"
+from_port = "e"
+to_port = "w"
 color = "orange"
 [[edge]]
 from = "intake"
