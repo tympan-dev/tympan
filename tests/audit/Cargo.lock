@@ -336,8 +336,8 @@ dependencies = [
 
 [[package]]
 name = "tauten"
-version = "2.4.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
+version = "2.5.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.5.0#ae46d66d8cbf37d5a990df4b5a7e984cb6ef396f"
 dependencies = [
  "serde",
  "tauten-macros",
@@ -346,8 +346,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-macros"
-version = "2.4.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
+version = "2.5.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.5.0#ae46d66d8cbf37d5a990df4b5a7e984cb6ef396f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -356,8 +356,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-pool-kernel"
-version = "2.4.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
+version = "2.5.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.5.0#ae46d66d8cbf37d5a990df4b5a7e984cb6ef396f"
 
 [[package]]
 name = "toml"
@@ -400,7 +400,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tympan-arrange"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "tauten",
  "tympan-model",
@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-chart"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "tympan-kernel",
  "tympan-model",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-engine"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -455,7 +455,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-export"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "gif",
  "png",
@@ -466,11 +466,11 @@ dependencies = [
 
 [[package]]
 name = "tympan-kernel"
-version = "0.12.0"
+version = "0.12.1"
 
 [[package]]
 name = "tympan-kit"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "libm",
  "toml",
@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-layout"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "tauten",
  "tympan-kernel",
@@ -488,7 +488,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-model"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde",
  "tauten",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-sequence"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "tympan-kernel",
  "tympan-model",
@@ -505,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-source"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -517,7 +517,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-text"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "harfrust",
  "skrifa",

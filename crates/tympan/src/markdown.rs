@@ -142,7 +142,7 @@ impl<'a> Page<'a> {
             if place.read().map_err(unreadable)? != text.as_bytes() {
                 return Err("The Markdown file changed during the run; run it again.".to_owned());
             }
-            files::rewrite(&real, new.as_bytes()).map_err(unwritten)?;
+            files::write_atomic(&real, new.as_bytes()).map_err(unwritten)?;
         }
         Ok(())
     }

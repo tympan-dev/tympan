@@ -5,8 +5,17 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.12.1]
+
+### Changed
+
+- **Tauten `v2.5.0` (`#450`):** The checks and the proofs run on it.
+
 ### Fixed
 
+- **A replaced file keeps its permissions:** A drawing written over an earlier one, by `render` or
+  any other command with `-o`, stays as private or as open as that file was, where it took the
+  default ones. `md render` no longer leaves the file open to others for a moment.
 - **Gridlines over a tint (`#450`):** Over a band or a span, and over a band of a timeline, a
   gridline is now as far in tone from the tint as it is from the paper elsewhere. On the default
   grey the two were nearly the same, in both themes. Charts without a tint are drawn as before.

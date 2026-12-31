@@ -262,17 +262,10 @@ fn staged(dest: &Path, bytes: &[u8]) -> io::Result<StagedWrite> {
         .map_err(io_error)
 }
 
-/// Writes `bytes` to `dest`, which is as it was until they are all on the disk.
+/// Writes `bytes` to `dest`, which is as it was until they are all on the disk, and stays as open
+/// to others as it was.
 pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
     staged(dest, bytes)?.commit().map_err(io_error)
-}
-
-/// Writes `bytes` over the file at `dest`, which stays as open to others as it was. A rename puts
-/// another file there, so its permissions are copied to it.
-pub fn rewrite(dest: &Path, bytes: &[u8]) -> io::Result<()> {
-    let open_to = crate::open_named(dest)?.metadata()?.permissions();
-    write_atomic(dest, bytes)?;
-    crate::open_named(dest)?.set_permissions(open_to)
 }
 
 /// Writes several files as one: none is moved into its place until all are on the disk beside
@@ -314,6 +307,29 @@ mod tests {
             Some(b"kit = 1\n".as_slice())
         );
         assert_eq!(kit.read("../etc/passwd"), None);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_file_written_over_stays_as_open_to_others_as_it_was() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("tympan-modes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        for open_to in [0o600, 0o640, 0o755] {
+            let (one, two) = (base.join("one.md"), base.join("two.svg"));
+            for path in [&one, &two] {
+                fs::write(path, "old").unwrap();
+                fs::set_permissions(path, fs::Permissions::from_mode(open_to)).unwrap();
+            }
+            write_atomic(&one, b"new").unwrap();
+            write_together(&[(two.clone(), b"new")]).unwrap();
+            for path in [&one, &two] {
+                assert_eq!(fs::read(path).unwrap(), b"new");
+                assert_eq!(mode(path), open_to);
+            }
+        }
         let _ = fs::remove_dir_all(&base);
     }
 

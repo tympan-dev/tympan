@@ -30,7 +30,7 @@ scripts/proofs            # after any kernel or proofs/ change: refresh, run, co
 scripts/tauten-check check # must report 0 errors (enforces tauten.v2.toml effects, boundaries, persisted lock)
 ```
 
-Needs Rust 1.98.0, tauten 2.4 (`v2.4.0`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
+Needs Rust 1.98.0, tauten 2.5 (`v2.5.0`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
 
 ## Hard rules
 
@@ -67,12 +67,12 @@ Needs Rust 1.98.0, tauten 2.4 (`v2.4.0`, via `scripts/tauten-check` / Docker), c
 
 ## Tauten: what to reach for
 
-`scripts/tauten-check check` enforces these (tauten 2.4). When you write or change Rust here:
+`scripts/tauten-check check` enforces these (tauten 2.5). When you write or change Rust here:
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|
 | Files, clock, environment or subprocess | `tauten::cap::{ReadDir, WriteDir, ...}`, minted in `#[tauten::startup]` functions of `main.rs`; for a path that may lead anywhere, `files::Place` | `TAU-E001`, `TAU-S050`, `TAU-S051` |
-| An output file | `files::write_atomic`, `files::write_together` or `files::rewrite`, over `WriteDir::stage` | `TAU-S050` |
+| An output file | `files::write_atomic` or `files::write_together`, over `WriteDir::stage` | `TAU-S050` |
 | A serialized report, wire format or parsed schema root | `#[tauten::persisted]` and a recorded lock | `TAU-P001`, `TAU-P002` |
 | A bounded number or string at a boundary | `#[tauten::refined(expr, serde)]`, literals through `lit::<V>()` | the compiler |
 | A guard or handle that must be closed | `#[tauten::must_finish]` | `TAU-R006` |

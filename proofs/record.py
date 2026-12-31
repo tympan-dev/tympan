@@ -163,7 +163,7 @@ def main() -> None:
     mode.add_argument("--write", type=Path, metavar="LOG")
     parser.add_argument("--image", default="")
     parser.add_argument("--image-id", default="")
-    parser.add_argument("--tauten", default="2.4.0")
+    parser.add_argument("--tauten", default="2.5.0")
     args = parser.parse_args()
 
     if args.check:

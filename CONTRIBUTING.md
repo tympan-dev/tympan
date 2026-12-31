@@ -22,8 +22,8 @@ issue or PR.
 ## Implement and qualify
 
 Tympan targets Linux x86_64. Install Rust 1.98.0 (`rust-toolchain.toml`), Python 3.11+,
-`cargo install cargo-deny --locked`, and either `tauten` 2.3 (`v2.4.0`) on `PATH` or Docker
-(`scripts/tauten-check` runs `ghcr.io/tauten-dev/tauten-cli:v2.4.0` automatically).
+`cargo install cargo-deny --locked`, and either `tauten` 2.3 (`v2.5.0`) on `PATH` or Docker
+(`scripts/tauten-check` runs `ghcr.io/tauten-dev/tauten-cli:v2.5.0` automatically).
 
 ```sh
 scripts/gate
