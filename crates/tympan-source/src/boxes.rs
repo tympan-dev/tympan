@@ -44,7 +44,7 @@ const FIGURE_KEYS: [&str; 12] = [
     "imports",
     "edges",
 ];
-const BOX_KEYS: [&str; 32] = [
+const BOX_KEYS: [&str; 30] = [
     "label",
     "table",
     "slots",
@@ -61,8 +61,6 @@ const BOX_KEYS: [&str; 32] = [
     "copies",
     "kind",
     "use",
-    "component",
-    "params",
     "text",
     "width",
     "height",

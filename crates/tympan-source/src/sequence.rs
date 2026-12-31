@@ -18,7 +18,7 @@ use tympan_model::span::{Located, Span};
 
 use crate::inside::{Repair, Spelling, Text};
 use crate::read::{Node, Table, bad_name, entries, kind};
-use crate::sink::{Sink, quote};
+use crate::sink::{Sink, list, quote};
 use crate::{boxes, structure};
 
 /// The most participants of a sequence.
@@ -235,8 +235,8 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
     let table = Table::new(table, path, Some(id), node.span);
     table.known_keys(sink, &PARTICIPANT_KEYS, |key, _: &DeValue<'_>| {
         Some(format!(
-            ": a participant takes {}; take `{key}` out.",
-            PARTICIPANT_KEYS.join(", ")
+            ": a participant takes fewer keys than a box; take `{key}` out. Valid keys: {}.",
+            list(PARTICIPANT_KEYS)
         ))
     });
     decl.name = Located::new(decl.name.value, node.span, table.path.clone());

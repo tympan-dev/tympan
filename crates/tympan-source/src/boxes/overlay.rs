@@ -65,12 +65,30 @@ pub(crate) fn zone_decl(
         heading,
         heading_mode,
         footer: table.string(sink, "footer"),
-        reveal: table.get("reveal").and_then(|field| field.frame(sink)),
+        reveal: no_reveal(sink, table),
     };
     // Apply optional `use = "preset"` defaults without overriding explicit zone keys.
     if let Some(use_names) = read_use_presets(sink, table) {
         for pname in use_names {
             if let Some(preset) = presets.get(&pname.value) {
+                for key in ["accent", "role"] {
+                    if preset.entries.contains_key(key) {
+                        let path = format!("preset.{}.{key}", pname.value);
+                        sink.error(
+                            Code::S003,
+                            Some(decl.name.value.as_str()),
+                            Some(&path),
+                            pname.span,
+                            || {
+                                format!(
+                                    "{path} is of a box: {} takes no `{key}`; use a preset \
+                                     without it.",
+                                    table.path
+                                )
+                            },
+                        );
+                    }
+                }
                 if decl.surface.is_none()
                     && let Some(PresetValue::String(s)) = preset.entries.get("surface")
                 {
@@ -95,6 +113,14 @@ pub(crate) fn zone_decl(
                 {
                     decl.shape = Some(Located::new(sh, pname.span, pname.path.clone()));
                 }
+            } else {
+                sink.error(
+                    Code::S012,
+                    Some(decl.name.value.as_str()),
+                    Some(&pname.path),
+                    pname.span,
+                    || format!("Unknown preset {}.", quote(pname.value.as_str())),
+                );
             }
         }
     }
@@ -144,6 +170,19 @@ pub(crate) fn callout_decl(
         color: table.color_key(sink, "color"),
         gap: table.optional_length(sink, "gap", Least::Zero),
         leader,
-        reveal: table.get("reveal").and_then(|field| field.frame(sink)),
+        reveal: no_reveal(sink, table),
     })
+}
+
+/// A zone and a callout are in every frame: only a box or an edge says when it appears.
+fn no_reveal(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<u8>> {
+    if let Some(field) = table.get("reveal") {
+        field.error(sink, Code::S003, || {
+            format!(
+                "{} is in every frame: `reveal` is for a box or an edge. Take the key out.",
+                table.path
+            )
+        });
+    }
+    None
 }

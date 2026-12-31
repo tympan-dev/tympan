@@ -35,7 +35,7 @@ pub(super) fn merge(
             continue;
         };
         words(decl, preset, &pname);
-        shaped(decl, preset, &pname, custom_shapes);
+        shaped(sink, decl, preset, &pname, custom_shapes);
     }
 }
 
@@ -78,6 +78,7 @@ fn words(decl: &mut BoxDecl, preset: &PresetDecl, pname: &Located<Name>) {
 }
 
 fn shaped(
+    sink: &mut Sink,
     decl: &mut BoxDecl,
     preset: &PresetDecl,
     pname: &Located<Name>,
@@ -94,7 +95,22 @@ fn shaped(
     };
     if custom_shapes.contains_key(&sh) {
         decl.look.custom_shape = Some(Located::new(sh, pname.span, pname.path.clone()));
-    } else if BoxShape::from_name(s).is_some() && s != BoxShape::Rectangle.name() {
+    } else if BoxShape::from_name(s).is_none() {
+        let path = format!("preset.{}.shape", pname.value);
+        sink.error(
+            Code::S013,
+            Some(decl.name.value.as_str()),
+            Some(&path),
+            pname.span,
+            || {
+                format!(
+                    "{path} = {} is not a shape: write {}, or the name of a [shape.<id>].",
+                    quote(s),
+                    BoxShape::names().collect::<Vec<_>>().join(", ")
+                )
+            },
+        );
+    } else if s != BoxShape::Rectangle.name() {
         decl.look.style = Some(Located::new(sh, pname.span, pname.path.clone()));
         decl.look.by_shape = true;
     }
@@ -117,10 +133,8 @@ pub(crate) fn read_use_presets(
     let elements = field.array(sink, "a preset name or array of preset names")?;
     let mut out = Vec::new();
     for el in elements {
-        if let Some(s) = el.text(sink)
-            && let Some(n) = Name::new(s)
-        {
-            out.push(Located::new(n, el.node.span, el.path));
+        if let Some(n) = el.name(sink) {
+            out.push(n);
         }
     }
     Some(out)

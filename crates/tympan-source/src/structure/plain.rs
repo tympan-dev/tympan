@@ -85,11 +85,18 @@ pub(super) fn chart_figure(
         Some((_, _, figure)) => match figure.value.as_table() {
             Some(table) => {
                 let table = Table::new(table, "figure".to_owned(), None, figure.span);
-                let keys = ["title", "alt", "kit", "theme", "math", "target", "wrap"];
-                table.known_keys(&mut sink, &keys, |key, _| {
-                    (key == "areas").then(|| {
-                        ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
-                    })
+                let keys = ["title", "alt", "kit", "theme", "math", "target"];
+                table.known_keys(&mut sink, &keys, |key, _| match key {
+                    "areas" => Some(
+                        ": a figure that is one chart has no grid yet; take `areas` out."
+                            .to_owned(),
+                    ),
+                    "wrap" => Some(
+                        ": a chart does not wrap its words; break a long title with \\n and take \
+                         `wrap` out."
+                            .to_owned(),
+                    ),
+                    _ => None,
                 });
                 parts.header.title = table.string(&mut sink, "title");
                 parts.header.alt = table.string(&mut sink, "alt");
@@ -97,7 +104,6 @@ pub(super) fn chart_figure(
                 parts.style.theme = table.string(&mut sink, "theme");
                 parts.settings.math =
                     crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
-                parts.settings.wrap = table.boolean(&mut sink, "wrap");
                 page(&mut sink, &mut parts, &table);
             }
             None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
