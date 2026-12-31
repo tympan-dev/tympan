@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tympan_model::diag::Code;
 use tympan_model::figure::{AllowDecl, AllowedRule, BoxDecl, EdgeDecl, WarningAllow};
-use tympan_model::id::{EdgeId, ItemRef, Name, RowPart};
+use tympan_model::id::{EdgeId, FigurePart, ItemRef, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 use crate::chart::named_in_a_chart;
@@ -14,7 +14,7 @@ use crate::sink::{Sink, quote};
 const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note, and of a table <id>.<row>, \
                           <id>.<row>.type, <id>.<row>.keys, <id>.<row>.line), an edge by its id \
                           or its ends, as `desk>shelf` (also .label, .from_label, .to_label, \
-                          .mark), or figure.title";
+                          .mark), figure.title or figure.subtitle";
 
 /// The parts of an edge an exception may name after its id.
 const EDGE_PARTS: [&str; 4] = [".label", ".from_label", ".to_label", ".mark"];
@@ -22,7 +22,10 @@ const EDGE_PARTS: [&str; 4] = [".label", ".from_label", ".to_label", ".mark"];
 /// The item an `[[allow]]` names. A box that is not there is left for the check (A001).
 fn item(text: &str, edges: &BTreeMap<String, usize>) -> Option<ItemRef> {
     if text == "figure.title" {
-        return Some(ItemRef::Figure);
+        return Some(ItemRef::Figure(FigurePart::Title));
+    }
+    if text == "figure.subtitle" {
+        return Some(ItemRef::Figure(FigurePart::Subtitle));
     }
     if let Some(&n) = edges.get(text) {
         return Some(ItemRef::Edge(n));

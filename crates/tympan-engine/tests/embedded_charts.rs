@@ -8,7 +8,7 @@ use tympan_model::scale::Scale;
 
 use serde_json::Value;
 use tympan_engine::{
-    Before, Code, Comparison, Options, Reading, Want, report, run, run_against, run_drawing,
+    Bare, Before, Code, Comparison, Options, Reading, Want, report, run, run_against, run_drawing,
 };
 use tympan_model::chart::NoData;
 use tympan_model::drawing::OpKind;
@@ -567,4 +567,25 @@ fn a_chart_that_comes_first_is_not_behind_its_own_frame() {
         .iter()
         .position(|op| !matches!(op.kind, OpKind::Rect { .. }));
     assert!(frame.is_some() && frame < line, "{frame:?} {line:?}");
+}
+
+/// The paper round a point parts it from what is under it. Without the paper that is a cut, which
+/// in a diagram would go through the panel the chart stands on (#529).
+#[test]
+fn the_halo_of_a_point_does_not_cut_the_panel_of_its_chart() {
+    let chart = "[chart.c]\nkind = \"scatter\"\nsize = [270, 230]\nx = \"a\"\n\
+                 series = [{ column = \"b\", color = \"jade\" }]\n\
+                 data = { a = [1, 2, 3], b = [2, 5, 3] }\n";
+    let bare = |figure: &str| {
+        let outcome = check(
+            &format!("[figure]\nalt = \"Three points.\"\n{figure}{chart}"),
+            Want::Bare(Bare::Svg),
+        );
+        let found = outcome.report.findings().diagnostics.as_slice();
+        assert!(outcome.report.ok(), "{found:?}");
+        String::from_utf8(outcome.artifact.expect("an SVG")).expect("utf-8")
+    };
+    assert!(bare("").contains("<mask"), "alone it stands on the ground");
+    let panel = bare("areas = \"c side\"\n[box.side]\nlabel = \"Beside it\"\n");
+    assert!(!panel.contains("<mask"), "{panel}");
 }

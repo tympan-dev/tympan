@@ -127,8 +127,8 @@ pub fn edge_ids<'a>(edges: impl IntoIterator<Item = &'a EdgeDecl>) -> Vec<EdgeId
 /// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ItemRef {
-    /// The figure's title, a label owned by no box.
-    Figure,
+    /// A text of the figure itself, owned by no box, or the card of its key.
+    Figure(FigurePart),
     /// A box or container.
     Box(Name),
     /// A box's label; for a container, its heading.
@@ -154,6 +154,32 @@ pub enum ItemRef {
     Sequence,
     /// An entry of `[[key]]`: its swatch or its label.
     Key(usize, KeyPart),
+}
+
+/// Which part of the figure itself.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum FigurePart {
+    /// Its title.
+    Title,
+    /// The line under its title.
+    Subtitle,
+    /// The card that frames its key, where the key has no place in `areas`.
+    KeyCard,
+    /// The title of that card.
+    KeyTitle,
+}
+
+impl FigurePart {
+    /// How a report names it. The card goes by the ids of a key that has a place in `areas`.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            FigurePart::Title => "figure.title",
+            FigurePart::Subtitle => "figure.subtitle",
+            FigurePart::KeyCard => "key",
+            FigurePart::KeyTitle => "key.label",
+        }
+    }
 }
 
 /// Which part of a `[[key]]` entry.
@@ -261,7 +287,7 @@ pub enum Drawn {
 impl fmt::Display for ItemRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ItemRef::Figure => f.write_str("figure.title"),
+            ItemRef::Figure(part) => f.write_str(part.id()),
             ItemRef::Step(n) => write!(f, "step[{n}]"),
             ItemRef::Sequence => f.write_str("sequence"),
             ItemRef::Key(n, KeyPart::Swatch) => write!(f, "key[{n}]"),

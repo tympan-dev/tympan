@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- **A subtitle has its own name (#528):** A diagram's subtitle is `figure.subtitle` in the report,
+  the geometry and the plan, and in an exception's `items`. It went by `figure.title`: a plan
+  wrote the title a second time in the subtitle's place. The framed key had the same fault: its
+  card is now `key` and its title `key.label`, as they are where the key has a place in `areas`.
 - **A source line (#492):** `source` in a chart or a timeline writes where the data is from in a
   quiet line under it. A report names it `chart.source`, an exception `<chart>.source`.
 - **PNG at 1.5x, and `srcset` (#488):** `--scale` takes quarters (1.25, 1.5, 1.75), each fitted to
@@ -70,6 +74,9 @@ on Linux x86_64 only.
 - **A crossing of two curves is judged along them (`#523`):** The angle was taken between the ends of the
   two pieces, so curves that ran together in between could pass as a clean crossing. Now they have to
   stand at 30 degrees or more to one another all along, which is proved.
+- **An embedded chart without the paper (#529):** With `--transparent`, the space round each
+  point of an embedded scatter chart is painted like the panel it stands on. It was cut through the
+  panel, and showed a ring of the page behind.
 - **Whole ticks for whole data (#490):** Where every value on an axis is whole, so are its ticks,
   on every chart with a number axis. An axis of 0 to 2 is marked 0, 1, 2 and no longer in halves,
   and weeks 1 to 16 are no longer marked 2.5, 5.0, 7.5.

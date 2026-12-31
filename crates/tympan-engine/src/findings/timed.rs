@@ -40,7 +40,7 @@ pub(crate) fn timed(figure: &Figure, item: &ItemRef) -> Option<(String, String, 
             chart.1,
         ),
         ItemRef::Box(id) => (format!("chart '{id}'"), chart.0, chart.1),
-        ItemRef::Figure
+        ItemRef::Figure(_)
         | ItemRef::BoxLabel(_)
         | ItemRef::BoxNote(_)
         | ItemRef::Row(..)

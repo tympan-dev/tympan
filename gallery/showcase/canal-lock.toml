@@ -1,0 +1,88 @@
+[figure]
+title = 'A boat goes up through the lock'
+subtitle = 'The lock keeper’s rules as states: a gate opens only when the water is level on both sides'
+alt = 'States of a canal lock. From empty, the lower gate opens, the boat enters and the gate shuts; the upper sluice fills the chamber until the levels agree, the upper gate opens and the boat leaves. A stuck gate or a level that does not move goes to held, and the keeper sets the lock back to empty.'
+math = true
+areas = """
+empty   entering  shut
+.       held      filling
+drain   leaving   level
+"""
+column_gap = 118
+row_gap = 72
+
+[box.empty]
+label = "Empty"
+note = '$h = h_{\mathrm{low}}$'
+color = "blue"
+[box.entering]
+label = "Boat enters"
+note = "lower gate open"
+color = "jade"
+[box.shut]
+label = "Both gates shut"
+note = '$h_{\mathrm{low}} \le h < h_{\mathrm{up}}$'
+color = "slate"
+[box.filling]
+label = "Filling"
+note = '$\dot{h} = \frac{a}{A}\sqrt{2g\,(h_{\mathrm{up}} - h)}$'
+color = "cyan"
+role = "primary"
+[box.level]
+label = "Level"
+note = '$\left|h_{\mathrm{up}} - h\right| < 2\,\mathrm{cm}$'
+color = "iris"
+[box.leaving]
+label = "Boat leaves"
+note = "upper gate open"
+color = "jade"
+[box.drain]
+label = "Draining"
+note = "lower sluice open"
+color = "cyan"
+[box.held]
+label = "Held"
+note = "keeper called"
+color = "red"
+border = "dashed"
+
+[[edge]]
+from = "empty"
+to = "entering"
+label = "boat waiting"
+[[edge]]
+from = "entering"
+to = "shut"
+label = "boat tied up"
+[[edge]]
+from = "shut"
+to = "filling"
+label = "open sluice"
+[[edge]]
+from = "filling"
+to = "level"
+label = "levels agree"
+[[edge]]
+from = "level"
+to = "leaving"
+label = "open gate"
+[[edge]]
+from = "leaving"
+to = "drain"
+label = "chamber clear"
+[[edge]]
+from = "drain"
+to = "empty"
+label = '$h = h_{\mathrm{low}}$'
+[[edge]]
+from = "filling"
+to = "held"
+label = "no rise in 60 s"
+color = "red"
+style = "dashed"
+[[edge]]
+from = "entering"
+to = "held"
+label = "gate stuck"
+color = "red"
+style = "dashed"

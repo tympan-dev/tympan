@@ -204,7 +204,7 @@ pub(super) fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
                 Some((name.clone(), size))
             }
             ItemRef::Box(_)
-            | ItemRef::Figure
+            | ItemRef::Figure(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)

@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use tympan_model::diag::Diagnostic;
-use tympan_model::id::{ItemRef, RowPart};
+use tympan_model::id::{FigurePart, ItemRef, RowPart};
 use tympan_model::table::{Table, TableLine};
 use tympan_source::{parse, repairs};
 
@@ -285,7 +285,7 @@ fn every_word_of_a_table_has_an_id_of_its_own() {
     let figure = parse("figure.toml", source.as_bytes()).expect("a figure");
     let name = figure.boxes[0].name.value.clone();
     let mut items = vec![
-        ItemRef::Figure,
+        ItemRef::Figure(FigurePart::Title),
         ItemRef::Box(name.clone()),
         ItemRef::BoxLabel(name.clone()),
         ItemRef::BoxNote(name.clone()),

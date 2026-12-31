@@ -1,13 +1,13 @@
 //! The items of a chart an exception may name.
 
-use tympan_model::id::{ChartPart, Drawn, ItemRef, Name};
+use tympan_model::id::{ChartPart, Drawn, FigurePart, ItemRef, Name};
 
 /// What an `[[allow]]` of a chart figure may name: the figure's title, the chart, one of its
 /// labels as a report names it, or one of its lines (`c.source`, `c.y` for the gridlines and axes,
 /// `c.series[0]`, `c.line[0]`, `c.band[0]`, `c.mark[0]`).
 pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
     if text == "figure.title" {
-        return Some(ItemRef::Figure);
+        return Some(ItemRef::Figure(FigurePart::Title));
     }
     let rest = text.strip_prefix(chart.as_str())?;
     if rest.is_empty() {

@@ -1,0 +1,51 @@
+[figure]
+title = "A tree across the line at Kettle Bridge"
+alt = "A driver reports a fallen tree to the signaller, who blocks the line, asks for the chainsaw crew and tells control. Control looks for a relief train; if one is found passengers change, otherwise buses are called. When the crew reports the line clear, the signaller lifts the block."
+target = { width_px = 830 }
+
+[sequence]
+lifelines = ["driver", "signal", "control", "crew", "depot", "boards"]
+steps = '''
+driver -> signal: tree across\nthe line, km 41
+signal -> signal: block both tracks
+signal -> crew: chainsaws,\nKettle Bridge
+signal ->+ control: line shut,\ntrain 7 stopped
+control -> boards: delays,\nall stations
+control -> depot: a relief train?
+alt one is ready
+  depot --> control: unit 12,\nten minutes
+  control -> driver: walk them\nto the crossing
+  control -> boards: change at\nKettle Bridge
+else none is ready
+  depot --> control: none till four
+  control -> boards: buses from\nthe station yard
+end
+gap: twenty-five minutes
+loop until the rails are clear
+  crew -> crew: cut, drag, sweep
+  crew -> signal: one metre\nleft to go
+end
+crew -> signal: line clear
+signal -> signal: lift the block
+control -->- signal: train 7 may go
+signal -> driver: proceed at\nwalking pace
+note over control, boards: Normal timetable within two hours
+'''
+[box.driver]
+label = "Driver, train 7"
+color = "orange"
+[box.signal]
+label = "Signaller"
+color = "blue"
+[box.control]
+label = "Control"
+color = "iris"
+[box.crew]
+label = "Track crew"
+color = "red"
+[box.depot]
+label = "Depot"
+color = "jade"
+[box.boards]
+label = "Station boards"
+color = "cyan"

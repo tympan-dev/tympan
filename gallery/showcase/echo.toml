@@ -1,0 +1,72 @@
+[figure]
+title = 'How an echo sounder hears the sea floor'
+subtitle = 'A chirp too weak to see comes out of the filter as two clean peaks'
+alt = 'A chirp is sent down, comes back buried in noise, and is compared with what was sent. The matched filter output has two peaks, a shoal of fish at 6.2 milliseconds and the sea floor at 16, which give the depth.'
+math = true
+areas = """
+chirp   sea     raw
+depth   filter  raw
+depth   out     out
+"""
+column_gap = 72
+
+[box.chirp]
+label = 'Chirp'
+note = '$s(t) = \cos(\omega t + \beta t^2)$'
+color = "blue"
+
+[box.sea]
+label = 'Water and floor'
+note = '$r(t) = \sum_i a_i\, s(t - \tau_i) + n(t)$'
+color = "cyan"
+
+[box.filter]
+label = 'Matched filter'
+note = '$y(\tau) = \left| \int r(t)\, s^{*}(t - \tau)\, \mathrm{d}t \right|$'
+color = "iris"
+role = "primary"
+
+[box.depth]
+label = 'Depth'
+note = '$d = \dfrac{c\,\tau}{2} = 12.0\,\mathrm{m}$'
+color = "jade"
+
+[chart.raw]
+subtitle = 'What the hydrophone hears, volts'
+size = [360, 190]
+data = "echo-raw.csv"
+x = "ms"
+y = { from = -2, to = 2 }
+series = [{ column = "volts", label = "Signal", color = "slate", end_label = false }]
+
+[chart.out]
+subtitle = 'Likeness to the chirp, by delay in milliseconds'
+size = [560, 230]
+data = "echo-out.csv"
+x = "ms"
+y = { from = 0, to = 1 }
+series = [{ column = "match", label = "Match", color = "iris", end_label = false }]
+marks = [
+  { x = 6.2, label = "A shoal of fish" },
+  { x = 16.0, label = 'The floor, $\tau$' },
+]
+
+[[edge]]
+from = "chirp"
+to = "sea"
+label = '$s$'
+[[edge]]
+from = "sea"
+to = "raw"
+label = '$r$'
+[[edge]]
+from = "raw"
+to = "filter"
+[[edge]]
+from = "filter"
+to = "out"
+label = '$y$'
+[[edge]]
+from = "out"
+to = "depth"
+label = '$\tau$'

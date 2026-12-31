@@ -462,8 +462,15 @@ fn checked_rects(drawing: &Drawing, scene: &Scene, number: usize) -> Vec<Rect> {
     if !prior_box {
         return op.items().map(|i| scene.items[i].rect).collect();
     }
+    // The cells of an embedded chart are paint of its panel; a mark of a sequence that is outside
+    // its own item stands on the ground, which is the first.
+    let own = scene.items[op.item].rect;
+    let ground = match &op.kind {
+        OpKind::Rect { rect, .. } if tympan_kernel::geom::contains(own, *rect) => own,
+        _ => scene.items[0].rect,
+    };
     if op.parts {
-        return vec![scene.items[0].rect];
+        return vec![ground];
     }
     // Collect the swept squares of every stroke in `scene.strokes` whose ink covers the bar's
     // group (a bar is checked by the kernel as a `Stroke` in `scene.strokes`).
@@ -479,7 +486,7 @@ fn checked_rects(drawing: &Drawing, scene: &Scene, number: usize) -> Vec<Rect> {
         })
         .collect();
     if rects.is_empty() {
-        vec![scene.items[0].rect]
+        vec![ground]
     } else {
         rects
     }

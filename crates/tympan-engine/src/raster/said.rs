@@ -200,7 +200,13 @@ pub(super) fn named(figure: &Figure, item: &ItemRef) -> String {
         ItemRef::Step(_) => format!("the words of {id}"),
         ItemRef::Sequence => "the sequence".to_owned(),
         ItemRef::Box(name) if figure.charts().named(name).is_some() => format!("chart '{name}'"),
-        ItemRef::Figure => "the title".to_owned(),
+        ItemRef::Figure(part) => match part {
+            FigurePart::Title => "the title",
+            FigurePart::Subtitle => "the subtitle",
+            FigurePart::KeyCard => "the key",
+            FigurePart::KeyTitle => "the title of the key",
+        }
+        .to_owned(),
         ItemRef::Box(name) => format!("box '{name}'"),
         ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
         ItemRef::BoxNote(name) => format!("the note of box '{name}'"),
@@ -228,8 +234,8 @@ pub(super) fn named(figure: &Figure, item: &ItemRef) -> String {
 /// Where an item was written.
 pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subject> {
     let (path, span) = match item {
-        ItemRef::Figure => {
-            let title = figure.header.title.as_ref()?;
+        ItemRef::Figure(part) => {
+            let title = figure.text_of(*part)?;
             (title.path.clone(), title.span)
         }
         ItemRef::Box(_) | ItemRef::Chart(..) if figure.timeline().is_some() => {

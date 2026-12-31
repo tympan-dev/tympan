@@ -1,0 +1,19 @@
+[figure]
+title = "How far the Skarn glacier has gone, and may go"
+alt = "The glacier's front has gone back about 700 metres since 1990. The forecast to 2060 takes it past the old hut in about 2048, with a widening range."
+
+[chart.front]
+subtitle = "Metres from the front of 1990"
+size = [830, 440]
+data = "glacier.csv"
+x = "year"
+y = { to = 0, unit = "m" }
+series = [
+  { column = "measured", label = "Measured", color = "blue", end_label = false },
+  { column = "expected", label = "Expected", color = "orange" },
+]
+bands = [
+  { y = ["lo8", "hi8"], label = "8 in 10", color = "orange" },
+  { y = ["lo5", "hi5"], label = "5 in 10", color = "orange" },
+]
+lines = [{ y = -1400, label = "The old hut", color = "red" }]

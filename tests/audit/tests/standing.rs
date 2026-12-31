@@ -8,7 +8,7 @@ use crate::support::{generate, parallel, passing, root};
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::Heading;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{FigurePart, ItemRef, Name};
 use tympan_model::text::capitals;
 
 const U: i32 = SUBUNITS_PER_UNIT;
@@ -188,7 +188,7 @@ fn flush_text_starts_with_its_ink_on_the_edge() {
             .as_ref()
             .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the built-in kit");
-        if let Some((ink, _)) = rect(&subject, &ItemRef::Figure) {
+        if let Some((ink, _)) = rect(&subject, &ItemRef::Figure(FigurePart::Title)) {
             assert_eq!(ink.x0, kit.spacing.margin.left, "{name}: the title");
             titles += 1;
         }

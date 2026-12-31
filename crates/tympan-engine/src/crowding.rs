@@ -12,7 +12,7 @@ use tympan_kernel::{Rect, Role};
 use tympan_layout::near::{distance, near, squared};
 use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Units};
 use tympan_model::figure::{EdgeDecl, Figure, PortAt, Side};
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{FigurePart, ItemRef, Name};
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
@@ -67,7 +67,7 @@ fn words(figure: &Figure, item: &ItemRef) -> Option<ItemRef> {
             .then(|| ItemRef::BoxLabel(name.clone()))
     };
     match item {
-        ItemRef::Figure | ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) => Some(item.clone()),
+        ItemRef::Figure(_) | ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) => Some(item.clone()),
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => heading(name),
         ItemRef::Row(..)
         | ItemRef::Edge(_)
@@ -104,7 +104,7 @@ fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
             Some(ItemRef::Edge(n)) => (*n, false),
             Some(ItemRef::EdgeMark(n)) => (*n, true),
             Some(
-                ItemRef::Figure
+                ItemRef::Figure(_)
                 | ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
                 | ItemRef::BoxNote(_)
@@ -180,7 +180,17 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
                 format!("key[{n}].label"),
                 figure.decor.key.get(*n).map(|k| k.label.span),
             ),
-            ItemRef::Figure
+            ItemRef::Figure(FigurePart::Subtitle) => (
+                "The subtitle".to_owned(),
+                "figure.subtitle".to_owned(),
+                figure.header.subtitle.as_ref().map(|t| t.span),
+            ),
+            ItemRef::Figure(FigurePart::KeyCard | FigurePart::KeyTitle) => (
+                "The title of the key".to_owned(),
+                "key.title".to_owned(),
+                figure.decor.key_card.title.as_ref().map(|t| t.span),
+            ),
+            ItemRef::Figure(FigurePart::Title)
             | ItemRef::Box(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)

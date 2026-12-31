@@ -1,0 +1,15 @@
+[figure]
+title = "Twelve lighthouses, two years of visitors"
+alt = "Small plots of monthly visitors at twelve lighthouses. All but Gannet Rock peak in summer; Eskmouth was shut from October 2025 to January 2026."
+
+[chart.v]
+subtitle = "Visitors a month, with the last month beside each name"
+panels = true
+columns = 4
+data = "lights.csv"
+x = "month"
+by = "light"
+y = { from = 0 }
+series = [{ column = "visitors", color = "iris" }, { value = "Gannet Rock", color = "red" }]
+lines = [{ y = 300, label = "Needs a second guide, {y}", color = "slate" }]
+size = [830, 520]

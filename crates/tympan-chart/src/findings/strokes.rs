@@ -97,7 +97,7 @@ pub fn stroke_finding_in_group(
             };
             let moved = match what {
                 ItemRef::Chart(_, part) => chart.label_offset(*part).is_some(),
-                ItemRef::Figure
+                ItemRef::Figure(_)
                 | ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
                 | ItemRef::BoxNote(_)

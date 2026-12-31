@@ -164,8 +164,9 @@ hide the edge of the picture.
   painted as before: the rows of a table, words on a solid bar, a symbol's `var(--paper)`.
 - **Paper that only parts things cuts them out instead.** The paper round a point of a scatter
   chart, beside a level over a stack, and where a sequence's arrow passes an activation bar is
-  there to part what is under it from what comes after, and would be a patch on any other ground; so what is under it is taken away, and the ground
-  shows there. The drawing says of each entry whether it parts (`Op::parts`). A PNG lowers the
+  there to part what is under it from what comes after, and would be a patch on any other ground; so
+  what is under it is taken away, and the ground shows there. A chart in a diagram stands on a
+  panel, so its paper is the panel's and is painted (#529). The drawing says of each entry whether it parts (`Op::parts`). A PNG lowers the
   alpha; an SVG draws what is parted through a `<mask>`, which only a figure with such paint has.
 - **The figure is still drawn for its theme.** Colours and contrast are those measured against
   the theme's `paper`, so the picture is right on a ground like that paper and nothing is claimed

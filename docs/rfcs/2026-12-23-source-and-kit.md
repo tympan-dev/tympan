@@ -243,7 +243,7 @@ matches nothing is an error, so stale ones cannot hide new problems.
 
 The code is one of G001 to G009 and `items` names one or two things: a box (`badge`), its label
 or note (`badge.label`, `badge.note`), an edge by id or number (`replay`, `edge[3]`), its label
-or arrowhead (`edge[3].label`, `edge[3].mark`), or `figure.title`.
+or arrowhead (`edge[3].label`, `edge[3].mark`), `figure.title` or `figure.subtitle`.
 
 ### A kit
 
