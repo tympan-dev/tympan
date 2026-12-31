@@ -44,6 +44,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- **An embedded chart without the paper (#529):** With `--transparent`, the space round each
+  point of an embedded scatter chart is painted like the panel it stands on. It was cut through the
+  panel, and showed a ring of the page behind.
 - **Whole ticks for whole data (#490):** Where every value on an axis is whole, so are its ticks,
   on every chart with a number axis. An axis of 0 to 2 is marked 0, 1, 2 and no longer in halves,
   and weeks 1 to 16 are no longer marked 2.5, 5.0, 7.5.

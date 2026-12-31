@@ -40,7 +40,7 @@ data = { day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], dives = [6, 8,
 [chart.tags]
 kind = "waffle"
 subtitle = "100 tagged colonies"
-size = [220, 518]
+size = [220, 548]
 rows = 20
 columns = 5
 parts = [

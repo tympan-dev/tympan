@@ -394,7 +394,10 @@ fn merge(
         let mut chart_ops = Vec::with_capacity(cp.drawing().ops.len());
         for op in &cp.drawing().ops {
             let mapped = item_map.get(op.item).copied().unwrap_or(chart_box_idx);
-            chart_ops.push(translate_op(op.clone(), mapped, dx, dy, group_base));
+            let mut op = translate_op(op.clone(), mapped, dx, dy, group_base);
+            // The chart stands on a panel filled with paper: a cut would go through it (#529).
+            op.parts = false;
+            chart_ops.push(op);
         }
         ops_by_box.insert(chart_box_idx, chart_ops);
         axes.insert(name.clone(), cp.axis().to_vec());
