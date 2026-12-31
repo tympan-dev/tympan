@@ -277,7 +277,6 @@ fn placed(source: &str) -> (Placed, Fonts) {
 #[test]
 fn every_line_pixel_lies_in_the_snapped_scene_and_the_scene_passes() {
     let (placed, fonts) = placed(PIPELINE);
-    let canvas = placed.drawing().width;
     for pixels in (240..1700).step_by(97) {
         let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();
         let scene = snapped_scene(placed.scene(), placed.drawing(), &drawing, pixels).unwrap();
@@ -324,7 +323,6 @@ fn every_line_pixel_lies_in_the_snapped_scene_and_the_scene_passes() {
 fn the_examples_pass_at_every_usual_width() {
     for source in [BOXES, PIPELINE, SYMBOLS] {
         let (placed, _) = placed(source);
-        let canvas = placed.drawing().width;
         for pixels in (400..2000).step_by(13) {
             let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();
             let scene = snapped_scene(placed.scene(), placed.drawing(), &drawing, pixels).unwrap();
@@ -683,7 +681,6 @@ label = "retry"
 #[test]
 fn a_shared_line_is_one_set_of_pixels_at_every_width() {
     let (placed, _) = placed(TRUNK);
-    let canvas = placed.drawing().width;
     let mut passed = 0;
     for pixels in 300..1700 {
         let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();

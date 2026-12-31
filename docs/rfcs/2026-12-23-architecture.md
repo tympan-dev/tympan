@@ -61,7 +61,7 @@ RFC owns the **trust statement**, which every later document must stay consisten
 | Track sizing fits content and tiles; snapping is monotone, bounded and lands on pixels | **Proved** | kernel RFC, T4 and T5 |
 | The measured rectangle of a text run contains its ink | **Tested** per kit: rasterise every glyph run in the fixtures and compare ink bounds | `tympan-text` |
 | A symbol's declared bounds contain what it paints | **Tested** per kit by rasterise-and-measure | `tympan-kit` |
-| The drawing shows the same rectangles the checker saw | **Tested** by the pixel audit: every drawn item's ink lies inside its checked rectangle | `tests/audit` |
+| The drawing shows the same rectangles the checker saw | Checked in every run for the rectangle round each entry's points, but the backdrops of zones (`#503`); **tested** by the pixel audit for the ink itself | `tympan-engine` (`covered`), `tests/audit` |
 | The source parser, the router and the SVG writer do what they say | **Tested** (fixtures, property tests, byte-stable goldens). The router is not proved: its output is checked on every run, which is what the proof is for | core crates |
 | HarfRust shapes correctly; zeno rasterises and png encodes correctly; a viewer displays the SVG as specified | **Trusted** third parties, covered only by golden images and pixel assertions on Linux x86_64 | |
 | Charon, Aeneas, Lean and its three standard axioms | **Trusted** toolchain | `proofs/TRUST.md` once proofs exist |

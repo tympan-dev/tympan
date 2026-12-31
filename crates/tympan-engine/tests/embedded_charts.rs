@@ -7,7 +7,11 @@ use std::path::PathBuf;
 use tympan_model::scale::Scale;
 
 use serde_json::Value;
-use tympan_engine::{Before, Code, Comparison, Options, Reading, Want, report, run, run_against};
+use tympan_engine::{
+    Before, Code, Comparison, Options, Reading, Want, report, run, run_against, run_drawing,
+};
+use tympan_model::chart::NoData;
+use tympan_model::drawing::OpKind;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -541,4 +545,26 @@ reason = "Label sits on its own reference line for testing."
         outcome.report.findings().diagnostics.as_slice()
     );
     assert_eq!(outcome.report.findings().excused.len(), 1);
+}
+
+/// The frame of a chart is painted before the chart, also where the backdrop of a zone, which
+/// names the first item of the figure, comes before both (`#502`).
+#[test]
+fn a_chart_that_comes_first_is_not_behind_its_own_frame() {
+    let options = Options {
+        theme: "light",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let source = include_bytes!("fixtures/chart-first-in-a-zone.toml");
+    let (outcome, drawn) = run_drawing("figure.toml", source, None, &NoData, &options);
+    assert!(outcome.report.ok());
+    let ops = drawn.expect("a drawing").drawing.ops;
+    let frame = ops
+        .iter()
+        .rposition(|op| op.item == 0 && matches!(op.kind, OpKind::Rect { .. }));
+    let line = ops
+        .iter()
+        .position(|op| !matches!(op.kind, OpKind::Rect { .. }));
+    assert!(frame.is_some() && frame < line, "{frame:?} {line:?}");
 }

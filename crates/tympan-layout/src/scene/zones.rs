@@ -143,6 +143,7 @@ fn backdrops(
         backdrop_ops.extend(backdrop(measured, zone, zr, out));
     }
     if !backdrop_ops.is_empty() {
+        out.backdrops = backdrop_ops.len();
         backdrop_ops.append(&mut out.ops);
         out.ops = backdrop_ops;
     }

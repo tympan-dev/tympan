@@ -146,6 +146,15 @@ pub(super) fn judged(figure: &Figure, kit: &Kit) -> Judged {
     if passed && !crossing.foreign.is_empty() {
         return refused(found, crossing.foreign);
     }
+    if passed
+        && let Some(entry) = covered::uncovered(placed.drawing(), placed.scene(), placed.backdrops)
+    {
+        let message = covered::message(entry, None);
+        return refused(
+            found,
+            vec![of_file(&figure.source.name, Code::I001, message)],
+        );
+    }
     found.extend(taste::target(figure, &placed));
     found.extend(taste::screen(figure, kit, &placed));
     found.extend(checked);

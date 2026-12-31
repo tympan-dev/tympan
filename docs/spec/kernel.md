@@ -327,7 +327,14 @@ In one place, so that nobody has to collect it from the sections above.
   the translation (`Cargo.toml`).
 
 **Outside the kernel.** Every theorem is about a kernel function and what it is given. That the
-figure's drawing is what the kernel was given is tested only:
+figure's drawing is what the kernel was given is not proved. A run checks one part of it, and
+refuses the figure (I001) where it fails: every entry of the drawing, as it is written and again on
+the pixel grid of an image, stays inside the item it names, or inside a stroke that was checked
+(`crates/tympan-engine/src/covered.rs`, over the rectangle round each entry's points and control
+points). Two kinds of entry are excepted by name: the backdrop of a zone, which is not an item until
+`#503` and is held to the canvas, and the paper that parts a line from what is drawn next, which is no
+ink and may reach past its item within the area of the figure. That the check itself is right, and
+the rest, is tested only:
 
 - `tympan_export::decimal` roundtrip over all `0..=65536 * 1024` sub-units and their negatives
   (replacing `T7`, run in release mode by `scripts/proofs`);

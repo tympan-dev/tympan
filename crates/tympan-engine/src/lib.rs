@@ -17,6 +17,7 @@ mod colors;
 mod contrast;
 mod contrast_bg;
 mod corners;
+mod covered;
 mod crossing;
 mod crowding;
 mod detour;

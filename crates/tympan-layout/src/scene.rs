@@ -46,6 +46,8 @@ pub(crate) struct Out {
     /// The outlines of the shaped boxes, in the order of their items.
     pub outlines: Vec<Outline>,
     found: Vec<Diagnostic>,
+    /// How many of the first entries of `ops` are backdrops of zones.
+    backdrops: usize,
 }
 
 /// A line that is not a run of segments, as it is painted.
@@ -262,13 +264,14 @@ pub(crate) fn finish(
         background: measured.kit.palette.paper,
         ops: out.ops,
     };
-    let placed = Placed::new(scene, out.table, drawing).map_err(|error| {
+    let mut placed = Placed::new(scene, out.table, drawing).map_err(|error| {
         vec![of_file(
             measured.figure,
             Code::I001,
             format!("The scene and the drawing do not fit one another: {error:?}."),
         )]
     })?;
+    placed.backdrops = out.backdrops;
     Ok(placed.with_grids(grid_sizes(arrangement)))
 }
 

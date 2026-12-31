@@ -96,12 +96,12 @@ has been seen to fail; run `scripts/proofs extract` to find out before the full 
 
 | Do not write | Because | Write instead |
 |---|---|---|
-| A parameter or local named like a kernel module: `check`, `geom`, `route`, `scene`, `tracks`, `snap`, `print` | It shadows the generated namespace and the Lean does not compile | `whole`, `rows`, or another word that is not a Lean keyword (`given` is one) |
+| A parameter or local named like a kernel module: `check`, `geom`, `route`, `scene`, `tracks`, `snap`, `print`, `curve`, `curves`, `clash`, `ends`, `admits`, `shape`, `stroke`, `zone`, `fit` | It shadows the generated namespace and the Lean does not compile | `whole`, `rows`, or another word that is not a Lean keyword (`given` is one) |
 | `==` or `!=` on an `Option`, also through a derived `PartialEq` of a type holding one | Aeneas has no model: an axiom, which the audit refuses | `match`, `matches!`, or a helper such as `scene::same_index` |
 | `?` on an `Option` (on a `Result` it is fine) | An axiom | `match` or `if let` |
 | `let x = a == b \|\| c == d;` (or with `&&`) of comparisons | Aeneas emits a `Prop` where a `bool` is needed | A small function that returns the expression |
 | `(-LIMIT..=LIMIT).contains(&x)` | Charon refuses the negated constant in the range | Two comparisons |
-| `Option::copied`-style library helpers, `i64::pow` and other methods Aeneas does not model | An axiom | The `match` or the literal |
+| `Option::copied`-style library helpers, `i32::saturating_mul`, `i64::pow` and other methods Aeneas does not model | An axiom | The `match` or the literal |
 
 A derived `Debug`, or `PartialEq` on a type holding an `Option`, is for tests and callers only:
 list it in `exclude` under `[package.metadata.charon]` in the kernel's `Cargo.toml`. A new

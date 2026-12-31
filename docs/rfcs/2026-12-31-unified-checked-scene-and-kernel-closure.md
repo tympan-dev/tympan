@@ -133,8 +133,12 @@ in `#504` so zero legitimate figures regress).
   `check_sound_curves_route`, `check_sound_curves_joined`, `check_sound_route_outline` and
   `check_sound_shape_slot` are proved besides the theorems listed. Two lines that share a contact may
   touch within four clearances of it, and have to have parted beyond. A crossing is judged along both
-  pieces and not between their ends (`#523`): `transverse_crossing_sound` says so. The kernel is not given the convex parts of a shape, so
-  `slot_in_shape` proves that no ink of the outline is in the slot, not on which side of it the slot is.
+  pieces and not between their ends (`#523`): `transverse_crossing_sound` says so of every
+  two chords of the pieces, which is what "local tangent cones" asks. The kernel is not given the convex
+  parts of a shape, so `slot_in_shape` proves that no ink of the outline is in the slot, not on which
+  side of it the slot is. That painted entries lie inside their checked items is asked at run time in
+  the engine (`covered.rs`), of the figure and of each pixel grid, and a failure is I001; the backdrops
+  of zones are excepted until `#503`, and so is the paper round a sequence's bars, which is no ink.
 
 - **2026-12-31:** Accepted by the owner under $\mathcal{M}_{\text{tympan}}$ (`#501`, `#502`),
   superseding the kernel-check half of `2026-12-31-fidelity.md`.

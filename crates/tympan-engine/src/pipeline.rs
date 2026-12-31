@@ -63,6 +63,7 @@ use crate::chart_embed;
 use crate::colors;
 use crate::contrast;
 use crate::corners;
+use crate::covered;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::frames;

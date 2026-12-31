@@ -12,7 +12,7 @@ pub(super) fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: Scale)
         let pixels = scale.pixels(width);
         size(canvas.width, canvas.height, pixels).is_ok()
             && i32::try_from(pixels).is_ok_and(|across| {
-                attempt(figure, placed, across).is_ok_and(|(_, problems)| problems.is_empty())
+                attempt(figure, placed, across).is_ok_and(|tried| tried.passes())
             })
     };
     // An eighth at a time, in widths.

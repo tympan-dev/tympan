@@ -57,6 +57,9 @@ pub struct Placed {
     grids: Vec<GridSizes>,
     axis: Vec<String>,
     axes: BTreeMap<Name, Vec<String>>,
+    /// How many of the first entries of the drawing are backdrops of zones, which are not items
+    /// of the scene (`#503`). Every other entry paints inside what is checked for it.
+    pub backdrops: usize,
 }
 
 /// Whether the table, the scene and the drawing fit one another.
@@ -165,6 +168,7 @@ impl Placed {
             grids: Vec::new(),
             axis: Vec::new(),
             axes: BTreeMap::new(),
+            backdrops: 0,
         })
     }
 
