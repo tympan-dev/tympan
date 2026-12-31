@@ -1,0 +1,1309 @@
+[
+ {
+  "file": "Inter-Variable.ttf",
+  "upm": 2048,
+  "xh": 0.5458984375,
+  "cap": 0.7275390625,
+  "asc": 0.96875,
+  "desc": -0.2412109375,
+  "gap": 0.0,
+  "axes": {
+   "opsz": [
+    14.0,
+    14.0,
+    32.0
+   ],
+   "wght": [
+    100.0,
+    400.0,
+    900.0
+   ]
+  },
+  "n": 2933,
+  "feats": [
+   "calt",
+   "case",
+   "cpsp",
+   "cv05",
+   "cv11",
+   "dlig",
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "ordn",
+   "pnum",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "tnum",
+   "zero"
+  ],
+  "nss": 8,
+  "ncv": 14,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 45.3,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 856
+ },
+ {
+  "file": "IBMPlexSans[wdth,wght].ttf",
+  "upm": 1000,
+  "xh": 0.516,
+  "cap": 0.698,
+  "asc": 1.025,
+  "desc": -0.275,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    100.0,
+    400.0,
+    700.0
+   ],
+   "wdth": [
+    75.0,
+    100.0,
+    100.0
+   ]
+  },
+  "n": 1025,
+  "feats": [
+   "dnom",
+   "frac",
+   "kern",
+   "lnum",
+   "numr",
+   "onum",
+   "ordn",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "zero"
+  ],
+  "nss": 6,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 42.99,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 524
+ },
+ {
+  "file": "SourceSans3[wght].ttf",
+  "upm": 1000,
+  "xh": 0.478,
+  "cap": 0.66,
+  "asc": 1.024,
+  "desc": -0.4,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    200.0,
+    200.0,
+    900.0
+   ]
+  },
+  "n": 2478,
+  "feats": [
+   "c2sc",
+   "case",
+   "cv05",
+   "cv11",
+   "dlig",
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "onum",
+   "ordn",
+   "pnum",
+   "sinf",
+   "smcp",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "zero"
+  ],
+  "nss": 10,
+  "ncv": 19,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 37.64,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 631
+ },
+ {
+  "file": "AtkinsonHyperlegibleNext[wght].ttf",
+  "upm": 1000,
+  "xh": 0.496,
+  "cap": 0.668,
+  "asc": 0.984,
+  "desc": -0.316,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    200.0,
+    400.0,
+    800.0
+   ]
+  },
+  "n": 392,
+  "feats": [
+   "case",
+   "frac",
+   "kern",
+   "ordn",
+   "pnum",
+   "sups",
+   "tnum"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": false,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": false
+  },
+  "sample_em": 42.19,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 111
+ },
+ {
+  "file": "Geist[wght].ttf",
+  "upm": 1000,
+  "xh": 0.53,
+  "cap": 0.71,
+  "asc": 1.005,
+  "desc": -0.295,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    100.0,
+    400.0,
+    900.0
+   ]
+  },
+  "n": 975,
+  "feats": [
+   "case",
+   "dlig",
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "ordn",
+   "pnum",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "tnum"
+  ],
+  "nss": 11,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 44.38,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 165
+ },
+ {
+  "file": "RobotoFlex[GRAD,opsz,slnt,wdth,wght].ttf",
+  "upm": 2048,
+  "xh": 0.513671875,
+  "cap": 0.7109375,
+  "asc": 0.927734375,
+  "desc": -0.244140625,
+  "gap": 0.0,
+  "axes": {
+   "opsz": [
+    8.0,
+    14.0,
+    144.0
+   ],
+   "wght": [
+    100.0,
+    400.0,
+    1000.0
+   ],
+   "GRAD": [
+    -200.0,
+    0.0,
+    150.0
+   ],
+   "wdth": [
+    25.0,
+    100.0,
+    151.0
+   ],
+   "slnt": [
+    -10.0,
+    0.0,
+    0.0
+   ],
+   "XOPQ": [
+    27.0,
+    96.0,
+    175.0
+   ],
+   "YOPQ": [
+    25.0,
+    79.0,
+    135.0
+   ],
+   "XTRA": [
+    323.0,
+    468.0,
+    603.0
+   ],
+   "YTUC": [
+    528.0,
+    712.0,
+    760.0
+   ],
+   "YTLC": [
+    416.0,
+    514.0,
+    570.0
+   ],
+   "YTAS": [
+    649.0,
+    750.0,
+    854.0
+   ],
+   "YTDE": [
+    -305.0,
+    -203.0,
+    -98.0
+   ],
+   "YTFI": [
+    560.0,
+    738.0,
+    788.0
+   ]
+  },
+  "n": 948,
+  "feats": [
+   "kern",
+   "pnum"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 42.12,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 1745
+ },
+ {
+  "file": "PublicSans[wght].ttf",
+  "upm": 2000,
+  "xh": 0.517,
+  "cap": 0.723,
+  "asc": 0.95,
+  "desc": -0.225,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    100.0,
+    100.0,
+    900.0
+   ]
+  },
+  "n": 648,
+  "feats": [
+   "calt",
+   "dnom",
+   "frac",
+   "kern",
+   "lnum",
+   "numr",
+   "onum",
+   "ordn",
+   "pnum",
+   "sinf",
+   "ss01",
+   "subs",
+   "sups",
+   "tnum"
+  ],
+  "nss": 1,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": false,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 43.27,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 100
+ },
+ {
+  "file": "Figtree[wght].ttf",
+  "upm": 1000,
+  "xh": 0.5,
+  "cap": 0.7,
+  "asc": 0.95,
+  "desc": -0.25,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    300.0,
+    300.0,
+    900.0
+   ]
+  },
+  "n": 459,
+  "feats": [
+   "case",
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "ordn",
+   "pnum",
+   "sinf",
+   "ss01",
+   "ss02",
+   "subs",
+   "sups",
+   "tnum"
+  ],
+  "nss": 2,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": true,
+   "arrows2": false,
+   "math": false,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": false
+  },
+  "sample_em": 42.14,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 61
+ },
+ {
+  "file": "InstrumentSans[wdth,wght].ttf",
+  "upm": 1000,
+  "xh": 0.51,
+  "cap": 0.72,
+  "asc": 0.97,
+  "desc": -0.25,
+  "gap": 0.0,
+  "axes": {
+   "wdth": [
+    75.0,
+    100.0,
+    100.0
+   ],
+   "wght": [
+    400.0,
+    400.0,
+    700.0
+   ]
+  },
+  "n": 501,
+  "feats": [
+   "case",
+   "kern",
+   "ordn",
+   "pnum",
+   "ss01",
+   "ss02",
+   "ss03",
+   "tnum"
+  ],
+  "nss": 12,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": true,
+   "arrows2": false,
+   "math": false,
+   "geom": false,
+   "check": false,
+   "frac": false,
+   "sup": false,
+   "viet": false
+  },
+  "sample_em": 43.51,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 189
+ },
+ {
+  "file": "MonaSans[wdth,wght].ttf",
+  "upm": 1000,
+  "xh": 0.517,
+  "cap": 0.729,
+  "asc": 1.09,
+  "desc": -0.32,
+  "gap": 0.0,
+  "axes": {
+   "wdth": [
+    75.0,
+    100.0,
+    125.0
+   ],
+   "wght": [
+    200.0,
+    200.0,
+    900.0
+   ]
+  },
+  "n": 756,
+  "feats": [
+   "case",
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "ordn",
+   "pnum",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "tnum"
+  ],
+  "nss": 8,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 43.28,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 340
+ },
+ {
+  "file": "SourceSerif4[opsz,wght].ttf",
+  "upm": 1000,
+  "xh": 0.475,
+  "cap": 0.67,
+  "asc": 1.036,
+  "desc": -0.335,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    200.0,
+    400.0,
+    900.0
+   ],
+   "opsz": [
+    8.0,
+    20.0,
+    60.0
+   ]
+  },
+  "n": 1463,
+  "feats": [
+   "c2sc",
+   "case",
+   "dnom",
+   "frac",
+   "kern",
+   "lnum",
+   "numr",
+   "onum",
+   "ordn",
+   "pnum",
+   "sinf",
+   "smcp",
+   "ss01",
+   "ss02",
+   "subs",
+   "sups",
+   "tnum",
+   "zero"
+  ],
+  "nss": 2,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 42.1,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 1181
+ },
+ {
+  "file": "Newsreader[opsz,wght].ttf",
+  "upm": 2000,
+  "xh": 0.426,
+  "cap": 0.67,
+  "asc": 0.735,
+  "desc": -0.265,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    200.0,
+    400.0,
+    800.0
+   ],
+   "opsz": [
+    6.0,
+    18.0,
+    72.0
+   ]
+  },
+  "n": 658,
+  "feats": [
+   "case",
+   "kern",
+   "ordn",
+   "pnum",
+   "sups",
+   "tnum"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": false,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 39.12,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 441
+ },
+ {
+  "file": "Literata[opsz,wght].ttf",
+  "upm": 1000,
+  "xh": 0.507,
+  "cap": 0.7,
+  "asc": 1.177,
+  "desc": -0.308,
+  "gap": 0.0,
+  "axes": {
+   "opsz": [
+    7.0,
+    12.0,
+    72.0
+   ],
+   "wght": [
+    200.0,
+    400.0,
+    900.0
+   ]
+  },
+  "n": 1789,
+  "feats": [
+   "c2sc",
+   "case",
+   "cpsp",
+   "dlig",
+   "dnom",
+   "frac",
+   "kern",
+   "lnum",
+   "numr",
+   "onum",
+   "ordn",
+   "pnum",
+   "sinf",
+   "smcp",
+   "ss01",
+   "ss02",
+   "subs",
+   "sups",
+   "tnum",
+   "zero"
+  ],
+  "nss": 2,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 44.84,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 932
+ },
+ {
+  "file": "IBMPlexSerif-Regular.ttf",
+  "upm": 1000,
+  "xh": 0.516,
+  "cap": 0.698,
+  "asc": 1.025,
+  "desc": -0.275,
+  "gap": 0.0,
+  "axes": {},
+  "n": 836,
+  "feats": [
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "ordn",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "sups",
+   "zero"
+  ],
+  "nss": 5,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 45.01,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 159
+ },
+ {
+  "file": "STIXTwoText[wght].ttf",
+  "upm": 1000,
+  "xh": 0.473,
+  "cap": 0.657,
+  "asc": 0.762,
+  "desc": -0.238,
+  "gap": 0.25,
+  "axes": {
+   "wght": [
+    400.0,
+    400.0,
+    700.0
+   ]
+  },
+  "n": 2221,
+  "feats": [
+   "c2sc",
+   "case",
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "onum",
+   "pnum",
+   "smcp",
+   "subs",
+   "sups"
+  ],
+  "nss": 0,
+  "ncv": 3,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": false,
+   "arrows2": false,
+   "math": false,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 40.1,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 409
+ },
+ {
+  "file": "JetBrainsMono-Variable.ttf",
+  "upm": 1000,
+  "xh": 0.55,
+  "cap": 0.73,
+  "asc": 1.02,
+  "desc": -0.3,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    100.0,
+    400.0,
+    800.0
+   ]
+  },
+  "n": 1179,
+  "feats": [
+   "calt",
+   "case",
+   "frac",
+   "ordn",
+   "sinf",
+   "subs",
+   "sups",
+   "zero"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": true,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 53.4,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 182
+ },
+ {
+  "file": "IBMPlexMono-Regular.ttf",
+  "upm": 1000,
+  "xh": 0.516,
+  "cap": 0.698,
+  "asc": 1.025,
+  "desc": -0.275,
+  "gap": 0.0,
+  "axes": {},
+  "n": 1033,
+  "feats": [
+   "dnom",
+   "frac",
+   "numr",
+   "ordn",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "sups",
+   "zero"
+  ],
+  "nss": 5,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 53.4,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 132
+ },
+ {
+  "file": "SourceCodePro[wght].ttf",
+  "upm": 1000,
+  "xh": 0.478,
+  "cap": 0.66,
+  "asc": 0.984,
+  "desc": -0.273,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    200.0,
+    200.0,
+    900.0
+   ]
+  },
+  "n": 1568,
+  "feats": [
+   "case",
+   "cv11",
+   "dnom",
+   "frac",
+   "numr",
+   "onum",
+   "ordn",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "zero"
+  ],
+  "nss": 7,
+  "ncv": 14,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 53.4,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 207
+ },
+ {
+  "file": "GeistMono[wght].ttf",
+  "upm": 1000,
+  "xh": 0.53,
+  "cap": 0.71,
+  "asc": 1.005,
+  "desc": -0.295,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    100.0,
+    400.0,
+    900.0
+   ]
+  },
+  "n": 1159,
+  "feats": [
+   "case",
+   "dnom",
+   "frac",
+   "numr",
+   "ordn",
+   "sinf",
+   "ss01",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups"
+  ],
+  "nss": 10,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 53.4,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 167
+ },
+ {
+  "file": "AtkinsonHyperlegibleMono[wght].ttf",
+  "upm": 1000,
+  "xh": 0.496,
+  "cap": 0.668,
+  "asc": 0.984,
+  "desc": -0.316,
+  "gap": 0.0,
+  "axes": {
+   "wght": [
+    200.0,
+    200.0,
+    800.0
+   ]
+  },
+  "n": 380,
+  "feats": [
+   "case",
+   "frac",
+   "ordn",
+   "sups",
+   "zero"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": false,
+   "arrows2": false,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": false
+  },
+  "sample_em": 56.25,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 52
+ },
+ {
+  "file": "NotoSansMath-subset.ttf",
+  "upm": 1000,
+  "xh": 0.536,
+  "cap": 0.714,
+  "asc": 1.069,
+  "desc": -0.423,
+  "gap": 0.0,
+  "axes": {},
+  "n": 2824,
+  "feats": [],
+  "nss": 1,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": false,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": false,
+   "check": false,
+   "frac": false,
+   "sup": false,
+   "viet": false
+  },
+  "sample_em": 44.75,
+  "tab_default": true,
+  "math": true,
+  "size_kb": 298
+ },
+ {
+  "file": "IBMPlexMath-Regular.otf",
+  "upm": 1000,
+  "xh": 0.516,
+  "cap": 0.698,
+  "asc": 1.025,
+  "desc": -0.275,
+  "gap": 0.0,
+  "axes": {},
+  "n": 7092,
+  "feats": [
+   "dnom",
+   "frac",
+   "kern",
+   "numr",
+   "ordn",
+   "sinf",
+   "ss02",
+   "ss03",
+   "subs",
+   "sups",
+   "zero"
+  ],
+  "nss": 8,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 45.08,
+  "tab_default": true,
+  "math": true,
+  "size_kb": 730
+ },
+ {
+  "file": "FiraMath-Regular.otf",
+  "upm": 1000,
+  "xh": 0.527,
+  "cap": 0.689,
+  "asc": 0.8,
+  "desc": -0.2,
+  "gap": 0.0,
+  "axes": {},
+  "n": 2094,
+  "feats": [
+   "pnum",
+   "ss01",
+   "ss02",
+   "ss03"
+  ],
+  "nss": 4,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": false
+  },
+  "sample_em": 43.21,
+  "tab_default": true,
+  "math": true,
+  "size_kb": 175
+ },
+ {
+  "file": "STIXTwoMath-Regular.ttf",
+  "upm": 1000,
+  "xh": 0.473,
+  "cap": 0.657,
+  "asc": 0.762,
+  "desc": -0.238,
+  "gap": 0.25,
+  "axes": {},
+  "n": 6760,
+  "feats": [
+   "case",
+   "kern",
+   "ss01",
+   "ss02",
+   "ss03"
+  ],
+  "nss": 18,
+  "ncv": 4,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": true,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 40.1,
+  "tab_default": true,
+  "math": true,
+  "size_kb": 1482
+ },
+ {
+  "file": "LibertinusMath-Regular.ttf",
+  "upm": 1000,
+  "xh": 0.429,
+  "cap": 0.658,
+  "asc": 0.894,
+  "desc": -0.246,
+  "gap": 0.0,
+  "axes": {},
+  "n": 4379,
+  "feats": [
+   "kern"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": true,
+   "cyr": true,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 38.84,
+  "tab_default": true,
+  "math": false,
+  "size_kb": 1230
+ },
+ {
+  "file": "PlusJakartaSans-Regular.ttf",
+  "upm": 1000,
+  "xh": 0.536,
+  "cap": 0.745,
+  "asc": 1.038,
+  "desc": -0.222,
+  "gap": 0.0,
+  "axes": {},
+  "n": 713,
+  "feats": [
+   "calt",
+   "kern",
+   "tnum"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": true,
+   "arrows2": false,
+   "math": true,
+   "geom": true,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 44.41,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 46
+ },
+ {
+  "file": "Inter-Bold.ttf",
+  "upm": 2048,
+  "xh": 0.53564453125,
+  "cap": 0.7275390625,
+  "asc": 0.96875,
+  "desc": -0.2412109375,
+  "gap": 0.0,
+  "axes": {},
+  "n": 1168,
+  "feats": [
+   "calt",
+   "kern",
+   "tnum"
+  ],
+  "nss": 0,
+  "ncv": 0,
+  "cov": {
+   "greek": false,
+   "cyr": false,
+   "arrows": true,
+   "arrows2": true,
+   "math": true,
+   "geom": true,
+   "check": false,
+   "frac": true,
+   "sup": true,
+   "viet": true
+  },
+  "sample_em": 45.84,
+  "tab_default": false,
+  "math": false,
+  "size_kb": 107
+ }
+]

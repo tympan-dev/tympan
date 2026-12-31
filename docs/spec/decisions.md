@@ -160,5 +160,6 @@ model is explained in the [wiki](https://github.com/tympan-dev/tympan/wiki).
 | P51 | The view algebra is the engine's model, with closure. The new notation replaces the TOML source (D2) only after E2 and E3, by the owner's decision in #474. | [algebra](../rfcs/2026-12-31-view-algebra.md) |
 | P52 | Layout is derived from content and stated pins, and taste becomes one cost, as the default only if E3 holds. | [derived layout](../rfcs/2026-12-31-derived-layout.md) |
 | P53 | One kernel, kit and catalogue for figures, pages and slides, with two doors. | [one engine](../rfcs/2026-12-31-one-engine.md) |
+| P54 | The look stays and is refined ("Register"): a figure is set again for the room it gets, and one renderer and kit serve figures, pages and slides. Strokes of whole units and a true grey, which change part of P46, are a trial that the owner decides by eye (#486). | [register](../rfcs/2026-12-31-register.md) |
 
 Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), Display P3 (#46). Later, without a release: PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid, stand-alone foreign SVG validator (#43).

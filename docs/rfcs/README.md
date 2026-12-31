@@ -92,3 +92,4 @@ values and that each index row agrees with its file.
 | [The view algebra, closure, and a notation that must earn its place](2026-12-31-view-algebra.md) | 2026-12-31 | accepted | not-started | [#458](https://github.com/tympan-dev/tympan/issues/458) |
 | [Layout is derived, pins are stated, and taste is a cost](2026-12-31-derived-layout.md) | 2026-12-31 | accepted | not-started | [#459](https://github.com/tympan-dev/tympan/issues/459) |
 | [One engine for figures, pages and slides](2026-12-31-one-engine.md) | 2026-12-31 | accepted | not-started | [#460](https://github.com/tympan-dev/tympan/issues/460) |
+| [The look, refined: whole strokes, a true grey, type set for its medium, one renderer](2026-12-31-register.md) | 2026-12-31 | accepted | not-started | [#484](https://github.com/tympan-dev/tympan/issues/484) |
