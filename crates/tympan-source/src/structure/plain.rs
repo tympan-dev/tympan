@@ -85,18 +85,11 @@ pub(super) fn chart_figure(
         Some((_, _, figure)) => match figure.value.as_table() {
             Some(table) => {
                 let table = Table::new(table, "figure".to_owned(), None, figure.span);
-                let keys = ["title", "alt", "kit", "theme", "math", "target"];
-                table.known_keys(&mut sink, &keys, |key, _| match key {
-                    "areas" => Some(
-                        ": a figure that is one chart has no grid yet; take `areas` out."
-                            .to_owned(),
-                    ),
-                    "wrap" => Some(
-                        ": a chart does not wrap its words; break a long title with \\n and take \
-                         `wrap` out."
-                            .to_owned(),
-                    ),
-                    _ => None,
+                let keys = ["title", "alt", "kit", "theme", "math", "target", "wrap"];
+                table.known_keys(&mut sink, &keys, |key, _| {
+                    (key == "areas").then(|| {
+                        ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
+                    })
                 });
                 parts.header.title = table.string(&mut sink, "title");
                 parts.header.alt = table.string(&mut sink, "alt");
@@ -104,6 +97,7 @@ pub(super) fn chart_figure(
                 parts.style.theme = table.string(&mut sink, "theme");
                 parts.settings.math =
                     crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
+                parts.settings.wrap = table.boolean(&mut sink, "wrap");
                 page(&mut sink, &mut parts, &table);
             }
             None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
@@ -127,6 +121,14 @@ pub(super) fn chart_figure(
         }
         return of_one_kind(sink, parts, read, |figure, timeline| {
             figure.with_body(Body::Timeline(Box::new(timeline)))
+        });
+    }
+    // Only a timeline wraps words: any other chart would pass `wrap` over.
+    if let Some(wrap) = &parts.settings.wrap {
+        sink.error(Code::S003, None, Some(&wrap.path), wrap.span, || {
+            "`wrap` does not wrap the words of a chart, only those of a timeline; break a long \
+             title with \\n and take `wrap` out."
+                .to_owned()
         });
     }
     let chart = only.and_then(|(table, name)| crate::chart::chart(&mut sink, &table, name, data));

@@ -13,7 +13,7 @@ on Linux x86_64 only.
   write instead. A figure that states one of them no longer passes; take the key out, which leaves
   the drawing as it was:
   - `[component.*]`, and `component` and `params` of a box: components were never expanded.
-  - `wrap` on a container, on a table and on a figure that is one chart.
+  - `wrap` on a container, on a table and on a figure that is one chart other than a timeline.
   - `accent`, `surface` and `copies` on a table; `copies` and `symbol` on a box of slots;
     `accent`, `border`, `surface`, `role`, `shape` and `style` on an ellipsis; `accent`, `surface`
     and `role` on `shape = "text"`; `slots`, `kind` and `holds` beside `table`; `heading_mode` on

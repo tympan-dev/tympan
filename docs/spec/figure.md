@@ -181,6 +181,8 @@ A key that a box would not draw is refused (S003), not passed over:
 | with `kind = "ellipsis"` | `accent`, `border`, `surface`, `role`, `shape`, `style` |
 | with `shape = "text"` | `accent`, `surface`, `role`, `border` |
 
+Nor does a figure that is one chart take `wrap`, unless the chart is a timeline.
+
 Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
 lowest of theirs, each growing wider instead; where one would then be more than a quarter wider
 than the widest of them was, the height goes up until none is. A stated `height` is kept, and the

@@ -157,6 +157,20 @@ fn figure() -> Vec<Place> {
             "series = [{ column = \"v\" }]",
             "series = [{ column = \"v\", label = \"$x^2$\" }, { column = \"v\", label = \"b\" }]",
         ),
+        no("wrap", "wrap = false"),
+    ]);
+    let of_timeline = Place::new(
+        "figure of a timeline",
+        Some("/$defs/figure"),
+        "[figure]\n@\n[chart.c]\nkind = \"timeline\"\nlanes = [\"Shop\"]\nx = { from = \"2027-01-01\", to = \"2027-06-30\" }\nspans = [{ lane = \"Shop\", label = \"Final safety and hygiene inspection signoff\", from = \"2027-05-15\", to = \"2027-05-18\" }]\n",
+    )
+    .given("title", "title = \"T\"")
+    .takes(plain.clone())
+    .takes([
+        w("math", "math = true")
+            .from("")
+            .with("Final safety", "$x^2$ safety"),
+        w("wrap", "wrap = false"),
     ]);
     let of_sequence = Place::new(
         "figure of a sequence",
@@ -215,6 +229,7 @@ fn figure() -> Vec<Place> {
         chart,
         of_diagram,
         of_chart,
+        of_timeline,
         of_sequence,
         target,
         import,
