@@ -26,31 +26,57 @@ blocked_on: []
 Tympan, **$\mathcal{B}_{\text{tympan}}$** as its non-circular executable completeness and
 irredundancy basis, and a strict **modular boundary** between Tympan and Frisket:
 
-1. **Two modular tools over one shared Ring-0/1 foundation.** Tympan owns **2D spatial relational
-   figures**; Frisket owns **linear prose, documents, slides, and Google Docs/Slides sync**. They
-   share one Ring-0/1 stack (`tympan-kernel`, `tympan-kit`, `tympan-text`, `tympan-export`) and
-   communicate across the **Host Offer Re-Typesetting Protocol**
-   `(W_max, s_body, polarity, ground) -> PlacedScene`. Fable's forced *Forme* merger (which pulled
-   linear prose, Markdown syntax replacement, and Google Docs `live: bool` into Tympan's figure
-   algebra) is retired; Fable's empirical reviews (`docs/foundation/review/REPORT.md` and
-   `docs/foundation/look/REPORT.md`) are preserved as evidence.
+1. **Two modular tools with an explicit bilateral Host Offer contract (honest today-vs-target boundary).**
+   Tympan owns **2D spatial relational figures** (still SVG/PNG and `reveal` multi-frame/GIF, plus
+   `tympan md` Markdown embedding); Frisket owns **linear prose, documents, slides, and Google
+   Docs/Slides sync**.
+   - **Reality on `main` today (`v0.12.2` / Frisket `1.2.x`):** Frisket calls `tympan-engine` as a
+     library (`tympan_bridge.rs`), maintains its own `frisket-kernel` (`1/38,100` unit vs Tympan's
+     `1/1024`), invokes only `tympan_kernel::print::print_size_holds`, and maintains a separate
+     WCAG-checked palette in `frisket-kit`.
+   - **Target modular foundation (`0.13-M2` `#507` + Frisket `#52`/`#56`/`#67`):** unify the shared
+     kit/APCA contract in `tympan-kit`, align sub-units before Frisket `#56` so no second lossy
+     rounding occurs, and connect the two tools through the **Bilateral Host Offer Re-Typesetting
+     Protocol**:
+     $$\text{HostOffer}(W_{\max}, H_{\max}, s_{\text{body}}, s_{\min}, \text{polarity}, \text{ground}, \Delta_{\text{px}}, \text{kit\_digest}) \to \text{Result}\langle\text{Placed}, \text{Report}\rangle$$
+     specifying **both Tympan's duties** (re-typeset within $(W_{\max}, H_{\max})$ at $\ge s_{\min}$
+     on $\Delta_{\text{px}}$ with `kit_digest`, or refuse cleanly with `G011` when explicit pins
+     cannot fit) **and the Host's duties** (place at 1:1 `figure_parity_ok` scale without
+     post-raster shrinking, on the exact offered `ground`/`polarity` and `kit_digest`; note that
+     reflowing HTML/DOCX/Google viewers scale post-export and cannot inherit fixed-width guarantees).
+   Fable's forced *Forme* merger (which pulled linear prose, Markdown syntax replacement, and Google
+   Docs `live: bool` into Tympan's figure algebra) remains retired; the empirical reviews
+   (`docs/foundation/review/REPORT.md`, `docs/foundation/look/REPORT.md`) are preserved as evidence.
 2. **Five World Objects ($\mathcal{M}_{\text{tympan}}$):**
    - Multi-Sorted Ported Relational Instance $\mathcal{S} = (E, \text{Ports}, A, R, \text{loc})$
-     with closed relational projection algebra
-     $\mathcal{Q}(\mathcal{S}) ::= \text{filter} \mid \text{collapse} \mid \text{focus} \mid \text{delta}$.
-   - Six Orthogonal Perceptual Encodings (`Track`, `Metric`, `Enclose`, `Connect`, `Retinal`,
-     `Annotate`), explicit spatial pins $\Pi$, and the **Closed 4-Tuple View Interface**
-     `(Measure, Tracks(t_X, t_Y), Ports, Floor)`.
-   - Physical Medium $\mathcal{M} = (W, H, \Lambda, \Gamma, \Delta_{\text{px}}, s_{\text{body}}, s_{\min}, L^c_{\min})$
-     (photometric polarity, CVD/monochrome gamut, pixel grid, host body scale — zero `live: bool`).
-   - Unified Kernel Scene $\Sigma_{\text{ink}}$ checked at a single choke point in `tympan-kernel`.
-   - AST-Blind Perceptual Ink Reader $\mathcal{P}_{\mathcal{M}} : \Sigma_{\text{ink}} \to \text{Percept}$.
-3. **Seven Minimal Orthogonal Axioms (`A1`–`A7`),** each stress-tested against degenerate tools
-   ($T_{\text{awful}}$) so no vacuous law survives.
-4. **Six Orthogonal CLI Morphisms** (`check`, `render`, `query`, `fmt`, `fix`, `guide`/`schema`,
-   plus `mcp` carrying `outputSchema` and `structuredContent`), gated by a **non-circular 36-task
-   executable completeness & irredundancy suite** (`docs/basis/{tools,tasks}.toml` +
-   `tests/basis.rs`).
+     (with total item-level source provenance `loc` and port attachments over entities and relation
+     tuples) plus guarded relational projection operators
+     $\mathcal{Q}(\mathcal{S}) ::= \text{filter} \mid \text{collapse} \mid \text{focus}$ and binary
+     diff $\text{delta}(\mathcal{S}_0, \mathcal{S}_1)$ (where `collapse(g)` requires convexity on
+     `order`/`tree` relations and wholeness on `set` zones, or refuses with a named diagnostic).
+   - Perceptual Encodings (`Track`, `Metric`, `Enclose`, `Connect`, `Retinal`, `Annotate`), explicit
+     spatial pins $\Pi$, and the **Ported View Interface**
+     `(Measure, Tracks(t_X, t_Y), Ports, Obstacles, Floor)` (resolved in two passes: intrinsic track
+     demands -> shared sibling track unification -> final `(w, h)` measurement, with Euler zones
+     modeled as a non-laminar overlay layer over the laminar box tree).
+   - Physical Medium $\mathcal{M} = (W, H, \Lambda, \Gamma, \Delta_{\text{px}}, \text{ppi}, s_{\text{body}}, s_{\min}, L^c_{\text{role}})$
+     (width & height offer, photometric polarity/ground, normal + dichromacy + monochrome vision
+     modes, pixel grid & density, host body scale, and role/size/weight-indexed APCA contrast
+     `apca_threshold(role, size, weight)` — zero `live: bool`).
+   - Unified Checked Scene $\Sigma_{\text{ink}}$ checked at a single choke point in `tympan-kernel`,
+     paired with a runtime hull gate verifying every painted `Op` lies inside its checked `Scene`
+     envelope.
+   - **Claim-Erased Geometric Scene Decoder** $\mathcal{D}_{\mathcal{M}} : \text{erase}(\Sigma_{\text{ink}}) \to \text{Claims}$
+     (replacing undefined "AST-blind perceptual JND/salience" prose with finite, decidable geometric
+     depiction equivalences and an explicit enumerated list of forbidden false cues).
+3. **Eight Falsifiable Laws (`A0` Liveness + `A1`–`A7`),** stress-tested in the live-verified Alloy 6
+   relational adversary model [`models/relational/TympanPercept.als`](../../models/relational/TympanPercept.als)
+   against degenerate tools ($T_{\text{awful}}$, including `AlwaysRefuse`, identity `noOpFmt`,
+   `draw_free` bypass, accidental zone stranger enclosure, chord-only `#523` shallow curve crossing,
+   unbound chromatic hue assignment, and post-raster host shrinking).
+4. **Core CLI Surface** (`check`, `render`, `query`, `fmt`, `fix`, `md`, `guide`/`schema`/`kit`, and
+   `mcp` transport carrying `outputSchema` and `structuredContent`), gated by a **Relation-Law ×
+   Encoding & View × Slot fixture verification suite** (`#518`, including held-out external figures).
 5. **Zero-Leftover Decommissioning.** Every bypassed check, proved-but-dead kernel helper, draft
    format, and legacy dual-track audited in `crates/`, `proofs/`, and `docs/` is scheduled for
    deletion in the same PR that lands its replacement.
@@ -144,27 +170,48 @@ and marks, certified `CurvePiece` segments and curved arrowheads, `ShapeEnvelope
 departures, strokes, and Euler zone contours. No renderer may paint an `Op` that did not pass
 `tympan_kernel::check` on both the continuous sub-unit grid and the snapped device-pixel grid.
 
-### 5. AST-Blind Perceptual Ink Reader $\mathcal{P}_{\mathcal{M}}$
+### 5. Claim-Erased Geometric Scene Decoder $\mathcal{D}_{\mathcal{M}}$
 
-$$\mathcal{P}_{\mathcal{M}} : (\Sigma_{\text{ink}}, \mathcal{M}) \to \text{Percept}$$
+$$\mathcal{D}_{\mathcal{M}} : (\text{erase}(\Sigma_{\text{ink}}), \mathcal{M}) \to \text{DecodedClaims}$$
 
-Structurally isolated by `tauten.v2.toml` so it **cannot import `Figure` or `tympan-source`**. It
-recovers entities, connectivity, Euler containment, scale values, Voronoi label bindings, and
-salient unbound Gestalt cues strictly from finished ink geometry and photometric attributes.
+Because `tympan_kernel::Scene` carries `from`, `to`, `role`, and `parent` fields, a crate-level
+import ban on `tympan-source` alone does not make a reader blind to declared claims. Instead,
+$\mathcal{D}_{\mathcal{M}}$ operates on $\text{erase}(\Sigma_{\text{ink}})$ (with semantic
+edge/zone/group claims stripped, retaining only finished boxes, contours, curve pieces, heads,
+coordinates, and colours) and verifies **concrete geometric depiction clauses** — one per relation
+encoding — plus a **closed, enumerated set of forbidden false cues** (zero undefined "JND" or open
+$\theta_{\text{Gestalt}}$ blocking heuristics):
 
-## Seven Minimal Orthogonal Axioms (`A1`–`A7`) & Degenerate-Tool Stress Test
+1. **`Connect`:** route endpoints touch declared entity/port outlines (`check_sound_start`/`end`),
+   arrowheads join route ends, and meeting curve pieces cross at **$\ge 30^\circ$ in local tangent
+   cone** (closing chord-only kernel bug `#523`).
+2. **`Enclose`:** every declared zone member lies strictly inside the zone's closed contour, every
+   non-member stranger lies strictly outside (`#503`), and overlapping zone contours cross
+   transversely without opaque/collinear occlusion.
+3. **`Track` / `Order`:** relations carrying law `order` or `tree` map to strict coordinate
+   monotonicity along the bound axis.
+4. **`Metric`:** `Quant_ratio` values encoded by bar/mark length anchor at zero (`G015`).
+5. **`Retinal`:** bound nominal/ordinal classes map to distinct chromatic roles (`slate` reserved
+   exclusively for ungrouped items so unbound boxes never share an accidental chromatic hue).
+6. **`Annotate`:** every floating label either carries an explicit leader / series-colour tie or
+   sits strictly closer to its target than to any non-incident competing item by $\delta_{\text{attr}}$
+   (`#504`).
 
-Every axiom is paired with a concrete degenerate tool $T_{\text{awful}}$ it must defeat:
+## Eight Falsifiable Laws (`A0` Liveness + `A1`–`A7`) & Degenerate-Tool Stress Test
 
-| Axiom | Formal Statement | Degenerate Tool $T_{\text{awful}}$ Defeated |
+Every law is paired with the concrete degenerate tool $T_{\text{awful}}$ it defeats (machine-checked
+in [`models/relational/TympanPercept.als`](../../models/relational/TympanPercept.als)):
+
+| Law | Formal Statement | Degenerate Tool $T_{\text{awful}}$ Defeated |
 |---|---|---|
-| **A1 · Zero Unchecked Ink** | Every rendered `Op` (curves, arrowheads, Euler zones, shape boundaries) is projected into $\Sigma_{\text{ink}}$ and certified by `tympan_kernel::check` before and after pixel snapping; every public calibrated function in `Calibrate.lean` has live production callers. | `draw_free` curve/arrowhead bypass (`paint/line.rs:97`), post-layout `zones.rs`, unsnapped curve collisions in `raster.rs`, dead calibrated proofs (`soft_backdrop_member_contained`). |
-| **A2 · Bidirectional Perceptual Faithfulness** | $\text{ok}(s, \mathcal{M}) \implies \mathcal{P}_{\mathcal{M}}(\Sigma_{\text{ink}}) = \mathcal{S}$ above JND **and** zero salient false Gestalt cues on unbound channels (spurious alignment, proximity clustering, occluded Euler contours, truncated ratio-scale bars). | Fable's `read_B` quiet-channel loophole (drawing misleading accidental grouping or hiding zone #1 behind zone #2 while reporting `ok`). |
-| **A3 · Perceptual Legibility & Voronoi Attribution** | $k \cdot s_x \ge s_{\min}$, $|L^c| \ge L^c_{\min}$, $\Delta E_{\Gamma}(c_i, c_j) \ge \delta_{\text{CVD}}$, transverse crossings ($\ge 30^\circ$), and Voronoi attribution $d(L, \text{target}) + \delta_{\text{attr}} \le \min_{x \neq \text{target}} d(L, x)$. | Equidistant ambiguous edge labels, faint dark-theme borders, cyan/slate CVD collisions, 3.2 pt labels, acute grazing curves. |
-| **A4 · Compositional Closure & Host Re-Typesetting** | Any view over the 6 encodings embeds in any cell/container via the 4-tuple interface without mode exclusions; any Host Offer `(W_max, s_body, polarity, ground)` re-typesets and re-checks natively. | Post-raster photograph shrinking to 3.2 pt in Frisket pages/slides; `S003`/`S012` 4-mode exclusion in `judged.rs:79-105`. |
-| **A5 · Declaration-Order Invariance** | Permuting unordered declarations in $\mathcal{S}$ leaves derived layout and output bytes invariant via canonical topological + lexical-ID tie-breaking; `tympan fmt` is idempotent and meaning-preserving. | Declaration-order seeding in `tympan-arrange` contradicting commuting patches (L8). |
-| **A6 · Bounded Mental-Map Stability** | Relative to `--before s0` or pins $\Pi$, layout minimizes orthogonal rank inversions and route homotopy flips on surviving entities/edges, explicitly reporting every forced flip with `Loc`. | Inserting one step in a workflow reshuffling untouched nodes or silently flipping feedback edges. |
-| **A7 · Bijective `Loc` Provenance & Collet $\mathcal{B}_2$ Closure** | 100% non-null `Loc` on every diagnostic and tight constraint; `-` stdin/stdout streaming; `--locs` (`collet.loc.v1` JSONL); `--debug-svg` watermarked collision draft on `!ok`; `query --read \| --why \| --at`; `--kit-default`; MCP `outputSchema` + `structuredContent`. | 18 `location: None` diagnostics, prose-scraping CLI output, 2,221-LOC unused `tympan.plan/v1-draft`, unschematized MCP text blobs. |
+| **A0 · Non-Vacuous Liveness** | Every well-formed relational figure within stated room/floor bounds for each supported `(law × encoding)` and `(view × slot)` pair is accepted (`ok = true`). | `AlwaysRefuse` (`ok = false` on every input, which vacuously satisfies every safety-only `ok => ...` implication; `Mutant_RefuseAllPassesSafetyOnly`). |
+| **A1 · Zero Unchecked Ink & Hull Binding** | Every emitted `Op` (curves, heads, Euler zones, shapes) enters `tympan_kernel::check` on continuous and snapped grids, every `Op`'s hull lies inside its checked `Scene` item, and every theorem in `Calibrate.lean` guards a live checked property (never discarded). | `draw_free` curve/head bypass (`paint/line.rs:97`), post-layout `zones.rs`, unsnapped curves in `raster.rs`, called-but-discarded checks (`!ok \|\| true`). |
+| **A2 · Concrete Geometric Depiction & Enumerated False-Cue Ban** | `ok` holds only when all 6 concrete depiction clauses hold on $\text{erase}(\Sigma_{\text{ink}})$ (`sound` reserved for Lean-proved clauses) and zero enumerated false cues occur (stranger in zone, occluded zone contour, `< 30°` local-tangent curve crossing `#523`, unbound chromatic hue, non-zero ratio bar). | Zone swallowing stranger (`trials/zone.toml`), occluded overlapping zone, cubic hugging a line at `0.85°` with `90°` chords (`#523`), arbitrary chromatic hue on ungrouped boxes. |
+| **A3 · Role-Indexed Contrast, Multi-Channel Gamut & Voronoi Attribution** | Em-size floor (`print_size_exact`, `G011`), role/size/weight-indexed APCA `apca_threshold(role, size, weight)`, true-grey neutral `slate` (`>= 10` normal, `#489`), **multi-channel class discriminability** per vision mode (normal, dichromacy, monochrome: hue distance OR secondary label/dash/shape/spatial channel), local-tangent crossings $\ge 30^\circ$, and Voronoi/leader label attribution (excluding incident endpoints). | Equidistant ambiguous edge labels, 3.2 pt labels, cyan/slate `9.9 < 10` light-line proximity, or an unsatisfiable monochrome-hue-only rule that rejects Tympan's own 8-hue kit (where 26/36 line pairs have greyscale $|\Delta L|\times 100 < 10$). |
+| **A4 · Compositional View Closure & Bilateral Host Offer** | Views compose via two-pass `(Measure, Tracks, Ports, Obstacles, Floor)` (laminar boxes + Euler zone overlay layer); bilateral `HostOffer(W_max, H_max, s_body, s_min, ground, polarity, px_ratio, kit_digest)` binds both Tympan's re-typesetting/refusal duty and the Host's 1:1 `figure_parity_ok` placement duty. | Post-raster photograph shrinking to 3.2 pt in Frisket (`Mutant_HostPostRasterShrinkBreaksParity`); `judged.rs:79-105` 4-mode exclusion. |
+| **A5 · Canonical `fmt` & Order Invariance** | Two sources $s_1, s_2$ with equivalent content, views, and pins (with explicit `id`s on parallel multi-edges; topological rank scoped to `order`/`tree` laws) satisfy `fmt(s_1) = fmt(s_2)` and produce identical derived layout and bytes. | Identity `noOpFmt` (`fmt(s) = s`, which is idempotent and meaning-preserving yet non-canonical; `Mutant_NoOpFmt`) and declaration-order layout seeding. |
+| **A6 · Checkable Mental-Map Stability** | Relative to `--before s0` or pins $\Pi$, `stability::count_inversions` reports the exact orthogonal rank-inversion count (`Loc`-annotated) and preserves zero inversions among untouched acyclic items. | Unchecked "shuffle all and claim forced" heuristics or silent reshuffling on mid-flow insertion (`#464`). |
+| **A7 · Total Item-Level `Loc` & Collet $\mathcal{B}_2$ Pipe Plane** | Total non-null `Loc` pointing to the offending item/key span (`FileRoot` restricted to a closed list of whole-file codes); `-` stdin/stdout; `--locs` (`collet.loc.v1`); `--debug-svg` watermarked draft on `!ok` (amendment to P9); `query`; `--kit-default`; MCP `outputSchema`. | 17–18 `location: None` sites, blanket `1:1` `FileRoot` dummy locations, 2,221-LOC unused `tympan.plan/v1-draft`, unschematized MCP text blobs. |
 
 ## Six Orthogonal CLI Morphisms
 
@@ -211,11 +258,18 @@ Completeness is grounded in `docs/basis/tools.toml`, `docs/basis/tasks.toml`, an
   watermarked overlay on `!ok`; `T32` `query --why ID` & `--at X,Y`; `T33` `query --read`;
   `T34` `fix` pipe loop; `T35` `--kit-default` + `kit check`; `T36` MCP `outputSchema` validation.
 
-**Irredundancy & Negative-Control Calibration (`tests/basis.rs`):**
-1. Removing any owned Tympan CLI morphism (`check`, `render`, `query`, `fmt`, `fix`, `guide`/`kit`,
-   `mcp`) MUST cause at least one task in `T01`–`T36` to fail reachability.
-2. Injecting any planted degenerate tool ($T_{\text{awful}}$ violating `A1`–`A7`) MUST fail the
-   basis gate.
+**Non-Circular Fixture & Matrix Verification (`#518`):**
+1. **Expressiveness & Nesting Matrices:** Every supported `(relation law × encoding)` cell and
+   `(view kind × container slot)` cell has an executable fixture that must be accepted (`A0`
+   liveness) and decode cleanly through the claim-erased geometric decoder $\mathcal{D}_{\mathcal{M}}$
+   (`A2`), plus **held-out external figures** not authored as roadmap backlog items.
+2. **Real Negative-Control Calibration (never self-confessing flags):** Planted broken scenes and
+   mutants (modeled in `models/relational/TympanPercept.als`, including `draw_free` bypass, stranger
+   in zone, occluded zone contour, chord-only `#523` shallow crossing, unbound chromatic hue,
+   `AlwaysRefuse`, `noOpFmt`, and host post-raster shrink) are rejected by running the real checker
+   and decoder—never by inspecting a self-declared `bypasses_kernel = true` metadata flag.
+3. **Shipped Surfaces Retained:** `tympan md` (Markdown embedding + staleness check) and `reveal`
+   multi-frame/GIF rendering remain first-class supported surfaces alongside still SVG/PNG.
 
 ## Decommissioning & Coherence Map (Audited Read-Only 2026-12-31)
 
