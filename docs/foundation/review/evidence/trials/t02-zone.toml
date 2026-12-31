@@ -1,0 +1,20 @@
+[figure]
+title = "Two teams share a kiln"
+alt = "Glazing and throwing share one kiln."
+areas = "throw kiln glaze"
+[box.throw]
+[box.kiln]
+[box.glaze]
+[zone.studio]
+over = ["throw", "kiln"]
+label = "Studio A"
+heading = "ne"
+[zone.annex]
+over = ["kiln", "glaze"]
+label = "Annex"
+[[edge]]
+from = "throw"
+to = "kiln"
+[[edge]]
+from = "glaze"
+to = "kiln"

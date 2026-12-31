@@ -1,0 +1,38 @@
+[figure]
+title = "Booking a climbing lane"
+alt = "A climber asks for a lane, the desk looks for a free one and takes payment."
+
+[sequence]
+lifelines = ["climber", "desk", "rota", "till"]
+steps = '''
+climber -> desk: a lane on Friday?
+loop for each lane
+  desk -> rota: is it free?
+  rota --> desk: taken or free
+end
+desk -> desk: pick the quietest
+alt a lane is free
+  desk -> till: charge the fee
+  till --> desk: paid
+  desk --> climber: lane 3 is yours
+else none is free
+  desk --> climber: try Saturday
+end
+note over climber, desk: Lanes are held for ten minutes
+'''
+
+[box.climber]
+label = "Climber"
+color = "iris"
+
+[box.desk]
+label = "Front desk"
+color = "blue"
+
+[box.rota]
+label = "Lane rota"
+color = "jade"
+
+[box.till]
+label = "Till"
+color = "orange"

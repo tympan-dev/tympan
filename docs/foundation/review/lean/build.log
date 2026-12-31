@@ -1,0 +1,7 @@
+'Forme.place_inside' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forme.laminar' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Forme.place_shift' depends on axioms: [propext, Quot.sound]
+'Forme.local_edit' depends on axioms: [propext]
+'Forme.beside_assoc_place' depends on axioms: [propext, Quot.sound]
+'Forme.patch_commute' depends on axioms: [propext, Quot.sound]
+lean exit 0

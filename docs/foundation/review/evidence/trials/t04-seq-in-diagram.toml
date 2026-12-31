@@ -1,0 +1,10 @@
+[figure]
+title = "Desk and its conversation"
+alt = "A box diagram with a sequence inside."
+areas = "desk talk"
+[box.desk]
+[sequence]
+lifelines = ["a", "b"]
+steps = '''
+a -> b: hello
+'''

@@ -31,7 +31,7 @@ Linux x86_64 (WSL2 included): one static binary, no root. This installs the newe
 its SHA-256:
 
 ```sh
-curl -fsSL https://tympan-dev.github.io/install.sh | sh
+curl -fsSL https://tympan.dev/install.sh | sh
 ```
 
 For a stated version add `-s -- --version 0.12.2` after `sh`; to remove Tympan, delete the file.
@@ -79,7 +79,7 @@ line, with replies, loops, alternatives and notes; activation bars follow from t
 Tympan figures, use companion **[Frisket](https://github.com/tympan-dev/frisket)**.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
-<https://tympan-dev.github.io>.
+<https://tympan.dev>.
 
 ```console
 $ cargo run -p tympan -- render examples/boxes.toml -o boxes.svg
@@ -152,6 +152,7 @@ did not allow, nothing leaves the canvas, and every label is inside its room.
 | [Source and kit](docs/rfcs/2026-12-23-source-and-kit.md) | The TOML format and the kit format |
 | [Diagnostics and CLI](docs/rfcs/2026-12-23-diagnostics-and-cli.md) | The JSON report, codes, exit statuses |
 | [Export and snapping](docs/rfcs/2026-12-23-export-and-snapping.md) | SVG, PNG, snapping, Markdown |
+| [Foundation](docs/foundation/README.md) | What a figure, a page and a slide are made of, and what complete means; explained in the [wiki](https://github.com/tympan-dev/tympan/wiki). Accepted, not built yet |
 | [Decision log](docs/spec/decisions.md) | The short list, and who decided what |
 | [Kernel statement of record](docs/spec/kernel.md) | What is proved, tested and trusted today |
 | [Coverage](docs/spec/coverage.md) | Where Tympan stands beside D2 and Typst |

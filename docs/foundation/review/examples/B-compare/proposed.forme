@@ -1,0 +1,20 @@
++++
+title = "Three ovens compared"
+medium = "page"
++++
+
+# Ovens {#ovens}
+
+The rack oven bakes four times as many loaves a load as the deck oven (@loaves).
+
+table ovens
+| oven  | price | loaves | heat_up |
+| ---   | ---:  | ---:   | ---:    |
+| Deck  | 4,200 | 24     | 45 min  |
+| Rack  | 9,800 | 96     | 20 min  |
+| Stone | 2,100 | 8      | 90 min  |
+
+```plot loaves "Loaves per load" from ovens
+alt: The rack oven bakes 96 loaves a load, the deck oven 24 and the stone oven 8.
+bar x: oven y: loaves
+```

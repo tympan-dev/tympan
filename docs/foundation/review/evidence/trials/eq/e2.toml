@@ -1,0 +1,11 @@
+[figure]
+alt = "x"
+areas = "a b c"
+edges = '''
+a -> b: "first" [style = "dashed"]
+b -> c
+'''
+[box]
+a = {}
+b = {}
+c = {}

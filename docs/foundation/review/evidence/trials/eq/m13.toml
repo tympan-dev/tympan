@@ -1,0 +1,7 @@
+[figure]
+alt = "x"
+areas = "a b c"
+[box.a]
+[box.b]
+note = "!"
+[box.c]

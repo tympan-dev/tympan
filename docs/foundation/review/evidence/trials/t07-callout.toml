@@ -1,0 +1,20 @@
+[figure]
+title = "A callout"
+alt = "A box with a remark beside it and a list inside."
+areas = "oven shelf"
+[box.oven]
+label = "Oven\n- preheat\n- load\n- bake"
+[box.shelf]
+[callout.hot]
+to = "oven"
+side = "n"
+label = "Hot surface"
+leader = true
+[callout.hot2]
+to = "hot"
+side = "e"
+label = "A remark on a remark"
+[[edge]]
+from = "oven"
+to = "shelf"
+edges = "x"

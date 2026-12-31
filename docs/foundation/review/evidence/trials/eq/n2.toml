@@ -1,0 +1,8 @@
+[figure]
+alt = "x"
+areas = "g h"
+[box.g]
+areas = "a"
+[box.h]
+areas = "a"
+[box.a]

@@ -1,0 +1,12 @@
+[figure]
+title = "Opening the second shop"
+alt = "Lease, fit-out and hiring before the opening day."
+[chart.plan]
+kind = "timeline"
+lanes = ["site", "people"]
+spans = [
+  { lane = "site", label = "Lease", from = "2027-01", to = "2027-02", id = "lease" },
+  { lane = "site", label = "Fit-out", from = "2027-03", to = "2027-04", id = "fit", after = "lease" },
+  { lane = "people", label = "Hiring", from = "2027-03", to = "2027-04", id = "hire" },
+]
+points = [ { lane = "site", label = "Opening", at = "2027-05-03", after = ["fit", "hire"] } ]

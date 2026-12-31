@@ -1,0 +1,16 @@
+[figure]
+title = "A record card"
+alt = "A card with rows."
+areas = "card other"
+[box.card]
+label = "Loan"
+slots = '''
+id: "Identifier" [meta = "integer"]
+---
+due: "Due date"
+... 3 more
+'''
+[box.other]
+[[edge]]
+from = "card.due"
+to = "other"

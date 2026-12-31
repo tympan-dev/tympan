@@ -1,0 +1,9 @@
+[figure]
+title = "Plan beside its owner"
+alt = "A box and a timeline."
+areas = "owner plan"
+[box.owner]
+[chart.plan]
+kind = "timeline"
+lanes = ["shop"]
+spans = [ { lane = "shop", label = "Paint", from = "2027-03", to = "2027-04" } ]

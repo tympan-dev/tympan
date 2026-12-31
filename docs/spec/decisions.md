@@ -147,4 +147,18 @@ Alloy 6 and TLA+ formal design before execution.
 | P46 | Editorial Kit v2.1 calibration & reading-rule fixes: flip figure-ground stroke weights (`card 1.5`, `default edge 1.5`, `primary/thick 2.5` composable with dashes, `container/quiet edge 1.0`), raise wrap measures (`box 136`, `note 136/220`, `edge 108`) and modular `widths`, define 4-tier OKLab surfaces (`wash`/`card`/`tint`/`solid`), add `label`/`note` parting & `[text.group]` italic/banner mode, fix `W038`/`W040`/`W024` false positives, and ship opt-in `route = "curve"`, `route = "direct"`, `--` quiet ties, and `join = "whisker"`. | [editorial kit v2.1](../rfcs/2026-12-29-editorial-kit-v21-and-reading-calibration.md), #424, #428 |
 | P47 | Milestone sequencing (amending P41): `0.8.0` delivers the formal verification stack, Kernel v2, Kit v2.1, Surface v2, composable building blocks, hermetic shape packs and certified curves (`#422`–`#428`, `#88`, `#233`); `0.9.0` delivers `tympan arrange` (`#42`), benchmark (`#395`), rule promotion (`#412`) and `tympan mcp` (`#410`) against the settled v2 grammar. | #103 |
 
+## Accepted by the owner (the foundation), 2026-12-31
+
+After a review of both tools from first principles ([report](../foundation/review/REPORT.md)). The
+model is explained in the [wiki](https://github.com/tympan-dev/tympan/wiki).
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P48 | One written model of content, medium and reading; completeness is relational completeness, depiction, closure, fidelity and adequacy, never Turing completeness. A new key, form or code names the gate task that needs it. | [foundation](../rfcs/2026-12-31-forme-foundation.md) |
+| P49 | `ok` means that on every bound channel the scene reads as the source states. Enclosures, lines and lengths are always bound. | [fidelity](../rfcs/2026-12-31-fidelity.md) |
+| P50 | The gate of workplace tasks measures completeness; costly decisions wait for experiments that can defeat them. | [gate](../rfcs/2026-12-31-reachability-gate.md) |
+| P51 | The view algebra is the engine's model, with closure. The new notation replaces the TOML source (D2) only after E2 and E3, by the owner's decision in #474. | [algebra](../rfcs/2026-12-31-view-algebra.md) |
+| P52 | Layout is derived from content and stated pins, and taste becomes one cost, as the default only if E3 holds. | [derived layout](../rfcs/2026-12-31-derived-layout.md) |
+| P53 | One kernel, kit and catalogue for figures, pages and slides, with two doors. | [one engine](../rfcs/2026-12-31-one-engine.md) |
+
 Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), Display P3 (#46). Later, without a release: PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid, stand-alone foreign SVG validator (#43).

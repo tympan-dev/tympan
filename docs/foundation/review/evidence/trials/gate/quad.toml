@@ -1,0 +1,15 @@
+[figure]
+title = "What to fix first"
+alt = "Four tasks by effort and value; the oven door is cheap and valuable."
+[chart.q]
+kind = "scatter"
+x = { column = "effort", title = "Effort" }
+y = { title = "Value", from = 0, to = 10 }
+series = [ { column = "value" } ]
+names = "task"
+marks = [ { name = "Oven door", label = "{name}" }, { name = "New till", label = "{name}" } ]
+lines = [ { y = 5, label = "Worth it" } ]
+[chart.q.data]
+task = ["Oven door", "New till", "Paint", "Signage"]
+effort = [2, 8, 3, 7]
+value = [9, 8, 2, 3]

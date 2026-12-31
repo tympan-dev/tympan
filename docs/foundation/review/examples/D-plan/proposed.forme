@@ -1,0 +1,12 @@
+table plan
+| id    | lane   | task    | from       | to      | after     |
+| lease | site   | Lease   | 2027-01    | 2027-02 |           |
+| fit   | site   | Fit-out | 2027-03    | 2027-04 | lease     |
+| hire  | people | Hiring  | 2027-03    | 2027-04 |           |
+| open  | site   | Opening | 2027-05-03 |         | fit, hire |
+
+```plot opening "Opening the second shop" from plan
+alt: Lease, fit-out and hiring before the opening day.
+span x: from..to y: lane label: task
+link after -> id
+```

@@ -1,0 +1,23 @@
++++
+title = "Support review"
+medium = "slide"
++++
+
+::: slide "How a request moves"
+::: row
+- Known issues are answered at once
+- New ones go to an engineer
+- Every escalation ends as an article
+
+```graph support
+alt: A request is triaged, then answered or escalated; escalations return to triage.
+inbox -> triage
+triage -> answer: yes
+triage -> escalate: no
+answer -> close
+escalate -> engineer
+engineer -> triage: new article
+triage = "Known issue?" {decision}
+```
+:::
+:::

@@ -1,0 +1,9 @@
+[figure]
+alt = "x"
+areas = "a b c"
+[box.a]
+[box.b]
+[box.c]
+[zone.z]
+over = ["a", "c"]
+label = "Ends"

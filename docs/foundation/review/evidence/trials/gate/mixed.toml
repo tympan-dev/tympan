@@ -1,0 +1,20 @@
+[figure]
+title = "Oven and its output"
+alt = "The oven feeds the shelf; a chart shows loaves per load."
+areas = "oven c shelf"
+[box.oven]
+[box.shelf]
+[chart.c]
+kind = "bar"
+x = "oven"
+series = [ { column = "loaves" } ]
+size = [260, 160]
+[chart.c.data]
+oven = ["Deck", "Rack"]
+loaves = [24, 96]
+[[edge]]
+from = "oven"
+to = "c"
+[[edge]]
+from = "c"
+to = "shelf"

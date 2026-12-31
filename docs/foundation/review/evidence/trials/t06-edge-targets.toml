@@ -1,0 +1,28 @@
+[figure]
+title = "What can a line end on"
+alt = "Lines ending on a zone, a container and another line."
+areas = """
+a  grp  c
+d  .    e
+"""
+[box.a]
+[box.grp]
+areas = "x y"
+[box.x]
+[box.y]
+[box.c]
+[box.d]
+[box.e]
+[zone.z]
+over = ["d"]
+label = "Zone"
+[[edge]]
+id = "main"
+from = "a"
+to = "grp"
+[[edge]]
+from = "c"
+to = "z"
+[[edge]]
+from = "e"
+to = "main"

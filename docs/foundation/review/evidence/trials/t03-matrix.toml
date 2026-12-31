@@ -1,0 +1,25 @@
+[figure]
+title = "Three ovens compared"
+alt = "A table comparing three ovens by price, capacity and heat-up time."
+areas = """
+.      h1     h2      h3
+deck   d1     d2      d3
+rack   r1     r2      r3
+stone  s1     s2      s3
+"""
+[box]
+h1 = { label = "**Price**", shape = "text" }
+h2 = { label = "**Loaves per load**", shape = "text" }
+h3 = { label = "**Heat-up**", shape = "text" }
+deck = { label = "Deck oven", shape = "text", align = "start" }
+d1 = { label = "4,200", shape = "text", align = "end" }
+d2 = { label = "24", shape = "text", align = "end" }
+d3 = { label = "45 min", shape = "text", align = "end" }
+rack = { label = "Rack oven", shape = "text", align = "start" }
+r1 = { label = "9,800", shape = "text", align = "end" }
+r2 = { label = "96", shape = "text", align = "end" }
+r3 = { label = "20 min", shape = "text", align = "end" }
+stone = { label = "Stone oven", shape = "text", align = "start" }
+s1 = { label = "2,100", shape = "text", align = "end" }
+s2 = { label = "8", shape = "text", align = "end" }
+s3 = { label = "90 min", shape = "text", align = "end" }

@@ -1,0 +1,28 @@
+[figure]
+areas = """
+. owner owner .
+head_baker head_baker shop_lead shop_lead
+mixer oven_hand till driver
+"""
+title = "Bakery staff"
+alt = "The owner leads a head baker and a shop lead; each leads two people."
+flow = "down"
+[box.owner]
+[box.head_baker]
+[box.shop_lead]
+[box.mixer]
+[box.oven_hand]
+[box.till]
+[box.driver]
+[[edge]]
+from = "owner"
+to = ["head_baker", "shop_lead"]
+to_head = "none"
+[[edge]]
+from = "head_baker"
+to = ["mixer", "oven_hand"]
+to_head = "none"
+[[edge]]
+from = "shop_lead"
+to = ["till", "driver"]
+to_head = "none"

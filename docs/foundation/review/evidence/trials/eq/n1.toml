@@ -1,0 +1,7 @@
+[figure]
+alt = "x"
+areas = "a"
+[box.a]
+label = "Oven\n- preheat\n- load"
+image = "pic.png"
+link = "https://example.org"

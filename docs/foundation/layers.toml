@@ -1,0 +1,53 @@
+[figure]
+title = "What is stated, what is chosen, what is checked"
+alt = "Content is shown by a view, laid out as a scene, and read back; the check compares what is read with the content."
+areas = """
+  content  view   scene
+  answer   .      read
+"""
+target = "wide"
+
+[box.content]
+label = "Content"
+note = "things, attributes, relations"
+color = "blue"
+
+[box.view]
+label = "View"
+note = "which relation is shown by what"
+
+[box.scene]
+label = "Scene"
+note = "placed ink"
+
+[box.read]
+label = "What it reads as"
+note = "taken from the ink alone"
+
+[box.answer]
+label = "The same?"
+note = "then the figure is ok"
+color = "green"
+
+[[edge]]
+from = "content"
+to = "view"
+label = "show"
+
+[[edge]]
+from = "view"
+to = "scene"
+label = "lay out"
+
+[[edge]]
+from = "scene"
+to = "read"
+label = "read"
+
+[[edge]]
+from = "read"
+to = "answer"
+
+[[edge]]
+from = "content"
+to = "answer"
