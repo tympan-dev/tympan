@@ -67,64 +67,82 @@ pub(crate) fn zone_decl(
         footer: table.string(sink, "footer"),
         reveal: no_reveal(sink, table),
     };
-    // Apply optional `use = "preset"` defaults without overriding explicit zone keys.
-    if let Some(use_names) = read_use_presets(sink, table) {
-        for pname in use_names {
-            if let Some(preset) = presets.get(&pname.value) {
-                for key in ["accent", "role"] {
-                    if preset.entries.contains_key(key) {
-                        let path = format!("preset.{}.{key}", pname.value);
-                        sink.error(
-                            Code::S003,
-                            Some(decl.name.value.as_str()),
-                            Some(&path),
-                            pname.span,
-                            || {
-                                format!(
-                                    "{path} is of a box: {} takes no `{key}`; use a preset \
-                                     without it.",
-                                    table.path
-                                )
-                            },
-                        );
-                    }
-                }
-                if decl.surface.is_none()
-                    && let Some(PresetValue::String(s)) = preset.entries.get("surface")
-                {
-                    decl.surface = parse_surface_str(s)
-                        .map(|v| Located::new(v, pname.span, pname.path.clone()));
-                }
-                if decl.border.is_none()
-                    && let Some(PresetValue::String(s)) = preset.entries.get("border")
-                    && let Some(b) = Name::new(s)
-                {
-                    decl.border = Some(Located::new(b, pname.span, pname.path.clone()));
-                }
-                if decl.color.is_none()
-                    && let Some(PresetValue::String(s)) = preset.entries.get("color")
-                    && let Some(c) = Name::new(s)
-                {
-                    decl.color = Some(Located::new(c, pname.span, pname.path.clone()));
-                }
-                if decl.shape.is_none()
-                    && let Some(PresetValue::String(s)) = preset.entries.get("shape")
-                    && let Some(sh) = Name::new(s)
-                {
-                    decl.shape = Some(Located::new(sh, pname.span, pname.path.clone()));
-                }
-            } else {
-                sink.error(
-                    Code::S012,
-                    Some(decl.name.value.as_str()),
-                    Some(&pname.path),
-                    pname.span,
-                    || format!("Unknown preset {}.", quote(pname.value.as_str())),
-                );
-            }
-        }
-    }
+    used(sink, table, &mut decl, presets);
     Some(decl)
+}
+
+/// Applies the optional `use = "preset"` defaults, without overriding the zone's own keys.
+fn used(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    decl: &mut ZoneDecl,
+    presets: &BTreeMap<Name, PresetDecl>,
+) {
+    let Some(use_names) = read_use_presets(sink, table) else {
+        return;
+    };
+    for pname in use_names {
+        let Some(preset) = presets.get(&pname.value) else {
+            sink.error(
+                Code::S012,
+                Some(decl.name.value.as_str()),
+                Some(&pname.path),
+                pname.span,
+                || format!("Unknown preset {}.", quote(pname.value.as_str())),
+            );
+            continue;
+        };
+        of_a_box(sink, table, decl, (preset, &pname));
+        defaults(decl, preset, &pname);
+    }
+}
+
+/// A preset a zone uses says nothing that only a box draws.
+fn of_a_box(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    decl: &ZoneDecl,
+    (preset, pname): (&PresetDecl, &Located<Name>),
+) {
+    for key in ["accent", "role"] {
+        if !preset.entries.contains_key(key) {
+            continue;
+        }
+        let path = format!("preset.{}.{key}", pname.value);
+        sink.error(
+            Code::S003,
+            Some(decl.name.value.as_str()),
+            Some(&path),
+            pname.span,
+            || {
+                format!(
+                    "{path} is of a box: {} takes no `{key}`; use a preset without it.",
+                    table.path
+                )
+            },
+        );
+    }
+}
+
+/// What the preset says of a zone that the zone does not say itself.
+fn defaults(decl: &mut ZoneDecl, preset: &PresetDecl, pname: &Located<Name>) {
+    let word = |key: &str| match preset.entries.get(key) {
+        Some(PresetValue::String(s)) => Some(s),
+        _ => None,
+    };
+    let name = |key: &str| {
+        word(key)
+            .and_then(|s| Name::new(s))
+            .map(|n| Located::new(n, pname.span, pname.path.clone()))
+    };
+    if decl.surface.is_none() {
+        decl.surface = word("surface")
+            .and_then(|s| parse_surface_str(s))
+            .map(|v| Located::new(v, pname.span, pname.path.clone()));
+    }
+    decl.border = decl.border.take().or_else(|| name("border"));
+    decl.color = decl.color.take().or_else(|| name("color"));
+    decl.shape = decl.shape.take().or_else(|| name("shape"));
 }
 
 /// Parses `[callout.<id>]` box-anchored exterior caption.

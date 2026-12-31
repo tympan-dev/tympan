@@ -53,11 +53,6 @@ toml = { version = "1.2", default-features = false, features = ["std", "parse", 
 toml_parser = { version = "1.1", default-features = false, features = ["std"] }
 
 # TAU-H001: release builds check integer overflow.
-# Tests run whole figures through the pipeline; unoptimised, the test of every key of the source
-# takes over a minute, and seconds with this. Debug assertions and overflow checks stay.
-[profile.test]
-opt-level = 1
-
 [profile.release]
 overflow-checks = true
 strip = "symbols"
