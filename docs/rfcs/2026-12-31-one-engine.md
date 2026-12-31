@@ -66,10 +66,12 @@ pages, slide grids and media (tympan-dev/frisket#56, #57, #58).
 
 ## Unresolved questions
 
-Whether the Typst output and the live sync stay in Frisket (tympan-dev/frisket#59, for the owner).
-One kit also waits for the review of the look.
+None. The outputs were settled by the owner (see the log), and the look has its own RFC,
+[Register](2026-12-31-register.md).
 
 ## Decision log
 
 - 2026-12-31: Proposed from the [review](../foundation/review/REPORT.md) of Tympan 0.12.1 and Frisket 1.2.1. **Accepted by the owner**
   the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it. Merging the notations depends on #474 and is not decided here.
+- 2026-12-31: Decided by the owner: Frisket drops the Typst output (tympan-dev/frisket#69) and keeps
+  the Google Docs and Slides sync (tympan-dev/frisket#59).
