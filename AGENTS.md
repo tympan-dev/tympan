@@ -30,7 +30,7 @@ scripts/proofs            # after any kernel or proofs/ change: refresh, run, co
 scripts/tauten-check check # must report 0 errors (enforces tauten.v2.toml effects, boundaries, persisted lock)
 ```
 
-Needs Rust 1.98.0, tauten 2.5 (`v2.5.0`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
+Needs Rust 1.98.0, tauten 2.8 (`v2.8.0`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
 
 ## Hard rules
 
@@ -67,7 +67,7 @@ Needs Rust 1.98.0, tauten 2.5 (`v2.5.0`, via `scripts/tauten-check` / Docker), c
 
 ## Tauten: what to reach for
 
-`scripts/tauten-check check` enforces these (tauten 2.5). When you write or change Rust here:
+`scripts/tauten-check check` enforces these (tauten 2.8). When you write or change Rust here:
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|
@@ -75,6 +75,7 @@ Needs Rust 1.98.0, tauten 2.5 (`v2.5.0`, via `scripts/tauten-check` / Docker), c
 | An output file | `files::write_atomic` or `files::write_together`, over `WriteDir::stage` | `TAU-S050` |
 | A serialized report, wire format or parsed schema root | `#[tauten::persisted]` and a recorded lock | `TAU-P001`, `TAU-P002` |
 | A bounded number or string at a boundary | `#[tauten::refined(expr, serde)]`, literals through `lit::<V>()` | the compiler |
+| A crate from outside the workspace | Its name in `external_deps` of the component in `tauten.v2.toml`, with the reason in the change | `TAU-M004` |
 | A guard or handle that must be closed | `#[tauten::must_finish]` | `TAU-R006` |
 | Pure domain functions with conditions | `#[tauten::pure]`, `#[tauten::requires(...)]`, `#[tauten::ensures(...)]`; in the kernel crate none of these: it has no dependencies and is proved through Aeneas | `TAU-E001` |
 
