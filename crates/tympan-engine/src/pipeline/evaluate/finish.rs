@@ -44,7 +44,7 @@ pub(super) fn finish(
     if passed {
         let pixels = grid.map_or_else(
             || raster::whole_width(placed.drawing().width),
-            |g| g.width_px.saturating_mul(g.scale),
+            |g| u32::try_from(g.pixels()).unwrap_or(u32::MAX),
         );
         crowded(case.figure, placed, embedded, pixels, &mut found);
     }

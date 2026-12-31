@@ -25,7 +25,7 @@ use self::paint::{Across, key_squares, paint, repaint, spans};
 use self::piles::piles;
 use self::texts::words;
 use self::values::{Ground, values};
-use crate::place::frame::{box_rect, titles};
+use crate::place::frame::{box_rect, source_line, titles};
 use crate::place::geometry::{NOWHERE, U, up};
 use crate::place::sheet::obstacles::Obstacles;
 use crate::place::sheet::{Sheet, finished};
@@ -224,6 +224,11 @@ fn drawn(
         gridlines(&job, &mut sheet, &gridded, &piles.values_at, &across);
     }
 
+    // The first category's tint starts a hair inside the plot.
+    let edge = layout.c_start.saturating_add(2 * U);
+    span::starts(&mut sheet, figure, chart, kit, &[edge])?;
+    let named = (&chart.name.value, chart.source.as_ref());
+    let canvas = source_line(&mut sheet, figure, named, kit, canvas)?;
     let placed = finished(sheet, canvas, kit)?;
     Ok((placed.with_axis(axis.written), missed))
 }

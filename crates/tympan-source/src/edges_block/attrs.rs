@@ -11,7 +11,29 @@ use tympan_model::span::{Located, Span};
 use super::scan::unquote;
 use crate::edges::{parse_lane, parse_port};
 use crate::inside::Text;
-use crate::sink::{Sink, quote};
+use crate::sink::{Sink, list, quote};
+
+/// The attributes of a line, as [`EdgeAttrs::set`] reads them.
+const ATTRIBUTES: [&str; 18] = [
+    "id",
+    "color",
+    "style",
+    "trunk",
+    "lane",
+    "from_port",
+    "to_port",
+    "from_head",
+    "to_head",
+    "from_label",
+    "to_label",
+    "route",
+    "join",
+    "quiet",
+    "bow",
+    "label_at",
+    "reveal",
+    "wrap",
+];
 
 /// What the attributes of a line say of each of its edges.
 #[derive(Default)]
@@ -313,7 +335,11 @@ impl EdgeAttrs {
                 });
             }
             _ => sink.error(Code::S003, None, Some(&entry.path), entry.span, || {
-                format!("Unknown edge attribute {}.", quote(key))
+                format!(
+                    "Unknown edge attribute {}. Valid keys: {}.",
+                    quote(key),
+                    list(ATTRIBUTES)
+                )
             }),
         }
     }

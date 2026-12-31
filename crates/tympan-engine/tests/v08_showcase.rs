@@ -5,6 +5,7 @@
 
 use tympan_engine::{Options, Want, run};
 use tympan_model::diag::Code;
+use tympan_model::scale::Scale;
 
 #[test]
 fn full_v08_figure_passes_kernel_and_renders_svg_and_png() {
@@ -113,7 +114,7 @@ label = "Archival storage"
         theme: "",
         want: Want::Png {
             width: Some(1120),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
         geometry: false,

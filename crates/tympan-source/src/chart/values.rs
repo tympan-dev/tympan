@@ -20,7 +20,21 @@ pub(super) fn gathered(
     (series, by_value): (Vec<Asked>, Vec<ByValue>),
     most: usize,
 ) -> Option<(Data, Vec<Asked>)> {
-    let (first, rest) = series.split_first()?;
+    let Some((first, rest)) = series.split_first() else {
+        let message = format!(
+            "{}: with `by`, one entry of series names the column of values: add one such as \
+             {{ column = \"...\" }} beside the entries that name a `value`.",
+            by.path
+        );
+        sink.error(
+            Code::S004,
+            table.id.as_deref(),
+            Some(&by.path),
+            by.span,
+            || message,
+        );
+        return None;
+    };
     let (label, color, value, end_label) = first;
     let mut refuse = |code: Code, at: &Located<String>, message: String| {
         sink.error(code, table.id.as_deref(), Some(&at.path), at.span, || {

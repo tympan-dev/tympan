@@ -24,7 +24,7 @@ pub(super) fn tool_definitions() -> Value {
                     "source": { "type": "string" },
                     "before": { "type": "string" },
                     "width": { "type": "integer" },
-                    "scale": { "type": "integer" },
+                    "scale": { "type": "number" },
                     "theme": { "type": "string" },
                     "geometry": { "type": "boolean" },
                     "files": { "type": "object", "additionalProperties": { "type": "string" } }
@@ -41,7 +41,7 @@ pub(super) fn tool_definitions() -> Value {
                     "source": { "type": "string" },
                     "format": { "type": "string", "enum": ["png", "svg"] },
                     "width": { "type": "integer" },
-                    "scale": { "type": "integer" },
+                    "scale": { "type": "number" },
                     "theme": { "type": "string" },
                     "transparent": { "type": "boolean" },
                     "files": { "type": "object", "additionalProperties": { "type": "string" } }
@@ -58,7 +58,7 @@ pub(super) fn tool_definitions() -> Value {
                     "source": { "type": "string" },
                     "codes": { "type": "array", "items": { "type": "string" } },
                     "width": { "type": "integer" },
-                    "scale": { "type": "integer" },
+                    "scale": { "type": "number" },
                     "theme": { "type": "string" },
                     "files": { "type": "object", "additionalProperties": { "type": "string" } }
                 }
@@ -74,7 +74,7 @@ pub(super) fn tool_definitions() -> Value {
                     "source": { "type": "string" },
                     "keep": { "type": "boolean" },
                     "width": { "type": "integer" },
-                    "scale": { "type": "integer" },
+                    "scale": { "type": "number" },
                     "theme": { "type": "string" },
                     "files": { "type": "object", "additionalProperties": { "type": "string" } }
                 }

@@ -3,7 +3,7 @@
 use tympan_model::id::{ChartPart, Drawn, ItemRef, Name};
 
 /// What an `[[allow]]` of a chart figure may name: the figure's title, the chart, one of its
-/// labels as a report names it, or one of its lines (`c.y` for the gridlines and axes,
+/// labels as a report names it, or one of its lines (`c.source`, `c.y` for the gridlines and axes,
 /// `c.series[0]`, `c.line[0]`, `c.band[0]`, `c.mark[0]`).
 pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
     if text == "figure.title" {
@@ -16,6 +16,7 @@ pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
     let rest = rest.strip_prefix('.')?;
     let part = match rest {
         "subtitle" => ChartPart::Subtitle,
+        "source" => ChartPart::Source,
         "y" => ChartPart::Drawn(Drawn::Grid),
         "x.title" => ChartPart::XTitle,
         "y.title" => ChartPart::YTitle,

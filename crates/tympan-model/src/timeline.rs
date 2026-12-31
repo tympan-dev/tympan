@@ -25,6 +25,8 @@ pub struct Timeline {
     pub span: Span,
     /// A line under the figure's title.
     pub subtitle: Option<Located<String>>,
+    /// Where the data is from, in a line under the chart.
+    pub source: Option<Located<String>>,
     /// The lanes, top to bottom.
     pub lanes: Vec<Lane>,
     /// The spans and points, in the order written.

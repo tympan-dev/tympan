@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use tympan_model::scale::Scale;
 
 use tympan_engine::{Code, FixOptions, Options, Want, fix, report, run_with};
 use tympan_model::chart::{DataFiles, NoData};
@@ -119,7 +120,7 @@ fn check_options() -> Options<'static> {
         theme: "",
         want: Want::Check {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
             plan: false,
         },

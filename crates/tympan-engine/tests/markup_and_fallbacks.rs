@@ -2,6 +2,7 @@
 //! `*italic*` markup (#87), including pre-layout T007/T008 diagnostics and tried fixes.
 
 use tympan_engine::{Code, KitFiles, Options, Outcome, Want, fixes, run};
+use tympan_model::scale::Scale;
 
 struct CustomKit(&'static str);
 
@@ -117,7 +118,7 @@ to_label = "0..*"
         Some(&kit),
         Want::Png {
             width: Some(830),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
     );
@@ -397,7 +398,7 @@ to_label = "0..*"
             Want::Svg,
             Want::Png {
                 width: Some(830),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale: false,
             },
         ] {

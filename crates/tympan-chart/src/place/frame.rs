@@ -81,7 +81,7 @@ pub(super) fn within_box(set: &Set, x: i32, frame: Rect) -> (At, i32) {
     }
 }
 
-/// `style` with figures of one width, so that the numbers of an axis line up.
+/// `style` with figures of one width, for the values in cells, which stand in columns.
 pub(super) fn tabular(style: &TextStyle) -> TextStyle {
     let mut style = style.clone();
     style.features.extend(Feature::new("tnum", 1));
@@ -180,4 +180,51 @@ pub(super) fn titles(
         top = top.saturating_add(up(kit.spacing.title_gap));
     }
     Ok((top, title_width))
+}
+
+/// The line that says where the data is from, under everything else of the chart: the canvas with
+/// room for it. A chart in a diagram holds it in its box, which grows to it.
+pub(super) fn source_line(
+    sheet: &mut Sheet<'_>,
+    figure: &Figure,
+    (name, source): (&Name, Option<&Located<String>>),
+    kit: &Kit,
+    canvas: Rect,
+) -> Result<Rect, Vec<Diagnostic>> {
+    let Some(source) = source.filter(|t| !t.value.is_empty()) else {
+        return Ok(canvas);
+    };
+    let note = &kit.typography.text.note;
+    let set = sheet
+        .set(&source.value, note, &source.path, source.span)
+        .map_err(|d| vec![d])?;
+    let margin = kit.spacing.margin;
+    let standalone = figure.charts().standalone().is_some() || figure.timeline().is_some();
+    let line = canvas
+        .y1
+        .saturating_sub(margin.bottom)
+        .saturating_add(8 * U);
+    let y = line.saturating_add(baseline(&set, note));
+    let foot = up(line.saturating_add(line_box(&set, note)));
+    let right = up(margin
+        .left
+        .saturating_add(set.width())
+        .saturating_add(margin.right));
+    let grown = Rect {
+        x1: canvas.x1.max(right),
+        y1: foot.saturating_add(margin.bottom),
+        ..canvas
+    };
+    let parent = if standalone { None } else { Some(0) };
+    if parent.is_some()
+        && let Some(item) = sheet.items.first_mut()
+    {
+        item.rect.x1 = item.rect.x1.max(grown.x1.saturating_sub(margin.right));
+        item.rect.y1 = item.rect.y1.max(foot);
+        item.slot = item.rect;
+    }
+    let what = ItemRef::Chart(name.clone(), ChartPart::Source);
+    let ink = kit.palette.muted;
+    sheet.label(set, At::Ink, margin.left, y, ink, parent, what);
+    Ok(grown)
 }

@@ -141,6 +141,7 @@ fn diagram_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
 fn chart_labels<'a>(figure: &'a Figure, out: &mut Vec<Label<'a>>) {
     for chart in figure.charts().all() {
         push_loc(out, chart.subtitle.as_ref(), None, true);
+        push_loc(out, chart.source.as_ref(), None, true);
         push_loc(out, chart.x.title.as_ref(), None, true);
         push_loc(out, chart.x.unit.as_ref(), None, true);
         push_loc(out, chart.y.title.as_ref(), None, true);

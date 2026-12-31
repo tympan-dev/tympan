@@ -281,6 +281,34 @@ fn a_marker_can_ask_for_png() {
 }
 
 #[test]
+fn a_marker_with_several_scales_writes_an_image_of_each_and_names_them() {
+    let dir = scratch("md-png-scales");
+    let page = "<!-- tympan: figs/one.toml format=png width=236 scale=1,1.5,2 -->\n";
+    fs::write(dir.join("page.md"), page).unwrap();
+    let (status, report, codes) = md(&dir, &["render", "page.md", "--deny-warnings"]);
+    assert_eq!((status, codes), (0, vec![]), "{report:#}");
+    let written = read(dir.join("page.md"));
+    assert!(written.contains(
+        "width=\"236\" src=\"figs/one.light.png\" \
+         srcset=\"figs/one@1.5x.light.png 1.5x, figs/one@2x.light.png 2x\""
+    ));
+    for theme in ["light", "dark"] {
+        for (name, across) in [("one", 236), ("one@1.5x", 354), ("one@2x", 472)] {
+            let file = fs::File::open(dir.join(format!("figs/{name}.{theme}.png"))).unwrap();
+            let decoder = png::Decoder::new(std::io::BufReader::new(file));
+            assert_eq!(decoder.read_info().unwrap().info().width, across, "{name}");
+        }
+    }
+    let inner = &report["files"][0]["figures"][0]["report"];
+    assert_eq!(inner["judged"][2]["scale"], 1.5);
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+    // One image that is gone is out of date.
+    fs::remove_file(dir.join("figs/one@1.5x.dark.png")).unwrap();
+    let (status, _, codes) = md(&dir, &["check", "page.md"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+}
+
+#[test]
 fn a_png_is_shown_at_its_judged_width_with_or_without_upscale() {
     let dir = scratch("md-png-width");
     let page = "<!-- tympan: figs/one.toml format=png width=300 scale=2 -->\n";

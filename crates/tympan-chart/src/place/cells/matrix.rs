@@ -127,7 +127,7 @@ pub(super) fn place(heat: &Heat<'_>, matrix: Matrix<'_>) -> Result<Placed, Vec<D
     );
 
     opened.close(
-        figure,
+        (figure, chart),
         kit,
         (header_right.max(key_right), grid_y1.max(key_bottom)),
     )
@@ -139,7 +139,12 @@ fn measure(
     opened: &Opened<'_>,
     matrix: Matrix<'_>,
 ) -> Result<Headings, Vec<Diagnostic>> {
-    let &Heat { chart, spec, .. } = heat;
+    let &Heat {
+        chart,
+        spec,
+        ref scale,
+        ..
+    } = heat;
     let Matrix {
         x_categories,
         y_categories,
@@ -178,7 +183,7 @@ fn measure(
         if spec.values
             && let Some(v) = cell
         {
-            let text = styled(*v, v.places());
+            let text = styled(*v, scale.value_places);
             let set = sheet
                 .set(&text, &val_style, &chart.name.path, chart.span)
                 .map_err(one)?;

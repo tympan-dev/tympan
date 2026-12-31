@@ -21,6 +21,7 @@ pub use snapdraw::{
     AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_scene, symbol_ink,
 };
 pub use svg::{SvgError, SvgOptions, artwork, artwork_on, hex_color, outline_data, svg};
+use tympan_model::scale::Scale;
 
 /// The size a PNG is asked for ([export RFC, "PNG"]).
 ///
@@ -30,7 +31,7 @@ pub struct PngOptions {
     /// The width, before the scale.
     pub width_px: u32,
     /// Device pixels to one of `width_px`.
-    pub scale: u32,
+    pub scale: Scale,
 }
 
 /// The pixels to a metre of an image `pixels` wide that is to be shown `across` wide, where
@@ -69,6 +70,6 @@ impl PngOptions {
     /// The device pixels across.
     #[must_use]
     pub fn pixels(self) -> u64 {
-        u64::from(self.width_px).saturating_mul(u64::from(self.scale))
+        self.scale.pixels(self.width_px)
     }
 }

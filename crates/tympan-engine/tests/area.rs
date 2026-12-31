@@ -9,6 +9,7 @@ use tympan_kernel::Rect;
 use tympan_model::drawing::OpKind;
 use tympan_model::geom::Point;
 use tympan_model::placed::Placed;
+use tympan_model::scale::Scale;
 
 const EXAMPLE: &str = include_str!("../../../examples/area.toml");
 
@@ -98,7 +99,7 @@ fn golden_svg_in_both_themes() {
 fn golden_png_in_both_themes() {
     let png = Want::Png {
         width: None,
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     golden("area-light.png", "light", png);
@@ -268,7 +269,7 @@ fn every_pixel_away_from_the_lines_is_fill_inside_and_paper_outside() {
             theme: "light",
             want: Want::Png {
                 width: Some(width),
-                scale: 1,
+                scale: Scale::ONE,
                 upscale: true,
             },
             geometry: false,

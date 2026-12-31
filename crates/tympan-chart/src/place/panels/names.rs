@@ -11,7 +11,7 @@ use tympan_model::kit::{Kit, Rgb8};
 
 use super::draw::{Gridline, Panel, Scales};
 use super::layout::Job;
-use crate::place::colors::role;
+use crate::place::colors::{band_role, role};
 use crate::place::frame::too_wide;
 use crate::place::geometry::{U, down, mix};
 use crate::place::groups::mark_group;
@@ -257,7 +257,7 @@ pub(super) fn level_names(
         let (from, to) = band.y.value;
         let from_written = styled(from, y.places.max(from.places()));
         let range = format!("{from_written} to {}", worded(chart, to, y.places));
-        let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
+        let color = band_role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let text = with_level(figure, &label.value, &range);
         named.push((Some(n), to, text, label, ChartPart::Band(n), color));
     }

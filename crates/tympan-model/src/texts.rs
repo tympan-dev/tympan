@@ -175,6 +175,8 @@ pub enum TimelineTextRole {
 pub enum ChartTextRole {
     /// Chart or timeline subtitle.
     Subtitle,
+    /// The source line of a chart or timeline.
+    Source,
     /// X or Y axis title.
     Axis,
     /// X, Y, or heatmap unit string.
@@ -233,6 +235,7 @@ impl TextRole {
             TextRole::Timeline(TimelineTextRole::Line) => "timeline.line",
             TextRole::Timeline(TimelineTextRole::Band) => "timeline.band",
             TextRole::Chart(ChartTextRole::Subtitle) => "chart.subtitle",
+            TextRole::Chart(ChartTextRole::Source) => "chart.source",
             TextRole::Chart(ChartTextRole::Axis) => "chart.axis",
             TextRole::Chart(ChartTextRole::Unit) => "chart.unit",
             TextRole::Chart(ChartTextRole::Series) => "chart.series",

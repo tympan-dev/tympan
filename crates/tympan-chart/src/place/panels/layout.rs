@@ -11,10 +11,10 @@ use tympan_model::kit::{Kit, Rgb8, TextStyle};
 
 use super::grid::{default_size, grid};
 use super::{BETWEEN_ROWS, HEADING, column_gap, x_label};
-use crate::place::frame::{baseline, box_rect, line_box, tabular, titles};
+use crate::place::frame::{baseline, box_rect, line_box, titles};
 use crate::place::geometry::{NOWHERE, U, down, mix, up};
 use crate::place::line::Need;
-use crate::place::sheet::{At, Set, Sheet};
+use crate::place::sheet::{At, Set, Sheet, set_figures};
 use crate::place::words::with_unit;
 use crate::place::yaxis::{Range, range};
 use crate::scale;
@@ -36,8 +36,8 @@ pub(super) struct Job<'a> {
 
 impl<'a> Job<'a> {
     pub(super) fn of(figure: &'a Figure, chart: &'a Chart, kit: &'a Kit) -> Job<'a> {
-        let note = tabular(&kit.typography.text.note);
-        let edge = tabular(&kit.typography.text.edge);
+        let note = kit.typography.text.note.clone();
+        let edge = kit.typography.text.edge.clone();
         let panel = kit
             .palette
             .colors
@@ -325,14 +325,12 @@ pub(super) fn columns_of_plots(
         for (t, tick) in ticks.iter().enumerate() {
             let at = scale::along(tick.at, first, last, wide).unwrap_or(0);
             let written = x_label(chart, &ticks, t);
-            let mut half = sheet
-                .set(&written, note, &chart.name.path, chart.span)
+            let mut half = set_figures(sheet, &written, note, &chart.name.path, chart.span)
                 .map_err(one)?
                 .width()
                 >> 1;
             if let Some(period) = &tick.period {
-                let set = sheet
-                    .set(period, strong, &chart.name.path, chart.span)
+                let set = set_figures(sheet, period, strong, &chart.name.path, chart.span)
                     .map_err(one)?;
                 half = half.max(set.width() >> 1);
             }

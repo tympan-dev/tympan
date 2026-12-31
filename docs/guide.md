@@ -59,7 +59,7 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `subtitle`, `alt`, `areas`, `edges` (compact edge block), `imports` (packs, e.g. `["editorial"]`), `theme`, `kit`, `edge_color` (`"neutral"`, `"target"`, `"source"`), `math` (`tympan guide math`), `wrap` (`true`/`false`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding`, `target` (preset `"wide"`/`"compact"`, `width_px` with `min_px`, or paper `width_mm` + `min_pt`) |
-| `[box.<id>]` | `label`, `note`, `footer`, `color`, `role` (`"primary"`, `"quiet"`), `surface` (`"card"`, `"tint"`, `"solid"`, `"wash"`, `"none"`), `accent` (`n`/`e`/`s`/`w`), `copies` (`1`–`3`), `kind` (`"ellipsis"`), `use` (preset), `component`, `params`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `align_with`, `offset`, `reveal`, `wrap`, `shape` (built-in or pack shape, or `text`), `border` (`dashed`/`dotted`/`thick`/`none`), `style`, `text`, `slots` (compartment rows), `table` (ER table rows) |
+| `[box.<id>]` | `label`, `note`, `footer`, `color`, `role` (`"primary"`, `"quiet"`), `surface` (`"card"`, `"tint"`, `"solid"`, `"wash"`, `"none"`), `accent` (`n`/`e`/`s`/`w`), `copies` (`2`–`4`), `kind` (`"ellipsis"`), `use` (preset), `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `align_with`, `offset`, `reveal`, `wrap`, `shape` (built-in or pack shape, or `text`), `border` (`dashed`/`dotted`/`thick`/`none`), `style`, `text`, `slots` (compartment rows), `table` (ER table rows) |
 | a container, also | `areas`, `heading` (`nw`/`n`/`ne`/`sw`/`s`/`se`/`inset`/`banner`/`badge`), `heading_mode`, `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: loop; `loan.due`: row/slot; list of ids), `id`, `label`, `from_label`, `to_label`, `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `route` (`ortho`/`curve`/`direct`), `join` (`trunk`/`whisker`), `trunk`, `via`, `label_at`, `label_offset`, `style`, `text`, `reveal`, `wrap` |
 | `[[key]]` / `[key]` | `label` and `color`/`style`/`border`/`shape`/`role`/`surface`; or `[key]` card (`title`, `surface`, `columns`, `[[key.entry]]`); unused entries fail with A002 |
@@ -105,8 +105,8 @@ warning W032 parted-pair at figure.toml:19:1
 $ tympan render figure.toml -o figure.png --width 830
 ```
 
-`check` snaps to `target = { width_px = 830 }` (830 by default). Give `check` and `render` the same `--width PX` and `--scale N` (default 1) to test the PNG's pixels; `render` alone defaults to canvas width.
-A wider page does not enlarge a figure. Add `--upscale` to both commands to fill it (`upscale=true` in a Markdown PNG marker). `--scale 2` doubles the pixels, not the size on the page.
+`check` snaps to `target = { width_px = 830 }` (830 by default). Give `check` and `render` the same `--width PX` and `--scale N` (default 1; quarters, so `1.5`) to test the PNG's pixels; `render` alone defaults to canvas width.
+A wider page does not enlarge a figure. Add `--upscale` to both commands to fill it (`upscale=true` in a Markdown PNG marker, where `scale=1,1.5,2` writes each and a `srcset`). `--scale 2` doubles the pixels, not the size on the page.
 The default JSON report lists `reading`, `contrast` and the pixel grids tried (`judged`) for every kit theme, even with `--theme` (that theme first). An unsnapped SVG omits `judged`.
 Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
 `--theme dark` draws dark (PNG text can be a third heavier than SVG in a browser); `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.

@@ -1,6 +1,6 @@
 //! Times along x: how a moment is written and where the ticks of an axis fall.
 
-use super::number::{Tick, group_four, minus, numbers, points, step};
+use super::number::{Tick, grain, group_four, minus, numbers, points, step};
 use tympan_model::chart::{TimeForm, XColumn, civil_from_days};
 
 const MONTHS: [&str; 12] = [
@@ -208,7 +208,8 @@ pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
         }
         XColumn::Numbers(_) => {
             let steps = i128::try_from(most).unwrap_or(2).saturating_sub(1);
-            return numbers(low, high, step(low, high, false, false, steps));
+            let grain = grain(all.iter().copied());
+            return numbers(low, high, step((low, high), false, false, steps, grain));
         }
         XColumn::Times { form, .. } => *form,
         // Categories are written by the bars that stand for them.
@@ -362,14 +363,32 @@ mod tests {
     }
 
     #[test]
+    fn whole_numbers_get_whole_ticks() {
+        use crate::scale::grain;
+        use tympan_model::chart::Number;
+        let labels = |values: &[&str]| {
+            let all = values.iter().map(|v| Number::parse(v).unwrap()).collect();
+            let ticks = x_ticks(&XColumn::Numbers(all), 8);
+            ticks.into_iter().map(|t| t.label).collect::<Vec<_>>()
+        };
+        // Weeks 1 to 16 were marked 2.5, 5.0, 7.5.
+        assert_eq!(labels(&["1", "16"]), ["5", "10", "15"]);
+        assert_eq!(labels(&["0", "2"]), ["0", "1", "2"]);
+        assert_eq!(labels(&["0.5", "2"])[..2], ["0.50", "0.75"]);
+        let one = Number::ONE.parts();
+        assert_eq!(grain([one, 2 * one]), one);
+        assert_eq!(grain([one, one / 2]), 1);
+    }
+
+    #[test]
     fn a_stated_end_takes_a_finer_step_where_one_fits() {
         use crate::scale::axis_step;
-        assert_eq!(axis_step(0, 35, true, true, 6, 8), 5);
+        assert_eq!(axis_step((0, 35), true, true, 6, 8, 1), 5);
         // Already a multiple.
-        assert_eq!(axis_step(0, 40, true, true, 6, 8), 10);
+        assert_eq!(axis_step((0, 40), true, true, 6, 8, 1), 10);
         // No room for seven steps, or no step that holds the end.
-        assert_eq!(axis_step(0, 35, true, true, 6, 6), 10);
-        assert_eq!(axis_step(0, 37, true, true, 6, 8), 10);
+        assert_eq!(axis_step((0, 35), true, true, 6, 6, 1), 10);
+        assert_eq!(axis_step((0, 37), true, true, 6, 8, 1), 10);
     }
 
     #[test]

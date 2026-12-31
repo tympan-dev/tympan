@@ -25,22 +25,32 @@ blocked_on: []
 half of Axiom **A3**, and the host-embedding half of Axiom **A4** in Milestone `0.13-M2`, paired
 with the accepted [Register look refinement](2026-12-31-register.md) (`#484`):
 
-1. **AST-Blind Perceptual Ink Reader $\mathcal{P}_{\mathcal{M}} : (\Sigma_{\text{ink}}, \mathcal{M}) \to \text{Percept}$ (`#506`):**
-   Build an isolated reader component (structurally barred by `tauten.v2.toml` from importing
-   `tympan-source` or `tympan_model::figure::Figure`) that recovers perceived entities,
-   connectivity, Euler zone memberships, quantitative scales, Voronoi label bindings, and
-   **salient unbound Gestalt cues** strictly from the kernel-checked `CheckedScene` and physical
-   medium $\mathcal{M}$. A figure is `ok` only when $\mathcal{P}_{\mathcal{M}}(\Sigma_{\text{ink}}) = \mathcal{S}$
-   above JND and zero salient false Gestalt cues occur on unbound channels.
-2. **Host Offer Re-Typesetting Protocol (`#507`):**
-   Define the clean modular contract between **Tympan** (2D spatial figures) and **Frisket** (linear
-   prose, slides, Docs sync) over their shared Ring-0/1 crates (`tympan-kernel`, `tympan-kit`,
-   `tympan-text`, `tympan-export`):
-   $$\text{HostOffer}(W_{\max}, s_{\text{body}}, s_{\min}, \text{polarity}, \text{ground}, \text{chrome}) \to \text{Result}\langle\text{PlacedScene}, \text{Report}\rangle$$
-   Figures embedded in pages, slides, or Markdown columns are **re-typeset** for the offered room
-   and body scale (never post-raster scaled down to 3.2 pt), with `tympan_kernel::print::print_size_holds`
-   enforcing $k \cdot s_x \ge s_{\min}$ (`G011`) and `tympan-kit` enforcing APCA $|L^c| \ge L^c_{\min}$
-   and CVD $\Delta E \ge \delta_{\text{CVD}}$ against the host's actual ground.
+1. **Claim-Erased Geometric Scene Decoder $\mathcal{D}_{\mathcal{M}} : (\text{erase}(\Sigma_{\text{ink}}), \mathcal{M}) \to \text{DecodedClaims}$ (`#506`):**
+   Replace the AST-coupled `reading` summary with a deterministic geometric decoder operating on
+   $\text{erase}(\Sigma_{\text{ink}})$ (with declared `Edge { from, to }`, `parent`, and `role`
+   claims erased so the decoder inspects only finished geometry, contours, curve tangents,
+   coordinates, and colours). Enforce **concrete depiction clauses** (containment, ordering,
+   bound-category chromatic grouping, local-tangent curve connections `#523`, ratio-zero bars `G015`,
+   Voronoi/leader labels) and a **finite enumerated list of forbidden false cues** (accidental zone
+   enclosure `#503`, occluded overlapping zone contours, unbound chromatic hue on ungrouped nodes,
+   non-zero ratio bar) — with zero open blocking heuristic thresholds (`sound` reserved strictly for
+   Lean-proved kernel properties).
+2. **Bilateral Host Offer Re-Typesetting Protocol & Multi-Channel Kit Contract (`#507`, `#489`, `#494`):**
+   Define the bilateral contract between **Tympan** (2D spatial figures) and **Frisket** (linear
+   prose, slides, Docs sync):
+   $$\text{HostOffer}(W_{\max}, H_{\max}, s_{\text{body}}, s_{\min}, \text{polarity}, \text{ground}, \Delta_{\text{px}}, \text{kit\_digest}) \to \text{Result}\langle\text{Placed}, \text{Report}\rangle$$
+   - **Tympan's duty:** Re-typeset natively within $(W_{\max}, H_{\max})$ on pixel grid
+     $\Delta_{\text{px}}$ using `kit_digest` so em/x-height clears $s_{\min}$ (`print_size_holds`,
+     `G011`) and role/size/weight-indexed APCA `apca_threshold` holds against `ground` — refusing
+     cleanly with `G011` when explicit `areas` pins exceed $(W_{\max}, H_{\max})$.
+   - **Frisket's (Host's) duty:** Place the returned picture at **1:1 `figure_parity_ok` scale**
+     (aligning sub-units before Frisket `#56` so no second lossy rounding occurs), on the exact
+     offered `ground`/`polarity` and `kit_digest` (never post-raster shrinking to 3.2 pt).
+   - **Multi-Channel Kit A3 Law:** True-grey neutral `slate` (`oklch(0.50 0.018 265)`, lifting light
+     `cyan–slate` from `9.91` to `12.1`, `#489`), role-indexed APCA contrast, and **multi-channel
+     category discriminability** per vision mode (normal, dichromacy, monochrome: hue distance OR
+     secondary direct label, dash, shape, or spatial channel — reflecting the empirical reality that
+     26/36 pairs of an 8-hue palette sit `< 10` apart in greyscale lightness).
 
 **Problem solved.**
 - **Defeating the `read_B` quiet-channel loophole:** Fable's `2026-12-31-fidelity.md` exempted

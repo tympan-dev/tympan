@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use tympan_model::scale::Scale;
 
 use serde_json::Value;
 use tympan_engine::fixes::apply;
@@ -18,7 +19,7 @@ fn check(source: &str) -> (tympan_engine::Report, Value) {
         theme: "light",
         want: Want::Check {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
             plan: false,
         },

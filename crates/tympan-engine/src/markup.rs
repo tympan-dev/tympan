@@ -178,6 +178,7 @@ impl<'a> Sites<'a> {
         let kit = self.kit;
         let styles = &kit.typography.text;
         self.add(chart.subtitle.as_ref(), None, "note", &styles.note);
+        self.add(chart.source.as_ref(), None, "note", &styles.note);
         self.add(chart.x.title.as_ref(), None, "note", &styles.note);
         self.add(chart.x.unit.as_ref(), None, "note", &styles.note);
         self.add(chart.y.title.as_ref(), None, "note", &styles.note);

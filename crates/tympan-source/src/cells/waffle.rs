@@ -24,10 +24,13 @@ pub(crate) fn waffle(
     table: &Table<'_, '_>,
     named: Located<Name>,
 ) -> Option<Chart> {
-    let keys = ["kind", "subtitle", "rows", "columns", "parts", "size"];
+    let keys = [
+        "kind", "subtitle", "source", "rows", "columns", "parts", "size",
+    ];
     table.known_keys(sink, &keys, |_, _| None);
 
     let subtitle = table.string(sink, "subtitle");
+    let source = table.string(sink, "source");
     let size = size(sink, table);
     let rows = grid_side(sink, table, "rows", DEFAULT_WAFFLE_SIDE);
     let columns = grid_side(sink, table, "columns", DEFAULT_WAFFLE_SIDE);
@@ -77,6 +80,7 @@ pub(crate) fn waffle(
         name: named,
         span: table.span,
         subtitle,
+        source,
         kind: Kind::Waffle,
         bars: Bars::default(),
         x: XAxis {

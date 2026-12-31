@@ -224,6 +224,7 @@ impl Matched {
             ChartPart::Value(s, r) => ChartPart::Value(of(&self.series, s)?, of(&self.rows, r)?),
             ChartPart::Total(r) => ChartPart::Total(of(&self.rows, r)?),
             ChartPart::Subtitle
+            | ChartPart::Source
             | ChartPart::YTitle
             | ChartPart::XTitle
             | ChartPart::XTick(_)
@@ -281,6 +282,7 @@ pub(super) fn named(
     let under = |key: &str| spoken(format!("chart.{id}.{key}"));
     match part {
         ChartPart::Subtitle => under("subtitle"),
+        ChartPart::Source => under("source"),
         ChartPart::YTitle => under("y.title"),
         ChartPart::XTitle => under("x.title"),
         ChartPart::SeriesName(n) | ChartPart::SeriesValue(n) => {

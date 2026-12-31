@@ -142,19 +142,6 @@ pub enum PresetValue {
     Bool(bool),
 }
 
-/// Static, loop-free `[component.<name>]` container fragment.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct ComponentDecl {
-    /// Parameter names substituted via `{param}` in labels/notes/colors.
-    pub params: Vec<String>,
-    /// Inner `areas` grid string.
-    pub areas: String,
-    /// Child box templates (`child_id -> PresetDecl`).
-    pub boxes: BTreeMap<String, PresetDecl>,
-    /// Optional internal `edges` string (using child ids).
-    pub edges: Option<String>,
-}
-
 /// A parsed hermetic pack file (`pack = 1`).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Pack {
@@ -162,8 +149,6 @@ pub struct Pack {
     pub shapes: BTreeMap<Name, ShapeTemplate>,
     /// Reusable attribute bundles (`[preset.<name>]`).
     pub presets: BTreeMap<Name, PresetDecl>,
-    /// Static subgraph fragments (`[component.<name>]`).
-    pub components: BTreeMap<Name, ComponentDecl>,
     /// Hex SHA-256 digest of the pack bytes (for `md check` staleness).
     pub digest: String,
 }

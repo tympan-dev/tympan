@@ -42,21 +42,14 @@
       "type": "object",
       "description": "Reusable style presets referenced via `use`",
       "additionalProperties": {
-        "type": "object"
-      }
-    },
-    "component": {
-      "type": "object",
-      "description": "Reusable parameterized multi-box component templates",
-      "additionalProperties": {
-        "type": "object"
+        "$ref": "#/$defs/preset"
       }
     },
     "shape": {
       "type": "object",
       "description": "Declarative parametric shapes audited by the kernel",
       "additionalProperties": {
-        "type": "object"
+        "$ref": "#/$defs/shape"
       }
     },
     "key": {
@@ -135,6 +128,197 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "surface": {
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "accent": {
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "border": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "primary",
+            "quiet"
+          ]
+        },
+        "shape": {
+          "type": "string"
+        }
+      }
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "contour_1000": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "sizing": {
+          "type": "object",
+          "description": "nine_slice takes insets and slant (or fold), extruded insets and cap, proportional slot",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "nine_slice",
+                "extruded",
+                "proportional"
+              ]
+            },
+            "insets": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "slant": {
+              "type": "number"
+            },
+            "fold": {
+              "type": "number"
+            },
+            "cap": {
+              "type": "number"
+            },
+            "slot": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          }
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "n": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "all",
+                    "mid",
+                    "slant_e",
+                    "slant_w"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "e": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "all",
+                    "mid",
+                    "slant_e",
+                    "slant_w"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "s": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "all",
+                    "mid",
+                    "slant_e",
+                    "slant_w"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "w": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "all",
+                    "mid",
+                    "slant_e",
+                    "slant_w"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "pack": {
+      "type": "object",
+      "description": "A pack file named in figure.imports",
+      "additionalProperties": false,
+      "properties": {
+        "pack": {
+          "const": 1
+        },
+        "imports": {
+          "$ref": "#/$defs/figure/properties/imports"
+        },
+        "preset": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/preset"
+          }
+        },
+        "shape": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/shape"
+          }
+        }
+      }
+    },
     "tracks": {
       "type": "array",
       "items": {
@@ -170,9 +354,25 @@
           "description": "Hermetic shape/preset/component packs (e.g. `[\"editorial\"]` or relative paths)",
           "type": "array",
           "items": {
-            "type": [
-              "string",
-              "object"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string"
+                  }
+                }
+              }
             ]
           }
         },
@@ -401,14 +601,6 @@
             "type": "string"
           }
         },
-        "component": {
-          "description": "Component template name from `[component.*]` or an imported pack",
-          "type": "string"
-        },
-        "params": {
-          "description": "Template parameter bindings for `component`",
-          "type": "object"
-        },
         "text": {
           "type": "string"
         },
@@ -467,16 +659,43 @@
           "type": "boolean"
         },
         "heading": {
-          "enum": [
-            "nw",
-            "n",
-            "ne",
-            "sw",
-            "s",
-            "se",
-            "inset",
-            "banner",
-            "badge"
+          "anyOf": [
+            {
+              "enum": [
+                "nw",
+                "n",
+                "ne",
+                "sw",
+                "s",
+                "se",
+                "inset",
+                "banner",
+                "badge"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "enum": [
+                    "nw",
+                    "n",
+                    "ne",
+                    "sw",
+                    "s",
+                    "se"
+                  ]
+                },
+                "mode": {
+                  "enum": [
+                    "inset",
+                    "banner",
+                    "badge"
+                  ]
+                }
+              }
+            }
           ]
         },
         "heading_mode": {
@@ -916,6 +1135,10 @@
         "subtitle": {
           "type": "string"
         },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
+          "type": "string"
+        },
         "lanes": {
           "type": "array",
           "minItems": 1,
@@ -1154,6 +1377,10 @@
         "subtitle": {
           "type": "string"
         },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
+          "type": "string"
+        },
         "data": {
           "description": "Columns, row objects, or a .csv or .json file beside the figure",
           "type": [
@@ -1277,6 +1504,10 @@
         "subtitle": {
           "type": "string"
         },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
+          "type": "string"
+        },
         "rows": {
           "description": "Grid rows (default 10)",
           "type": "integer",
@@ -1343,6 +1574,10 @@
           ]
         },
         "subtitle": {
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
           "type": "string"
         },
         "data": {

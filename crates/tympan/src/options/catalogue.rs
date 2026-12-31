@@ -87,7 +87,7 @@ pub(super) const SCALE: Opt = opt(
     Flag::Scale,
     "--scale",
     "N",
-    "device pixels per pixel of width (default: 1)",
+    "device pixels per pixel of width, as 1.5 (default: 1)",
 );
 
 pub(super) const UPSCALE: Opt = opt(

@@ -66,7 +66,7 @@ pub(super) fn place(
     );
 
     opened.close(
-        figure,
+        (figure, chart),
         kit,
         (grid_x1.max(key_right), grid_y1.max(key_bottom)),
     )

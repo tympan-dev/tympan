@@ -12,7 +12,7 @@ where there is one. A figure takes one of these forms:
 
 | A figure of | Top-level tables |
 |---|---|
-| boxes (with or without charts) | `[figure]`, `[box.<id>]`, `[chart.<id>]`, `[[edge]]`, `edges`, `[zone.<id>]`, `[callout.<id>]`, `[preset.<id>]`, `[component.<id>]`, `[shape.<id>]`, `[[key]]` / `[key]`, `[[allow]]`, `[colors]` |
+| boxes (with or without charts) | `[figure]`, `[box.<id>]`, `[chart.<id>]`, `[[edge]]`, `edges`, `[zone.<id>]`, `[callout.<id>]`, `[preset.<id>]`, `[shape.<id>]`, `[[key]]` / `[key]`, `[[allow]]`, `[colors]` |
 | one standalone chart | `[figure]`, `[chart.<id>]`, `[[allow]]`, `[colors]` |
 | one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
 | one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[[allow]]`, `[colors]` |
@@ -73,7 +73,7 @@ is never written at a `color` (S005). A label breaks at `\n`; where the kit stat
 | `alt` | string | the title | What the picture says, for readers who cannot see it |
 | `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
-| `imports` | array of strings or tables | none | Hermetic shape, preset, and component packs (e.g. `["editorial"]`) |
+| `imports` | array of strings or tables | none | Shape and preset packs (e.g. `["editorial"]`); `{ path, sha256 }` pins one. See [Presets, shapes and packs](#presets-shapes-and-packs) |
 | `edges` | string | none | Compact multi-line edge block (`from -> to: "label" [attrs]`) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 | `wrap` | true or false | true | Automatically wrap long single-line labels at the kit's `wrap_width` |
@@ -88,7 +88,8 @@ an explicit type requirement.
 `check` also snaps the scene to the pixel grid and checks it again, like `render` for a PNG.
 `--width PX` selects that grid; otherwise `check` uses the screen page, rounded to the nearest
 whole pixel (ties up, at least one). `--scale N` multiplies that width for the device, not for
-the type-size rule. Both options take positive whole numbers; the scale defaults to 1. A PNG
+the type-size rule. The width is a positive whole number. The scale is at least 1, in quarters
+(1, 1.25, 1.5, 2), and defaults to 1; the pixels are width times scale to the nearest whole number. A PNG
 without `--width` still uses the canvas width. X001 (size limit) and X002 (snapping finding)
 fail either command with exit status 1.
 
@@ -100,7 +101,9 @@ warning. A plain SVG retains its own size.
 
 Markdown PNG markers write the fitted width before scaling on `<img>`. An explicit
 `upscale=true` or `upscale=false` on the marker takes precedence over `--upscale` on `md render`
-and `md check`. Use the same options on both; the PNG stamp includes the width policy. SVG
+and `md check`. Use the same options on both; the PNG stamp includes the width policy. A marker's
+`scale=1,1.5,2`, a list that starts at 1 and rises, writes `name.light.png`, `name@1.5x.light.png`
+and `name@2x.light.png` (and dark alike) and names the larger ones in `srcset`. SVG
 markers have no width attribute.
 
 `check` and `render` judge the geometry in every kit theme, even when `--theme` names one.
@@ -155,11 +158,10 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 | `role` | `"primary"` or `"quiet"` | none | Visual emphasis, valid on any `shape`: `"primary"` steps up to a heavier border and deeper fill; `"quiet"` recedes with a fainter border and muted text |
 | `surface` | `"card"`, `"tint"`, `"solid"`, `"wash"`, `"none"` | `"card"` | Orthogonal surface fill treatment |
 | `accent` | `"n"`, `"e"`, `"s"`, `"w"` | none | Directional 4-unit accent bar painted inside one side of the box |
-| `copies` | integer `1` to `3` | `1` | Stepped stacked copies drawn behind the primary box |
+| `copies` | integer `2` to `4` | none | Stepped stacked copies drawn behind the primary box |
 | `kind` | `"ellipsis"` | none | Special content kind (e.g. an ellipsis separator between repeated stages) |
 | `use` | preset name or array of preset names | none | Apply reusable styles from `[preset.*]` or an imported pack |
-| `component` | component name | none | Instantiate a reusable template from `[component.*]` or an imported pack |
-| `params` | table | none | Parameter bindings passed to `component` |
+| `heading` | a side (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), a mode, or `{ at = side, mode = mode }` | `"nw"` | Where a container's label stands, and how |
 | `heading_mode` | `"inset"`, `"banner"`, `"badge"` | `"inset"` | Heading style for containers and slots cards |
 | `text` | name of a kit text role | `box` | The type of its label |
 | `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
@@ -171,6 +173,18 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 | `wrap` | true or false | `[figure].wrap` | Automatically wrap this box's `label` and `note`; overrides `[figure].wrap` |
 | `rank` | `"first"` or `"last"` | none | Optional layer rank hint for `tympan arrange` |
 | `holds` | array of box ids | none | Unarranged container membership; replaced with `areas` by `tympan arrange` (refused by `check`/`render` with S035) |
+
+A key that a box would not draw is refused (S003), not passed over:
+
+| A box | Does not take |
+|---|---|
+| with `areas` | `wrap`: break what a container says with `\n` |
+| with `table` | `areas`, `note`, `symbol`, `shape`, `style`, `text`, `slots`, `kind`, `holds`, `wrap`, `accent`, `surface`, `copies` |
+| with `slots` | `copies`, `symbol` |
+| with `kind = "ellipsis"` | `accent`, `border`, `surface`, `role`, `shape`, `style` |
+| with `shape = "text"` | `accent`, `surface`, `role`, `border` |
+
+Nor does a figure that is one chart take `wrap`, unless the chart is a timeline.
 
 Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
 lowest of theirs, each growing wider instead; where one would then be more than a quarter wider
@@ -331,11 +345,26 @@ A grid-placed legend card may also be written as `[key]` with `title`, `surface`
 
 ## `[zone.<id>]` and `[callout.<id>]`
 
-Non-hierarchical z-layer `-1` backdrops (`[zone.<id>]`) wrap named boxes without altering grid ownership. Keys: `over` (required array of box ids), `shape`, `surface`, `color`, `border`, `label`, `note`, `heading`, `heading_mode`, `footer`, `reveal`, `use`.
+Non-hierarchical z-layer `-1` backdrops (`[zone.<id>]`) wrap named boxes without altering grid ownership. Keys: `over` (required array of box ids), `shape`, `surface`, `color`, `border`, `label`, `note`, `heading`, `heading_mode`, `footer`, `use`. A zone is in every frame: it takes no `reveal`.
 
-Box-anchored exterior captions (`[callout.<id>]`) sit beside a box and are checked by the kernel against detaching or encroaching on foreign boxes. Keys: `to` (required box id), `side` (`"n"`, `"e"`, `"s"`, `"w"`), `label` (required), `note`, `color`, `gap`, `leader` (boolean), `reveal`.
+Box-anchored exterior captions (`[callout.<id>]`) sit beside a box and are checked by the kernel against detaching or encroaching on foreign boxes. Keys: `to` (required box id), `side` (`"n"`, `"e"`, `"s"`, `"w"`), `label` (required), `note`, `color`, `gap`, `leader` (boolean). A callout takes no `reveal` either.
 
-Top-level `[preset.<id>]`, `[component.<id>]`, and `[shape.<id>]` declare local reusable presets, parameterized components, and kernel-audited parametric shapes (also loadable via `[figure].imports`).
+## Presets, shapes and packs
+
+`[preset.<id>]` names looks that a box or a zone takes with `use`; a key the box writes itself
+wins. `[shape.<id>]` is an outline that `shape` may name. Both may also stand in a pack, a TOML
+file of `pack = 1`, `imports`, `[preset.*]` and `[shape.*]` named in `[figure].imports`. There are
+no components: write the boxes out.
+
+| Table | Keys |
+|---|---|
+| `[preset.<id>]` | `color`, `surface`, `accent`, `border`, `role`, `shape`; a zone takes `color`, `surface`, `border`, `shape` |
+| `[shape.<id>]` | `path` or `contour_1000` (one of them), `detail`, `sizing`, `ports` |
+| `sizing` | `kind` (`"nine_slice"` with `insets` and `slant` or `fold`; `"extruded"` with `insets` and `cap`; `"proportional"` with `slot`) |
+| `ports` | `n`, `e`, `s`, `w`: `"all"`, `"mid"`, `"slant_e"`, `"slant_w"`, or two ends |
+
+The ports of a shape, and the `slant` or `fold` that places the slanted ones, are checked against
+the outline (K012); edges do not attach by them yet.
 
 ## `[[allow]]`
 

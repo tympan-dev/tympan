@@ -9,13 +9,14 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use tympan_engine::Scale;
 use tympan_engine::embed::{Embedded, Image, embed};
 use tympan_engine::markdown::{self, Marker};
 use tympan_engine::mdreport::{self, MdFigure, MdFile, MdImage, MdReport, State};
 use tympan_engine::stamp;
 use tympan_engine::{
-    Artifact, Class, Code, Diagnostic, Format as ArtifactFormat, KitFiles, LineIndex, Severity,
-    Span, Want,
+    Artifact, Class, Code, Diagnostic, Format as ArtifactFormat, KitFiles, LineIndex, Report,
+    Severity, Span, Want,
 };
 
 use crate::args::{Format, MdJob};
@@ -236,24 +237,22 @@ impl<'a> Page<'a> {
         let base = self.path.parent().unwrap_or(Path::new(""));
         let shown = |relative: &str| base.join(relative).to_string_lossy().into_owned();
         let kit = target.kit.as_ref().map(|k| -> &dyn KitFiles { k });
-        let want = marker.png.map_or(Want::Svg, |png| Want::Png {
-            width: Some(png.width),
-            scale: png.scale,
-            upscale: png.upscale.unwrap_or(self.job.upscale),
-        });
-        let Embedded {
+        let draw = |want| {
+            embed(
+                &shown(&marker.source),
+                &target.source,
+                kit,
+                &target.data,
+                &THEMES,
+                want,
+                false,
+            )
+        };
+        let Sized {
             images,
             mut report,
             alt,
-        } = embed(
-            &shown(&marker.source),
-            &target.source,
-            kit,
-            &target.data,
-            &THEMES,
-            want,
-            false,
-        );
+        } = sized(marker, self.job.upscale, draw);
         let passed =
             report.ok() && !(self.job.deny_warnings && report.findings().counts.warning > 0);
         if passed && alt.is_none() {
@@ -284,8 +283,8 @@ impl<'a> Page<'a> {
 
         let mut outputs = Vec::new();
         let mut clash = false;
-        for image in images {
-            let relative = marker.image_name(&image.theme);
+        for (scale, image) in images {
+            let relative = marker.image_name_at(&image.theme, scale);
             let name = Path::new(&relative).file_name().unwrap_or_default();
             let real = target.directory.join(name);
             let before = drawn.insert(real.clone(), image.digest.clone());
@@ -339,7 +338,7 @@ impl<'a> Page<'a> {
                 if let Some(size) = output.size {
                     let recorded = report.add_artifact(Artifact {
                         path: image.path.clone(),
-                        format: match marker.png {
+                        format: match &marker.png {
                             Some(_) => ArtifactFormat::Png,
                             None => ArtifactFormat::Svg,
                         },
@@ -391,6 +390,47 @@ impl<'a> Page<'a> {
             self.fault(Code::X003, message, lines, span);
         }
     }
+}
+
+/// A figure drawn at every scale its marker asks for.
+struct Sized {
+    /// Each image with its scale.
+    images: Vec<(Scale, Image)>,
+    /// The report of the first scale that did not pass, else of the first, with the sizes all
+    /// were judged at.
+    report: Report,
+    alt: Option<String>,
+}
+
+/// Draws the figure of `marker` once, or once to each scale.
+fn sized(marker: &Marker, upscale: bool, draw: impl Fn(Want) -> Embedded) -> Sized {
+    let at = |scale| {
+        marker.png.as_ref().map_or(Want::Svg, |png| Want::Png {
+            width: Some(png.width),
+            scale,
+            upscale: png.upscale.unwrap_or(upscale),
+        })
+    };
+    let scales = marker.png.as_ref().map_or(&[][..], |png| &png.scales);
+    let first = scales.first().copied().unwrap_or(Scale::ONE);
+    let drawn = draw(at(first));
+    let mut all = Sized {
+        images: drawn.images.into_iter().map(|i| (first, i)).collect(),
+        report: drawn.report,
+        alt: drawn.alt,
+    };
+    for &scale in scales.iter().skip(1) {
+        let mut more = draw(at(scale));
+        all.images
+            .extend(more.images.into_iter().map(|i| (scale, i)));
+        let mut judged = std::mem::take(&mut all.report.content.judged);
+        judged.append(&mut more.report.content.judged);
+        if all.report.ok() && !more.report.ok() {
+            all.report = more.report;
+        }
+        all.report.content.judged = judged;
+    }
+    all
 }
 
 /// How the file at `path` stands against the image that would be written there.

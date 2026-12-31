@@ -2,7 +2,7 @@
 rfc: "2026-12-31-unified-checked-scene-and-kernel-closure"
 title: "Unified CheckedScene, Euler zone closure, Voronoi label attribution, and Calibrate.lean live-caller gate"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - owner
   - antigravity
@@ -23,20 +23,26 @@ blocked_on: []
 **Decision.** Enforce Axiom **A1 (Zero Unchecked Ink)** and the geometric core of Axiom **A3
 (Voronoi Attribution & Transverse Crossings)** in Milestone `0.13-M1`:
 
-1. **Single Checked Choke Point (`#502`):** Promote `CurvePiece` segments, curved arrowheads, and
-   `ShapeEnvelope` departures into `tympan_kernel::Scene` (`CheckedScene`). Delete `Line::draw_free`
-   and `crates/tympan-engine/src/curve_check.rs`, and re-check snapped curves and arrowheads inside
-   `crates/tympan-engine/src/raster.rs`.
+1. **Single Checked Choke Point & Local-Tangent Curve Crossings (`#502`, `#523`):** Promote
+   `CurvePiece` segments, curved arrowheads, and `ShapeEnvelope` departures into
+   `tympan_kernel::Scene` (`CheckedScene`). Delete `Line::draw_free` and
+   `crates/tympan-engine/src/curve_check.rs`, re-check snapped curves and arrowheads inside
+   `crates/tympan-engine/src/raster.rs`, verify at runtime that every painted `Op`'s control hull
+   lies inside its checked `Scene` item, and **close kernel bug `#523`** so meeting curve pieces
+   require $\ge 30^\circ$ along their **local tangent cones** (or bounded chord-deviation pieces),
+   never merely between straight endpoint chords `p0 -> p3`.
 2. **First-Class Kernel-Checked `SoftBackdrop` Euler Zones (`#503`):** Wire `[zone.*]` out of
    post-layout `zones.rs` into `global.rs` VPSC reservation and `CheckedScene` with proved member
-   containment, foreign-box separation, overlapping contour transversality ($\ge 30^\circ$), and
-   honored `[zone.*].heading` placement (fixing the partial implementation of
+   containment, **foreign-box (stranger) exclusion**, overlapping contour transversality
+   ($\ge 30^\circ$), and honored `[zone.*].heading` placement (fixing the partial implementation of
    `2026-12-29-first-class-zones-and-oklab-paratext-docking.md`).
-3. **Proved Voronoi Label Attribution (`#504`):** Prove and check that every bound label sits
-   strictly closer to its bound target than to any foreign entity/edge by at least $\delta_{\text{attr}}$.
-4. **`Calibrate.lean` Live-Caller Gate (`#505`):** Mechanically fail `scripts/gate` / `scripts/proofs`
-   if any public calibrated kernel entrypoint has zero non-test, non-`debug_assert!` production
-   callers.
+3. **Proved Voronoi & Leader Label Attribution (`#504`):** Prove and check that every floating label
+   without an explicit leader or direct series-colour tie sits strictly closer to its bound target
+   than to any non-incident foreign entity/edge by at least $\delta_{\text{attr}}$ (excluding the
+   connector's own incident boxes and ancestors).
+4. **`Calibrate.lean` Live-Property Gate (`#505`):** Mechanically fail `scripts/gate` /
+   `scripts/proofs` if any public calibrated kernel entrypoint has zero non-test,
+   non-`debug_assert!` production callers or if its return verdict is discarded.
 5. **Zero Ignored Source Keys (`#463`):** Every parsed key either changes semantics or is refused
    at parse time.
 

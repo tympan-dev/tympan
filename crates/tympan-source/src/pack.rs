@@ -1,4 +1,4 @@
-//! Hermetic pack loader (`imports`, `[preset.*]`, `[component.*]`, `[shape.<name>]`)
+//! Hermetic pack loader (`imports`, `[preset.*]`, `[shape.<name>]`)
 //! ([shape libraries RFC], #427, #233).
 //!
 //! Zero filesystem I/O: external pack files are read through [`PackFiles`] supplied by the CLI.
@@ -6,21 +6,24 @@
 
 use std::collections::BTreeSet;
 
-use toml::de::{DeTable, DeValue};
+use toml::de::DeTable;
 use tympan_model::diag::Code;
 use tympan_model::pack::{ImportSpec, Pack, PackFiles};
-use tympan_model::span::Located;
+use tympan_model::span::{Located, Span};
 
 mod sha256;
 mod shapes;
 mod tables;
 
 use self::sha256::sha256_hex;
-pub(crate) use self::tables::parse_pack_table;
+pub(crate) use self::tables::{NO_COMPONENTS, parse_pack_table};
 
-use crate::MAX_BYTES;
-use crate::read::entries;
+use crate::read::Table;
 use crate::sink::{Sink, quote};
+use crate::{MAX_BYTES, boxes};
+
+/// The keys of a pack file.
+const PACK_KEYS: [&str; 4] = ["pack", "imports", "shape", "preset"];
 
 /// Maximum import DAG depth.
 pub const MAX_IMPORT_DEPTH: usize = 4;
@@ -28,7 +31,7 @@ pub const MAX_IMPORT_DEPTH: usize = 4;
 /// Built-in official editorial shape & preset pack (`packs/editorial.toml`).
 pub const EDITORIAL_PACK_BYTES: &[u8] = include_bytes!("../../../packs/editorial.toml");
 
-/// Resolves a figure's `imports` list into a merged [`Pack`] (shapes, presets, components) plus
+/// Resolves a figure's `imports` list into a merged [`Pack`] (shapes and presets) plus
 /// a combined deterministic digest string for `md check`.
 pub(crate) fn load_imports(sink: &mut Sink, imports: &[ImportSpec], packs: &dyn PackFiles) -> Pack {
     let mut loader = Loader {
@@ -167,53 +170,39 @@ impl Loader<'_> {
             return;
         };
 
-        // Recursively load any transitive `imports = [...]` inside the pack (DAG-checked by `stack`).
-        for (key, _, node) in entries(root.get_ref()) {
-            if key == "imports"
-                && let Some(arr) = node.value.as_array()
-            {
-                for el in arr {
-                    if let Some(sub) = import_spec(el.get_ref(), &spec.path) {
-                        self.load(sink, &sub, depth.saturating_add(1));
-                    }
-                }
-            }
+        // What is wrong inside the pack is reported at its own lines.
+        let mut own = Sink::new(path, text);
+        let whole = Table::new(root.get_ref(), String::new(), None, Span::new(0, 0));
+        whole.known_keys(&mut own, &PACK_KEYS, |key, _| {
+            (key == "component").then(|| NO_COMPONENTS.to_owned())
+        });
+        if let Some(version) = whole.get("pack")
+            && !matches!(version.node.value.as_integer(), Some(n) if n.as_str() == "1")
+        {
+            version.error(&mut own, Code::S013, || {
+                "`pack` is the version of the pack format, and there is only 1.".to_owned()
+            });
+        }
+        // Recursively load any transitive `imports = [...]` inside the pack (DAG-checked by
+        // `stack`). Findings of an import itself are placed at the figure's own import.
+        for mut sub in boxes::imports(&mut own, &whole) {
+            sub.path = here(&sub.path.value, &spec.path);
+            sub.sha256 = sub.sha256.map(|sha| here(&sha.value, &spec.path));
+            self.load(sink, &sub, depth.saturating_add(1));
         }
 
-        let parsed = parse_pack_table(sink, root.get_ref(), field_path);
+        let parsed = parse_pack_table(&mut own, root.get_ref(), field_path);
+        sink.absorb(own, span);
         for (name, shape) in parsed.shapes {
             self.merged.shapes.insert(name, shape);
         }
         for (name, preset) in parsed.presets {
             self.merged.presets.insert(name, preset);
         }
-        for (name, comp) in parsed.components {
-            self.merged.components.insert(name, comp);
-        }
     }
 }
 
-/// An import a pack names: a path, or a table with its pin. Findings of it are placed at the
-/// figure's own import.
-fn import_spec(value: &DeValue<'_>, at: &Located<String>) -> Option<ImportSpec> {
-    let here = |s: &str| Located::new(s.to_owned(), at.span, at.path.clone());
-    if let Some(s) = value.as_str() {
-        return Some(ImportSpec {
-            path: here(s),
-            sha256: None,
-        });
-    }
-    let mut p = None;
-    let mut sha = None;
-    for (tk, _, tv) in entries(value.as_table()?) {
-        let Some(s) = tv.value.as_str() else {
-            continue;
-        };
-        match tk {
-            "path" => p = Some(here(s)),
-            "sha256" => sha = Some(here(s)),
-            _ => {}
-        }
-    }
-    p.map(|path| ImportSpec { path, sha256: sha })
+/// `value`, placed where `at` is.
+fn here(value: &str, at: &Located<String>) -> Located<String> {
+    Located::new(value.to_owned(), at.span, at.path.clone())
 }
