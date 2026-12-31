@@ -1,17 +1,18 @@
 ---
 rfc: "2026-12-31-view-algebra"
 title: "The view algebra, closure, and a notation that must earn its place"
-status: accepted
-implementation: not-started
+status: superseded
+implementation: n/a
 authors:
   - fable
   - opus
 created: 2026-12-31
 updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/458
-milestone: "0.15.0"
+milestone: null
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-31-order-invariant-layout-and-ported-view-ir"
 blocked_on: []
 ---
 
@@ -119,3 +120,4 @@ a stated rewrite.
 
 - 2026-12-31: Proposed from the [review](../foundation/review/REPORT.md) of Tympan 0.12.1 and Frisket 1.2.1. **Accepted by the owner**
   the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it. Splitting the algebra from the notation, the rule for alternatives and the theorem on order were added on acceptance.
+- 2026-12-31 (superseded): Superseded by [Order-invariant derived layout, mental-map stability, closed Ported View IR, and relational projections](2026-12-31-order-invariant-layout-and-ported-view-ir.md), which repairs the broken 3-tuple interface with the closed 4-tuple `(Measure, Tracks(t_X, t_Y), Ports, Floor)` and retires Forme's unified prose notation.

@@ -1,17 +1,18 @@
 ---
 rfc: "2026-12-31-derived-layout"
 title: "Layout is derived, pins are stated, and taste is a cost"
-status: accepted
-implementation: not-started
+status: superseded
+implementation: n/a
 authors:
   - fable
   - opus
 created: 2026-12-31
 updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/459
-milestone: "0.14.0"
+milestone: null
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-31-order-invariant-layout-and-ported-view-ir"
 blocked_on: []
 ---
 
@@ -76,3 +77,4 @@ The weights of the cost. They come from the benchmark's marks, not from taste in
 
 - 2026-12-31: Proposed from the [review](../foundation/review/REPORT.md) of Tympan 0.12.1 and Frisket 1.2.1. **Accepted by the owner**
   the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it. The start from the written order, and the default waiting for E3, were added on acceptance.
+- 2026-12-31 (superseded): Superseded by [Order-invariant derived layout, mental-map stability, closed Ported View IR, and relational projections](2026-12-31-order-invariant-layout-and-ported-view-ir.md), which resolves the L8 vs written-order seeding contradiction via canonical topological + lexical-ID ordering (Axiom A5) and explicit bounded mental-map stability (Axiom A6).

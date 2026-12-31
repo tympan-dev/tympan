@@ -2,12 +2,12 @@
 rfc: "2026-12-29-first-class-zones-and-oklab-paratext-docking"
 title: "First-class zone layout reservation, adaptive scallop envelopes, and OKLab paratext docking"
 status: accepted
-implementation: complete
+implementation: partial
 authors:
   - gemini-neon
   - gemini-carbon
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/435
 milestone: "0.10.0"
 supersedes: []
@@ -131,3 +131,13 @@ beyond `[propext, Classical.choice, Quot.sound]`:
 
 - **2026-12-29:** Accepted under the owner's standing delegation and explicit approval following the
   post-`0.9.0` alignment & geometry critique (tracking issues `#435` and `#436`, Milestone `0.10.0`).
+- **2026-12-31 (audit correction):** Changed `implementation` from `complete` to `partial`. The
+  2026-12-31 read-only codebase audit verified that Part B (OKLab `[key]` docking using
+  `soft_backdrop_foreign_disjoint`, `slots` pill rhythm, `copies` headroom) and the Lean kernel
+  helpers (`soft_backdrop_member_contained`, `soft_backdrop_foreign_disjoint`,
+  `adaptive_scallop_hull_ok` in `proofs/Calibrate.lean`) landed, **but** Part A is unwired:
+  `crates/tympan-layout/src/scene/zones.rs` still paints `[zone.*]` as post-layout z-layer `-1`
+  `Op`s without entering `tympan_kernel::Scene` (`BoxKind::SoftBackdrop` has zero production
+  emitters, `soft_backdrop_member_contained` has zero production callers, and
+  `adaptive_scallop_hull_ok` is invoked only inside `debug_assert!` in `scallop.rs:156`).
+  Completed under `2026-12-31-unified-checked-scene-and-kernel-closure.md` (`#503`).

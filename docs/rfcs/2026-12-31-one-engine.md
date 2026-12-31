@@ -1,17 +1,19 @@
 ---
 rfc: "2026-12-31-one-engine"
 title: "One engine for figures, pages and slides"
-status: accepted
-implementation: not-started
+status: superseded
+implementation: n/a
 authors:
   - fable
   - opus
 created: 2026-12-31
 updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/460
-milestone: "0.16.0"
+milestone: null
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-31-tympan-model-and-completeness-basis"
+  - "2026-12-31-ast-blind-reader-and-host-offer"
 blocked_on: []
 ---
 
@@ -75,3 +77,4 @@ None. The outputs were settled by the owner (see the log), and the look has its 
   the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it. Merging the notations depends on #474 and is not decided here.
 - 2026-12-31: Decided by the owner: Frisket drops the Typst output (tympan-dev/frisket#69) and keeps
   the Google Docs and Slides sync (tympan-dev/frisket#59).
+- 2026-12-31 (superseded): Superseded by [The Tympan world model and completeness basis](2026-12-31-tympan-model-and-completeness-basis.md) (`#501`) and [AST-blind perceptual ink reader and Host Offer re-typesetting](2026-12-31-ast-blind-reader-and-host-offer.md) (`#507`). Tympan and Frisket remain two modular tools sharing one Ring-0/1 foundation (`tympan-kernel`, `tympan-kit`, `tympan-text`, `tympan-export`) connected by the Host Offer Re-Typesetting Protocol, without merging linear prose or Google Docs sync into Tympan.
