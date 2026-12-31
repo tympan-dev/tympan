@@ -14,7 +14,7 @@ use std::ops::Deref;
 
 use crate::chart::Chart;
 use crate::diag::{Diagnostic, Location, Subject};
-use crate::id::{ChartPart, EdgeId, ItemRef, Name, edge_ids};
+use crate::id::{ChartPart, EdgeId, FigurePart, ItemRef, Name, edge_ids};
 use crate::sequence::Sequence;
 use crate::span::{Located, Span};
 use crate::timeline::Timeline;
@@ -261,6 +261,17 @@ impl Figure {
         }
     }
 
+    /// The words of a part of the figure itself, as they were written. The key's card has the
+    /// words of its title.
+    #[must_use]
+    pub fn text_of(&self, part: FigurePart) -> Option<&Located<String>> {
+        match part {
+            FigurePart::Title => self.header.title.as_ref(),
+            FigurePart::Subtitle => self.header.subtitle.as_ref(),
+            FigurePart::KeyCard | FigurePart::KeyTitle => self.decor.key_card.title.as_ref(),
+        }
+    }
+
     /// The sequence, when the figure is one.
     #[must_use]
     pub fn sequence(&self) -> Option<&Sequence> {
@@ -349,7 +360,7 @@ impl Figure {
                 .sequence()
                 .and_then(|s| s.steps.get(*n))
                 .map_or_else(|| item.to_string(), |step| step.id.clone()),
-            ItemRef::Figure
+            ItemRef::Figure(_)
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)

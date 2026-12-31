@@ -83,3 +83,43 @@ fn a_subtitle_wider_than_the_grid_widens_the_canvas() {
         assert!(measured(&report)[0] > 300.0);
     }
 }
+
+/// Each text of the figure itself is told under its own name, with its own words (#528).
+#[test]
+fn a_subtitle_and_the_key_s_title_are_told_as_themselves() {
+    let header = "title = \"Orders\"\nsubtitle = \"From the till\"";
+    let keyed = format!(
+        "{}[key]\ntitle = \"What moves\"\nentries = [{{ label = \"An order\", color = \"blue\" }}]\n",
+        PLAIN.replace("\"Till\"", "\"Till\"\ncolor = \"blue\"")
+    );
+    let report = check(header, &keyed);
+    let json: serde_json::Value = serde_json::to_value(&report).unwrap();
+    assert!(report.ok(), "{:#}", json["diagnostics"]);
+    let items = json["geometry"]["items"].as_array().unwrap();
+    for id in ["figure.title", "figure.subtitle", "key", "key.label"] {
+        assert_eq!(items.iter().filter(|i| i["id"] == id).count(), 1, "{id}");
+    }
+
+    let source = format!("[figure]\nalt = \"Two steps.\"\n{header}\n{PLAIN}");
+    let options = Options {
+        theme: "light",
+        want: Want::Plan,
+        geometry: false,
+    };
+    let report = run("told.toml", source.as_bytes(), None, &options).report;
+    let json: serde_json::Value = serde_json::to_value(&report).unwrap();
+    assert!(report.ok(), "{:#}", json["diagnostics"]);
+    let steps = json["plan"]["steps"].as_array().unwrap().iter();
+    let told: Vec<_> = steps
+        .filter(|s| s["draw"] == "text")
+        .flat_map(|s| s["text"].as_array().unwrap())
+        .map(|t| ["id", "role", "type", "text"].map(|k| t[k].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ["figure.title", "title", "title", "Orders"],
+            ["figure.subtitle", "subtitle", "note", "From the till"],
+        ]
+    );
+}

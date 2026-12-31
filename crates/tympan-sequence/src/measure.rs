@@ -6,7 +6,7 @@ use tympan_model::breaks;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{BoxDecl, Figure};
 use tympan_model::geom::Rect;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{FigurePart, ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Rgb8, Symbol, TextStyle};
 use tympan_model::outline::BoxShape;
 use tympan_model::sequence::{Sequence, StepKind};
@@ -304,7 +304,7 @@ pub(crate) fn measure<'a>(
             match Words::of(text.as_ref(), &kit.typography.text.title, measure) {
                 Ok(words) => words,
                 Err(error) => {
-                    let item = ItemRef::Figure;
+                    let item = ItemRef::Figure(FigurePart::Title);
                     found.push(text_fault(figure, &item, &t.path, t.span, &t.value, error));
                     none()
                 }

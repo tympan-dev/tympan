@@ -12,7 +12,7 @@ use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{CROSSING_GAP, Drawing, Op, apply_crossings};
-use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::id::{FigurePart, ItemRef, ItemTable, Name};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::{GridSizes, Placed};
 
@@ -225,7 +225,7 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
             spot,
             slot,
             None,
-            ItemRef::Figure,
+            ItemRef::Figure(FigurePart::Title),
             measured.kit.palette.ink,
         );
         y = add(add(y, up_whole(caption.height)), 4 * 1024);
@@ -246,7 +246,7 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
             spot,
             slot,
             None,
-            ItemRef::Figure,
+            ItemRef::Figure(FigurePart::Subtitle),
             measured.kit.palette.muted,
         );
     }

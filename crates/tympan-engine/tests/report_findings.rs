@@ -13,7 +13,7 @@ use tympan_model::figure::{
     FigureParts, FigureStyle, Grid, Header, Imports, Lane, Settings, SourceFile,
 };
 use tympan_model::geom::Point;
-use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::id::{FigurePart, ItemRef, ItemTable, Name};
 use tympan_model::span::{LineIndex, Located, Span};
 
 mod report_schema_support;
@@ -579,7 +579,12 @@ fn a_finding_that_cannot_be_described_is_an_internal_error() {
 fn no_finding_is_dropped() {
     let mut hand = Hand::new();
     let first = replay(&mut hand, &legs());
-    let label = hand.label(ItemRef::Figure, r(0, 0, 10, 10), r(0, 0, 10, 10), None);
+    let label = hand.label(
+        ItemRef::Figure(FigurePart::Title),
+        r(0, 0, 10, 10),
+        r(0, 0, 10, 10),
+        None,
+    );
     let rules = [
         Rule::OutsideCanvas,
         Rule::OutsideParent,
@@ -623,7 +628,7 @@ fn the_other_shapes_of_a_finding_read_as_sentences() {
     hand.boxed("archive", r(63, 10, 110, 50), None);
     let label = r(200, 10, 240, 24);
     hand.label(ItemRef::EdgeLabel(0), label, label, None);
-    hand.label(ItemRef::Figure, label, label, None);
+    hand.label(ItemRef::Figure(FigurePart::Title), label, label, None);
     assert_eq!(
         messages(&hand, &hand.checked()),
         [

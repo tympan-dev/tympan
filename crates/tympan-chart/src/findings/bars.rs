@@ -79,7 +79,7 @@ pub(super) fn on_bars(
         let own = match what {
             ItemRef::Chart(_, ChartPart::Value(series, row)) => Some((*series, *row)),
             ItemRef::Chart(..)
-            | ItemRef::Figure
+            | ItemRef::Figure(_)
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)

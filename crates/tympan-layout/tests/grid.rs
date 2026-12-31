@@ -10,7 +10,7 @@ use tympan_model::drawing::OpKind;
 use tympan_model::figure::{BoxDecl, Container};
 use tympan_model::figure::{FigureParts, Heading, TrackSpec};
 use tympan_model::geom::{Insets, Point};
-use tympan_model::id::ItemRef;
+use tympan_model::id::{FigurePart, ItemRef};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 
@@ -322,7 +322,10 @@ fn a_title_wider_than_the_grid_widens_the_canvas() {
     // 240 of advance, 3 of overhang left and 5 right. The line box starts 5 units up in the
     // margin, where the capitals of a title then begin 24 units down.
     assert_eq!(placed.scene().canvas, units(0, 0, 296, 147));
-    assert_eq!(origins(&placed, &ItemRef::Figure), [(27 * U, 41 * U)]);
+    assert_eq!(
+        origins(&placed, &ItemRef::Figure(FigurePart::Title)),
+        [(27 * U, 41 * U)]
+    );
     assert_eq!(boxed(&placed, "a"), units(24, 71, 78, 123));
     assert_eq!(findings(&placed), []);
 }

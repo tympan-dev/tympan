@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use tympan_kernel::scene::ITEM_LIMIT;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{CalloutDecl, Figure, Grid};
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{FigurePart, ItemRef, Name};
 use tympan_model::kit::{Kit, TextStyle};
 use tympan_model::near;
 use tympan_model::span::Located;
@@ -43,12 +43,11 @@ impl<'a> Measured<'a> {
 
         let mut wraps = WrapCache::default();
         let [title, subtitle] = [
-            (&figure.header.title, &kit.typography.text.title),
-            (&figure.header.subtitle, &kit.typography.text.note),
+            (FigurePart::Title, &kit.typography.text.title),
+            (FigurePart::Subtitle, &kit.typography.text.note),
         ]
-        .map(|(said, style)| {
-            let said = said.as_ref()?;
-            heading_caption(figure, kit, (said, style), measure, &mut wraps, &mut found)
+        .map(|(part, style)| {
+            heading_caption(figure, kit, (part, style), measure, &mut wraps, &mut found)
         });
 
         let key: Vec<MeasuredKey> = figure
@@ -175,11 +174,12 @@ fn too_many_items(figure: &Figure) -> Option<Diagnostic> {
 fn heading_caption(
     figure: &Figure,
     kit: &Kit,
-    (said, style): (&Located<String>, &TextStyle),
+    (part, style): (FigurePart, &TextStyle),
     measure: &dyn Measure,
     wraps: &mut WrapCache,
     found: &mut Vec<Diagnostic>,
 ) -> Option<Caption> {
+    let said = figure.text_of(part)?;
     let limit = figure
         .wraps()
         .then_some(kit.typography.text.title.wrap_width)
@@ -194,7 +194,7 @@ fn heading_caption(
     );
     Caption::shape(Some((text.as_ref(), style)), None, Flush::Left, measure)
         .map_err(|(_, error)| {
-            found.push(text_fault(figure, &ItemRef::Figure, said, error));
+            found.push(text_fault(figure, &ItemRef::Figure(part), said, error));
         })
         .ok()
 }
@@ -214,7 +214,12 @@ fn card_title(
             measure,
         )
         .map_err(|(_, error)| {
-            found.push(text_fault(figure, &ItemRef::Figure, t, error));
+            found.push(text_fault(
+                figure,
+                &ItemRef::Figure(FigurePart::KeyTitle),
+                t,
+                error,
+            ));
         })
         .ok()
     })

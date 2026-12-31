@@ -75,7 +75,7 @@ impl Frames {
             | ItemRef::EdgeLabel(n)
             | ItemRef::EndLabel(n, _)
             | ItemRef::EdgeMark(n) => self.edges.get(*n).copied().unwrap_or(1),
-            ItemRef::Figure | ItemRef::Step(_) | ItemRef::Sequence | ItemRef::Key(..) => 1,
+            ItemRef::Figure(_) | ItemRef::Step(_) | ItemRef::Sequence | ItemRef::Key(..) => 1,
         }
     }
 }

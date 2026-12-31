@@ -27,7 +27,7 @@ use tympan_model::diag::{
     SourceChange, TimelineChanges, Units,
 };
 use tympan_model::figure::{Figure, Grid};
-use tympan_model::id::{ChartPart, ItemRef, Name};
+use tympan_model::id::{ChartPart, FigurePart, ItemRef, Name};
 use tympan_model::placed::Placed;
 
 /// One version of the figure, placed.

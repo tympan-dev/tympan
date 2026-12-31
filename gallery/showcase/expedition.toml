@@ -1,0 +1,29 @@
+[figure]
+title = "A summer on the ice, from first packing to last sample"
+alt = "A plan in seven lanes from March to November 2027. Permits and stores lead to the ship, the ship to the camp; drilling runs from June to August around a storm window; cores go home by ship and are measured in autumn."
+target = { width_px = 830 }
+
+[chart.ice]
+kind = "timeline"
+lanes = ["Stores", "Office", "Laboratory", "Ship", "Camp", "Drill", "Weather"]
+x = { from = "2027-03-01", to = "2027-12-01" }
+spans = [
+  { id = "permits", lane = "Office", label = "Permits", from = "2027-03-01", to = "2027-04-09" },
+  { id = "report", lane = "Office", label = "Write the report", from = "2027-10-18", to = "2027-11-26", after = "measure" },
+  { id = "pack", lane = "Stores", label = "Pack 14 t", from = "2027-03-22", to = "2027-04-30" },
+  { id = "out", lane = "Ship", label = "Sail north", from = "2027-05-10", to = "2027-05-28", after = ["pack", "granted"] },
+  { id = "back", lane = "Ship", label = "Sail home", from = "2027-08-30", to = "2027-09-15", after = "strike" },
+  { id = "build", lane = "Camp", label = "Build camp", from = "2027-05-31", to = "2027-06-12", after = "out" },
+  { id = "strike", lane = "Camp", label = "Strike camp", from = "2027-08-16", to = "2027-08-28", after = "bedrock" },
+  { id = "shallow", lane = "Drill", label = "To 200 m", from = "2027-06-14", to = "2027-07-03", after = "build" },
+  { id = "deep", lane = "Drill", label = "To bedrock", from = "2027-07-12", to = "2027-08-12", after = "shallow" },
+  { id = "masts", lane = "Weather", label = "Four masts, a reading a minute", from = "2027-06-14", to = "2027-08-21" },
+  { id = "cold", lane = "Laboratory", label = "Cool the cold room", from = "2027-08-02", to = "2027-09-10" },
+  { id = "measure", lane = "Laboratory", label = "Measure cores", from = "2027-09-20", to = "2027-10-15", after = ["back", "cold"] },
+]
+points = [
+  { id = "granted", lane = "Office", label = "Granted", at = "2027-04-14", after = "permits" },
+  { id = "bedrock", lane = "Drill", label = "Bedrock", at = "2027-08-14", after = "deep" },
+]
+lines = [{ x = "2027-06-21", label = "Midsummer", color = "orange" }]
+bands = [{ x = ["2027-07-04", "2027-07-11"], label = "Storm week", color = "slate" }]

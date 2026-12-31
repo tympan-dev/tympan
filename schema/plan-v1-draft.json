@@ -498,6 +498,7 @@
           "description": "What it is.",
           "enum": [
             "title",
+            "subtitle",
             "heading",
             "label",
             "note",

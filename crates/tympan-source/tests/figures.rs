@@ -2,7 +2,7 @@
 
 use tympan_model::figure::{Align, Alignment, Figure, Heading, Lane, PortAt, Side, TrackSpec};
 use tympan_model::geom::{Insets, Point};
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{FigurePart, ItemRef, Name};
 use tympan_source::parse;
 
 const READINGS: &str = include_str!("fixtures/valid/rfc-readings.toml");
@@ -277,7 +277,7 @@ reason = "meant"
         [
             ItemRef::EdgeLabel(0),
             ItemRef::EdgeMark(1),
-            ItemRef::Figure,
+            ItemRef::Figure(FigurePart::Title),
             ItemRef::BoxNote(name("a")),
             ItemRef::Edge(0),
             ItemRef::BoxLabel(name("b")),

@@ -173,7 +173,7 @@ impl Painted<'_> {
             }
             ItemRef::Chart(_, ChartPart::Item(_)) => {}
             // Sequence frames/notes and empty cell outlines are quiet structural furniture.
-            ItemRef::Figure
+            ItemRef::Figure(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(_, _, _)
@@ -221,7 +221,7 @@ impl Painted<'_> {
         match self.placed.items().get(at)? {
             ItemRef::EdgeMark(n) => Some(ItemRef::Edge(*n)),
             ItemRef::Step(n) => Some(ItemRef::Step(*n)),
-            ItemRef::Figure
+            ItemRef::Figure(_)
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)

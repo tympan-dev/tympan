@@ -3,7 +3,7 @@
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Insets, Rect};
-use tympan_model::id::{ChartPart, ItemRef, Name};
+use tympan_model::id::{ChartPart, FigurePart, ItemRef, Name};
 use tympan_model::kit::{Feature, Kit, TextStyle};
 use tympan_model::span::{Located, Span};
 
@@ -160,7 +160,7 @@ pub(super) fn titles(
             y,
             kit.palette.ink,
             None,
-            ItemRef::Figure,
+            ItemRef::Figure(FigurePart::Title),
         );
         top = up(line.saturating_add(deep));
     }

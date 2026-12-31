@@ -7,7 +7,7 @@ use tympan_model::chart::Chart;
 use tympan_model::diag::{Code, Diagnostic, Fix, Shown, TypeKind, Units};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
-use tympan_model::id::{ItemRef, KeyPart, Name, RowPart};
+use tympan_model::id::{FigurePart, ItemRef, KeyPart, Name, RowPart};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 
@@ -33,7 +33,9 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
         let kind = match placed.items().get(op.item) {
             Some(ItemRef::Chart(..)) => TypeKind::Chart,
             _ if figure.charts().standalone().is_some() => TypeKind::Chart,
-            Some(ItemRef::Figure) => TypeKind::Title,
+            Some(ItemRef::Figure(FigurePart::Title | FigurePart::KeyCard)) => TypeKind::Title,
+            Some(ItemRef::Figure(FigurePart::Subtitle)) => TypeKind::Note,
+            Some(ItemRef::Figure(FigurePart::KeyTitle)) => TypeKind::Heading,
             Some(ItemRef::BoxLabel(name)) if container(name) => TypeKind::Heading,
             Some(
                 ItemRef::BoxNote(_)

@@ -12,6 +12,8 @@ pub(super) struct Spoken {
     /// Key entries touched by the source changes.
     pub(super) keys: BTreeSet<usize>,
     pub(super) title: bool,
+    pub(super) subtitle: bool,
+    pub(super) key_card: bool,
 }
 
 impl Spoken {
@@ -85,12 +87,16 @@ impl Spoken {
             boxes,
             edges,
             title: source.iter().any(|c| c.path == "figure.title"),
+            subtitle: source.iter().any(|c| c.path == "figure.subtitle"),
+            key_card: source.iter().any(|c| c.path.starts_with("key.")),
         }
     }
 
     pub(super) fn of(&self, item: &ItemRef) -> bool {
         match item {
-            ItemRef::Figure => self.title,
+            ItemRef::Figure(FigurePart::Title) => self.title,
+            ItemRef::Figure(FigurePart::Subtitle) => self.subtitle,
+            ItemRef::Figure(FigurePart::KeyCard | FigurePart::KeyTitle) => self.key_card,
             ItemRef::Box(name)
             | ItemRef::BoxLabel(name)
             | ItemRef::BoxNote(name)

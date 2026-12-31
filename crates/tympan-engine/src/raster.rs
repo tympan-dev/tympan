@@ -21,7 +21,7 @@ use tympan_kernel::{Finding, Rule, Scene, admit, check, check_merged};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
-use tympan_model::id::{ItemRef, RowPart};
+use tympan_model::id::{FigurePart, ItemRef, RowPart};
 use tympan_model::placed::Placed;
 use tympan_model::scale::Scale;
 use tympan_model::sequence::{Sequence, StepKind};

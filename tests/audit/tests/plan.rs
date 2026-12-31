@@ -719,7 +719,7 @@ fn agrees(plan: &Value) -> Built<()> {
         }
         // Words without a box have no rectangle of their own: it is their room and the padding of
         // the built-in kit.
-        if draw == "text" && id != "figure.title" {
+        if draw == "text" && !id.starts_with("figure.") {
             let rooms = list(&step["text"]).iter().map(|text| rect(&text["room"]));
             let rooms = rooms.collect::<Result<Vec<Rect>, _>>()?;
             let all = rooms.into_iter().reduce(|a, b| Rect {
@@ -765,7 +765,7 @@ fn agrees(plan: &Value) -> Built<()> {
             let own = word(&text["id"])?;
             let (role, part) = (word(&text["role"])?, own.strip_prefix(id));
             let named = match role {
-                "title" => part == Some(""),
+                "title" | "subtitle" if draw == "text" => own == format!("figure.{role}"),
                 "heading" => part == Some(".label"),
                 "label" if draw == "text" && part == Some("") => true,
                 role => part.and_then(|p| p.strip_prefix('.')) == Some(role),

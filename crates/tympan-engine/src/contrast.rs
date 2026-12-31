@@ -133,7 +133,7 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
                 .map(|c| c.name.span)
                 .or_else(|| figure.timeline().map(|t| t.name.span)),
         },
-        ItemRef::Figure | ItemRef::Sequence => None,
+        ItemRef::Figure(_) | ItemRef::Sequence => None,
     };
     span.unwrap_or_else(|| Span::new(0, 0))
 }
