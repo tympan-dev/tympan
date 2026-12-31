@@ -1,0 +1,165 @@
+# Direction A, "Register": today's kit with whole-pixel strokes, calmer borders, a greyer neutral.
+kit = 1
+name = "register"
+extends = "tympan"
+
+[text.title]
+font = "display"
+size = 20
+weight = 600
+optical_size = 20
+tracking = -0.25
+line_height = 26
+wrap_width = 720
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
+
+[text.box]
+font = "sans"
+size = 14
+weight = 600
+optical_size = 14
+tracking = 0
+line_height = 18
+wrap_width = 168
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
+
+[text.note]
+font = "sans"
+size = 12
+weight = 400
+optical_size = 14
+tracking = 0.125
+line_height = 16
+wrap_width = 168
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
+
+[text.edge]
+font = "sans"
+size = 12
+weight = 400
+optical_size = 14
+tracking = 0.125
+line_height = 16
+wrap_width = 120
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
+
+[text.group]
+font = "display"
+size = 11
+weight = 600
+optical_size = 14
+tracking = 0.875
+line_height = 14
+uppercase = true
+features = ["kern", "case", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
+
+[box.plain]
+radius = 6
+stroke = 1
+padding = [10, 14]
+widths = [84, 112, 144, 180, 224, 272]
+
+[box.container]
+radius = 8
+stroke = 1
+padding = [12, 12, 14, 12]
+heading_gap = 10
+color = "panel"
+
+[box.cylinder]
+shape = "cylinder"
+radius = 0
+stroke = 1
+padding = [26, 12, 10, 12]
+widths = [84, 112, 144, 180, 224, 272]
+
+[box.queue]
+shape = "queue"
+radius = 0
+stroke = 1
+padding = [10, 22, 10, 16]
+
+[box.person]
+shape = "person"
+radius = 6
+stroke = 1
+padding = [34, 16, 12, 16]
+
+[role.primary]
+stroke = 2
+fill_shift = 14
+border_strength = 100
+muted_text = false
+
+[edge.default]
+stroke = 1
+corner = 6
+head = "arrow"
+head_length = 8
+head_width = 6
+label_gap = 4
+label_margin = 8
+
+[edge.dashed]
+stroke = 1
+corner = 6
+head = "arrow"
+head_length = 8
+head_width = 6
+label_gap = 4
+label_margin = 8
+dash = [5, 3]
+
+[edge.dotted]
+stroke = 1
+corner = 6
+head = "arrow"
+head_length = 8
+head_width = 6
+label_gap = 4
+label_margin = 8
+dash = [1, 3]
+
+[edge.thick]
+stroke = 2
+corner = 6
+head = "arrow"
+head_length = 5
+head_width = 4
+label_gap = 4
+label_margin = 8
+
+[theme.light]
+paper = "#FFFFFF"
+ink = "oklch(0.22 0.02 265)"
+muted = "oklch(0.36 0.02 265)"
+neutral = "slate"
+
+[theme.light.derive]
+fill = { mix = 0.10 }
+border = { lightness = 0.56, chroma = 0.80 }
+text = { lightness = 0.28, chroma = 0.12 }
+
+[theme.light.color.slate]
+base = "oklch(0.50 0.018 265)"
+
+[theme.dark.color.slate]
+base = "oklch(0.50 0.018 265)"
+fill = "oklch(0.265 0.02 268)"
+line = "oklch(0.68 0.02 268)"
+solid = "#454F67"
