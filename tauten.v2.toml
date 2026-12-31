@@ -1,63 +1,77 @@
-# tauten 2.5.0 configuration for the Tympan workspace.
+# tauten 2.8.0 configuration for the Tympan workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
 # another (Hard Rule 4); only `tympan-engine` wires stages together and only
 # `tympan` touches files.
 
+# `external_deps` names every crate from outside the workspace that a component may use, so a new one
+# is refused (`TAU-M004`) until it is added here, which is a reviewed decision (CONTRIBUTING.md).
+
 [components.tympan_kernel]
 match = ["tympan_kernel"]
 effects = []
+external_deps = []
 allowed_deps = []
 
 [components.tympan_model]
 match = ["tympan_model"]
 effects = []
+external_deps = ["serde", "tauten"]
 allowed_deps = ["tympan_kernel"]
 
 [components.tympan_source]
 match = ["tympan_source"]
 effects = []
+external_deps = ["serde", "serde_json", "tauten", "toml", "toml_parser"]
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_kit]
 match = ["tympan_kit"]
 effects = []
+external_deps = ["libm", "toml"]
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_text]
 match = ["tympan_text"]
 effects = []
+external_deps = ["harfrust", "skrifa"]
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_layout]
 match = ["tympan_layout"]
 effects = []
+external_deps = ["tauten"]
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_arrange]
 match = ["tympan_arrange"]
 effects = []
+external_deps = ["tauten"]
 allowed_deps = ["tympan_model"]
 
 [components.tympan_chart]
 match = ["tympan_chart"]
 effects = []
+external_deps = []
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_sequence]
 match = ["tympan_sequence"]
 effects = []
+external_deps = []
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_export]
 match = ["tympan_export"]
 effects = []
+external_deps = ["gif", "png", "zeno"]
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
 [components.tympan_engine]
 match = ["tympan_engine"]
 effects = []
+external_deps = ["serde", "serde_json", "tauten"]
 allowed_deps = [
   "tympan_kernel",
   "tympan_model",
@@ -74,6 +88,8 @@ allowed_deps = [
 [components.tympan]
 match = ["tympan"]
 effects = ["fs.read", "fs.write", "env"]
+# dlmalloc is the allocator of the static build alone.
+external_deps = ["dlmalloc", "serde_json", "tauten"]
 allowed_deps = [
   "tympan_args",
   "tympan_human",
@@ -88,14 +104,17 @@ allowed_deps = [
 [components.tympan_args]
 match = ["tympan::args", "tympan::options"]
 effects = []
+external_deps = []
 
 [components.tympan_human]
 match = ["tympan::human"]
 effects = []
+external_deps = []
 
 [components.tympan_mcp]
 match = ["tympan::mcp", "tympan::guide"]
 effects = []
+external_deps = ["serde_json"]
 allowed_deps = ["tympan_engine", "tympan_model"]
 
 [protocol]

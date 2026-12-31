@@ -41,8 +41,11 @@ pub fn carry_out(
         job.upscale,
     );
     let data = DirData::of(&job.figure);
-    let draw = if job.frames { embed_frames } else { embed };
-    let mut drawn = draw(name, source, kit_files, &data, &themes, want, job.geometry);
+    let mut drawn = if job.frames {
+        embed_frames(name, source, kit_files, &data, &themes, want, job.geometry)
+    } else {
+        embed(name, source, kit_files, &data, &themes, want, job.geometry)
+    };
     if status(&drawn.report, job.deny_warnings) == 0 {
         let mut files = Vec::new();
         for (image, out) in drawn.images.iter().zip(&outs) {

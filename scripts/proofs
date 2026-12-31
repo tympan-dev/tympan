@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The proof gate and its faster stages, in ghcr.io/tauten-dev/tauten-lean:v2.5.0,
+# The proof gate and its faster stages, in ghcr.io/tauten-dev/tauten-lean:v2.8.0,
 # with bounded CPU and memory.
 #
 #   scripts/proofs            run the gate and record proofs/claims.json
@@ -13,8 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.5.0}"
-TAUTEN_VERSION="2.5.0"
+IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.8.0}"
+TAUTEN_VERSION="2.8.0"
 export TAUTEN_PROOFS_CPUS="${TAUTEN_PROOFS_CPUS:-4}"
 export TAUTEN_PROOFS_MEMORY="${TAUTEN_PROOFS_MEMORY:-8g}"
 export TAUTEN_PROOFS_CPU_SHARES="${TAUTEN_PROOFS_CPU_SHARES:-256}"

@@ -22,8 +22,8 @@ issue or PR.
 ## Implement and qualify
 
 Tympan targets Linux x86_64. Install Rust 1.98.0 (`rust-toolchain.toml`), Python 3.11+,
-`cargo install cargo-deny --locked`, and either `tauten` 2.3 (`v2.5.0`) on `PATH` or Docker
-(`scripts/tauten-check` runs `ghcr.io/tauten-dev/tauten-cli:v2.5.0` automatically).
+`cargo install cargo-deny --locked`, and either `tauten` 2.8 (`v2.8.0`) on `PATH` or Docker
+(`scripts/tauten-check` runs `ghcr.io/tauten-dev/tauten-cli:v2.8.0` automatically).
 
 ```sh
 scripts/gate
@@ -31,7 +31,8 @@ scripts/gate
 
 The gate runs offline: fetch crates (`cargo fetch --locked`) and the advisory database
 (`cargo deny fetch db`) beforehand. It fails on the first problem and prints `GATE OK` at the
-end. A change that adds or updates a third-party crate explains what the crate is for and what
+end. A third-party crate a component may use is named in its `external_deps` (`tauten.v2.toml`), and
+any other is refused. A change that adds or updates one explains what the crate is for and what
 it pulls in; adding a line to `Cargo.lock` is not a review.
 
 The gate builds everything optimised (level 2, debug assertions and overflow checks on, line
