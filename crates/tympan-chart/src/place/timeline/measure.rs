@@ -86,7 +86,7 @@ pub(super) fn ruler(
             for (words, style) in [(Some(&tick.label), note), (tick.period.as_ref(), strong)] {
                 if let Some(words) = words {
                     let set = sheet
-                        .set(words, style, &timeline.name.path, timeline.span)
+                        .set_figures(words, style, &timeline.name.path, timeline.span)
                         .map_err(one)?;
                     half = half.max(set.width() >> 1);
                 }

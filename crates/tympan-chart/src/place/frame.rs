@@ -81,7 +81,7 @@ pub(super) fn within_box(set: &Set, x: i32, frame: Rect) -> (At, i32) {
     }
 }
 
-/// `style` with figures of one width, so that the numbers of an axis line up.
+/// `style` with figures of one width, for the values in cells, which stand in columns.
 pub(super) fn tabular(style: &TextStyle) -> TextStyle {
     let mut style = style.clone();
     style.features.extend(Feature::new("tnum", 1));

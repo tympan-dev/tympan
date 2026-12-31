@@ -19,7 +19,7 @@ use super::measure::{Ruler, measure_items, ruler};
 use super::model::{Failed, Looks};
 use super::rowing::{choose_rows, lay};
 use super::words::units;
-use crate::place::frame::{baseline, boxed, line_box, tabular, titles};
+use crate::place::frame::{baseline, boxed, line_box, titles};
 use crate::place::geometry::{NOWHERE, U, mix, up};
 use crate::place::look::SIZE;
 use crate::place::sheet::{At, Set, Sheet};
@@ -56,7 +56,7 @@ impl<'a> Job<'a> {
         (room, turned, apart, compact): (&'a [u8], &'a [usize], bool, bool),
     ) -> Job<'a> {
         let text = &kit.typography.text;
-        let note = tabular(&text.note);
+        let note = text.note.clone();
         let words = text.edge.clone();
         let mut strong = text.edge.clone();
         strong.weight = 700;

@@ -57,9 +57,10 @@ changes against before.toml:
   point of visits.mark[0]: Apr 2026, 980 -> Apr 2026, 1,200
   stayed: the x axis
   what the edit names:
-    moved 21 down: visits.series[0].label, visits.series[0].value
     moved 8 up: visits.mark[0].label
-    resized visits.mark[0].note: 93.88 x 11.92 -> 104.92 x 11.92, its corner 11.79 left, 8 up
+    moved 1 right, 21 down: visits.series[0].label
+    resized visits.series[0].value: 21.27 x 9.41 -> 20.98 x 9.41, its corner 1 right, 21 down
+    resized visits.mark[0].note: 91.83 x 11.92 -> 101.03 x 11.92, its corner 8.13 left, 8 up
   what followed:
     moved 23 down: visits.band[0].label
     moved 40 down: visits.line[0].label

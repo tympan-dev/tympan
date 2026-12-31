@@ -126,7 +126,7 @@ pub(super) fn plane<'a>(
     if chart.x.unit.is_some() {
         let written = along_x(chart, chart.x.values.len().saturating_sub(1));
         let set = sheet
-            .set(&written, note, &chart.name.path, chart.span)
+            .set_figures(&written, note, &chart.name.path, chart.span)
             .map_err(one)?;
         let need = set.width().saturating_add(set.width() >> 1);
         widest = widest.max(need.saturating_add(8 * U));

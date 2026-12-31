@@ -10,6 +10,10 @@ on Linux x86_64 only.
 - **Whole ticks for whole data (#490):** Where every value on an axis is whole, so are its ticks,
   on every chart with a number axis. An axis of 0 to 2 is marked 0, 1, 2 and no longer in halves,
   and weeks 1 to 16 are no longer marked 2.5, 5.0, 7.5.
+- **Figures of one width on axes and in cells only (#491):** Words in a chart (labels, notes,
+  subtitles, names, categories) are set with the widths their figures have, so "12-hour" no longer
+  reads "12 - hour". The ticks of an axis and the values in cells still line up. Where this leaves a
+  marked point's name reachable only across the lines, the axis is now given room above for it.
 
 ## [0.12.2]
 

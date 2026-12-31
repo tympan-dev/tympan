@@ -95,9 +95,11 @@ pub(super) fn marks(
             at,
             color,
         };
-        let crowded = name_mark(sheet, chart, kit, &plot, &point)?;
-        // A point at the top with no room beside it is given more above.
-        if crowded && chart.y.to.is_none() && at.y < y0.saturating_add(60 * U) {
+        let standing = name_mark(sheet, chart, kit, &plot, &point)?;
+        // A point at the top with no room beside it is given more above, and so is one whose
+        // name could be reached only through the data.
+        let near_top = at.y < y0.saturating_add(60 * U);
+        if standing.crowded && chart.y.to.is_none() && (near_top || standing.buried) {
             higher = true;
         }
     }

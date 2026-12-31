@@ -218,7 +218,7 @@ pub(super) fn tick_names(
         // shown also where they are not; it moves right of one before it that is in its way.
         if let Some(period) = &tick.period {
             let set = sheet
-                .set(period, strong, &timeline.name.path, timeline.span)
+                .set_figures(period, strong, &timeline.name.path, timeline.span)
                 .map_err(one)?;
             let from = at
                 .saturating_sub(set.width() >> 1)
@@ -233,7 +233,7 @@ pub(super) fn tick_names(
             sheet.label(set, At::Centre, middle, y, kit.palette.ink, Some(0), what);
         }
         let set = sheet
-            .set(&tick.label, note, &timeline.name.path, timeline.span)
+            .set_figures(&tick.label, note, &timeline.name.path, timeline.span)
             .map_err(one)?;
         let half = set.width() >> 1;
         let (anchor, x) = if at.saturating_add(half) > frame.x1 {

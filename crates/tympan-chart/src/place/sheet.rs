@@ -89,6 +89,25 @@ impl Sheet<'_> {
         Ok(Set { line, cap })
     }
 
+    /// [`Sheet::set`] for a number or date of an axis: its figures are of one width, so that
+    /// the numbers of an axis line up. Words are set with [`Sheet::set`], in figures of their
+    /// own widths.
+    #[expect(
+        clippy::result_large_err,
+        reason = "a diagnostic is what a run returns"
+    )]
+    pub(super) fn set_figures(
+        &self,
+        text: &str,
+        style: &TextStyle,
+        path: &str,
+        span: Span,
+    ) -> Result<Set, Diagnostic> {
+        let mut set = self.set(text, style, path, span)?;
+        set.even(self.measure, text, style);
+        Ok(set)
+    }
+
     #[expect(
         clippy::result_large_err,
         reason = "a diagnostic is what a run returns"

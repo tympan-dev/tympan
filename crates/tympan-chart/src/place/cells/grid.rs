@@ -12,7 +12,7 @@ use tympan_model::placed::Placed;
 use tympan_model::text::Measure;
 
 use super::ramp::pick_text_color;
-use crate::place::frame::{box_rect, tabular, titles};
+use crate::place::frame::{box_rect, titles};
 use crate::place::geometry::{NOWHERE, U, down, mix, up};
 use crate::place::sheet::{At, Set, Sheet, Spot};
 
@@ -43,7 +43,7 @@ pub(super) fn open<'a>(
         table: ItemTable::default(),
         ops: Vec::new(),
     };
-    let note = tabular(&kit.typography.text.note);
+    let note = kit.typography.text.note.clone();
     let name = chart.name.value.clone();
 
     // Item 0: chart container box.

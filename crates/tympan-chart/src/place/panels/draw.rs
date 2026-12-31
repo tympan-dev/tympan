@@ -329,7 +329,7 @@ pub(super) fn x_axis(
         );
         let written = x_label(chart, ticks, t);
         let set = sheet
-            .set(&written, note, &chart.name.path, chart.span)
+            .set_figures(&written, note, &chart.name.path, chart.span)
             .map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::PanelXTick(n, t));
         let y = panel.bottom.saturating_add(22 * U);
@@ -337,7 +337,7 @@ pub(super) fn x_axis(
         sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
         if let Some(period) = &tick.period {
             let set = sheet
-                .set(period, strong, &chart.name.path, chart.span)
+                .set_figures(period, strong, &chart.name.path, chart.span)
                 .map_err(one)?;
             let what = ItemRef::Chart(name.clone(), ChartPart::PanelXPeriod(n, t));
             let y = panel.bottom.saturating_add(40 * U);
