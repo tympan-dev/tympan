@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs Tympan, a diagram typesetter for agents, from a GitHub release.
 #
-#   curl -fsSL https://tympan-dev.github.io/install.sh | sh
-#   curl -fsSL https://tympan-dev.github.io/install.sh | sh -s -- --version 0.1.0
+#   curl -fsSL https://tympan.dev/install.sh | sh
+#   curl -fsSL https://tympan.dev/install.sh | sh -s -- --version 0.1.0
 #
 # Downloads the archive and its SHA-256, checks one against the other, and only then writes one
 # file, ~/.local/bin/tympan. No root, no changes to shell startup files. To remove Tympan, delete

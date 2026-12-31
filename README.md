@@ -31,7 +31,7 @@ Linux x86_64 (WSL2 included): one static binary, no root. This installs the newe
 its SHA-256:
 
 ```sh
-curl -fsSL https://tympan-dev.github.io/install.sh | sh
+curl -fsSL https://tympan.dev/install.sh | sh
 ```
 
 For a stated version add `-s -- --version 0.12.2` after `sh`; to remove Tympan, delete the file.
@@ -79,7 +79,7 @@ line, with replies, loops, alternatives and notes; activation bars follow from t
 Tympan figures, use companion **[Frisket](https://github.com/tympan-dev/frisket)**.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
-<https://tympan-dev.github.io>.
+<https://tympan.dev>.
 
 ```console
 $ cargo run -p tympan -- render examples/boxes.toml -o boxes.svg

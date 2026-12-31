@@ -51,14 +51,14 @@ are there.
    python3 website/publish.py
    ```
 
-   Check: `curl -fsSL https://tympan-dev.github.io/install.sh | cmp - website/install.sh` says
+   Check: `curl -fsSL https://tympan.dev/install.sh | cmp - website/install.sh` says
    nothing (Pages can take a few minutes).
 
 5. One real install from the public address, somewhere with nothing installed:
 
    ```sh
    docker run --rm debian:trixie-slim sh -ec 'apt-get update -qq; apt-get install -qq -y curl ca-certificates >/dev/null
-     curl -fsSL https://tympan-dev.github.io/install.sh | sh
+     curl -fsSL https://tympan.dev/install.sh | sh
      /root/.local/bin/tympan --version'
    ```
 
@@ -75,7 +75,7 @@ A tag is never moved and a version number is never used twice. Do what the harm 
    ```
 
    The installer then takes the newest earlier release. With no earlier one (0.1.0) it says it
-   found none. Check: `curl -fsSL https://tympan-dev.github.io/install.sh | TYMPAN_BIN=/tmp/try sh`.
+   found none. Check: `curl -fsSL https://tympan.dev/install.sh | TYMPAN_BIN=/tmp/try sh`.
 2. If the files themselves must not be fetched, delete the release and keep the tag:
    `gh release delete vVERSION -R tympan-dev/tympan --yes`.
 3. If the installer is at fault, revert its commit on the website, then build and publish the

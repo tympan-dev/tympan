@@ -5,7 +5,7 @@ apart from stated exceptions; a line may still take the long way round. Read the
 You write a small TOML file saying how boxes sit on a grid and what joins them. Tympan sizes the boxes, routes
 edges, places labels and checks the result. You rarely give coordinates: `offset` and `via` are a last resort.
 Who calls whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
-No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
+No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan.dev/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
 
