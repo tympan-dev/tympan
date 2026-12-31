@@ -1,0 +1,160 @@
+[figure]
+title = "The storm desk, from raw sky to a phone in a pocket"
+subtitle = "How a county warns 90,000 people in under four minutes"
+alt = "Radar, gauges and spotters feed an intake that checks and stamps every reading. A forecast engine runs an ensemble, scores it and hands the risk to a forecaster, who signs a warning. Signed warnings go out through sirens, phones and radio, all replicated, and every step is written to a log that the scoring reads the next day."
+target = "wide"
+imports = ["editorial"]
+areas = """
+radar     intake  engine  forecaster  sirens
+gauges    intake  engine  forecaster  phones
+spotters  intake  engine  forecaster  radio
+.         log     log     key         key
+"""
+row_gap = 40
+column_gap = [64, 80, 72, 96]
+
+[box.radar]
+label = "Radar"
+note = "a sweep in 5 min"
+color = "blue"
+shape = "parallelogram"
+[box.gauges]
+label = "Rain gauges"
+note = "61 of them"
+color = "blue"
+copies = 3
+[box.spotters]
+label = "Spotters"
+note = "by telephone"
+color = "blue"
+shape = "folded-note"
+
+[box.intake]
+label = "Intake"
+color = "cyan"
+heading = "banner"
+footer = "late readings kept, marked"
+slots = '''
+  grid: "Radar grid" [meta = "1 km"]
+  series: "Gauge series" [meta = "1 min"]
+  words: "Spotted words" [meta = "typed"]
+  ---
+  stamp: "Check and stamp" [meta = "UTC", color = "jade", surface = "tint"]
+'''
+
+[box.engine]
+label = "Forecast engine"
+color = "iris"
+heading = "banner"
+footer = "restarts from the last good run"
+slots = '''
+  runs: "Ensemble" [meta = "40 runs"]
+  flood: "Flood model" [meta = "9 rivers"]
+  score: "Score the runs" [meta = "by the hour"]
+  ---
+  risk: "Risk by parish" [meta = "0 to 5", color = "orange", surface = "tint"]
+'''
+
+[box.forecaster]
+label = "Forecaster"
+note = "reads, doubts, signs"
+color = "orange"
+role = "primary"
+
+[box.sirens]
+label = "Sirens"
+note = "17 masts"
+color = "red"
+[box.phones]
+label = "Phones"
+note = "90,000 at once"
+color = "red"
+copies = 2
+[box.radio]
+label = "Radio"
+note = "read aloud"
+color = "red"
+
+[box.log]
+label = "Night log"
+note = "every reading and run, for ten years"
+color = "slate"
+symbol = "store"
+
+[zone.reach]
+over = ["sirens", "phones", "radio"]
+shape = "cloud-backdrop"
+use = "soft_zone"
+color = "red"
+label = "Warned"
+
+[key]
+title = "Who acts"
+surface = "card"
+columns = 3
+[[key.entry]]
+color = "blue"
+label = "Sees"
+[[key.entry]]
+color = "cyan"
+label = "Sorts"
+[[key.entry]]
+color = "iris"
+label = "Computes"
+[[key.entry]]
+color = "orange"
+role = "primary"
+label = "Decides"
+[[key.entry]]
+color = "red"
+label = "Tells"
+
+[[edge]]
+from = "radar"
+to = "intake.grid"
+route = "curve"
+color = "blue"
+[[edge]]
+from = "gauges"
+to = "intake.series"
+route = "curve"
+color = "blue"
+[[edge]]
+from = "spotters"
+to = "intake.words"
+route = "curve"
+color = "blue"
+[[edge]]
+from = "intake.stamp"
+to = "engine.runs"
+label = "fields"
+route = "curve"
+color = "cyan"
+[[edge]]
+from = "engine.risk"
+to = "forecaster"
+label = "risk"
+style = "thick"
+[[edge]]
+from = "forecaster"
+to = "sirens"
+route = "curve"
+color = "orange"
+[[edge]]
+from = "forecaster"
+to = "phones"
+route = "curve"
+color = "orange"
+[[edge]]
+from = "forecaster"
+to = "radio"
+route = "curve"
+color = "orange"
+[[edge]]
+from = "intake"
+to = "log"
+style = "dashed"
+[[edge]]
+from = "engine"
+to = "log"
+style = "dashed"

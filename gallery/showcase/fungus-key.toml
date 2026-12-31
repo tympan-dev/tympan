@@ -1,0 +1,113 @@
+[figure]
+title = "What is growing on that log?"
+subtitle = "Six questions, seven answers; never eat by a chart"
+alt = "A key to seven invented wood fungi. Pores or gills under the cap divides them first; then ring, colour, softness and smell lead to a name."
+areas = """
+.      .      under  under  under   .      .
+.      ring   ring   .      soft    soft   .
+hue    hue    smell  smell  velvet  tough  tough
+amber  dusk   anise  earth  .       shelf  hoof
+"""
+row_gap = 56
+column_gap = 14
+
+[box.under]
+label = "Gills under\nthe cap?"
+shape = "hexagon"
+color = "slate"
+[box.ring]
+label = "Ring on the stem?"
+shape = "hexagon"
+color = "iris"
+[box.soft]
+label = "Soft enough\nto press?"
+shape = "hexagon"
+color = "iris"
+[box.hue]
+label = "Cap yellow?"
+shape = "hexagon"
+color = "iris"
+[box.smell]
+label = "Smells sweet?"
+shape = "hexagon"
+color = "iris"
+[box.tough]
+label = "Grows in tiers?"
+shape = "hexagon"
+color = "iris"
+[box.velvet]
+label = "Velvet pad"
+note = "soft, red"
+color = "red"
+[box.amber]
+label = "Amber cap"
+note = "in tufts"
+color = "orange"
+[box.dusk]
+label = "Dusk cap"
+note = "dark, felted"
+color = "slate"
+[box.anise]
+label = "Anise bell"
+note = "blue-green"
+color = "cyan"
+[box.earth]
+label = "Earth fan"
+note = "of wet soil"
+color = "slate"
+[box.shelf]
+label = "Banded shelf"
+note = "ringed"
+color = "jade"
+[box.hoof]
+label = "Horse hoof"
+note = "grey, hard"
+color = "slate"
+[[edge]]
+from = "under"
+to = "ring"
+label = "yes"
+[[edge]]
+from = "under"
+to = "soft"
+label = "no, pores"
+[[edge]]
+from = "ring"
+to = "hue"
+label = "yes"
+[[edge]]
+from = "ring"
+to = "smell"
+label = "no"
+[[edge]]
+from = "soft"
+to = "velvet"
+label = "yes"
+[[edge]]
+from = "soft"
+to = "tough"
+label = "no"
+[[edge]]
+from = "hue"
+to = "amber"
+label = "yes"
+[[edge]]
+from = "hue"
+to = "dusk"
+label = "no"
+[[edge]]
+from = "smell"
+to = "anise"
+label = "yes"
+[[edge]]
+from = "smell"
+to = "earth"
+label = "no"
+[[edge]]
+from = "tough"
+to = "shelf"
+label = "yes"
+[[edge]]
+from = "tough"
+to = "hoof"
+label = "no"

@@ -1,0 +1,91 @@
+[figure]
+title = "The sound archive, table by table"
+subtitle = "Who sang what, where it was taped, and who may hear it"
+alt = "Eleven tables of a sound archive. A recording belongs to a session, and each session to a place and a collector; performances join recordings to singers and songs; copies stand on shelves; loans join copies to listeners."
+areas = """
+collector  session  recording  copy
+place      singer   performed  shelf
+.          song     listener   loan
+"""
+column_gap = 64
+row_gap = 40
+
+[box.collector]
+color = "pink"
+table = '''
+id: integer PK
+name: text
+born: date
+'''
+[box.session]
+color = "iris"
+table = '''
+id: integer PK
+collector_id: integer -> collector.id
+place_id: integer -> place.id
+taped_on: date
+'''
+[box.place]
+color = "pink"
+table = '''
+id: integer PK
+name: text
+parish: text
+'''
+[box.recording]
+color = "blue"
+table = '''
+id: integer PK
+session_id: integer -> session.id
+seconds: integer
+quality: text
+'''
+[box.singer]
+color = "jade"
+table = '''
+id: integer PK
+name: text
+'''
+[box.performed]
+color = "jade"
+table = '''
+recording_id: integer PK -> recording.id
+singer_id: integer PK -> singer.id
+song_id: integer PK -> song.id
+'''
+[box.song]
+color = "jade"
+table = '''
+id: integer PK
+title: text
+first_line: text
+'''
+[box.copy]
+color = "orange"
+table = '''
+id: integer PK
+recording_id: integer -> recording.id
+shelf_id: integer -> shelf.id
+carrier: text
+'''
+[box.shelf]
+color = "orange"
+table = '''
+id: integer PK
+room: text
+'''
+[box.loan]
+color = "slate"
+table = '''
+id: integer PK
+copy_id: integer -> copy.id
+listener_id: integer -> listener.id
+due: date
+'''
+[box.listener]
+color = "slate"
+table = '''
+id: integer PK
+name: text
+card: text unique
+'''

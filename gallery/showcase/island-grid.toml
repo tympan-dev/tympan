@@ -1,0 +1,139 @@
+[figure]
+title = "The island makes its own light"
+subtitle = "Three sources, one busbar, and a diesel that hopes to stay cold"
+alt = "Wind, sun and tide feed converters onto one busbar in the control house. A controller reads the busbar, charges or drains a battery, starts the diesel only when the battery is low, and sheds the ice works first. Homes, the clinic and the ice works are fed from the busbar."
+imports = ["editorial"]
+areas = """
+sources  house  loads
+sources  house  loads
+"""
+column_gap = 96
+
+[box.sources]
+label = "Sources"
+heading = "nw"
+areas = """
+wind
+sun
+tide
+diesel
+"""
+row_gap = 22
+[box.wind]
+label = "Wind"
+note = "3 turbines, 900 kW"
+color = "cyan"
+copies = 3
+[box.sun]
+label = "Sun"
+note = "roofs, 240 kW"
+color = "orange"
+[box.tide]
+label = "Tide"
+note = "the narrows, 400 kW"
+color = "blue"
+[box.diesel]
+label = "Diesel"
+note = "last resort"
+color = "slate"
+border = "dashed"
+reveal = 3
+
+[box.house]
+label = "Control house"
+heading = "nw"
+areas = """
+busbar
+control
+battery
+"""
+row_gap = 48
+[box.busbar]
+label = "Busbar"
+heading = "banner"
+footer = "50 Hz, held within 0.2"
+color = "iris"
+slots = '''
+  wind: "Wind converter" [meta = "AC / AC"]
+  sun: "Solar inverter" [meta = "DC / AC"]
+  tide: "Tide converter" [meta = "AC / AC"]
+  ---
+  out: "Ring main" [meta = "11 kV", color = "iris", surface = "tint"]
+'''
+[box.control]
+label = "Controller"
+note = "every 20 ms"
+color = "iris"
+role = "primary"
+reveal = 2
+[box.battery]
+label = "Battery"
+note = "2 MWh"
+color = "jade"
+symbol = "store"
+reveal = 2
+
+[box.loads]
+label = "Loads"
+heading = "nw"
+areas = """
+clinic
+homes
+ice
+"""
+row_gap = 30
+[box.clinic]
+label = "Clinic"
+note = "never cut"
+color = "red"
+[box.homes]
+label = "Homes"
+note = "214 meters"
+color = "jade"
+[box.ice]
+label = "Ice works"
+note = "waits its turn"
+color = "cyan"
+border = "dashed"
+
+[[edge]]
+from = "wind"
+to = "busbar.wind"
+route = "curve"
+color = "cyan"
+[[edge]]
+from = "sun"
+to = "busbar.sun"
+route = "curve"
+color = "orange"
+[[edge]]
+from = "tide"
+to = "busbar.tide"
+route = "curve"
+color = "blue"
+[[edge]]
+from = "busbar.out"
+to = "loads"
+color = "iris"
+style = "thick"
+label = "11 kV"
+[[edge]]
+from = "busbar"
+to = "control"
+label = "frequency"
+[[edge]]
+from = "control"
+to = "battery"
+label = "charge or drain"
+[[edge]]
+from = "control"
+to = "diesel"
+label = "start"
+style = "dashed"
+[[edge]]
+from = "control"
+to = "ice"
+label = "shed first"
+style = "dashed"
+color = "red"
+reveal = 4

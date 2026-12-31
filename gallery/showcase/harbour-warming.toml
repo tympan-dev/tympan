@@ -1,0 +1,19 @@
+[figure]
+title = "The harbour is warming, winters first"
+alt = "A heat map of ten decades by twelve months: blue in the 1930s, near neutral in the 1970s, and deep red in the 2020s, most of all from December to March."
+
+[chart.sea]
+kind = "heatmap"
+subtitle = "Sea temperature against the 1961 to 1990 mean, °C"
+size = [800, 400]
+data = "harbour-warming.csv"
+x = "month"
+y = "decade"
+value = "anomaly"
+x_order = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+low_color = "blue"
+high_color = "red"
+mid = 0
+steps = 6
+values = true
+unit = "°C"

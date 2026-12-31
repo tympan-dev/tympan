@@ -1,0 +1,51 @@
+[figure]
+title = "Coral Bay reef station, first week of August"
+subtitle = "One sheet for the morning meeting: the water, the corals and the boats"
+alt = "A dashboard of five charts. Water warms from 27 to over 29 degrees by Friday, past the bleaching watch line, then eases. Coral cover is highest near nine metres deep. Dives were most on Saturday. Half of the 100 tagged colonies are healthy, 31 pale, 13 bleached and 6 lost."
+areas = """
+water  water  tags
+cover  dives  tags
+"""
+column_gap = 20
+row_gap = 20
+
+[chart.water]
+subtitle = "Water at 6 metres, °C"
+size = [592, 250]
+data = "reef-water.csv"
+x = "time"
+y = { from = 26, to = 30, unit = "°C" }
+series = [{ column = "water_c", label = "Water", color = "blue", end_label = false }]
+lines = [{ y = 29, label = "Bleaching watch {y}", color = "red" }]
+bands = [{ x = ["2026-08-06T12:00", "2026-08-08T00:00"], label = "No wind", color = "orange" }]
+marks = [{ x = "max", label = "{y}", note = "{x}" }]
+
+[chart.cover]
+kind = "scatter"
+subtitle = "Coral cover by depth, %"
+size = [270, 230]
+data = "reef-cover.csv"
+x = { column = "depth_m", title = "Depth, metres" }
+y = { from = 0, to = 80 }
+series = [{ column = "cover", color = "jade" }]
+
+[chart.dives]
+kind = "bar"
+subtitle = "Dives a day"
+size = [270, 230]
+x = "day"
+series = [{ column = "dives", label = "Dives", color = "iris" }]
+data = { day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], dives = [6, 8, 7, 11, 9, 14, 5] }
+
+[chart.tags]
+kind = "waffle"
+subtitle = "100 tagged colonies"
+size = [220, 518]
+rows = 20
+columns = 5
+parts = [
+  { label = "Healthy", count = 50, color = "jade" },
+  { label = "Pale", count = 31, color = "orange" },
+  { label = "Bleached", count = 13, color = "red" },
+  { label = "Lost", count = 6, color = "slate" },
+]
