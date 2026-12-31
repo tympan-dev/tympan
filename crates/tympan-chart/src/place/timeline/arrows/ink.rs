@@ -1,6 +1,7 @@
 //! The ink of an arrow: its legs, its bends and its head.
 
 use super::shape::Shape;
+pub(super) use crate::place::geometry::bounds;
 use tympan_model::drawing::bends;
 use tympan_model::geom::{Point, Rect};
 
@@ -77,24 +78,6 @@ pub(in crate::place::timeline) fn strip(
             y1,
         }
     }
-}
-
-pub(super) fn bounds(points: &[Point]) -> Rect {
-    let mut all = Rect {
-        x0: i32::MAX,
-        y0: i32::MAX,
-        x1: i32::MIN,
-        y1: i32::MIN,
-    };
-    for p in points {
-        all = Rect {
-            x0: all.x0.min(p.x),
-            y0: all.y0.min(p.y),
-            x1: all.x1.max(p.x),
-            y1: all.y1.max(p.y),
-        };
-    }
-    all
 }
 
 pub(in crate::place::timeline) fn meets(a: Rect, b: Rect, air: i32) -> bool {

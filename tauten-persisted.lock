@@ -2,7 +2,7 @@
   "format_version": 1,
   "shapes": {
     "tympan_engine::mdreport::MdReport": {
-      "sha256": "54a32792561c151e9c2605feecfa9a54cd6db87cb2e24c964a5ea40be085b522",
+      "sha256": "97728dba06b4ba50f77b049171ed771bb8e118c5cd7d54b69e7c597ac4b0843f",
       "covered_adts": {
         "tympan_engine::mdreport::MdCounts": {
           "kind": "struct",
@@ -4692,6 +4692,10 @@
               "fields": []
             },
             {
+              "name": "Source",
+              "fields": []
+            },
+            {
               "name": "Axis",
               "fields": []
             },
@@ -5079,7 +5083,7 @@
       ]
     },
     "tympan_model::diag::Report": {
-      "sha256": "a3594486d62482fce0cd62a983a60d90d8151babfdca5fe2fd49feccafd28aa8",
+      "sha256": "808c15ef9107a2744f7adea854b92bf69ecec7848b9bfedb9636c77e5aaa019b",
       "covered_adts": {
         "tympan_model::diag::Artifact": {
           "kind": "struct",
@@ -9566,6 +9570,10 @@
           "variants": [
             {
               "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Source",
               "fields": []
             },
             {

@@ -19,7 +19,7 @@ use super::measure::{Ruler, measure_items, ruler};
 use super::model::{Failed, Looks};
 use super::rowing::{choose_rows, lay};
 use super::words::units;
-use crate::place::frame::{baseline, boxed, line_box, titles};
+use crate::place::frame::{baseline, boxed, line_box, source_line, titles};
 use crate::place::geometry::{NOWHERE, U, mix, up};
 use crate::place::look::SIZE;
 use crate::place::sheet::{At, Set, Sheet};
@@ -190,6 +190,8 @@ pub(super) fn placed(
     };
     let (edges, looks) = arrows_round(&job, &mut sheet, &lanes, &bars, plot, steps)?;
     gridlines(&job, &mut sheet, &marks, &ruler, &lanes, (top, bottom));
+    let named = (&timeline.name.value, timeline.source.as_ref());
+    let canvas = source_line(&mut sheet, figure, named, kit, canvas)?;
     tinted::gridlines(&mut sheet.ops, kit);
 
     let drawing = Drawing {

@@ -916,6 +916,10 @@
         "subtitle": {
           "type": "string"
         },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
+          "type": "string"
+        },
         "lanes": {
           "type": "array",
           "minItems": 1,
@@ -1154,6 +1158,10 @@
         "subtitle": {
           "type": "string"
         },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
+          "type": "string"
+        },
         "data": {
           "description": "Columns, row objects, or a .csv or .json file beside the figure",
           "type": [
@@ -1277,6 +1285,10 @@
         "subtitle": {
           "type": "string"
         },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
+          "type": "string"
+        },
         "rows": {
           "description": "Grid rows (default 10)",
           "type": "integer",
@@ -1343,6 +1355,10 @@
           ]
         },
         "subtitle": {
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the data is from, in a quiet line under the chart",
           "type": "string"
         },
         "data": {

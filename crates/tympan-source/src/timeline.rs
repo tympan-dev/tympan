@@ -22,8 +22,8 @@ use tympan_model::timeline::{Lane, MAX_LANES, Timeline};
 const MOST_OF_A_KIND: usize = 16;
 
 /// The keys of a timeline.
-const KEYS: [&str; 9] = [
-    "kind", "subtitle", "lanes", "spans", "points", "x", "lines", "bands", "size",
+const KEYS: [&str; 10] = [
+    "kind", "subtitle", "source", "lanes", "spans", "points", "x", "lines", "bands", "size",
 ];
 
 /// Whether a chart's table says it is a timeline.
@@ -48,6 +48,7 @@ pub(crate) fn timeline(
     });
     let mut dates = Dates::default();
     let subtitle = table.string(sink, "subtitle");
+    let source = table.string(sink, "source");
     let size = crate::chart::size(sink, table);
     let lanes = lanes(sink, table);
     let axis = axis(sink, table, &mut dates);
@@ -75,6 +76,7 @@ pub(crate) fn timeline(
         name,
         span: table.span,
         subtitle,
+        source,
         lanes,
         items,
         dated: dates.first.is_some_and(|(dated, _)| dated),

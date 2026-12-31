@@ -51,6 +51,7 @@ $ tympan render plan.toml -o plan.svg
   theirs. Plain numbers do as well, for weeks or rounds, but then for everything.
 - **`after`**: an `id` or a list of them. It draws the arrow and checks the dates. It moves
   nothing: the dates alone say where an item stands.
+- **`source`** writes where the data is from, under the chart.
 - **`lines`** mark a day that matters down all lanes, **`bands`** a stretch of time behind them.
   Tympan reads no clock: for today, state a line with the date. Give either a `color` only where it means
   something.

@@ -2334,6 +2334,7 @@
             "timeline.line",
             "timeline.band",
             "chart.subtitle",
+            "chart.source",
             "chart.axis",
             "chart.unit",
             "chart.series",

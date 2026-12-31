@@ -4,9 +4,10 @@ use tympan_model::chart::Chart;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::Figure;
 use tympan_model::id::Name;
-use tympan_model::kit::{ColorRole, Kit};
+use tympan_model::kit::{ColorRole, Kit, Rgb8};
 use tympan_model::span::Located;
 
+use crate::place::geometry::mix;
 use crate::place::look::{HUES, QUIET};
 
 #[expect(
@@ -85,6 +86,37 @@ pub(super) fn role(
         diagnostic.subjects.push(figure.subject(None, path, span));
         diagnostic
     })
+}
+
+/// The colour of a band or a span: the one it names, or else the accent, the first of the hues.
+#[expect(
+    clippy::result_large_err,
+    reason = "a diagnostic is what a run returns"
+)]
+pub(super) fn band_role(
+    figure: &Figure,
+    chart: &Chart,
+    kit: &Kit,
+    color: Option<&Located<Name>>,
+) -> Result<ColorRole, Diagnostic> {
+    let accent = || {
+        let first = HUES.first().copied()?;
+        let found = kit.palette.colors.iter().find(|(n, _)| n.as_str() == first);
+        found.map(|(_, role)| *role)
+    };
+    match (color, accent()) {
+        (None, Some(accent)) => Ok(accent),
+        (color, _) => role(figure, chart, kit, color),
+    }
+}
+
+/// The light tint of `hue` behind a band or a span. A dark paper takes a little more of it.
+pub(super) fn wash(kit: &Kit, hue: Rgb8) -> Rgb8 {
+    let paper = kit.palette.paper;
+    let lightness = u32::from(paper.r)
+        .saturating_add(u32::from(paper.g))
+        .saturating_add(u32::from(paper.b));
+    mix(paper, hue, if lightness < 384 { 11 } else { 8 })
 }
 
 pub(super) fn no_colour(kit: &Kit, path: &str, name: &str) -> String {

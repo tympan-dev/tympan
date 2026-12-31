@@ -131,7 +131,7 @@ pub(super) fn place(heat: &Heat<'_>, calendar: Calendar<'_>) -> Result<Placed, V
     );
 
     opened.close(
-        figure,
+        (figure, chart),
         kit,
         (header_right.max(key_right), grid_y1.max(key_bottom)),
     )

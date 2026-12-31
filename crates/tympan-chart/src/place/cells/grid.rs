@@ -12,7 +12,7 @@ use tympan_model::placed::Placed;
 use tympan_model::text::Measure;
 
 use super::ramp::pick_text_color;
-use crate::place::frame::{box_rect, titles};
+use crate::place::frame::{box_rect, source_line, titles};
 use crate::place::geometry::{NOWHERE, U, down, mix, up};
 use crate::place::sheet::{At, Set, Sheet, Spot};
 
@@ -77,7 +77,7 @@ impl Opened<'_> {
     /// Frames what was drawn, reaching `right` and `bottom`, and finishes the chart.
     pub(super) fn close(
         mut self,
-        figure: &Figure,
+        (figure, chart): (&Figure, &Chart),
         kit: &Kit,
         (right, bottom): (i32, i32),
     ) -> Result<Placed, Vec<Diagnostic>> {
@@ -103,6 +103,8 @@ impl Opened<'_> {
             item.slot = item.rect;
         }
 
+        let named = (&chart.name.value, chart.source.as_ref());
+        let canvas = source_line(&mut self.sheet, figure, named, kit, canvas)?;
         finish_cells(self.sheet, canvas, kit)
     }
 }

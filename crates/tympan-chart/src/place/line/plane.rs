@@ -9,7 +9,7 @@ use super::{GAP_FAN, GAP_ONE};
 use crate::place::frame::{baseline, line_box};
 use crate::place::geometry::{U, down, up};
 use crate::place::scatter;
-use crate::place::sheet::{At, Set, Sheet};
+use crate::place::sheet::{At, Set, Sheet, set_figures};
 use crate::place::span;
 use crate::place::words::along_x;
 use crate::place::yaxis::Range;
@@ -125,9 +125,7 @@ pub(super) fn plane<'a>(
     // The last label carries the x axis's unit, so ticks stand further apart for a long one.
     if chart.x.unit.is_some() {
         let written = along_x(chart, chart.x.values.len().saturating_sub(1));
-        let set = sheet
-            .set_figures(&written, note, &chart.name.path, chart.span)
-            .map_err(one)?;
+        let set = set_figures(sheet, &written, note, &chart.name.path, chart.span).map_err(one)?;
         let need = set.width().saturating_add(set.width() >> 1);
         widest = widest.max(need.saturating_add(8 * U));
     }

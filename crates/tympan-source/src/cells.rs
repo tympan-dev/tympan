@@ -34,6 +34,7 @@ pub(crate) fn heatmap(
     let keys = [
         "kind",
         "subtitle",
+        "source",
         "data",
         "separator",
         "decimal",
@@ -55,6 +56,7 @@ pub(crate) fn heatmap(
     table.known_keys(sink, &keys, |_, _| None);
 
     let subtitle = table.string(sink, "subtitle");
+    let source = table.string(sink, "source");
     let size = size(sink, table);
     let data = data(sink, table, files);
     let x_name = table
@@ -179,6 +181,7 @@ pub(crate) fn heatmap(
         name: named,
         span: table.span,
         subtitle,
+        source,
         kind: Kind::Heatmap,
         bars: Bars::default(),
         x: XAxis {

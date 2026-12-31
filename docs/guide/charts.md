@@ -46,7 +46,7 @@ people = [310, 340, nan, 1200, 660]
 ```console
 $ tympan check chart.toml --before before.toml --format text
 chart.toml: ok, 0 error(s), 0 warning(s), canvas 814 x 459
-contrast, light: text on the paper Lc 98.7 at the least ('visits.subtitle'; needs Lc 80), lines Lc 43.9 ('visits.series[0]'; needs Lc 30)
+contrast, light: text on the paper Lc 98.7 at the least ('visits.subtitle'; needs Lc 80), lines Lc 49.3 ('visits.series[0]'; needs Lc 30)
 contrast, dark: text on the paper Lc 86.6 at the least ('visits.subtitle'; needs Lc 80), lines Lc 52.1 ('visits.line[0]'; needs Lc 30)
 reading:
   line chart; series: Visitors; x: Jan 2026 to May 2026; y: 0 to 1,200
@@ -145,4 +145,4 @@ $ tympan check oven.toml
 
 ## Spans of x
 
-`bands` also takes `{ x = [from, to], label = "Works" }` on a line or bar chart, or `{ y = ["low", "high"], label = "8 in 10" }` for up to three nested ranges between columns in one `color` (W020 without `label`). With `math = true`, titles, units, series names and labels take math between `$`; data does not.
+`source = "…"` writes a line under the chart. A band with no `color` is a tint of blue. `bands` also takes `{ x = [from, to], label = "Works" }` (a rule marks its start) on a line or bar chart, or `{ y = ["low", "high"], label = "8 in 10" }` for up to three nested ranges between columns in one `color` (W020 without `label`). With `math = true`, titles, units, series names and labels take math between `$`; data does not.

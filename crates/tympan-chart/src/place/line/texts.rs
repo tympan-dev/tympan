@@ -6,7 +6,7 @@ use tympan_model::id::ChartPart;
 
 use super::Need;
 use super::job::Job;
-use crate::place::colors::role;
+use crate::place::colors::{band_role, role};
 use crate::place::frame::too_wide;
 use crate::place::geometry::U;
 use crate::place::naming::Level;
@@ -271,7 +271,7 @@ pub(super) fn level_names<'a>(
             label,
             text: with_level(figure, &label.value, &range),
             part: ChartPart::Band(n),
-            color: role(figure, chart, kit, band.color.as_ref()).map_err(one)?,
+            color: band_role(figure, chart, kit, band.color.as_ref()).map_err(one)?,
         });
     }
     // Ranges between columns are numbered after the bands among names, and after the spans too

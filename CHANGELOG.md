@@ -5,6 +5,18 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- **A source line (#492):** `source` in a chart or a timeline writes where the data is from in a
+  quiet line under it. A report names it `chart.source`, an exception `<chart>.source`.
+
+### Changed
+
+- **Bands of a chart (#492):** A band or span with no `color` is a light tint of the accent blue,
+  where it was a grey slab of `slate`, and every span on the x axis now has a rule where it starts.
+  Its name is in the same colour, and the name of a panel's series is in the colour of its line.
+  `color = "slate"` keeps the grey. Timelines are unchanged.
+
 ### Fixed
 
 - **Whole ticks for whole data (#490):** Where every value on an axis is whole, so are its ticks,

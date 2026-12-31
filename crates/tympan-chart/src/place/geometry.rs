@@ -1,6 +1,6 @@
 //! Sub-units, the whole-unit grid and the few things done to a rectangle or a colour.
 
-use tympan_model::geom::Rect;
+use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::Rgb8;
 
 /// An empty rectangle, before the chart's box is measured.
@@ -45,6 +45,25 @@ pub(super) fn mark_air(width: i32) -> i32 {
 }
 
 /// Between a label and any line, where there is a choice: more than the rule asks.
+/// The upright rectangle around `points`.
+pub(super) fn bounds(points: &[Point]) -> Rect {
+    let mut all = Rect {
+        x0: i32::MAX,
+        y0: i32::MAX,
+        x1: i32::MIN,
+        y1: i32::MIN,
+    };
+    for p in points {
+        all = Rect {
+            x0: all.x0.min(p.x),
+            y0: all.y0.min(p.y),
+            x1: all.x1.max(p.x),
+            y1: all.y1.max(p.y),
+        };
+    }
+    all
+}
+
 pub(super) const EASE: i32 = 2 * U;
 
 /// `percent` of the way from `from` to `to`, channel by channel.

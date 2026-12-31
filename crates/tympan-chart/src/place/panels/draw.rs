@@ -9,11 +9,11 @@ use tympan_model::kit::ColorRole;
 
 use super::layout::{Columns, Job, Rows};
 use super::{BETWEEN_ROWS, HEADING, x_label};
-use crate::place::colors::role;
+use crate::place::colors::{band_role, wash};
 use crate::place::frame::{baseline, within_box};
-use crate::place::geometry::{U, down, mix};
+use crate::place::geometry::{U, down};
 use crate::place::naming::Plot;
-use crate::place::sheet::{At, Set, Sheet};
+use crate::place::sheet::{At, Set, Sheet, set_figures};
 use crate::place::span;
 use crate::place::words::{end_value, series_name};
 use crate::place::yaxis::Range;
@@ -155,7 +155,7 @@ pub(super) fn tints(
     }
     for panel in panels.iter_mut() {
         for band in &chart.overlays.bands {
-            let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
+            let color = band_role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
             let (from, to) = band.y.value;
             let (top, foot) = (place_y(panel, to.parts()), place_y(panel, from.parts()));
             let corner = |x: i32, y: i32| Point { x, y };
@@ -166,7 +166,7 @@ pub(super) fn tints(
                     corner(panel.x1, foot),
                     corner(panel.x0, foot),
                 ],
-                fill: mix(kit.palette.paper, color.line, 14),
+                fill: wash(kit, color.line),
             });
             panel.bands.push((top, foot, color));
         }
@@ -218,7 +218,7 @@ pub(super) fn heading(
         At::Left,
         panel.x0,
         line,
-        kit.palette.ink,
+        panel.color.text,
         Some(0),
         what,
     );
@@ -328,17 +328,14 @@ pub(super) fn x_axis(
             base,
         );
         let written = x_label(chart, ticks, t);
-        let set = sheet
-            .set_figures(&written, note, &chart.name.path, chart.span)
-            .map_err(one)?;
+        let set = set_figures(sheet, &written, note, &chart.name.path, chart.span).map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::PanelXTick(n, t));
         let y = panel.bottom.saturating_add(22 * U);
         let (side, x) = within_box(&set, at, held);
         sheet.label(set, side, x, y, kit.palette.muted, Some(0), what);
         if let Some(period) = &tick.period {
-            let set = sheet
-                .set_figures(period, strong, &chart.name.path, chart.span)
-                .map_err(one)?;
+            let set =
+                set_figures(sheet, period, strong, &chart.name.path, chart.span).map_err(one)?;
             let what = ItemRef::Chart(name.clone(), ChartPart::PanelXPeriod(n, t));
             let y = panel.bottom.saturating_add(40 * U);
             let (side, x) = within_box(&set, at, held);

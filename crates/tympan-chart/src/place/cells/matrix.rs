@@ -127,7 +127,7 @@ pub(super) fn place(heat: &Heat<'_>, matrix: Matrix<'_>) -> Result<Placed, Vec<D
     );
 
     opened.close(
-        figure,
+        (figure, chart),
         kit,
         (header_right.max(key_right), grid_y1.max(key_bottom)),
     )

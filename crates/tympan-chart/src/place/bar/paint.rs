@@ -5,9 +5,9 @@ use super::job::{Job, Styles, Turn, corners};
 use super::layout::Layout;
 use super::names::centred;
 use super::piles::Piles;
-use crate::place::colors::role;
+use crate::place::colors::{band_role, role, wash};
 use crate::place::frame::baseline;
-use crate::place::geometry::{U, down, mix, up};
+use crate::place::geometry::{U, down, up};
 use crate::place::groups::level_group;
 use crate::place::look::{LEVEL, LEVEL_DASH};
 use crate::place::sheet::{At, Sheet};
@@ -163,11 +163,11 @@ pub(super) fn paint(
     let one = |d: Diagnostic| vec![d];
     let v_rect = |a: i32, b: i32| turn.rect(layout.c_start, layout.c_end, a, b);
     for band in &chart.overlays.bands {
-        let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
+        let color = band_role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let (a, b) = band.y.value;
         sheet.draw(OpKind::Polygon {
             points: corners(v_rect(values_at.at(a.parts()), values_at.at(b.parts()))),
-            fill: mix(kit.palette.paper, color.line, 15),
+            fill: wash(kit, color.line),
         });
     }
     // Bars and keys are painted in the vivid tone of their lines. A chart that writes a value
