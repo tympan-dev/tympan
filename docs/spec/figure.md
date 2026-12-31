@@ -50,7 +50,7 @@ date    = year | month | day | minute ;
 year    = 4 digits ;          month  = year, "-", 2 digits ;
 day     = month, "-", 2 digits ;
 minute  = day, ( "T" | " " ), 2 digits, ":", 2 digits, [ ":00" ] ;
-item    = "figure.title" | name, [ ".label" | ".note" ]
+item    = "figure.title" | "figure.subtitle" | name, [ ".label" | ".note" ]
         | edge, [ ".label" | ".from_label" | ".to_label" | ".mark" ] ;
 edge    = name | made ;                     (* the edge's id, or what its ends make *)
 made    = end, ">", end, [ "~", digits ] ;  (* ~2 and on: the next with the same ends *)

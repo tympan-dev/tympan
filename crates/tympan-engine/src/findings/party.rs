@@ -10,7 +10,7 @@ use super::*;
 pub(super) fn own_label(item: &ItemRef) -> ItemRef {
     match item {
         ItemRef::Edge(n) | ItemRef::EdgeMark(n) | ItemRef::EdgeLabel(n) => ItemRef::EdgeLabel(*n),
-        ItemRef::Figure
+        ItemRef::Figure(_)
         | ItemRef::EndLabel(..)
         | ItemRef::Box(_)
         | ItemRef::BoxLabel(_)
@@ -106,9 +106,15 @@ impl Party {
             set_here: None,
         };
         match item {
-            ItemRef::Figure => {
-                let title = run.figure.header.title.as_ref()?;
-                let name = format!("the title {}", quoted(&title.value));
+            ItemRef::Figure(part) => {
+                let title = run.figure.text_of(*part)?;
+                let what = match part {
+                    FigurePart::Title => "the title",
+                    FigurePart::Subtitle => "the subtitle",
+                    FigurePart::KeyCard => "the key",
+                    FigurePart::KeyTitle => "the title of the key",
+                };
+                let name = format!("{what} {}", quoted(&title.value));
                 Some(new(name, &title.path, title.span))
             }
             ItemRef::Step(n) => {

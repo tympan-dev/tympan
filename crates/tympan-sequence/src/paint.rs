@@ -11,7 +11,7 @@ use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::drawing::Drawing;
 use tympan_model::figure::Figure;
 use tympan_model::geom::Rect;
-use tympan_model::id::{ItemRef, ItemTable};
+use tympan_model::id::{FigurePart, ItemRef, ItemTable};
 use tympan_model::kit::{ColorRole, Kit, Rgb8};
 use tympan_model::placed::Placed;
 use tympan_model::sequence::Sequence;
@@ -120,7 +120,7 @@ pub(crate) fn paint(
             kit.palette.ink,
             None,
             None,
-            ItemRef::Figure,
+            ItemRef::Figure(FigurePart::Title),
         );
         titled = set.map_or(titled, |r| r.x1);
         top = add(add(top, height), kit.spacing.title_gap);

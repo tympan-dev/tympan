@@ -97,11 +97,15 @@ impl Lettering<'_, '_> {
             Some((decl, kind, *self.plan.lines.get(&n)?))
         };
         match what {
-            ItemRef::Figure => Some((
-                &self.plan.figure.header.title.as_ref()?.value,
-                "title",
-                None,
-            )),
+            ItemRef::Figure(part) => {
+                let kind = match part {
+                    FigurePart::Title => "title",
+                    FigurePart::Subtitle => "note",
+                    // A framed key has no plan.
+                    FigurePart::KeyCard | FigurePart::KeyTitle => return None,
+                };
+                Some((&self.plan.figure.text_of(*part)?.value, kind, None))
+            }
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
                 let usual = if decl.inside.table.is_some() {
@@ -189,7 +193,9 @@ impl Lettering<'_, '_> {
             Some((role, align, Some(on)))
         };
         match what {
-            ItemRef::Figure => Some(("title", "start", None)),
+            ItemRef::Figure(FigurePart::Title) => Some(("title", "start", None)),
+            ItemRef::Figure(FigurePart::Subtitle) => Some(("subtitle", "start", None)),
+            ItemRef::Figure(FigurePart::KeyCard | FigurePart::KeyTitle) => None,
             ItemRef::BoxLabel(name) => {
                 let decl = self.plan.figure.box_named(name)?;
                 let heading = decl.inside.container.is_some() || decl.inside.table.is_some();

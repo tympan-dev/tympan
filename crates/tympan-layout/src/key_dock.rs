@@ -13,7 +13,7 @@ use tympan_kernel::zone::soft_backdrop_foreign_disjoint;
 use tympan_model::drawing::{Dash, Op, OpKind};
 use tympan_model::figure::Surface;
 use tympan_model::geom::Point;
-use tympan_model::id::{ItemRef, KeyPart};
+use tympan_model::id::{FigurePart, ItemRef, KeyPart};
 use tympan_model::kit::{BoxStyle, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
 
@@ -264,7 +264,7 @@ pub(crate) fn draw_floating_card(
         parent: None,
         edge: None,
     };
-    let index = out.push(card_item, ItemRef::Figure);
+    let index = out.push(card_item, ItemRef::Figure(FigurePart::KeyCard));
     if filled || style.stroke > 0 {
         out.ops.push(Op {
             item: index,
@@ -304,7 +304,7 @@ pub(crate) fn draw_floating_card(
             spot,
             slot,
             Some(index),
-            ItemRef::Figure,
+            ItemRef::Figure(FigurePart::KeyTitle),
             measured.kit.palette.muted,
         );
         y = add(add(y, h), 8 * U);

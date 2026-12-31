@@ -3,7 +3,7 @@
 use tympan_kernel::Rect;
 use tympan_model::drawing::OpKind;
 use tympan_model::geom::Point;
-use tympan_model::id::ItemRef;
+use tympan_model::id::{FigurePart, ItemRef};
 
 use super::Out;
 use crate::place::Arrangement;
@@ -25,7 +25,12 @@ fn shift_rect(r: &mut Rect, (dx, dy): (i32, i32)) {
 pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32, i32)) {
     let by = (dx, dy);
     let title: Vec<bool> = (0..out.items.len())
-        .map(|i| matches!(out.table.get(i), Some(ItemRef::Figure)))
+        .map(|i| {
+            matches!(
+                out.table.get(i),
+                Some(ItemRef::Figure(FigurePart::Title | FigurePart::Subtitle))
+            )
+        })
         .collect();
     let stays = |i: usize| title.get(i).copied().unwrap_or(false);
     for (i, item) in out.items.iter_mut().enumerate() {

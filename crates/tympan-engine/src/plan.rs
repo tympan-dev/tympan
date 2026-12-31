@@ -37,7 +37,7 @@ use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{Align, BoxDecl, EdgeColor, Figure, Frames, Heading};
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, KeyPart, Name, RowPart};
+use tympan_model::id::{FigurePart, ItemRef, KeyPart, Name, RowPart};
 use tympan_model::kit::{ColorRole, Kit, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;

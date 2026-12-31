@@ -167,6 +167,8 @@ updated in an app should be given an `id`.
   painted in another colour, `until` and `color`. Each line still has all its points, so an app may
   draw them over each other.
 - **End labels** are texts of the line with the `role` `from_label` or `to_label`.
+- **Texts of the figure.** The title and the subtitle each have a step of their own, `figure.title`
+  and `figure.subtitle`, with the `role` `title` and `subtitle` (#528).
 - **On a line**, a text has `on`: the leg its room is nearest to, counted from 1; the point of that leg
   nearest the middle of the room; that point's share of the whole length; and the offset from it to
   the middle.

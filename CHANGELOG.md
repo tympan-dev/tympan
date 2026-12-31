@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- **A subtitle has its own name (#528):** A diagram's subtitle is `figure.subtitle` in the report,
+  the geometry and the plan, and in an exception's `items`. It went by `figure.title`: a plan
+  wrote the title a second time in the subtitle's place. The framed key had the same fault: its
+  card is now `key` and its title `key.label`, as they are where the key has a place in `areas`.
 - **A source line (#492):** `source` in a chart or a timeline writes where the data is from in a
   quiet line under it. A report names it `chart.source`, an exception `<chart>.source`.
 - **PNG at 1.5x, and `srcset` (#488):** `--scale` takes quarters (1.25, 1.5, 1.75), each fitted to

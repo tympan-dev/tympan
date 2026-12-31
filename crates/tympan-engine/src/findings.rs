@@ -34,7 +34,7 @@ use tympan_kernel::{Edge, Finding, Item, Rect, Role, Rule, Scene, geom};
 use tympan_model::diag::{Code, Diagnostic, Subject, Units};
 use tympan_model::figure::{BoxDecl, EdgeDecl, Figure, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
-use tympan_model::id::{ChartPart, ItemRef, ItemTable, KeyPart, Name, RowPart};
+use tympan_model::id::{ChartPart, FigurePart, ItemRef, ItemTable, KeyPart, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 /// The diagnostics of the findings of `check` on `scene`, one each and in the same order (the

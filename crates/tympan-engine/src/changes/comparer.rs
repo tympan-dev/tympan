@@ -69,7 +69,7 @@ impl Comparer<'_> {
                 }
                 Thing::Item(item.clone())
             }
-            ItemRef::Figure
+            ItemRef::Figure(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)
@@ -117,7 +117,7 @@ impl Comparer<'_> {
                 ItemRef::Edge(n) | ItemRef::EdgeMark(n) => {
                     timeline::arrow_named(self.source, data, now, *n)
                 }
-                ItemRef::Figure
+                ItemRef::Figure(_)
                 | ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
                 | ItemRef::BoxNote(_)
