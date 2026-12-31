@@ -3,7 +3,7 @@
 //!
 //! [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
 
-use tympan_kernel::{Finding, Rule, Scene};
+use tympan_kernel::{Curve, Curved, Finding, Rule, Scene, Shape};
 use tympan_model::diag::FrameSummary;
 use tympan_model::drawing::Drawing;
 use tympan_model::figure::{Figure, Frames};
@@ -85,10 +85,39 @@ fn part(whole: &Scene, of: &[u8], frame: u8) -> Part {
             allows: excepted,
             strokes,
             groups: whole.groups.clone(),
+            curved: curved(&whole.curved, at),
         },
         items,
         allows,
     }
+}
+
+/// The curves and outlines whose items are all there, with those items at their places.
+fn curved(whole: &Curved, at: impl Fn(usize) -> Option<usize>) -> Curved {
+    let mut kept = whole.clone();
+    kept.curves = whole
+        .curves
+        .iter()
+        .filter_map(|line| {
+            Some(Curve {
+                item: at(line.item)?,
+                from: at(line.from)?,
+                to: at(line.to)?,
+                ..*line
+            })
+        })
+        .collect();
+    kept.shapes = whole
+        .shapes
+        .iter()
+        .filter_map(|shape| {
+            Some(Shape {
+                item: at(shape.item)?,
+                ..*shape
+            })
+        })
+        .collect();
+    kept
 }
 
 /// Runs `check` on the scene of each frame before the last, which is the whole scene, and gives

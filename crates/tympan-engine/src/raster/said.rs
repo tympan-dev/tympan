@@ -12,7 +12,7 @@ pub(super) fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: Scale)
         let pixels = scale.pixels(width);
         size(canvas.width, canvas.height, pixels).is_ok()
             && i32::try_from(pixels).is_ok_and(|across| {
-                attempt(figure, placed, across).is_ok_and(|(_, problems)| problems.is_empty())
+                attempt(figure, placed, across).is_ok_and(|tried| tried.passes())
             })
     };
     // An eighth at a time, in widths.
@@ -130,6 +130,13 @@ pub(super) fn findings(
                 | Rule::EdgeOverlap
                 | Rule::EdgeOverLabel
                 | Rule::RouteBroken
+                | Rule::CurveThroughBox
+                | Rule::CurveOverRoute
+                | Rule::CurveOverLabel
+                | Rule::CurvesMeet
+                | Rule::RouteOffOutline
+                | Rule::CurveBroken
+                | Rule::ShapeOverflow
                 | Rule::UnusedAllow,
             )
             | None => [Some(a), b],
@@ -172,6 +179,12 @@ pub(super) fn happened(rule: Rule, a: &str, b: &str, of: &str) -> String {
         Rule::LabelOnStroke => format!("{a} meets a line of the {of}"),
         Rule::StrokeThroughBox => format!("a line of the {of} goes through {a}"),
         Rule::StrokeBroken => format!("a line of the {of} does not reach its ends"),
+        Rule::CurveThroughBox => format!("{a} comes onto {b}"),
+        Rule::CurveOverRoute | Rule::CurvesMeet => format!("{a} and {b} run into each other"),
+        Rule::CurveOverLabel => format!("{a} runs through {b}"),
+        Rule::RouteOffOutline => format!("{a} stops short of the outline of {b}"),
+        Rule::CurveBroken => format!("{a} no longer joins its ends"),
+        Rule::ShapeOverflow => format!("the outline of {a} runs through its own contents"),
         Rule::UnusedAllow => format!("an exception about {a} excuses nothing"),
     }
 }
@@ -244,8 +257,16 @@ pub(super) fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::d
             (at.path.clone(), at.span)
         }
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
-            let decl = figure.box_named(name)?;
-            (decl.name.path.clone(), decl.name.span)
+            if let Some(decl) = figure.box_named(name) {
+                (decl.name.path.clone(), decl.name.span)
+            } else {
+                let callout = figure
+                    .decor
+                    .callouts
+                    .iter()
+                    .find(|c| c.name.value == *name)?;
+                (callout.name.path.clone(), callout.name.span)
+            }
         }
         ItemRef::Edge(n)
         | ItemRef::EdgeLabel(n)

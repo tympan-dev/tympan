@@ -126,5 +126,23 @@ in `#504` so zero legitimate figures regress).
 
 ## Decision log
 
+- **2026-12-31 (`#502`, under the owner's delegation):** Curves and outlines are in the scene, with
+  these differences from the design above. A curve is an item of role `Curve`, whose rectangle holds all
+  its ink, and an entry of `Scene.curved` with its two ends, pieces and heads; so the canvas rule and the
+  exceptions hold for it as for any item, and there is no tolerance for where a line ends.
+  `check_sound_curves_route`, `check_sound_curves_joined`, `check_sound_route_outline` and
+  `check_sound_shape_slot` are proved besides the theorems listed. Two lines that share a contact may
+  touch within four clearances of it, and have to have parted beyond. A crossing is judged along both
+  pieces and not between their ends (`#523`): `transverse_crossing_sound` says so of every
+  two chords of the pieces, which is what "local tangent cones" asks. The kernel is not given the convex
+  parts of a shape, so `slot_in_shape` proves that no ink of the outline is in the slot, not on which
+  side of it the slot is. That painted entries lie inside their checked items is asked at run time in
+  the engine (`covered.rs`), of the figure and of each pixel grid, and a failure is I001; the backdrops
+  of zones are excepted until `#503`, and so is the paper round a sequence's bars, which is no ink.
+  G006 also covers the boxes a curve belongs to: it does not come back to one it joins, does not leave
+  one it goes into, and does not run along the border of one round an end of it. The piece at the
+  contact is excused from that and held to the outer side of its port by G009. The theorems are
+  `check_sound_curves_own_box`, `_own_heads`, `_own_outline`, `_first_piece`, `_inward` and `_border`.
+
 - **2026-12-31:** Accepted by the owner under $\mathcal{M}_{\text{tympan}}$ (`#501`, `#502`),
   superseding the kernel-check half of `2026-12-31-fidelity.md`.

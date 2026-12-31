@@ -9,10 +9,11 @@ changes only when the facts change.
 |---|---|
 | Constants `SUBUNITS_PER_UNIT`, `CANVAS_LIMIT_UNITS`, `COORD_LIMIT`, `SCALE_LIMIT` and the overflow bounds between them | Checked by the compiler (constant assertions in `src/lib.rs`) |
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
-| `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
-| `check`: the box and label rules (G001 to G005), the exceptions (A001) and the report as a whole | **Proved**: for these rules, and for the route and stroke rules (the next rows), there is neither a missed fault nor a false one, the amounts are right and nothing is reported twice (below). Also tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
+| `scene`: the types and `admit`, the curves and outlines included | **Proved** (below). Also tested: one case per refusal |
+| `check`: the box and label rules (G001 to G005), the exceptions (A001) and the report as a whole | **Proved**: for these rules, and for the route, stroke and curve rules (the next rows), there is neither a missed fault nor a false one, the amounts are right and nothing is reported twice (below). Also tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
 | `stroke`: the rules for chart and sequence lines (G001, G002, G006, G009, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding of theirs is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart and sequence reaches it, at its own size and again on the snapped grid. Tested only: that the chart and sequence stages hand the kernel every line they draw, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below), including an edge's own marks against its non-incident legs and marks (`check_sound_own_marks`): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is proved to return (below); which crossings it lists is tested only |
+| `curves`: the rules for lines that are not runs of segments, their arrowheads and the outlines of shaped boxes (G001, G002, G006 to G009) | **Proved** sound (below) over the swept Bézier ink of each line, and every finding of theirs is real as the kernel's predicates decide (T1c, below). Also tested: unit tests per rule and per way out, each of which a source mutant of the rule fails. Tested only: that the layout and the snapped export hand over every curve, head, port and outline they draw |
 | `tracks`: `size_tracks` | **Proved** (T4, below). Also tested: unit tests, and its statement for every layout of up to three tracks over a few sizes |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span`, `check_merged` | **Proved** (T5, below), including `check_merged` (`check_merged_total`, `check_merged_sound`, `check_merged_exact`) for parted boxes and labels that snapping brings to touch. Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
 | `print`: `print_size_holds` | **Proved** (T6, below). Also tested: equality, one sub-unit to either side, and the ends of `i32`. The engine takes its G011 verdict for a printed page from it |
@@ -41,8 +42,10 @@ items in range with ordered rectangles, a box's slot inside its rectangle, a seg
 slot equal to it, a
 parent that is an earlier box, edges between boxes with a non-empty run of their own segments,
 at most 65,536 strokes listed by group with one parent box for a group, at most 1,024 declared
-stroke groups in strictly increasing order (`Scene.groups`), and exceptions whose
-indexes are of the kinds their rule reports. `edges_le_items`: no more edges than items.
+stroke groups in strictly increasing order (`Scene.groups`), at most 1,024 curves and 65,536 pieces, each curve with an item of its own (role `Curve`) whose
+rectangle holds all its pieces and heads, two ends that are boxes, segments or labels, and a
+non-empty run of pieces, every curve item with its curve, outlines of boxes only, and exceptions
+whose indexes are of the kinds their rule reports. `edges_le_items`: no more edges than items.
 
 **If `check` returns no finding for an admitted scene, then** each of the following holds, or an
 `Allow` of the scene names exactly that rule and that item or pair (a pair of items in either
@@ -63,8 +66,60 @@ order; a group and an item in the order the rule reports them):
 | `check_sound_stroke_box` | no point of the ink of a stroke whose group blocks boxes (`Line` or `Arrow`) is less than one unit from a box that does not hold its group (`StrokeThroughBox`, G006) |
 | `check_sound_stroke_ends` | every declared `Arrow { from_group, to_group }` group has strokes whose first point's ink touches a stroke of `from_group` and whose last point's ink touches a stroke of `to_group` (`StrokeBroken`, G009) |
 
+For lines that are not runs of segments (`route = "curve"` and `"direct"`, whiskers, the leaders of
+callouts, and the stretch from a route to a slanted outline), with the same exception clause. The ink of a
+curve (`CurveInk`) is every rational point of the half-width square swept along each of its Bézier
+pieces, and every point of the rectangle around each of its heads. A target is taken to have area.
+
+| Theorem | Then |
+|---|---|
+| `check_sound_curves_canvas` | every point of a curve's ink is inside the canvas |
+| `check_sound_curves_box` | no point of it is less than one unit from a box that neither is nor holds an end of the curve; the next six are about those that do |
+| `check_sound_curves_own_box` | for a box without an outline of its own that the curve leaves or enters from outside: no point of the ink beyond the contact is less than one unit from the box |
+| `check_sound_curves_own_heads` | nor is any point of the head at the other end, whatever outline the box has |
+| `check_sound_curves_first_piece` | for such a box, every point of the centre line of the piece at the contact, for every `t` in `(0, 1]` and however long the piece is, is outside the closed rectangle (`CurveBroken`, G009) |
+| `check_sound_curves_own_outline` | for a box with an outline of its own that the curve leaves or enters from outside: beyond the contact its ink keeps one unit from the ink of the outline, no point of its centre line is in a region the outline goes round, and no ink of the whole curve is in the box's `slot` |
+| `check_sound_curves_inward` | a curve from a box to something in it has its centre line in the box's rectangle all along; beyond the contact all its ink is in the `slot`, inside the border, or for a box with an outline of its own one unit clear of it and on one side of it |
+| `check_sound_curves_border` | where a piece of a curve is less than one unit from a side of the border, or from the drawn outline, of a box that holds an end of it, the two stand at 30 degrees or more to one another all along |
+| `check_sound_curves_label` | no point of it is less than one unit from the room of a label; for the words the curve itself points at, and those in a box it leaves outward, no point of it is in that room |
+| `check_sound_curves_route` | no point of a piece is less than one unit from a segment or mark of a route, unless the two stand at 30 degrees or more to one another all along (`SteepAllAlong`), or all of the piece's ink is within four clearances of a contact of the curve that is on that item |
+| `check_sound_curves_pair` | no two points of pieces of two curves are less than one unit apart on both axes, unless the pieces stand at 30 degrees or more to one another all along (`SteepAllAlong`), or all ink of both is within four clearances of a contact the curves share |
+| `check_sound_curves_twins` | for two curves that share the contact they start at and the one they end at, the second way out is closed: such a pair may only cross |
+| `check_sound_curves_heads` | no piece of a curve is less than one unit from a head of another curve, unless the tip is a contact of the curve and the piece within four clearances of it; nor are two heads that point at different places |
+| `check_sound_curves_joined` | the pieces of a curve follow one another, its heads are at its ends, and no piece but the nearest runs back over a head of its own |
+| `check_sound_shape_departures` | at an end that is a box, the curve starts on a port that lies on the outline that is drawn (for a box without an outline of its own, on a side of its rectangle), and its whole first or last piece stays strictly on the outer side of that port, for every `t` in `(0, 1]`; on the inner side where the box holds the other end |
+| `check_sound_route_outline` | a route of segments that ends at a shaped box ends on the outline that is drawn, or a curve carries it there |
+| `check_sound_shape_slot` | no point of the ink of a shaped box's outline is inside the box's `slot` |
+
+`SteepAllAlong` is said of every two points of the one piece and every two of the other: the chord
+between the first two and the chord between the others are 30 degrees or more apart, always to the
+same side. So two such pieces have one point in common at most (`crossing_once`).
+
+**Beyond the contact** is every piece of a curve but its first, at the box it starts at, and but its
+last, at the box it ends at. The excused piece is not excused by its length: `G009` holds it, whole, to
+the outer side of its port, which for a box without an outline is outside the rectangle. So a curve
+cannot hide a run through its own box in it. What the piece may do is stay near the side it leaves, at
+less than a unit, for as long as it is; the layout cuts a curve into 8 to 64 pieces. A region the
+outline goes round (`InsideOf`) is any open set whose frontier lies on the drawn outline; that a curve
+which never meets the outline is all inside or all outside of it is proved over the real numbers
+(`proofs/Proofs/OneSide.lean`), for a curve whose pieces follow one another (`Chained`).
+
+What these leave out of a curve and the boxes it belongs to:
+
+- the piece at the contact with a shaped box is held to the outer side of its port and out of the
+  `slot`, and not to the outside of the rest of the outline;
+- the arrowheads of a curve are not asked about the border of a container that holds an end of it,
+  only its pieces are;
+- a curve may cross the border of such a container more than once, each time at 30 degrees or more;
+- a curve from a shaped box to itself that stays between the outline and the rectangle is refused,
+  although it is harmless, since no piece of it shows that it is out.
+
+What the others do not say: within four clearances of a contact they share, two curves may run as one line,
+whatever `trunk` says. `check_sound_shape_slot` does not say on which side of the outline the slot
+lies, since no shape gives the kernel its convex parts.
+
 **Neither a missed fault nor a false one** (T1c). For an admitted scene, and for the rules
-G001 to G009, G013 over strokes and A001:
+G001 to G009, over strokes and curves too, G013 over strokes and A001:
 
 | Theorem | Then |
 |---|---|
@@ -92,6 +147,8 @@ are its amounts.
 | `strokes_on_box_exact`, `on_boxes_exact` | G006 for a stroke | none: a stroke of a box-blocking group comes within `INK_GAP` of a box that does not hold it |
 | `broken_arrows_exact` | G009 for a stroke arrow | none: an `Arrow` group has no strokes, or its first or last endpoint does not touch `from_group` / `to_group` |
 
+| `check_curves_spec` | G001, G002, G006 to G009 for curves and outlines | none: `check_curves` appends exactly the violations of `ViolatesCurve`, each once |
+
 `check_routes_exact` and `check_strokes_exact` say the same of everything `check_routes` and
 `check_strokes` append.
 
@@ -107,7 +164,10 @@ whose ink is rounded outward to whole sub-units. A finding is real there. On pap
 strict by up to that rounding: two things a finding holds to be too near can be, before the
 rounding, just far enough apart. In the same way a finding about a stroke is real of the square
 of its half width swept along it, which reaches further at its ends and corners than a butt or
-round end that is drawn.
+round end that is drawn. A finding about a curve is real of the kernel's predicates
+(`curve_meets_rect_gap`, `pieces_meet_gap`, `transverse_crossing`), the first two of which are proved
+never to miss, and can be too strict by the flatness bound of a piece. The third asks the angle of the
+legs of the control polygons, which can stand less steeply than the curve itself does.
 
 For routes (T3), with the same exception clause. Two rectangles are *parted* (`Parted c`) when
 one of them has no area or at least `c` lies between them on some axis; a segment or mark is
@@ -236,7 +296,7 @@ of the exact Bézier curve at some `t ∈ [0, 1]`:
 | `curve_in_rect` | `curve_in_rect_total`, `curve_in_rect_spec`, `curve_in_rect_sound` | returns on every input; `true` implies every rational point of `BezierSweeps` lies inside `outer` |
 | `curve_meets_rect_gap`, `curve_meets_rect` | `curve_meets_rect_gap_total`, `curve_meets_rect_gap_sound`, `curve_meets_rect_total`, `curve_meets_rect_sound`, `curve_hull_near_rect_spec`, `curve_side_i64_spec`, `curve_spans_spec`, `CurveGeom.bezier_in_swept_chord` | return on every input; `false` on admitted inputs implies no rational point of `BezierSweeps` is strictly within `gap` (`INK_GAP` for `curve_meets_rect`) on both axes of a non-empty target rectangle |
 | `pieces_meet_gap`, `pieces_meet` | `pieces_meet_gap_total`, `pieces_meet_gap_sound`, `pieces_meet_total`, `pieces_meet_sound`, `curve_axis_overlap_spec`, `curve_normal_overlap_spec` | return on every input; `false` on admitted inputs implies no two rational points of the two pieces' `BezierSweeps` are strictly within `gap` (`INK_GAP` for `pieces_meet`) on both axes (4-axis Minkowski/Helly SAT) |
-| `transverse_crossing` | `transverse_crossing_total`, `transverse_crossing_spec` | returns on every pair; exact on admitted chord endpoints: `true` iff both chords are non-degenerate and `4·(d1 × d2)² ≥ \|\|d1\|\|²·\|\|d2\|\|²` (at least 30°) |
+| `transverse_crossing` | `transverse_crossing_total`, `transverse_crossing_spec`, `transverse_crossing_sound`, `crossing_once` | returns on every pair; on admitted pieces `true` iff neither piece ends where it starts and every leg `u` of the one control polygon and every leg `v` of the other have `4·(u × v)² ≥ \|\|u\|\|²·\|\|v\|\|²` with `u × v` to one side for all (`CrossesWell`); `true` implies that every chord between points of the one curve is 30° or more from every chord between points of the other (`SteepAllAlong`), and that the curves share one point at most. In [`Crossing.lean`](../../proofs/Proofs/Crossing.lean) |
 
 ### Shape envelopes and box-anchored captions
 
@@ -292,7 +352,14 @@ In one place, so that nobody has to collect it from the sections above.
   the translation (`Cargo.toml`).
 
 **Outside the kernel.** Every theorem is about a kernel function and what it is given. That the
-figure's drawing is what the kernel was given is tested only:
+figure's drawing is what the kernel was given is not proved. A run checks one part of it, and
+refuses the figure (I001) where it fails: every entry of the drawing, as it is written and again on
+the pixel grid of an image, stays inside the item it names, or inside a stroke that was checked
+(`crates/tympan-engine/src/covered.rs`, over the rectangle round each entry's points and control
+points). Two kinds of entry are excepted by name: the backdrop of a zone, which is not an item until
+`#503` and is held to the canvas, and the paper that parts a line from what is drawn next, which is no
+ink and may reach past its item within the area of the figure. That the check itself is right, and
+the rest, is tested only:
 
 - `tympan_export::decimal` roundtrip over all `0..=65536 * 1024` sub-units and their negatives
   (replacing `T7`, run in release mode by `scripts/proofs`);
@@ -300,6 +367,9 @@ figure's drawing is what the kernel was given is tested only:
   the exporters draw each item inside its checked rectangle (audited at 4x over every committed
   figure, sequences and timelines among them, by `tests/audit/tests/pixels.rs`);
 - every letter's outline is put through `fit`, and the rectangle checked is the fitted one;
+- the layout and the snapped export hand the kernel every curve, head and outline they draw, the
+  head's rectangle holds the head that is drawn, and a stretch of a dashed line is inside the whole
+  line that is checked;
 - the chart stage hands the kernel every line it draws, and the drawn ink stays inside the swept
   square; G013 for a label over a bar, and the amounts a G013 message gives;
 - every shape of an export is drawn through the snapping functions, and snapping leaves no overlap

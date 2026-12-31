@@ -1,0 +1,20 @@
+# The label of the level line has been nudged onto the slanted one.
+[figure]
+areas = """
+  orchard  press
+  meadow   hive
+"""
+[box]
+orchard.label = "Orchard"
+press.label = "Cider press"
+meadow.label = "Meadow"
+hive.label = "Hive"
+[[edge]]
+from = "orchard"
+to = "press"
+label = "pears"
+label_offset = [16, 64]
+[[edge]]
+from = "meadow"
+to = "press"
+route = "direct"

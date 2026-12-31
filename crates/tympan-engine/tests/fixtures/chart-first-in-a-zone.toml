@@ -1,0 +1,21 @@
+# The first item of the figure is a chart, and a zone stands behind it: the frame of the chart
+# was painted over the chart.
+[figure]
+alt = "A chart of water levels in a zone, beside a pump."
+areas = "level pump"
+
+[box.pump]
+label = "Pump"
+
+[chart.level]
+x = "hour"
+series = [{ column = "metres" }]
+
+[chart.level.data]
+hour = [1, 2, 3, 4]
+metres = [2, 3, 5, 4]
+
+[zone.yard]
+over = ["level", "pump"]
+label = "Yard"
+color = "blue"

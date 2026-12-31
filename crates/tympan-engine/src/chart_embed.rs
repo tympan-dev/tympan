@@ -435,10 +435,13 @@ fn merge(
             .len()
             .saturating_add(ops_by_box.values().map(Vec::len).sum()),
     );
-    for op in &diagram.drawing().ops {
+    for (number, op) in diagram.drawing().ops.iter().enumerate() {
         let idx = op.item;
         ops.push(op.clone());
-        if let Some(chart_ops) = ops_by_box.remove(&idx) {
+        // A zone's backdrop names the first item, and is not the frame of a chart there.
+        if number >= diagram.backdrops
+            && let Some(chart_ops) = ops_by_box.remove(&idx)
+        {
             ops.extend(chart_ops);
         }
     }
@@ -454,6 +457,7 @@ fn merge(
         allows: Vec::new(),
         strokes,
         groups: Vec::new(),
+        curved: diagram.scene().curved.clone(),
     };
     let drawing = Drawing {
         width: diagram.drawing().width,
@@ -461,13 +465,14 @@ fn merge(
         background: diagram.drawing().background,
         ops,
     };
-    let placed = Placed::new(scene, table, drawing).map_err(|error| {
+    let mut placed = Placed::new(scene, table, drawing).map_err(|error| {
         vec![of_file(
             &figure.source.name,
             Code::I001,
             format!("The merged scene and drawing do not fit one another: {error:?}."),
         )]
     })?;
+    placed.backdrops = diagram.backdrops;
     Ok(placed.with_grids(diagram.grids().to_vec()).with_axes(axes))
 }
 

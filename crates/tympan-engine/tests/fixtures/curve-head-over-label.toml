@@ -1,0 +1,19 @@
+# Only the arrowhead of the slanted line comes too near the nudged label; its line passes clear.
+[figure]
+areas = """
+  orchard  press
+  meadow   .
+"""
+[box]
+orchard.label = "Orchard"
+press.label = "Cider press"
+meadow.label = "Meadow"
+[[edge]]
+from = "orchard"
+to = "press"
+label = "pears"
+label_offset = [102, 47]
+[[edge]]
+from = "meadow"
+to = "press"
+route = "direct"

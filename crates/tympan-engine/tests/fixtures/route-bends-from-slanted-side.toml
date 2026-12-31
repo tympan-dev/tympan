@@ -1,0 +1,19 @@
+# A route of segments leaves the slanted side of a parallelogram and turns on its way: a short
+# stretch joins it to the outline, beside its legs and its bend.
+[figure]
+imports = ["editorial"]
+areas = """
+.       mill
+orchard .
+"""
+row_gap = 60
+[box.orchard]
+label = "Orchard\nwith two rows"
+shape = "parallelogram"
+[box.mill]
+label = "Mill"
+[[edge]]
+from = "orchard"
+to = "mill"
+from_port = "e"
+to_port = "s"

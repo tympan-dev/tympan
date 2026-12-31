@@ -95,7 +95,7 @@ Required Lean theorems (`Proofs/CurveGeom.lean`, `Proofs/Curve.lean`):
 - `bezier_in_swept_chord`: $\forall t \in \mathbb{Q} \cap [0,1],\; (x,y) \in \text{BezierSweeps}(c,t) \implies (x,y) \in \text{AnisoSweeps}(c.p_0, c.p_3, c.\text{half} + \varepsilon_x, c.\text{half} + \varepsilon_y, t)$.
 - `curve_meets_rect_sound`: If `curve_meets_rect(c, r) == false`, no point of $\text{BezierSweeps}(c,t)$ comes within `INK_GAP` of `r` on both axes.
 - `pieces_meet_iff`: Exact 4-axis Minkowski/Helly SAT equivalence over $\mathbb{Q}^2$ for two anisotropically swept chords (`{e_x, e_y, n_1, n_2}`).
-- `transverse_crossing_sound`: Excused curve crossings satisfy $4(d_1 \times d_2)^2 \ge \|d_1\|^2 \|d_2\|^2$ ($\ge 30^\circ$) and exclude endpoint marks.
+- `transverse_crossing_sound`: Excused curve crossings satisfy $4(d_1 \times d_2)^2 \ge \|d_1\|^2 \|d_2\|^2$ ($\ge 30^\circ$) and exclude endpoint marks. *(Until `#523`, $d_1$ and $d_2$ were only the chords between the ends of the pieces, and curves could run together between them; since, they are any two legs of the control polygons, which bounds the curves all along.)*
 - `check_sound_curves` & `check_exact_curves`: Soundness and exactness (on `ControlHullInk ∩ WangChordInk`) for curved/angled edges against canvas (`G001`), parent (`G002`), foreign shapes (`G006`), other edges (`G007`), labels (`G008`), and $C^0$ port-to-port chains (`G009`).
 
 #### 1.2 Generic `ShapeEnvelope` (`Proofs/Shape.lean`)

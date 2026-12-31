@@ -13,8 +13,8 @@ mod said;
 use said::{advice, findings};
 
 use tympan_export::{
-    ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size, snapped,
-    snapped_scene,
+    ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size,
+    snapped_figure, snapped_scene,
 };
 use tympan_kernel::geom::intersects;
 use tympan_kernel::{Finding, Rule, Scene, admit, check, check_merged};
@@ -27,7 +27,7 @@ use tympan_model::scale::Scale;
 use tympan_model::sequence::{Sequence, StepKind};
 use tympan_text::Fonts;
 
-use crate::{allows, meets};
+use crate::{allows, covered, meets};
 
 /// Sub-units in a scene unit, and the units of a snapped drawing in a device pixel.
 const ONE: i32 = 1024;
@@ -63,7 +63,7 @@ pub(crate) fn snap(
     let attempted = attempt(figure, placed, across);
     // Snapping moves a chart's labels and rules, never its data: what a label must not touch is
     // asked again on the grid.
-    if let (Some(chart), Ok((drawing, _))) = (figure.charts().standalone(), &attempted)
+    if let (Some(chart), Ok(Attempt { drawing, .. })) = (figure.charts().standalone(), &attempted)
         && let Ok(on_grid) = grid_scene(placed.scene(), placed, drawing, across)
         && tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing)
             .iter()
@@ -76,14 +76,25 @@ pub(crate) fn snap(
         return Err(vec![of_file(figure, Code::X002, message)]);
     }
     match attempted {
-        Ok((drawing, problems)) if problems.is_empty() => Ok(Snapped {
-            drawing,
+        Ok(tried) if tried.passes() => Ok(Snapped {
+            drawing: tried.drawing,
             size: Size {
                 width: units(across),
                 height: units(i32::try_from(height).unwrap_or(i32::MAX)),
             },
         }),
-        Ok((_, problems)) => Err(findings(figure, placed, (pixels, height), scale, &problems)),
+        // Where the checker refuses the size as well, that says what to do about it.
+        Ok(Attempt {
+            problems,
+            uncovered: Some(entry),
+            ..
+        }) if problems.is_empty() => {
+            let message = covered::message(entry, Some((pixels, height)));
+            Err(vec![internal(figure, message)])
+        }
+        Ok(Attempt { problems, .. }) => {
+            Err(findings(figure, placed, (pixels, height), scale, &problems))
+        }
         Err(error) => Err(vec![refused(figure, placed, asked, scale, &error)]),
     }
 }
@@ -242,12 +253,22 @@ enum Problem {
     Symbol(usize),
 }
 
-fn attempt(
-    figure: &Figure,
-    placed: &Placed,
-    pixels: i32,
-) -> Result<(Drawing, Vec<Problem>), ExportError> {
-    let drawing = snapped(placed.drawing(), placed.drawing().width, pixels)?;
+/// The figure on one pixel grid, and what is wrong with it there.
+struct Attempt {
+    drawing: Drawing,
+    problems: Vec<Problem>,
+    /// An entry that paints outside what was checked for it: a fault of Tympan.
+    uncovered: Option<usize>,
+}
+
+impl Attempt {
+    fn passes(&self) -> bool {
+        self.problems.is_empty() && self.uncovered.is_none()
+    }
+}
+
+fn attempt(figure: &Figure, placed: &Placed, pixels: i32) -> Result<Attempt, ExportError> {
+    let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels)?;
     let mut scene = placed.scene().clone();
     scene.allows.clear();
     // The figure passed with these exceptions; they are applied to the snapped scene too.
@@ -288,7 +309,11 @@ fn attempt(
             })
             .map(Problem::Finding),
     );
-    Ok((drawing, problems))
+    Ok(Attempt {
+        uncovered: covered::uncovered(&drawing, &on_grid, placed.backdrops),
+        drawing,
+        problems,
+    })
 }
 
 /// The scene of the snapped drawing, with its lines where that drawing has them: only charts
@@ -659,6 +684,7 @@ most = [10, 20, 20, 20, 20]
                 allows: Vec::new(),
                 strokes: Vec::new(),
                 groups: Vec::new(),
+                curved: tympan_kernel::Curved::default(),
             }
         };
         // Apart before, and on the grid flush.
@@ -704,6 +730,7 @@ most = [10, 20, 20, 20, 20]
             allows: Vec::new(),
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         };
         let texts = scene(vec![
             item(Role::Label, rect(0, 10), None),
@@ -760,6 +787,7 @@ most = [10, 20, 20, 20, 20]
             allows: Vec::new(),
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         };
         let found = |inner: Rect, radius: i32| {
             let op = |item, rect, radius| Op {
@@ -817,6 +845,7 @@ most = [10, 20, 20, 20, 20]
             allows: Vec::new(),
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         };
         let black = Rgb8 { r: 0, g: 0, b: 0 };
         let found = |kind: OpKind| {

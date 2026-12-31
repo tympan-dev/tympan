@@ -1,6 +1,6 @@
 //! Moving a drawn figure.
 
-use tympan_kernel::Rect;
+use tympan_kernel::{CurveKind, CurvePiece, Rect};
 use tympan_model::drawing::OpKind;
 use tympan_model::geom::Point;
 use tympan_model::id::{FigurePart, ItemRef};
@@ -8,7 +8,7 @@ use tympan_model::id::{FigurePart, ItemRef};
 use super::Out;
 use crate::place::Arrangement;
 
-fn shift_point(p: &mut Point, (dx, dy): (i32, i32)) {
+pub(crate) fn shift_point(p: &mut Point, (dx, dy): (i32, i32)) {
     p.x = p.x.saturating_add(dx);
     p.y = p.y.saturating_add(dy);
 }
@@ -18,6 +18,19 @@ fn shift_rect(r: &mut Rect, (dx, dy): (i32, i32)) {
     r.y0 = r.y0.saturating_add(dy);
     r.x1 = r.x1.saturating_add(dx);
     r.y1 = r.y1.saturating_add(dy);
+}
+
+pub(crate) fn shift_piece(piece: &mut CurvePiece, by: (i32, i32)) {
+    shift_point(&mut piece.p0, by);
+    shift_point(&mut piece.p3, by);
+    match &mut piece.kind {
+        CurveKind::Line => {}
+        CurveKind::Quad { ctrl } => shift_point(ctrl, by),
+        CurveKind::Cubic { c1, c2 } => {
+            shift_point(c1, by);
+            shift_point(c2, by);
+        }
+    }
 }
 
 /// Moves everything but the figure's title right and down, and the canvas's far corner with it,
@@ -39,6 +52,16 @@ pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32
             shift_rect(&mut item.slot, by);
         }
     }
+    for line in &mut out.curves {
+        line.pieces.iter_mut().for_each(|p| shift_piece(p, by));
+        for head in [&mut line.head, &mut line.tail].into_iter().flatten() {
+            shift_point(&mut head.tip, by);
+            shift_rect(&mut head.ink, by);
+        }
+    }
+    out.outlines
+        .iter_mut()
+        .for_each(|outline| outline.shift(by));
     for frame in arrangement.boxes.values_mut() {
         shift_rect(&mut frame.rect, by);
         if let Some(h) = &mut frame.heading {
@@ -87,20 +110,7 @@ fn shift_op(kind: &mut OpKind, by: (i32, i32)) {
             points.iter_mut().for_each(point);
             gaps.iter_mut().for_each(rect);
         }
-        OpKind::Curve { pieces, .. } => {
-            for p in pieces {
-                point(&mut p.p0);
-                point(&mut p.p3);
-                match &mut p.kind {
-                    tympan_kernel::CurveKind::Line => {}
-                    tympan_kernel::CurveKind::Quad { ctrl } => point(ctrl),
-                    tympan_kernel::CurveKind::Cubic { c1, c2 } => {
-                        point(c1);
-                        point(c2);
-                    }
-                }
-            }
-        }
+        OpKind::Curve { pieces, .. } => pieces.iter_mut().for_each(|p| shift_piece(p, by)),
         OpKind::Polygon { points, .. } | OpKind::Line { points, .. } => {
             points.iter_mut().for_each(point);
         }

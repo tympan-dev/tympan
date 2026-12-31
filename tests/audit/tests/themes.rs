@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use crate::support::{generate, parallel, passing, root, setting};
 use tympan_engine::{DataFiles, Diagnostic, KitFiles};
-use tympan_export::{ExportError, snapped, snapped_scene};
+use tympan_export::{ExportError, snapped_figure, snapped_scene};
 use tympan_kernel::Scene;
 use tympan_kit::Builtin;
 use tympan_model::figure::Figure;
@@ -77,7 +77,7 @@ fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
 
 fn on_grid(figure: &Figure, placed: &Placed, pixels: i32) -> Result<Scene, ExportError> {
     let drawing = placed.drawing();
-    let grid = snapped(drawing, drawing.width, pixels)?;
+    let grid = snapped_figure(placed.scene(), drawing, pixels)?;
     let mut scene = snapped_scene(placed.scene(), drawing, &grid, pixels)?;
     // The exporter leaves strokes for the stage that knows how to read them.
     if !placed.scene().strokes.is_empty() {

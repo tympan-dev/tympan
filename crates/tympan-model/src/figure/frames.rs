@@ -31,7 +31,7 @@ impl Frames {
             let decl = figure.box_named(name);
             decl.and_then(|b| b.reveal.as_ref()).map_or(1, |r| r.value)
         };
-        let boxes: BTreeMap<Name, u8> = figure
+        let mut boxes: BTreeMap<Name, u8> = figure
             .boxes
             .iter()
             .map(|decl| {
@@ -52,6 +52,11 @@ impl Frames {
                 own.max(of(&edge.from.value)).max(of(&edge.to.value))
             })
             .collect();
+        // A callout is there with the box it is about.
+        for callout in &figure.decor.callouts {
+            let with = boxes.get(&callout.to.value).copied().unwrap_or(1);
+            boxes.entry(callout.name.value.clone()).or_insert(with);
+        }
         Some(Frames { boxes, edges })
     }
 

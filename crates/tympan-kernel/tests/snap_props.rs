@@ -218,6 +218,7 @@ fn check_merged_finds_foreign_merges_and_respects_ancestors_and_allows() {
             allows,
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: tympan_kernel::Curved::default(),
         })
         .expect("admitted")
     };
@@ -244,6 +245,7 @@ fn check_merged_finds_foreign_merges_and_respects_ancestors_and_allows() {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     })
     .expect("admitted");
     assert_eq!(check_merged(&before, &shorter), []);

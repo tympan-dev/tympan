@@ -1,0 +1,24 @@
+# The line leaves the north side near a corner and turns back down through that corner.
+[figure]
+areas = """
+. .    .
+. barn mill
+. .    .
+"""
+columns = [120, "fit", "fit"]
+rows = [120, "fit", 120]
+column_gap = 90
+[box.barn]
+label = "Barn"
+width = 200
+height = 140
+[box.mill]
+label = "Mill"
+width = 200
+height = 140
+[[edge]]
+from = "barn"
+to = "mill"
+route = "curve"
+from_port = "n:7/8"
+to_port = "w:7/8"

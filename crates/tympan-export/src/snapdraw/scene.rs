@@ -54,7 +54,7 @@ fn painted(scene: &Scene, drawing_px: &Drawing) -> Painted {
 }
 
 /// The scene of the snapped drawing, to be checked again. `scene` and `drawing` are the figure's
-/// own; `drawing_px` is [`snapped`] of that drawing for the same size.
+/// own; `drawing_px` is [`super::snapped_figure`] of that drawing for the same size.
 ///
 /// - A box is its snapped rectangle, and every segment, bend and arrowhead what the snapped
 ///   drawing paints; a container's symbol is its rectangle and whatever it paints past it.
@@ -136,6 +136,7 @@ pub fn snapped_scene(
             }
         }
     }
+    let curved = super::curved::curved(scene, drawing_px, &mut items, &scale);
     let clearance = Scale::scaled(
         scene.clearance,
         i128::from(pixels),
@@ -150,6 +151,7 @@ pub fn snapped_scene(
         // Charts and sequences fill strokes from their snapped drawing; group kinds carry over.
         strokes: Vec::new(),
         groups: scene.groups.clone(),
+        curved,
     })
 }
 

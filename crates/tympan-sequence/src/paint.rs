@@ -225,6 +225,7 @@ pub(crate) fn paint(
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: stroke_groups(sequence, kit.sequence.bar_width),
+        curved: tympan_kernel::Curved::default(),
     };
     scene.strokes = strokes(&drawing);
     Placed::new(scene, sheet.table, drawing).map_err(|why| {

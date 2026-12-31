@@ -67,6 +67,7 @@ fn scene(items: Vec<Item>, edges: Vec<Edge>) -> Scene {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: crate::Curved::default(),
     }
 }
 
@@ -730,6 +731,7 @@ fn a_mark_keeps_off_its_own_earlier_legs_and_bends() {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: crate::Curved::default(),
     };
     // Head on leg 4 touching box 1 and clear of leg 2 and the bend: passes.
     s.items.push(mark(0, r(10, 32, 14, 38)));

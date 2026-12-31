@@ -14,7 +14,7 @@ use crate::support::overlap::{Alone, Subject, render};
 use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::{KitFiles, Options, Want, run_frames};
-use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
+use tympan_export::{per_metre, png, png_at, size, snapped_figure, snapped_scene};
 use tympan_kernel::{CurveKind, CurvePiece, Role, Scene};
 use tympan_model::border::Broken;
 use tympan_model::chart::Kind;
@@ -425,73 +425,10 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
 /// activation bars (and the paper cutouts around them) carry their participant's header item so
 /// `tympan-sequence::strokes` knows which lane they belong to, while the kernel checks each bar
 /// as a `Stroke` in `scene.strokes` (and cutouts stay inside the sequence area `scene.items[0]`).
-/// Certified curves (`OpKind::Curve`) are checked against their proved Bernstein control hulls,
-/// and curve arrowheads / z-layer -1 zone backdrops / callout leaders are checked inside canvas.
+/// The backdrop of a zone is not an item yet (`#503`), and is held to its own rectangle.
 fn checked_rects(drawing: &Drawing, scene: &Scene, number: usize) -> Vec<Rect> {
     let op = &drawing.ops[number];
     match &op.kind {
-        OpKind::Curve { pieces, .. } => {
-            return pieces
-                .iter()
-                .map(|p| tympan_kernel::curve::control_hull_ink(*p))
-                .collect();
-        }
-        OpKind::Polygon { points, .. }
-            if scene
-                .items
-                .get(op.item)
-                .is_some_and(|i| i.role == Role::Box) =>
-        {
-            if let Some(first) = points.first() {
-                let mut r = Rect {
-                    x0: first.x,
-                    y0: first.y,
-                    x1: first.x,
-                    y1: first.y,
-                };
-                for p in points.iter().skip(1) {
-                    r.x0 = r.x0.min(p.x);
-                    r.y0 = r.y0.min(p.y);
-                    r.x1 = r.x1.max(p.x);
-                    r.y1 = r.y1.max(p.y);
-                }
-                return vec![r];
-            }
-        }
-        OpKind::Head {
-            kind,
-            tip,
-            direction,
-            size,
-            ..
-        } if scene
-            .items
-            .get(op.item)
-            .is_some_and(|i| i.role == Role::Box) =>
-        {
-            let path = kind.path(*tip, *direction, *size);
-            let mut r = Rect {
-                x0: tip.x,
-                y0: tip.y,
-                x1: tip.x,
-                y1: tip.y,
-            };
-            for cmd in path {
-                let pts: &[Point] = match &cmd {
-                    PathCommand::MoveTo(p) | PathCommand::LineTo(p) => std::slice::from_ref(p),
-                    PathCommand::QuadTo(c, p) => &[*c, *p],
-                    PathCommand::CubicTo(c1, c2, p) => &[*c1, *c2, *p],
-                    PathCommand::Close => &[],
-                };
-                for p in pts {
-                    r.x0 = r.x0.min(p.x);
-                    r.y0 = r.y0.min(p.y);
-                    r.x1 = r.x1.max(p.x);
-                    r.y1 = r.y1.max(p.y);
-                }
-            }
-            return vec![r];
-        }
         OpKind::Symbol { .. }
             if op.item == 0 && scene.items.first().is_some_and(|i| i.role != Role::Box) =>
         {
@@ -725,7 +662,7 @@ pub fn at_width_with(
     let asked = u64::from(width.unwrap_or(natural));
     let (across, _) = size(drawing.width, drawing.height, asked).expect("a size");
     let across = i32::try_from(across).expect("a width");
-    let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+    let on_grid = snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
     // The file says how dense it is: so that it is shown as wide as the figure's target, or
     // else at one unit to a CSS pixel.
     let pixels = u64::try_from(across).expect("a width");
@@ -1443,7 +1380,8 @@ fn cell_grid_showcase_passes_pixel_audit() {
                 let asked = u64::from(width.unwrap_or(natural));
                 let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
                 let across = i32::try_from(across).expect("width");
-                let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+                let on_grid =
+                    snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
                 let scene =
                     snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
                 words(&label, &on_grid, &scene, &fonts, &mut faults);
@@ -1532,7 +1470,8 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                 let asked = u64::from(width.unwrap_or(natural));
                 let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
                 let across = i32::try_from(across).expect("width");
-                let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+                let on_grid =
+                    snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
                 let scene =
                     snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
                 words(&label, &on_grid, &scene, &fonts, &mut faults);
@@ -1693,7 +1632,7 @@ to_label = "0..*"
             let asked = u64::from(width.unwrap_or(natural));
             let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
             let across = i32::try_from(across).expect("width");
-            let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+            let on_grid = snapped_figure(subject.placed.scene(), drawing, across).expect("snaps");
             let scene =
                 snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
             words(&label, &on_grid, &scene, &fonts, &mut faults);

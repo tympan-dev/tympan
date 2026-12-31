@@ -18,7 +18,8 @@ pub use decimal::decimal;
 pub use gif::{GIF_PIXEL_LIMIT, Step, gif, gif_frames};
 pub use png::{PngRenderOptions, blend_linear, png, png_at, png_bare, png_with_options};
 pub use snapdraw::{
-    AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_scene, symbol_ink,
+    AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_figure, snapped_scene,
+    symbol_ink,
 };
 pub use svg::{SvgError, SvgOptions, artwork, artwork_on, hex_color, outline_data, svg};
 use tympan_model::scale::Scale;

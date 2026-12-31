@@ -9,6 +9,17 @@ pub use tympan_kernel::Rect;
 /// The kernel's position: sub-units, except in a glyph outline, where it is in font units.
 pub use tympan_kernel::Point;
 
+/// The smallest rectangle containing both.
+#[must_use]
+pub fn union(a: Rect, b: Rect) -> Rect {
+    Rect {
+        x0: a.x0.min(b.x0),
+        y0: a.y0.min(b.y0),
+        x1: a.x1.max(b.x1),
+        y1: a.y1.max(b.y1),
+    }
+}
+
 /// Room on the four sides of a rectangle ([source and kit RFC, "Overrides" and "A kit"]).
 ///
 /// [source and kit RFC, "Overrides" and "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit

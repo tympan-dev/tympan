@@ -1,7 +1,7 @@
 //! `[callout.<id>]` box-anchored exterior captions (`#426`).
 
 use tympan_kernel::shape::{CaptionStatus, check_anchored_caption};
-use tympan_kernel::{Rect, Role};
+use tympan_kernel::{CurveKind, CurvePiece, Rect, Role};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Dash, Op, OpKind};
 use tympan_model::figure::Side;
@@ -9,7 +9,7 @@ use tympan_model::geom::Point;
 use tympan_model::id::ItemRef;
 
 use super::zones::Bounds;
-use super::{Out, moved};
+use super::{Inked, Out, moved};
 use crate::block::{add, half, rect, sub, to_i32, up_whole};
 use crate::draw;
 use crate::place::{Arrangement, Measured, MeasuredCallout};
@@ -48,15 +48,13 @@ pub(super) fn callouts(
             (cr, anchor_now, gap),
             arrangement,
         ));
-        if callout.decl.leader {
-            leader(measured, callout, (cr, anchor_now), out);
-        }
         let text_color = if callout.decl.color.is_some() {
             callout.color.text
         } else {
             measured.kit.palette.muted
         };
         let item = ItemRef::BoxNote(callout.decl.name.value.clone());
+        let caption = out.items.len();
         crate::scallop::paint_caption(
             out,
             &callout.caption,
@@ -65,6 +63,9 @@ pub(super) fn callouts(
             (item.clone(), item),
             (text_color, measured.kit.palette.muted),
         );
+        if callout.decl.leader {
+            leader(measured, callout, (cr, anchor_now), caption, out);
+        }
     }
     if !callout_diags.is_empty() {
         return Err(callout_diags);
@@ -266,23 +267,50 @@ fn leader_ends(side: Side, anchor_now: Rect, cr: Rect) -> (Point, Point) {
     }
 }
 
-/// Draw optional subtle leader rule between anchor edge and callout.
+/// Draws the optional subtle leader between the box and the caption, whose item is `caption`,
+/// as a curve of the checked scene.
 fn leader(
     measured: &Measured<'_>,
     callout: &MeasuredCallout<'_>,
     (cr, anchor_now): (Rect, Rect),
+    caption: usize,
     out: &mut Out,
 ) {
-    let (p0, p1) = leader_ends(callout.decl.side.value, anchor_now, cr);
+    let anchored = |what: &ItemRef| *what == ItemRef::Box(callout.decl.to.value.clone());
+    let Some(owner) = (0..out.items.len()).find(|&i| {
+        out.items.get(i).is_some_and(|item| item.role == Role::Box)
+            && out.what(i).is_some_and(anchored)
+    }) else {
+        return;
+    };
+    let side = callout.decl.side.value;
+    let (border, end) = leader_ends(side, anchor_now, cr);
+    let start = out.contact(owner, side, border);
+    let width = 1024;
+    let piece = CurvePiece {
+        p0: start,
+        p3: end,
+        kind: CurveKind::Line,
+        half: width / 2,
+    };
+    let line = Inked {
+        from: owner,
+        to: caption,
+        pieces: vec![piece],
+        head: None,
+        tail: None,
+    };
+    let what = ItemRef::BoxNote(callout.decl.name.value.clone());
+    let Some(item) = out.push_curve(line, what) else {
+        return;
+    };
     out.ops.push(Op {
-        item: 0,
+        item,
         parts: false,
-        kind: OpKind::Rule {
-            from: p0,
-            to: p1,
-            width: 1024,
+        kind: OpKind::Curve {
+            pieces: vec![piece],
+            width,
             color: draw::mix_rgb(measured.kit.palette.paper, callout.color.line, 60),
-            group: 0,
             dash: Some(Dash {
                 on: 3 * 1024,
                 off: 3 * 1024,

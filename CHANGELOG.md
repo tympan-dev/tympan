@@ -20,6 +20,24 @@ on Linux x86_64 only.
 
 ### Changed
 
+- **Curved and straight slanted lines are checked by the kernel (`#502`):** A line with
+  `route = "curve"` or `"direct"`, a whisker, the leader of a callout and their arrowheads are items
+  of the checked scene, like the legs of any other route. Before, they were looked at beside it, by a
+  rule of thumb about where a line ends. They are judged again on the pixel grid of an export, so a
+  collision that only a narrow width makes is `X002` and nothing is written, and the finding names the
+  line in the source. That no such collision is missed is proved. With `--geometry` the report
+  lists each under `geometry.items` with the new `role` `curve`.
+- **Nothing is written that was not checked (`#502`):** Before an SVG or PNG is written, every entry of
+  the drawing is held against what the checker judged for it. If one reaches outside, the figure fails
+  with I001, as a fault of Tympan. The backdrops of zones are not covered yet (`#503`).
+- **A curved or slanted line keeps off the boxes it joins (`#502`):** Past the piece that meets a box,
+  such a line may not come back to that box: one that left a side and turned back through the box
+  passed, and is now `G006`. So is one that runs along the border of a
+  container that holds an end of it, which it may cross at 30 degrees or more. For a box with an outline
+  of its own the outline counts, and the room between it and the rectangle is free. A line from a box
+  to itself is held to this too.
+- **Lines from one port have to part (`#502`):** Two curved or slanted lines that share a port may touch
+  within four clearances of it. Further on, one along the other is `G007`; before, that passed.
 - **Bands of a chart (#492):** A band or span with no `color` is a light tint of the accent blue,
   where it was a grey slab of `slate`, and every span on the x axis now has a rule where it starts.
   Its name is in the same colour, and the name of a panel's series is in the colour of its line.
@@ -44,6 +62,21 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- **A line starts on the outline that is drawn (`#502`):** From the slanted side of a parallelogram,
+  or another shape of a pack, a line started at the rectangle around the shape, some units off, and
+  the report was `ok`. It now starts and ends on the outline, and the checker refuses one that does not.
+- **The codes of a curve's findings (`#502`):** A curve over a label was reported as `G007` and two
+  curves along each other as `G008`, the reverse of what the catalogue says. They are `G008` and `G007`.
+- **An arrowhead of a curve near a label, a box or another line (`#502`):** Only that it stays in the
+  canvas was looked at.
+- **A chart that comes first in a figure with a zone (`#502`):** Without a title above it, such a chart was
+  painted behind its own frame, which hid all of it, and the report was `ok`. It is drawn again.
+- **A crossing of two curves is judged along them (`#523`):** The angle was taken between the ends of the
+  two pieces, so curves that ran together in between could pass as a clean crossing. Now they have to
+  stand at 30 degrees or more to one another all along, which is proved.
+- **A level curve is sharp at any width (`#502`):** On the pixel grid of a PNG or a snapped SVG, a line
+  with `route = "curve"` or `"direct"` that runs level or plumb lies on whole pixels, like a leg of any
+  other route; it could be spread over two rows. A bent one goes with its ends and has no kink there.
 - **An embedded chart without the paper (#529):** With `--transparent`, the space round each
   point of an embedded scatter chart is painted like the panel it stands on. It was cut through the
   panel, and showed a ring of the page behind.

@@ -373,6 +373,13 @@ pub fn stroke_finding(
         | Rule::EdgeOverlap
         | Rule::EdgeOverLabel
         | Rule::RouteBroken
+        | Rule::CurveThroughBox
+        | Rule::CurveOverRoute
+        | Rule::CurveOverLabel
+        | Rule::CurvesMeet
+        | Rule::RouteOffOutline
+        | Rule::CurveBroken
+        | Rule::ShapeOverflow
         | Rule::UnusedAllow => return None,
     };
     let message = format!(

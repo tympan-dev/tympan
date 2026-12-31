@@ -72,7 +72,7 @@ label = "Archive Fabric"
 footer = "3-region replication"
 
 [callout.vault_note]
-to = "vault_b"
+to = "pipeline"
 side = "s"
 label = "Immutable snapshots"
 leader = true
@@ -96,6 +96,20 @@ label = "Archival storage"
         want: Want::Svg,
         geometry: false,
     };
+    // Below the vault the callout's line would run through the footer of the zone.
+    let struck = src.replace("to = \"pipeline\"", "to = \"vault_b\"");
+    let struck = run("herbarium.toml", struck.as_bytes(), None, &svg_opts);
+    assert!(struck.artifact.is_none());
+    let codes: Vec<String> = struck
+        .report
+        .findings()
+        .diagnostics
+        .as_slice()
+        .iter()
+        .map(|d| d.code().to_string())
+        .collect();
+    assert_eq!(codes, ["G008"]);
+
     let out_svg = run("herbarium.toml", src.as_bytes(), None, &svg_opts);
     assert!(
         out_svg.report.ok(),

@@ -16,6 +16,7 @@
 
 use alloc::vec::Vec;
 
+use crate::curves::check_curves;
 use crate::geom::{self, Rect};
 use crate::route::check_routes;
 use crate::scene::{Admitted, Allow, Finding, Item, Role, Rule, Scene, same_index};
@@ -34,6 +35,7 @@ pub fn check(admitted: &Admitted) -> Vec<Finding> {
     label_collision(whole, &mut violations);
     check_routes(admitted, &mut violations);
     check_strokes(admitted, &mut violations);
+    check_curves(admitted, &mut violations);
     let mut findings = unexcused(whole, &violations);
     unused_allows(whole, &violations, &mut findings);
     findings
@@ -178,7 +180,7 @@ fn obstructs(whole: &Scene, i: usize, j: usize, role: Role) -> bool {
     match role {
         Role::Label => i < j,
         Role::Box => !is_ancestor(whole, j, i),
-        Role::Segment | Role::Mark => false,
+        Role::Segment | Role::Mark | Role::Curve => false,
     }
 }
 
@@ -366,6 +368,7 @@ mod tests {
             allows,
             strokes: Vec::new(),
             groups: Vec::new(),
+            curved: crate::scene::Curved::default(),
         }
     }
 

@@ -75,7 +75,7 @@ pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Re
 /// A label on a line of a chart names the label and the line, whose index is of the stroke
 /// group and not of an item.
 fn names(figure: &Figure, decl: &AllowDecl, items: &ItemTable, violation: Finding) -> bool {
-    if decl.rule.value.rule() != violation.rule {
+    if !decl.rule.value.excuses(violation.rule) {
         return false;
     }
     let is = |index: usize, item: &ItemRef| items.get(index) == Some(item);

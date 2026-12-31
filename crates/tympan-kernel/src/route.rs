@@ -231,7 +231,7 @@ fn least_from_box(i: usize, role: Role, edge: Edge, j: usize) -> i32 {
     let joined = match role {
         Role::Mark => either_index(j, edge.from, j, edge.to),
         Role::Segment => either_end(i, edge, j),
-        Role::Box | Role::Label => false,
+        Role::Box | Role::Label | Role::Curve => false,
     };
     if joined { 0 } else { INK_GAP }
 }
@@ -242,7 +242,7 @@ fn either_index(a: usize, b: usize, c: usize, d: usize) -> bool {
 }
 
 /// Whether segment `i` is the end of `edge` that reaches box `j`.
-fn either_end(i: usize, edge: Edge, j: usize) -> bool {
+pub(crate) fn either_end(i: usize, edge: Edge, j: usize) -> bool {
     let at_from = if i == edge.first {
         j == edge.from
     } else {

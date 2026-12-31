@@ -26,11 +26,6 @@ namespace Tympan.Kernel
 def HalfPlaneAdmissible (hp : shape.HalfPlane) : Prop :=
   -65536 ≤ hp.nx.val ∧ hp.nx.val ≤ 65536 ∧ -65536 ≤ hp.ny.val ∧ hp.ny.val ≤ 65536
 
-/-- A port span has endpoints within `COORD_LIMIT` and outward normal within `HALFPLANE_NORM_LIMIT`. -/
-def PortAdmissible (port : shape.PortSpan) : Prop :=
-  PointInRange port.a ∧ PointInRange port.b ∧
-  -65536 ≤ port.nx.val ∧ port.nx.val ≤ 65536 ∧ -65536 ≤ port.ny.val ∧ port.ny.val ≤ 65536
-
 /-- Every rational point in the closed rectangle `[r.x0, r.x1] × [r.y0, r.y1]` satisfies
 `hp.nx * x + hp.ny * y ≤ hp.c`. -/
 def RectInHalfPlaneQ (r : geom.Rect) (hp : shape.HalfPlane) : Prop :=

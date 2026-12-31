@@ -1,3 +1,4 @@
+import Proofs.CurvesPass
 import Proofs.Stroke
 import Proofs.Route
 
@@ -40,7 +41,7 @@ def ViolatesBox (s : scene.Scene) (v : Subject) : Prop :=
 
 /-- Everything `check` forbids, one family of rules at a time. -/
 def Violates (s : scene.Scene) (v : Subject) : Prop :=
-  ViolatesBox s v ∨ ViolatesRoute s v ∨ ViolatesStroke s v
+  ViolatesBox s v ∨ ViolatesRoute s v ∨ ViolatesStroke s v ∨ ViolatesCurve s v
 
 /-! ## Rectangles and their rooms -/
 
@@ -393,17 +394,23 @@ theorem check_spec (a : scene.Admitted) (w : WellFormed a.scene) :
   apply WP.spec_bind (check_strokes_spec a w o6 (by omega))
   intro o7 a7
   have l7 := a7.length_le
-  apply WP.spec_bind (unexcused_spec a.scene (alloc.vec.Vec.deref o7))
+  apply WP.spec_bind (check_curves_spec a w parents o7 (by unfold curveFindings; omega))
+  intro o8 e8
+  have a8 := e8.appends
+  have l8 := a8.length_le
+  unfold curveFindings at l8
+  apply WP.spec_bind (unexcused_spec a.scene (alloc.vec.Vec.deref o8))
   rintro findings ⟨hlen, hkept⟩
   rw [vec_deref_val] at hlen hkept
   apply WP.spec_mono (unused_allows_spec a.scene _ findings (by omega))
   rintro r ⟨extra, hr, _⟩ hempty v hv
-  have all := (((((a1.trans a2).trans a3).trans a4).trans a5).trans a6).trans a7
+  have all := ((((((a1.trans a2).trans a3).trans a4).trans a5).trans a6).trans a7).trans a8
   obtain ⟨ys, hys, _, hrep⟩ := all
-  have found : Reports o7.val v := by
+  have found : Reports o8.val v := by
     have : Reports ys v := hrep v (by
-      rcases hv with (h | h | h | h | h) | h | h
-      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h)))))
+      rcases hv with (h | h | h | h | h) | h | h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h)))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
@@ -801,6 +808,14 @@ theorem check_sound_edges (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
 
 /-! ### Strokes (G001, G002, G013) -/
 
+theorem stroke_excused (rule : scene.Rule) (i : Nat) (j : Option Nat)
+    (h : ViolatesStroke s (rule, i, j)) : Excused s rule i j :=
+  check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inl h)))
+
+theorem curve_excused (rule : scene.Rule) (i : Nat) (j : Option Nat)
+    (h : ViolatesCurve s (rule, i, j)) : Excused s rule i j :=
+  check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr h)))
+
 /-- G013: for every label and every stroke, no point of the stroke's ink is within the ink gap of
 the label's room, unless an exception names the label and the stroke's group. -/
 theorem check_sound_strokes (i k : Nat) (it : scene.Item) (st : scene.Stroke)
@@ -810,8 +825,8 @@ theorem check_sound_strokes (i k : Nat) (it : scene.Item) (st : scene.Stroke)
   by_cases h : Comes st (roomOf it)
   swap
   · exact Or.inl h
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
-    (Or.inr (Or.inr (Or.inl ⟨i, it, k, st, hi, hl, hk, h, rfl⟩))))))
+  exact Or.inr (stroke_excused s a v ha hc hv _ _ _
+    (Or.inr (Or.inr (Or.inl ⟨i, it, k, st, hi, hl, hk, h, rfl⟩))))
 
 /-- G006 (settled stroke-box rule): no stroke of a non-`PassBox` group comes within `INK_GAP`
 of a `Role::Box` that is neither its `parent` nor an ancestor of its `parent`, unless excused. -/
@@ -823,8 +838,8 @@ theorem check_sound_stroke_box (i k : Nat) (it : scene.Item) (st : scene.Stroke)
   by_cases h : Comes st it.rect
   swap
   · exact Or.inl h
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
-    (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, it, k, st, hi, hb, hk, hblk, hnh, h, rfl⟩)))))))
+  exact Or.inr (stroke_excused s a v ha hc hv _ _ _
+    (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, it, k, st, hi, hb, hk, hblk, hnh, h, rfl⟩)))))
 
 /-- G009 (settled stroke-endpoint rule): every `Arrow { from_group, to_group }` stroke group has
 at least one stroke, with its first stroke's start touching `from_group` and its last stroke's
@@ -834,8 +849,8 @@ theorem check_sound_stroke_ends (k : Nat) (entry : scene.StrokeGroup) (fg tg : U
     ArrowJoined s entry.group.val fg.val tg.val ∨ Excused s .StrokeBroken entry.group.val none := by
   by_cases h : ArrowJoined s entry.group.val fg.val tg.val
   · exact Or.inl h
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
-    (Or.inr (Or.inr (Or.inr (Or.inr ⟨k, entry, fg, tg, hk, harrow, h, rfl⟩)))))))
+  exact Or.inr (stroke_excused s a v ha hc hv _ _ _
+    (Or.inr (Or.inr (Or.inr (Or.inr ⟨k, entry, fg, tg, hk, harrow, h, rfl⟩)))))
 
 /-- G001: every point of every stroke's ink is in the canvas. -/
 theorem check_sound_stroke_canvas (k : Nat) (st : scene.Stroke)
@@ -845,8 +860,8 @@ theorem check_sound_stroke_canvas (k : Nat) (st : scene.Stroke)
     Excused s .StrokeOutsideCanvas st.group.val none := by
   by_cases h : InkWithin s.canvas st
   · exact Or.inl (fun x y swept => sweeps_within h swept)
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
-    (Or.inl ⟨k, st, hk, h, rfl⟩))))
+  exact Or.inr (stroke_excused s a v ha hc hv _ _ _
+    (Or.inl ⟨k, st, hk, h, rfl⟩))
 
 /-- G002: every point of the ink of a stroke that belongs to a box is in the box's slot. -/
 theorem check_sound_stroke_parent (k : Nat) (st : scene.Stroke) (p : Usize) (parent : scene.Item)
@@ -857,8 +872,8 @@ theorem check_sound_stroke_parent (k : Nat) (st : scene.Stroke) (p : Usize) (par
     Excused s .StrokeOutsideParent st.group.val (some p.val) := by
   by_cases h : HeldByParent s st
   · exact Or.inl (fun x y swept => sweeps_within (h p parent hp hparent) swept)
-  refine Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
-    (Or.inr (Or.inl ⟨k, st, hk, h, ?_⟩)))))
+  refine Or.inr (stroke_excused s a v ha hc hv _ _ _
+    (Or.inr (Or.inl ⟨k, st, hk, h, ?_⟩)))
   rw [hp]; rfl
 
 end

@@ -338,6 +338,7 @@ fn generate(random: &mut Random) -> Scene {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     scene.allows = allows_for(random, &scene);
     scene

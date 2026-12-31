@@ -1,0 +1,24 @@
+# A straight line and a curve leave the slanted side of a parallelogram: on the outline, not at the
+# rectangle around it.
+[figure]
+imports = ["editorial"]
+areas = """
+  .        press
+  orchard  .
+  .        hive
+"""
+[box.orchard]
+label = "Orchard\nwith two rows"
+shape = "parallelogram"
+[box.press]
+label = "Cider press"
+[box.hive]
+label = "Hive"
+[[edge]]
+from = "orchard"
+to = "press"
+route = "direct"
+[[edge]]
+from = "orchard"
+to = "hive"
+route = "curve"

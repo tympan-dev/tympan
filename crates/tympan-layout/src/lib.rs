@@ -66,6 +66,7 @@ mod route;
 mod scallop;
 mod scene;
 mod search;
+mod shaped;
 mod slots;
 pub(crate) mod solve;
 mod table;

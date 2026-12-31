@@ -70,14 +70,14 @@ pub(super) fn draw(
             from,
             to,
         };
-        if line.draw_free(out) {
-            continue;
-        }
-        let Drawn {
+        let Some(Drawn {
             first,
             op,
             points: drawn,
-        } = line.draw_routed(out, edges.len());
+        }) = line.draw(out, edges.len())
+        else {
+            continue;
+        };
         if let Some(trunk) = &plan.trunk {
             let ends = [&plan.decl.from.value, &plan.decl.to.value];
             branches.push(Branch {

@@ -162,6 +162,8 @@ pub(super) fn forbidden(
                 };
                 (item.slot, pad, pad)
             }
+            // The checker keeps a label off a curve: its rectangle says little of where it is.
+            Role::Curve => continue,
             // Another edge is farther away than the label's own, and one that crosses the leg
             // well away, so that it cannot be taken for the labelled one.
             Role::Segment | Role::Mark if !own => (item.rect, add(wanted.pen.gap, 1024), beside),

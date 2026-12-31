@@ -238,6 +238,7 @@ impl Hand {
                 allows: Vec::new(),
                 strokes: Vec::new(),
                 groups: Vec::new(),
+                curved: tympan_kernel::Curved::default(),
             },
             items: ItemTable::default(),
         }

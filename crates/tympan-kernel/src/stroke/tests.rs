@@ -176,6 +176,7 @@ fn scene(items: Vec<Item>, strokes: Vec<Stroke>) -> Scene {
         allows: Vec::new(),
         strokes,
         groups: Vec::new(),
+        curved: crate::Curved::default(),
     }
 }
 

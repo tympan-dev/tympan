@@ -35,6 +35,22 @@ impl AllowedRule {
         .map(AllowedRule)
     }
 
+    /// Whether an exception of this rule may excuse a violation of `rule`: the same rule, or the
+    /// same code's rule for a line that is a curve. A finding of either names items.
+    #[must_use]
+    pub fn excuses(self, rule: Rule) -> bool {
+        let of_curves = matches!(
+            rule,
+            Rule::CurveThroughBox
+                | Rule::CurveOverRoute
+                | Rule::CurveOverLabel
+                | Rule::CurvesMeet
+                | Rule::RouteOffOutline
+                | Rule::CurveBroken
+        );
+        rule == self.0 || of_curves && Code::of_rule(rule) == Code::of_rule(self.0)
+    }
+
     /// The kernel rule; never `UnusedAllow`.
     #[must_use]
     pub fn rule(self) -> Rule {

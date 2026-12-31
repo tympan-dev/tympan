@@ -78,6 +78,7 @@ fn scene() -> (Scene, ItemTable) {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     (scene, table)
 }
@@ -208,6 +209,7 @@ fn piled_routes(first: usize, second: usize) -> Vec<Diagnostic> {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     judge(&figure, &scene, &table)
 }

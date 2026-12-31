@@ -427,6 +427,7 @@ fn violations(scene: &Scene) -> Vec<Row> {
                         out.push((OVER_LABEL, i, Some(j), dx, dy));
                     }
                 }
+                Role::Curve => {}
                 Role::Segment | Role::Mark => {
                     let f = other.edge.unwrap();
                     let segments = item.role == Role::Segment && other.role == Role::Segment;
@@ -486,7 +487,7 @@ fn violations(scene: &Scene) -> Vec<Row> {
                             }
                         }
                     }
-                    Role::Box | Role::Label => {}
+                    Role::Box | Role::Label | Role::Curve => {}
                 }
             }
             continue;
@@ -971,6 +972,7 @@ fn generate(random: &mut Random) -> Scene {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     scene.allows = allows_for(random, &scene);
     scene

@@ -18,6 +18,11 @@ namespace Tympan.Kernel
 /-- What a finding is about: its rule and its items. -/
 abbrev Subject := scene.Rule × Nat × Option Nat
 
+/-- What a finding is about, without its amounts. -/
+def subjectOf (f : scene.Finding) : Subject := (f.rule, f.a.val, f.b.map (·.val))
+
+def NoAmount (f : scene.Finding) : Prop := f.dx.val = 0 ∧ f.dy.val = 0
+
 /-- Some finding of the list is about `v`. -/
 def Reports (ys : List scene.Finding) (v : Subject) : Prop :=
   ∃ f ∈ ys, f.rule = v.1 ∧ f.a.val = v.2.1 ∧ f.b.map (·.val) = v.2.2

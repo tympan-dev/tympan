@@ -248,6 +248,7 @@ fn a_placed_figure_fits_together() {
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: tympan_kernel::Curved::default(),
     };
     let mut items = ItemTable::default();
     items.push(ItemRef::Box(name("a")));

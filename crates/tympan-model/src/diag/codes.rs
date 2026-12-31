@@ -239,6 +239,11 @@ impl Code {
             Rule::LabelOnStroke => Code::G013,
             Rule::StrokeThroughBox => Code::G006,
             Rule::StrokeBroken => Code::G009,
+            Rule::CurveThroughBox => Code::G006,
+            Rule::CurveOverRoute | Rule::CurvesMeet => Code::G007,
+            Rule::CurveOverLabel => Code::G008,
+            Rule::RouteOffOutline | Rule::CurveBroken => Code::G009,
+            Rule::ShapeOverflow => Code::G002,
             Rule::UnusedAllow => Code::A001,
         }
     }

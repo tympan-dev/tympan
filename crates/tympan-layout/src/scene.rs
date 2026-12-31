@@ -9,9 +9,11 @@
 use std::collections::BTreeMap;
 
 use tympan_kernel::tracks::Placed as Track;
-use tympan_kernel::{Edge, Item, Rect, Role, Scene};
+use tympan_kernel::{Curve, CurvePiece, Curved, Edge, Head, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{CROSSING_GAP, Drawing, Op, apply_crossings};
+use tympan_model::figure::Side as BoxSide;
+use tympan_model::geom::Point;
 use tympan_model::id::{FigurePart, ItemRef, ItemTable, Name};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::{GridSizes, Placed};
@@ -19,6 +21,7 @@ use tympan_model::placed::{GridSizes, Placed};
 use crate::block::{add, rect, sub, up_whole};
 use crate::of_file;
 use crate::place::{Arrangement, Measured, Sides};
+use crate::shaped::Outline;
 
 mod callouts;
 mod contents;
@@ -30,7 +33,7 @@ mod text;
 mod zones;
 
 pub(crate) use key_row::key;
-pub(crate) use moved::moved;
+pub(crate) use moved::{moved, shift_piece, shift_point};
 pub(crate) use zones::zones_and_callouts;
 
 #[derive(Default, Clone)]
@@ -38,7 +41,36 @@ pub(crate) struct Out {
     pub items: Vec<Item>,
     table: ItemTable,
     pub ops: Vec<Op>,
+    /// The lines that are not runs of segments, in the order of their items.
+    curves: Vec<Inked>,
+    /// The outlines of the shaped boxes, in the order of their items.
+    pub outlines: Vec<Outline>,
     found: Vec<Diagnostic>,
+    /// How many of the first entries of `ops` are backdrops of zones.
+    backdrops: usize,
+}
+
+/// A line that is not a run of segments, as it is painted.
+#[derive(Clone)]
+pub(crate) struct Inked {
+    /// What it leaves and enters.
+    pub from: usize,
+    pub to: usize,
+    pub pieces: Vec<CurvePiece>,
+    pub head: Option<Head>,
+    pub tail: Option<Head>,
+}
+
+impl Inked {
+    /// The rectangle of all its ink.
+    fn ink(&self) -> Option<Rect> {
+        let heads = [self.head, self.tail].into_iter().flatten().map(|h| h.ink);
+        self.pieces
+            .iter()
+            .map(|piece| tympan_kernel::control_hull_ink(*piece))
+            .chain(heads)
+            .reduce(tympan_model::geom::union)
+    }
 }
 
 impl Out {
@@ -49,6 +81,59 @@ impl Out {
     pub(crate) fn push(&mut self, item: Item, what: ItemRef) -> usize {
         self.items.push(item);
         self.table.push(what)
+    }
+
+    /// Where a line that comes in at `border` on a side of box `item` ends: on the outline that
+    /// is drawn. Without one, on the border; and there too where the outline has nothing on the
+    /// line's way, for the checker to refuse.
+    pub(crate) fn contact(&mut self, item: usize, side: BoxSide, border: Point) -> Point {
+        let along = match side {
+            BoxSide::E | BoxSide::W => border.y,
+            BoxSide::N | BoxSide::S => border.x,
+        };
+        self.outlines
+            .iter_mut()
+            .find(|outline| outline.item() == item)
+            .and_then(|outline| outline.meet(side, along))
+            .unwrap_or(border)
+    }
+
+    /// Adds a line that is not a run of segments, and returns its item.
+    pub(crate) fn push_curve(&mut self, line: Inked, what: ItemRef) -> Option<usize> {
+        let ink = line.ink()?;
+        let item = Item {
+            role: Role::Curve,
+            rect: ink,
+            slot: ink,
+            parent: None,
+            edge: None,
+        };
+        let index = self.push(item, what);
+        self.curves.push(line);
+        Some(index)
+    }
+
+    /// The curves and outlines as the scene states them.
+    pub(crate) fn curved(&self) -> Curved {
+        let mut curved = Curved::default();
+        let of_role = |item: &(usize, &Item)| item.1.role == Role::Curve;
+        let items = self.items.iter().enumerate().filter(of_role);
+        for ((item, _), line) in items.zip(&self.curves) {
+            curved.curves.push(Curve {
+                item,
+                from: line.from,
+                to: line.to,
+                first: curved.pieces.len(),
+                count: line.pieces.len(),
+                head: line.head,
+                tail: line.tail,
+            });
+            curved.pieces.extend_from_slice(&line.pieces);
+        }
+        for outline in &self.outlines {
+            outline.state(&mut curved);
+        }
+        curved
     }
 }
 
@@ -105,6 +190,16 @@ pub(crate) fn boxes<'a>(
             };
             let name = &b.decl.name.value;
             let index = out.push(item, ItemRef::Box(name.clone()));
+            if let Some(shape) = &b.decl.look.custom_shape
+                && let Some(template) = measured.figure.imports.shapes.get(&shape.value)
+                && let Some((outline, room)) =
+                    Outline::new(index, frame.rect, template, b.style.stroke)
+            {
+                if let Some(item) = out.items.get_mut(index) {
+                    item.slot = room;
+                }
+                out.outlines.push(outline);
+            }
             indexes.insert(name, index);
             if b.decl.is_key {
                 key_card::draw(measured, b, frame.rect, index, &mut out);
@@ -139,17 +234,18 @@ pub(crate) fn within_border(outer: Rect, border: i32) -> Rect {
 pub(crate) fn scene(
     measured: &Measured<'_>,
     arrangement: &Arrangement,
-    items: Vec<Item>,
+    out: &Out,
     edges: Vec<Edge>,
 ) -> Scene {
     Scene {
         canvas: arrangement.canvas,
         clearance: measured.kit.spacing.clearance.max(0),
-        items,
+        items: out.items.clone(),
         edges,
         allows: Vec::new(),
         strokes: Vec::new(),
         groups: Vec::new(),
+        curved: out.curved(),
     }
 }
 
@@ -161,20 +257,21 @@ pub(crate) fn finish(
 ) -> Result<Placed, Vec<Diagnostic>> {
     let canvas = arrangement.canvas;
     apply_crossings(&mut out.ops, CROSSING_GAP);
-    let scene = scene(measured, arrangement, out.items, edges);
+    let scene = scene(measured, arrangement, &out, edges);
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
         background: measured.kit.palette.paper,
         ops: out.ops,
     };
-    let placed = Placed::new(scene, out.table, drawing).map_err(|error| {
+    let mut placed = Placed::new(scene, out.table, drawing).map_err(|error| {
         vec![of_file(
             measured.figure,
             Code::I001,
             format!("The scene and the drawing do not fit one another: {error:?}."),
         )]
     })?;
+    placed.backdrops = out.backdrops;
     Ok(placed.with_grids(grid_sizes(arrangement)))
 }
 
