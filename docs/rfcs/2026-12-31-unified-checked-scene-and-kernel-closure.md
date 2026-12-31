@@ -139,6 +139,10 @@ in `#504` so zero legitimate figures regress).
   side of it the slot is. That painted entries lie inside their checked items is asked at run time in
   the engine (`covered.rs`), of the figure and of each pixel grid, and a failure is I001; the backdrops
   of zones are excepted until `#503`, and so is the paper round a sequence's bars, which is no ink.
+  G006 also covers the boxes a curve belongs to: it does not come back to one it joins, does not leave
+  one it goes into, and does not run along the border of one round an end of it. The piece at the
+  contact is excused from that and held to the outer side of its port by G009. The theorems are
+  `check_sound_curves_own_box`, `_own_heads`, `_own_outline`, `_first_piece`, `_inward` and `_border`.
 
 - **2026-12-31:** Accepted by the owner under $\mathcal{M}_{\text{tympan}}$ (`#501`, `#502`),
   superseding the kernel-check half of `2026-12-31-fidelity.md`.

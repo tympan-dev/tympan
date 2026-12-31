@@ -36,7 +36,10 @@ import Proofs.Curves
 import Proofs.Crossing
 import Proofs.CurvesEnds
 import Proofs.CurvesLines
+import Proofs.CurvesOwn
+import Proofs.CurvesOwnSound
 import Proofs.CurvesPass
 import Proofs.CurvesSound
+import Proofs.OneSide
 import Proofs.Shape
 import Proofs.Zone

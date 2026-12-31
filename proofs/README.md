@@ -24,8 +24,9 @@ The theorems are in `Proofs/`: `Geom.lean` for `geom`; `Admit.lean` for `admit`;
 `Check.lean` for the box and label rules; `Route.lean` for the route rules (what
 each forbids, then each pass of the kernel); `Stroke.lean` and `StrokeGeom.lean`
 for the stroke rules; `Curve.lean`, `CurveHull.lean` and `Crossing.lean` for one and two pieces of a
-curve, `Curves.lean`, `CurvesEnds.lean`, `CurvesLines.lean` and `CurvesPass.lean` for the rules about
-curves and outlines, `CurvesSound.lean` for what they mean for the picture and `ExactCurve.lean` for
+curve, `Curves.lean`, `CurvesOwn.lean`, `CurvesEnds.lean`, `CurvesLines.lean` and `CurvesPass.lean` for
+the rules about curves and outlines, `CurvesSound.lean` and `CurvesOwnSound.lean` (over `OneSide.lean`,
+where the pieces are curves in the real plane) for what they mean for the picture and `ExactCurve.lean` for
 their findings; `Snap.lean` and `SnapMerged.lean` for pixel snapping and
 merged-pair detection; `Fit.lean` for fitted heights; `Tracks.lean` for track
 sizing; `Print.lean` for print legibility; `Exact.lean` for what a finding claims

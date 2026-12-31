@@ -119,7 +119,8 @@ pub enum Rule {
     StrokeThroughBox,
     /// G009: an arrow stroke group does not join its source or target stroke group.
     StrokeBroken,
-    /// G006: a curve comes within the ink gap of a box it does not belong in.
+    /// G006: a curve comes within the ink gap of a box it does not join, comes back to one it
+    /// joins, leaves one it goes into, or runs along the border of one round an end of it.
     CurveThroughBox,
     /// G007: a curve runs along a route.
     CurveOverRoute,

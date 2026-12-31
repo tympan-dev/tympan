@@ -1,0 +1,24 @@
+# The line leaves the west side low down and turns back through the box it left.
+[figure]
+areas = """
+. .    .
+. barn mill
+. .    .
+"""
+columns = [120, "fit", "fit"]
+rows = [120, "fit", 120]
+column_gap = 90
+[box.barn]
+label = "Barn"
+width = 200
+height = 140
+[box.mill]
+label = "Mill"
+width = 200
+height = 140
+[[edge]]
+from = "barn"
+to = "mill"
+route = "curve"
+from_port = "w:7/8"
+to_port = "s:7/8"

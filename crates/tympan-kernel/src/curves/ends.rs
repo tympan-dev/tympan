@@ -264,7 +264,7 @@ fn departs(whole: &Scene, end: usize, item: Item, inward: bool, arrival: Arrival
     }
 }
 
-fn shape_of(whole: &Scene, item: usize) -> Option<Shape> {
+pub(super) fn shape_of(whole: &Scene, item: usize) -> Option<Shape> {
     let mut k: usize = 0;
     while k < whole.curved.shapes.len() {
         if let Some(outline) = whole.curved.shapes.get(k)

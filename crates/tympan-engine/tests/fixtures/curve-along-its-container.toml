@@ -1,0 +1,22 @@
+# A straight line leaves a yard over its upper border at a flat angle, and so runs along it.
+[figure]
+areas = """
+.    mill
+yard .
+"""
+row_gap = 10
+[box.yard]
+areas = "barn ."
+columns = ["fit", 500]
+[box.barn]
+label = "Barn"
+height = 60
+[box.mill]
+label = "Mill"
+height = 60
+[[edge]]
+from = "barn"
+to = "mill"
+route = "direct"
+from_port = "e"
+to_port = "w"

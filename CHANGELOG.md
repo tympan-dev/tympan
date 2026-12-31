@@ -26,6 +26,12 @@ on Linux x86_64 only.
 - **Nothing is written that was not checked (`#502`):** Before an SVG or PNG is written, every entry of
   the drawing is held against what the checker judged for it. If one reaches outside, the figure fails
   with I001, as a fault of Tympan. The backdrops of zones are not covered yet (`#503`).
+- **A curved or slanted line keeps off the boxes it joins (`#502`):** Past the piece that meets a box,
+  such a line may not come back to that box: one that left a side and turned back through the box
+  passed, and is now `G006`. So is one that runs along the border of a
+  container that holds an end of it, which it may cross at 30 degrees or more. For a box with an outline
+  of its own the outline counts, and the room between it and the rectangle is free. A line from a box
+  to itself is held to this too.
 - **Lines from one port have to part (`#502`):** Two curved or slanted lines that share a port may touch
   within four clearances of it. Further on, one along the other is `G007`; before, that passed.
 - **Bands of a chart (#492):** A band or span with no `color` is a light tint of the accent blue,

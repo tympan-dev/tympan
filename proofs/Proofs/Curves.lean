@@ -390,16 +390,6 @@ theorem joins_there_spec (s : scene.Scene) (line : scene.Curve) (piece : curve.C
 /-- Box `j` is `e`, or around it. -/
 def Around (s : scene.Scene) (j e : Nat) : Prop := j = e ∨ Anc s j e
 
-theorem around_spec (s : scene.Scene) (hs : ParentsEarlier s) (j e : Usize) :
-    curves.holds s j e ⦃ r => (r = true ↔ Around s j.val e.val) ⦄ := by
-  unfold curves.holds Around
-  split
-  · rename_i h; subst h; simp [WP.spec_ok]
-  · rename_i h
-    refine WP.spec_mono (is_ancestor_spec s hs j e) (fun r hr => ?_)
-    have : j.val ≠ e.val := by scalar_tac
-    rw [hr]; simp [this]
-
 theorem role_ne_spec (a b : scene.Role) :
     core.cmp.PartialEq.ne.trait_default scene.Role.Insts.CoreCmpPartialEqRole a b
       ⦃ r => (r = true ↔ a ≠ b) ⦄ := by
@@ -413,25 +403,6 @@ theorem role_ne_spec (a b : scene.Role) :
 def OnForeignBox (s : scene.Scene) (line : scene.Curve) (j : Nat) (other : scene.Item) : Prop :=
   other.role = .Box ∧ ¬Around s j line.«from».val ∧ ¬Around s j line.to.val ∧
     InkNear s line other.rect INK_GAP
-
-theorem hits_box_spec (s : scene.Scene) (hs : ParentsEarlier s) (line : scene.Curve) (j : Usize)
-    (other : scene.Item) (l : LineOk s line) (hr : InRange other.rect) :
-    curves.hits_box s line j other ⦃ r => (r = true ↔ OnForeignBox s line j.val other) ⦄ := by
-  unfold curves.hits_box OnForeignBox
-  apply WP.spec_bind (role_ne_spec _ _); intro b hb
-  split
-  · rename_i t; have := hb.mp t; simp [WP.spec_ok, this]
-  rename_i t; have role : other.role = .Box := by by_contra h; exact t (hb.mpr h)
-  apply WP.spec_bind (around_spec s hs j line.«from»); intro b1 hb1
-  split
-  · rename_i t; have := hb1.mp t; simp [WP.spec_ok, this]
-  rename_i t1; rw [hb1] at t1
-  apply WP.spec_bind (around_spec s hs j line.to); intro b2 hb2
-  split
-  · rename_i t; have := hb2.mp t; simp [WP.spec_ok, this]
-  rename_i t2; rw [hb2] at t2
-  refine WP.spec_mono (ink_meets_spec s line other.rect INK_GAP l hr) (fun r h => ?_)
-  rw [h]; simp [role, t1, t2]
 
 /-! ## A curve and a label (G008) -/
 

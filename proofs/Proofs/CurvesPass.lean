@@ -1,4 +1,4 @@
-import Proofs.CurvesEnds
+import Proofs.CurvesOwn
 
 /-!
 # What the pass over the curves reports
@@ -178,7 +178,7 @@ theorem push_finding (out : alloc.vec.Vec scene.Finding) (rule : scene.Rule) (a 
 def HitBy (s : scene.Scene) (rule : scene.Rule) (line : scene.Curve) (j : Nat)
     (other : scene.Item) : Prop :=
   match rule with
-  | .CurveThroughBox => OnForeignBox s line j other
+  | .CurveThroughBox => CurveOnBox s line j other
   | .CurveOverRoute => OnRoute s line j other
   | .CurveOverLabel => OnRoom s line j other
   | _ => False
@@ -190,7 +190,7 @@ theorem hits_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
   have ok := w.items j.val other hj
   unfold curves.hits HitBy
   cases rule
-  case CurveThroughBox => exact hits_box_spec s hs line j other l ok.rectInRange
+  case CurveThroughBox => exact hits_box_spec s w hs line j other l ok.rectInRange ok.slotInRange
   case CurveOverRoute => exact hits_route_spec s line j other l ok.rectInRange
   case CurveOverLabel => exact hits_label_spec s hs line j other l ok.rectInRange ok.slotInRange
   all_goals simp [WP.spec_ok]

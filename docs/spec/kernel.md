@@ -74,7 +74,13 @@ pieces, and every point of the rectangle around each of its heads. A target is t
 | Theorem | Then |
 |---|---|
 | `check_sound_curves_canvas` | every point of a curve's ink is inside the canvas |
-| `check_sound_curves_box` | no point of it is less than one unit from a box that neither is nor holds an end of the curve |
+| `check_sound_curves_box` | no point of it is less than one unit from a box that neither is nor holds an end of the curve; the next six are about those that do |
+| `check_sound_curves_own_box` | for a box without an outline of its own that the curve leaves or enters from outside: no point of the ink beyond the contact is less than one unit from the box |
+| `check_sound_curves_own_heads` | nor is any point of the head at the other end, whatever outline the box has |
+| `check_sound_curves_first_piece` | for such a box, every point of the centre line of the piece at the contact, for every `t` in `(0, 1]` and however long the piece is, is outside the closed rectangle (`CurveBroken`, G009) |
+| `check_sound_curves_own_outline` | for a box with an outline of its own that the curve leaves or enters from outside: beyond the contact its ink keeps one unit from the ink of the outline, no point of its centre line is in a region the outline goes round, and no ink of the whole curve is in the box's `slot` |
+| `check_sound_curves_inward` | a curve from a box to something in it has its centre line in the box's rectangle all along; beyond the contact all its ink is in the `slot`, inside the border, or for a box with an outline of its own one unit clear of it and on one side of it |
+| `check_sound_curves_border` | where a piece of a curve is less than one unit from a side of the border, or from the drawn outline, of a box that holds an end of it, the two stand at 30 degrees or more to one another all along |
 | `check_sound_curves_label` | no point of it is less than one unit from the room of a label; for the words the curve itself points at, and those in a box it leaves outward, no point of it is in that room |
 | `check_sound_curves_route` | no point of a piece is less than one unit from a segment or mark of a route, unless the two stand at 30 degrees or more to one another all along (`SteepAllAlong`), or all of the piece's ink is within four clearances of a contact of the curve that is on that item |
 | `check_sound_curves_pair` | no two points of pieces of two curves are less than one unit apart on both axes, unless the pieces stand at 30 degrees or more to one another all along (`SteepAllAlong`), or all ink of both is within four clearances of a contact the curves share |
@@ -89,7 +95,26 @@ pieces, and every point of the rectangle around each of its heads. A target is t
 between the first two and the chord between the others are 30 degrees or more apart, always to the
 same side. So two such pieces have one point in common at most (`crossing_once`).
 
-What these do not say: within four clearances of a contact they share, two curves may run as one line,
+**Beyond the contact** is every piece of a curve but its first, at the box it starts at, and but its
+last, at the box it ends at. The excused piece is not excused by its length: `G009` holds it, whole, to
+the outer side of its port, which for a box without an outline is outside the rectangle. So a curve
+cannot hide a run through its own box in it. What the piece may do is stay near the side it leaves, at
+less than a unit, for as long as it is; the layout cuts a curve into 8 to 64 pieces. A region the
+outline goes round (`InsideOf`) is any open set whose frontier lies on the drawn outline; that a curve
+which never meets the outline is all inside or all outside of it is proved over the real numbers
+(`proofs/Proofs/OneSide.lean`), for a curve whose pieces follow one another (`Chained`).
+
+What these leave out of a curve and the boxes it belongs to:
+
+- the piece at the contact with a shaped box is held to the outer side of its port and out of the
+  `slot`, and not to the outside of the rest of the outline;
+- the arrowheads of a curve are not asked about the border of a container that holds an end of it,
+  only its pieces are;
+- a curve may cross the border of such a container more than once, each time at 30 degrees or more;
+- a curve from a shaped box to itself that stays between the outline and the rectangle is refused,
+  although it is harmless, since no piece of it shows that it is out.
+
+What the others do not say: within four clearances of a contact they share, two curves may run as one line,
 whatever `trunk` says. `check_sound_shape_slot` does not say on which side of the outline the slot
 lies, since no shape gives the kernel its convex parts.
 

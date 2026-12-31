@@ -1,0 +1,24 @@
+# The line comes over the box it ends at and turns back through it to the side that faces away.
+[figure]
+areas = """
+. .    .    .
+. barn mill .
+. .    .    .
+"""
+columns = [120, "fit", "fit", 120]
+rows = [120, "fit", 120]
+column_gap = 90
+[box.barn]
+label = "Barn"
+width = 200
+height = 140
+[box.mill]
+label = "Mill"
+width = 200
+height = 140
+[[edge]]
+from = "barn"
+to = "mill"
+route = "curve"
+from_port = "n:7/8"
+to_port = "e:1/8"

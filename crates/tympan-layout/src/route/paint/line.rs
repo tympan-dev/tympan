@@ -237,18 +237,23 @@ impl Line<'_, '_> {
     }
 
     /// Takes a route on from the rectangle of a shaped box to its outline, with the head of
-    /// that end. `segment` is the item of the leg it goes on from. False where the outline is on
+    /// that end. `segment` is the item of the leg it goes on from. Nothing where the outline is on
     /// the rectangle, or the box has none.
-    fn carry_on(&self, out: &mut Out, (at_to, segment): (bool, usize), at: &End) -> bool {
+    fn carry_on(
+        &self,
+        out: &mut Out,
+        (at_to, segment): (bool, usize),
+        at: &End,
+    ) -> Option<(Inked, Option<OpKind>)> {
         let (owner, side) = if at_to {
             (self.to, self.way.enter)
         } else {
             (self.from, self.way.leave)
         };
-        let Some(border) = at.tip else { return false };
+        let border = at.tip?;
         let contact = out.contact(owner, side, point(border));
         if contact == point(border) {
-            return false;
+            return None;
         }
         let tip = (i64::from(contact.x), i64::from(contact.y));
         let inset = at
@@ -290,8 +295,7 @@ impl Line<'_, '_> {
                 tail: stated,
             }
         };
-        self.state(out, line, head.map(|(_, op)| op).into_iter().collect());
-        true
+        Some((line, head.map(|(_, op)| op)))
     }
 
     /// Draws a line along its corners as edge `number` of the checked scene: its segments, its
@@ -318,17 +322,18 @@ impl Line<'_, '_> {
         let [to, from] = self.ends();
         let last = first.saturating_add(legs).saturating_sub(1);
         let op = out.ops.len();
-        let carried = [
+        let beyond = [
             self.carry_on(out, (true, last), &to),
             self.carry_on(out, (false, first), &from),
         ];
+        let carried = beyond.each_ref().map(Option::is_some);
         let drawn = self.stopped_short(carried);
         let radius = to_i32(pen.radius);
         for bend in bends(&drawn, radius, to_i32(width)).into_iter().flatten() {
             out.push(item(Role::Mark, bend.ink), ItemRef::Edge(plan.number));
         }
-        // The stroke and its own heads, then what carries it on.
-        let beyond = out.ops.split_off(op);
+        // The bends follow the legs without a gap, which is how the stroke's item stands for them
+        // all. Then the stroke and its own heads, and last what carries it on.
         out.ops.push(Op {
             item: first,
             parts: false,
@@ -355,7 +360,9 @@ impl Line<'_, '_> {
                 kind: op,
             });
         }
-        out.ops.extend(beyond);
+        for (line, head) in beyond.into_iter().flatten() {
+            self.state(out, line, head.into_iter().collect());
+        }
         Drawn {
             first,
             op,

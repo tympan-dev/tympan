@@ -60,6 +60,74 @@ fn a_line_through_a_box_is_g006() {
 }
 
 #[test]
+fn a_line_does_not_come_back_through_a_box_it_joins() {
+    let back = include_str!("fixtures/curve-back-through-its-start.toml");
+    let low = include_str!("fixtures/curve-back-along-its-start.toml");
+    let corner = include_str!("fixtures/curve-back-over-its-corner.toml");
+    let far = include_str!("fixtures/curve-through-its-end.toml");
+    let figures = [
+        (back, "barn"),
+        (low, "barn"),
+        (corner, "barn"),
+        (far, "mill"),
+    ];
+    for (source, name) in figures {
+        let outcome = drawn(source, Want::Svg);
+        assert!(outcome.artifact.is_none());
+        let found = errors(&outcome);
+        let of_box = format!("comes back to box '{name}'");
+        assert!(
+            (found.iter()).any(|(code, m, at)| code == "G006" && m.contains(&of_box) && *at),
+            "{found:?}"
+        );
+        // A whisker is a curve of another bow, and is held to the same.
+        let whisker = source.replace("route = \"curve\"", "join = \"whisker\"");
+        assert_ne!(whisker, source);
+        let found = errors(&drawn(&whisker, Want::Svg));
+        assert!(found.iter().any(|(code, ..)| code == "G006"), "{found:?}");
+        // A straight line that would have to go through the box is refused as well.
+        let direct = source.replace("route = \"curve\"", "route = \"direct\"");
+        let found = errors(&drawn(&direct, Want::Svg));
+        assert!(found.iter().any(|(code, ..)| code == "G006"), "{found:?}");
+    }
+    // From the side that faces the mill the same line is a good one.
+    let good = back.replace("w:1/8", "e:1/8");
+    assert_ne!(good, back);
+    assert_eq!(errors(&drawn(&good, Want::Svg)), []);
+}
+
+#[test]
+fn a_line_crosses_the_border_of_its_container_and_does_not_run_along_it() {
+    let source = include_str!("fixtures/curve-along-its-container.toml");
+    let message = refusal(source, "G006");
+    assert!(message.contains("runs along the border"), "{message}");
+    assert!(message.contains("'yard'"), "{message}");
+    // Out over the right border the same line crosses it steeply.
+    let near = source
+        .replace("500]", "20]")
+        .replace("mill\nyard .", ".\nyard mill");
+    assert_ne!(near, source);
+    assert_eq!(errors(&drawn(&near, Want::Svg)), []);
+}
+
+#[test]
+fn a_route_that_bends_leaves_a_slanted_side_on_the_pixel_grid_too() {
+    let source = include_str!("fixtures/route-bends-from-slanted-side.toml");
+    assert_eq!(errors(&drawn(source, Want::Svg)), []);
+    for width in [220, 260, 592] {
+        let outcome = drawn(
+            source,
+            Want::SnappedSvg {
+                width,
+                upscale: true,
+            },
+        );
+        assert_eq!(errors(&outcome), [], "{width}");
+        assert!(outcome.artifact.is_some());
+    }
+}
+
+#[test]
 fn a_line_over_a_label_is_g008() {
     let message = refusal(include_str!("fixtures/curve-over-label.toml"), "G008");
     assert!(message.contains("'meadow>press'"), "{message}");

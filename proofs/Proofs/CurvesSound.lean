@@ -305,7 +305,7 @@ theorem check_sound_curves_box (k j : Nat) (line : scene.Curve) (box : scene.Ite
   have g := ink_gap_val
   by_cases h : InkNear s line box.rect INK_GAP
   · exact Or.inr (curve_excused s a v ha hc hv _ _ _
-      (Or.inl ⟨k, line, j, box, hk, hj, ⟨role, nf, nt, h⟩, rfl⟩))
+      (Or.inl ⟨k, line, j, box, hk, hj, Or.inl ⟨role, nf, nt, h⟩, rfl⟩))
   · have := ink_clear w (w.items j box hj).rectInRange area (by omega) (by unfold limit; omega) h
     rw [g] at this
     exact Or.inl this

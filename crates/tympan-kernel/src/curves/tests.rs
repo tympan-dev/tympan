@@ -562,3 +562,242 @@ fn a_curve_item_without_its_curve_is_refused() {
     whole.items.push(item(Role::Curve, rect(100, 90, 120, 95)));
     assert!(admit(whole).is_err());
 }
+
+/// The findings that a line comes onto box `j`.
+fn onto(whole: &Scene, line: usize, j: usize) -> bool {
+    found(whole).contains(&(Rule::CurveThroughBox, line, Some(j)))
+}
+
+/// A line through these points, in whole units.
+fn through(points: &[(i32, i32)]) -> Vec<CurvePiece> {
+    points
+        .windows(2)
+        .map(|p| line(at(p[0].0, p[0].1), at(p[1].0, p[1].1)))
+        .collect()
+}
+
+#[test]
+fn a_line_does_not_come_back_to_a_box_it_ends_at() {
+    // Out of the left side of the left box and over it to the right one.
+    let round = |y: i32| {
+        through(&[
+            (10, 100),
+            (5, 100),
+            (5, y),
+            (250, y),
+            (250, 100),
+            (300, 100),
+        ])
+    };
+    let mut whole = pair();
+    join(&mut whole, &round(70), None);
+    assert_eq!(found(&whole), []);
+    let mut whole = pair();
+    let c = join(&mut whole, &round(90), None);
+    assert_eq!(found(&whole), [(Rule::CurveThroughBox, c, Some(0))]);
+    // Along the top of it, a unit off, and nearer.
+    let mut whole = pair();
+    join(&mut whole, &round(78), None);
+    assert_eq!(found(&whole), []);
+    whole.items[0].rect.y0 -= 1;
+    whole.items[0].slot = whole.items[0].rect;
+    assert!(onto(&whole, 2, 0));
+    // Through the box it goes to, before it gets to its port.
+    let mut whole = pair();
+    let through_it = [(90, 100), (150, 100), (390, 90), (390, 100), (380, 100)];
+    let c = join(&mut whole, &through(&through_it), None);
+    assert_eq!(found(&whole), [(Rule::CurveThroughBox, c, Some(1))]);
+    // Its head at the other end is over the box it starts at.
+    let mut whole = pair();
+    let mut far = head(100);
+    let c = join(&mut whole, &level(100), Some(far));
+    assert!(!onto(&whole, c, 0));
+    far.ink.x0 = 90 * U + U / 2;
+    whole.curved.curves[0].head = Some(far);
+    assert!(onto(&whole, c, 0));
+    whole.curved.curves[0] = Curve {
+        from: 1,
+        to: 0,
+        head: None,
+        tail: Some(far),
+        ..whole.curved.curves[0]
+    };
+    assert!(onto(&whole, c, 0));
+}
+
+#[test]
+fn a_line_from_a_box_to_itself_keeps_off_it_in_between() {
+    let mut whole = pair();
+    let clear = [(90, 90), (120, 90), (120, 110), (90, 110)];
+    join_ends(&mut whole, (0, 0), &through(&clear), None);
+    assert_eq!(found(&whole), []);
+    let mut whole = pair();
+    let over = [
+        (90, 90),
+        (120, 90),
+        (120, 95),
+        (80, 95),
+        (120, 110),
+        (90, 110),
+    ];
+    let c = join_ends(&mut whole, (0, 0), &through(&over), None);
+    assert_eq!(found(&whole), [(Rule::CurveThroughBox, c, Some(0))]);
+}
+
+/// A container with a border of 2 units (item 0), a box in it (1) and one beside it (2).
+fn holding() -> Scene {
+    let mut whole = scene(vec![
+        item(Role::Box, rect(20, 20, 220, 180)),
+        item(Role::Box, rect(120, 80, 160, 120)),
+        item(Role::Box, rect(300, 80, 380, 120)),
+    ]);
+    whole.items[0].slot = rect(22, 22, 218, 178);
+    whole.items[1].parent = Some(0);
+    whole
+}
+
+#[test]
+fn a_line_into_a_container_stays_in_it() {
+    let inward = |points: &[(i32, i32)]| {
+        let mut whole = holding();
+        let c = join_ends(&mut whole, (0, 1), &through(points), None);
+        (onto(&whole, c, 0), found(&whole).len())
+    };
+    assert_eq!(inward(&[(20, 100), (30, 100), (120, 100)]), (false, 0));
+    // Out over the top of it and back.
+    let out = [(20, 100), (30, 100), (60, 10), (100, 100), (120, 100)];
+    assert_eq!(inward(&out), (true, 1));
+    // Onto its border, and just clear of it.
+    let low = |y: i32| {
+        [
+            (20, 100),
+            (30, 100),
+            (30, y),
+            (100, y),
+            (100, 100),
+            (120, 100),
+        ]
+    };
+    assert_eq!(inward(&low(178)), (true, 1));
+    assert_eq!(inward(&low(177)), (false, 0));
+    // One long piece from the contact that swings out at the top.
+    let mut whole = holding();
+    let swing = cubic(at(20, 100), at(60, -80), at(80, -80), at(120, 100));
+    let c = join_ends(&mut whole, (0, 1), &[swing], None);
+    assert!(onto(&whole, c, 0));
+}
+
+#[test]
+fn a_line_crosses_the_border_round_its_end_and_does_not_run_along_it() {
+    let outward = |points: &[(i32, i32)]| {
+        let mut whole = holding();
+        let c = join_ends(&mut whole, (1, 2), &through(points), None);
+        (onto(&whole, c, 0), found(&whole).len())
+    };
+    assert_eq!(outward(&[(160, 100), (300, 100)]), (false, 0));
+    let by_way = |x: i32, y: i32| {
+        [
+            (160, 100),
+            (x, 100),
+            (x, y),
+            (270, y),
+            (270, 100),
+            (300, 100),
+        ]
+    };
+    // Along the right side, the top and the bottom, on the border and beside it.
+    assert_eq!(outward(&by_way(219, 60)), (true, 1));
+    assert_eq!(outward(&by_way(216, 60)), (false, 0));
+    assert_eq!(outward(&by_way(200, 21)), (true, 1));
+    assert_eq!(outward(&by_way(200, 179)), (true, 1));
+    // Along the left side, and the same line the other way round.
+    let left = [
+        (120, 100),
+        (21, 100),
+        (21, 60),
+        (30, 10),
+        (270, 10),
+        (270, 100),
+        (300, 100),
+    ];
+    assert_eq!(outward(&left), (true, 1));
+    let mut whole = holding();
+    let mut back = by_way(219, 60);
+    back.reverse();
+    let c = join_ends(&mut whole, (2, 1), &through(&back), None);
+    assert!(onto(&whole, c, 0));
+}
+
+#[test]
+fn a_line_keeps_off_the_outline_it_left_and_the_room_beside_it_is_free() {
+    let from_slant = |points: &[(i32, i32)]| {
+        let mut whole = slanted();
+        let c = join(&mut whole, &through(points), None);
+        (onto(&whole, c, 0), found(&whole).len())
+    };
+    // Down between the slanted side and the rectangle.
+    let beside = [(80, 100), (85, 100), (85, 118), (100, 130), (300, 100)];
+    assert_eq!(from_slant(&beside), (false, 0));
+    // Back through the slanted side, and out at the bottom.
+    let back = [(80, 100), (100, 100), (69, 119), (100, 130), (300, 100)];
+    assert_eq!(from_slant(&back), (true, 1));
+    // To the room of the contents, all in the piece at the contact.
+    let mut whole = slanted();
+    whole.items[0].slot = rect(32, 84, 82, 90);
+    let c = join(
+        &mut whole,
+        &through(&[(80, 100), (97, 67), (300, 100)]),
+        None,
+    );
+    assert!(!onto(&whole, c, 0));
+    whole.items[0].slot = rect(32, 84, 85, 90);
+    assert!(onto(&whole, c, 0));
+}
+
+#[test]
+fn a_line_that_never_leaves_the_rectangle_of_its_shape_is_found() {
+    // Between the slanted side and the rectangle, clear of both: whether a line that never
+    // leaves the rectangle is inside the outline is not told apart, so it is refused.
+    let loops = |x: i32| {
+        let mut whole = slanted();
+        let points = [(75, 110), (x, 110), (x, 114), (73, 114)];
+        let c = join_ends(&mut whole, (0, 0), &through(&points), None);
+        onto(&whole, c, 0)
+    };
+    assert!(loops(85));
+    assert!(!loops(92));
+}
+
+#[test]
+fn a_line_crosses_a_drawn_outline_round_its_end_steeply() {
+    let mut whole = slanted();
+    whole.items[0].slot = rect(32, 84, 68, 116);
+    let inner = Item {
+        parent: Some(0),
+        ..item(Role::Box, rect(40, 95, 56, 105))
+    };
+    whole.items.push(inner);
+    let steep = through(&[(56, 100), (300, 100)]);
+    let c = join_ends(&mut whole, (2, 1), &steep, None);
+    assert!(!onto(&whole, c, 0));
+    let mut whole = slanted();
+    whole.items.push(inner);
+    let along = through(&[(56, 100), (74, 100), (72, 116), (100, 130), (300, 100)]);
+    let c = join_ends(&mut whole, (2, 1), &along, None);
+    assert!(onto(&whole, c, 0));
+    // From the outline to the box in it: out through the slanted side and in again.
+    let mut whole = slanted();
+    whole.items.push(inner);
+    let c = join_ends(
+        &mut whole,
+        (0, 2),
+        &through(&[(80, 100), (60, 100), (56, 100)]),
+        None,
+    );
+    assert!(!onto(&whole, c, 0));
+    let mut whole = slanted();
+    whole.items.push(inner);
+    let out = through(&[(80, 100), (65, 100), (85, 102), (65, 104), (56, 104)]);
+    let c = join_ends(&mut whole, (0, 2), &out, None);
+    assert!(onto(&whole, c, 0));
+}

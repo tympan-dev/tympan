@@ -25,9 +25,11 @@ use crate::scene::{Admitted, Curve, Finding, Head, Item, Role, Rule, Scene};
 
 mod clash;
 mod ends;
+mod own;
 
 use clash::between;
 use ends::{broken, overfull, routes_off};
+use own::{runs_along, wrong_at_end};
 
 /// How far short of a label a line that points at it may stop, on each axis.
 pub const LEAD_GAP: i32 = 4 * INK_GAP;
@@ -87,26 +89,22 @@ fn hits(whole: &Scene, line: Curve, j: usize, other: Item, rule: Rule) -> bool {
     }
 }
 
-/// G006: the ink comes within [`INK_GAP`] of a box that neither is nor holds an end of the line.
+/// G006: the ink comes within [`INK_GAP`] of a box that neither is nor holds an end of the line,
+/// or the line does at one that is or does what `own` says it may not.
 fn hits_box(whole: &Scene, line: Curve, j: usize, other: Item) -> bool {
     if other.role != Role::Box {
         return false;
     }
-    if holds(whole, j, line.from) {
-        return false;
+    if j == line.from || j == line.to {
+        return wrong_at_end(whole, line, j, other);
     }
-    if holds(whole, j, line.to) {
-        return false;
+    if is_ancestor(whole, j, line.from) {
+        return runs_along(whole, line, j, other);
+    }
+    if is_ancestor(whole, j, line.to) {
+        return runs_along(whole, line, j, other);
     }
     ink_meets(whole, line, other.rect, INK_GAP)
-}
-
-/// Whether box `j` is `end` or one of its ancestors.
-fn holds(whole: &Scene, j: usize, end: usize) -> bool {
-    if j == end {
-        return true;
-    }
-    is_ancestor(whole, j, end)
 }
 
 /// G008: the ink comes within [`INK_GAP`] of the room of a label, or onto the room of a label
