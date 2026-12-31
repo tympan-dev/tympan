@@ -66,6 +66,7 @@ pub use tympan_model::diag::{
     SeriesChange, Severity, SourceChange, TimelineChanges, TimelineDateChange, TimelineItemChange,
     TimelineReading, Units, ValueChange, ValuePoint,
 };
+pub use tympan_model::scale::Scale;
 pub use tympan_model::span::{LineIndex, Span};
 pub use tympan_model::texts::{
     BoxTextRole, CalloutTextRole, ChartTextRole, EdgeTextRole, FigureTextRole, KeyTextRole,

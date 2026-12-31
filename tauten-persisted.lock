@@ -2,7 +2,7 @@
   "format_version": 1,
   "shapes": {
     "tympan_engine::mdreport::MdReport": {
-      "sha256": "54a32792561c151e9c2605feecfa9a54cd6db87cb2e24c964a5ea40be085b522",
+      "sha256": "b7a208f15e7186b6577e63b47657b7d514c03152e5f87c59ad2ba2dfabe869be",
       "covered_adts": {
         "tympan_engine::mdreport::MdCounts": {
           "kind": "struct",
@@ -1484,7 +1484,10 @@
                 },
                 {
                   "name": "scale",
-                  "ty": "u32"
+                  "ty": "scale::Scale",
+                  "adt_paths": [
+                    "tympan_model::scale::Scale"
+                  ]
                 },
                 {
                   "name": "theme",
@@ -4636,6 +4639,23 @@
             }
           ]
         },
+        "tympan_model::scale::Scale": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Scale",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::num::NonZero<u32>",
+                  "adt_paths": [
+                    "std::num::NonZero"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
         "tympan_model::span::Span": {
           "kind": "struct",
           "variants": [
@@ -4689,6 +4709,10 @@
           "variants": [
             {
               "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Source",
               "fields": []
             },
             {
@@ -5073,13 +5097,14 @@
         "std::boxed::Box",
         "std::collections::BTreeMap",
         "std::collections::BTreeSet",
+        "std::num::NonZero",
         "std::option::Option",
         "std::string::String",
         "std::vec::Vec"
       ]
     },
     "tympan_model::diag::Report": {
-      "sha256": "a3594486d62482fce0cd62a983a60d90d8151babfdca5fe2fd49feccafd28aa8",
+      "sha256": "b259c0b65d85fed8e645fccff253501b810c6bfe2e7f58763aaff4711f29d3ee",
       "covered_adts": {
         "tympan_model::diag::Artifact": {
           "kind": "struct",
@@ -6361,7 +6386,10 @@
                 },
                 {
                   "name": "scale",
-                  "ty": "u32"
+                  "ty": "scale::Scale",
+                  "adt_paths": [
+                    "tympan_model::scale::Scale"
+                  ]
                 },
                 {
                   "name": "theme",
@@ -9513,6 +9541,23 @@
             }
           ]
         },
+        "tympan_model::scale::Scale": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Scale",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "std::num::NonZero<u32>",
+                  "adt_paths": [
+                    "std::num::NonZero"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
         "tympan_model::span::Span": {
           "kind": "struct",
           "variants": [
@@ -9566,6 +9611,10 @@
           "variants": [
             {
               "name": "Subtitle",
+              "fields": []
+            },
+            {
+              "name": "Source",
               "fields": []
             },
             {
@@ -9950,6 +9999,7 @@
         "std::boxed::Box",
         "std::collections::BTreeMap",
         "std::collections::BTreeSet",
+        "std::num::NonZero",
         "std::option::Option",
         "std::string::String",
         "std::vec::Vec"

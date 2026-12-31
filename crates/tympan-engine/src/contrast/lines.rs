@@ -187,6 +187,7 @@ impl Painted<'_> {
             | ItemRef::Chart(
                 _,
                 ChartPart::Subtitle
+                | ChartPart::Source
                 | ChartPart::YTitle
                 | ChartPart::XTitle
                 | ChartPart::XTick(_)

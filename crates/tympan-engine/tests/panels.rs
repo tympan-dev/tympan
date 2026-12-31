@@ -1,6 +1,7 @@
 //! Small multiples and long-form data: each series in its own plot, all plots alike.
 
 use tympan_engine::{Options, Want, run};
+use tympan_model::scale::Scale;
 
 /// Six stations over eighteen months, one reading a row; `south` has no row for one month.
 fn source(keys: &str, extra: &str) -> String {
@@ -220,7 +221,7 @@ fn series_are_in_the_order_their_names_first_appear_and_an_empty_value_is_a_gap(
 fn golden_panels() {
     let png = Want::Png {
         width: None,
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     for (name, theme, want) in [

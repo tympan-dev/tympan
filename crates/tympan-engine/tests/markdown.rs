@@ -1,5 +1,6 @@
 //! The markers: what is read, what is refused and what is written back.
 
+use tympan_engine::Scale;
 use tympan_engine::markdown::{Document, block, scan, splice};
 
 /// Renders every figure of a text with the alt `A <figure> & "more".`.
@@ -190,7 +191,35 @@ fn a_png_marker_names_png_files_and_the_width_shown() {
     let marker = scan(&once).markers.remove(0);
     assert!(marker.replaceable(&once));
     let png = marker.png.unwrap();
-    assert_eq!((png.width, png.scale, png.upscale), (600, 2, None));
+    assert_eq!(
+        (png.width, png.scales, png.upscale),
+        (600, vec![Scale::TWO], None)
+    );
+}
+
+#[test]
+fn several_scales_are_named_in_srcset() {
+    let once = rendered("<!-- tympan: f/a.toml format=png width=600 scale=1,1.5,2 -->\n");
+    assert!(
+        once.contains("srcset=\"f/a.dark.png, f/a@1.5x.dark.png 1.5x, f/a@2x.dark.png 2x\">"),
+        "{once}"
+    );
+    assert!(
+        once.contains(
+            "src=\"f/a.light.png\" srcset=\"f/a@1.5x.light.png 1.5x, f/a@2x.light.png 2x\">"
+        ),
+        "{once}"
+    );
+    // What was written is known again, so another run replaces it.
+    assert_eq!(rendered(&once), once);
+    assert!(scan(&once).markers[0].replaceable(&once));
+    // A list starts at 1 and rises.
+    for scales in ["1.5,2", "1,2,1.5", "1,1", "1,", "1.1"] {
+        let marker = format!("<!-- tympan: a.toml format=png width=600 scale={scales} -->\n");
+        let found = scan(&marker);
+        assert!(found.markers.is_empty(), "{scales}");
+        assert_eq!(found.faults.len(), 1, "{scales}");
+    }
 }
 
 #[test]

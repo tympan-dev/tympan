@@ -4,6 +4,7 @@
 use serde_json::Value;
 use tympan_engine::{Code, FixOptions, Options, Want, fix, fixes::apply, report::encode, run};
 use tympan_model::chart::NoData;
+use tympan_model::scale::Scale;
 
 fn checked(source: &str) -> tympan_engine::Outcome {
     let options = Options {
@@ -303,7 +304,7 @@ label = "Feedback adjustment"
                 theme,
                 want: Want::Png {
                     width: Some(830),
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: false,
                 },
                 geometry: true,

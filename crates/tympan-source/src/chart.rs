@@ -71,6 +71,7 @@ fn known_keys(sink: &mut Sink, table: &Table<'_, '_>, kind: Option<Kind>) {
     let shared = [
         "kind",
         "subtitle",
+        "source",
         "data",
         "separator",
         "decimal",
@@ -103,6 +104,7 @@ struct Stated {
     kind: Option<Kind>,
     bars: Bars,
     subtitle: Option<Located<String>>,
+    source: Option<Located<String>>,
     data: Option<Data>,
     /// The column that names the series of long data.
     by: Option<Located<String>>,
@@ -150,6 +152,7 @@ fn stated(
 ) -> Option<Stated> {
     let bars = bar_flags(sink, table, kind);
     let subtitle = table.string(sink, "subtitle");
+    let source = table.string(sink, "source");
     let data = data(sink, table, files);
     let by = match kind {
         Some(Kind::Line) => table.string(sink, "by"),
@@ -190,6 +193,7 @@ fn stated(
         kind,
         bars,
         subtitle,
+        source,
         data,
         by,
         names,
@@ -280,6 +284,7 @@ fn plot(
         name: named,
         span: table.span,
         subtitle: stated.subtitle,
+        source: stated.source,
         x: XAxis {
             values: x,
             log: x_log.is_some(),

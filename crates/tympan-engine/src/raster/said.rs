@@ -5,31 +5,29 @@ use super::*;
 /// Names a width that has been snapped and checked: the next one up that passes, else the next
 /// one down. Passing is not monotonic in the width, so only a width that was tried is named. With
 /// a scale, only widths the author can ask for at that scale are tried.
-pub(super) fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: u32) -> String {
+pub(super) fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: Scale) -> String {
     let canvas = placed.drawing();
-    let step = u64::from(scale.max(1));
-    let passes = |pixels: u64| {
+    let limit = u64::from(tympan_export::SIDE_LIMIT);
+    let passes = |width: u32| {
+        let pixels = scale.pixels(width);
         size(canvas.width, canvas.height, pixels).is_ok()
             && i32::try_from(pixels).is_ok_and(|across| {
                 attempt(figure, placed, across).is_ok_and(|(_, problems)| problems.is_empty())
             })
     };
-    // An eighth at a time, in multiples of the scale.
-    let next = |pixels: u64| {
-        let by = (pixels >> 3).checked_div(step).unwrap_or(0).max(1);
-        pixels.saturating_add(by.saturating_mul(step))
-    };
-    let mut up = next(asked.max(1));
-    while up <= u64::from(tympan_export::SIDE_LIMIT) {
+    // An eighth at a time, in widths.
+    let asked = scale.width_within(asked).max(1);
+    let next = |width: u32| width.saturating_add((width >> 3).max(1));
+    let mut up = next(asked);
+    while scale.pixels(up) <= limit {
         if passes(up) {
             return names(up, scale, whole_width(canvas.width));
         }
         up = next(up);
     }
-    let mut down = asked.min(u64::from(tympan_export::SIDE_LIMIT));
-    while down > step {
-        let by = (down >> 3).checked_div(step).unwrap_or(0).max(1);
-        down = down.saturating_sub(by.saturating_mul(step));
+    let mut down = asked.min(scale.width_within(limit));
+    while down > 1 {
+        down = down.saturating_sub((down >> 3).max(1));
         if passes(down) {
             return names(down, scale, whole_width(canvas.width));
         }
@@ -37,15 +35,15 @@ pub(super) fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: u32) -
     "No width within the limits passes; leave more room in the figure.".to_owned()
 }
 
-pub(super) fn names(pixels: u64, scale: u32, natural: u32) -> String {
-    match pixels.checked_div(u64::from(scale)) {
-        Some(width) if width > u64::from(natural) => {
-            format!("It passes {pixels} pixels wide (--width {width} --scale {scale} --upscale).")
-        }
-        Some(width) if scale > 1 => {
-            format!("It passes {pixels} pixels wide (--width {width} --scale {scale}).")
-        }
-        _ => format!("It passes {pixels} pixels wide."),
+/// How to ask for `width` at `scale`.
+pub(super) fn names(width: u32, scale: Scale, natural: u32) -> String {
+    let pixels = scale.pixels(width);
+    if width > natural {
+        format!("It passes {pixels} pixels wide (--width {width} --scale {scale} --upscale).")
+    } else if scale > Scale::ONE {
+        format!("It passes {pixels} pixels wide (--width {width} --scale {scale}).")
+    } else {
+        format!("It passes {pixels} pixels wide.")
     }
 }
 
@@ -53,7 +51,7 @@ pub(super) fn findings(
     figure: &Figure,
     placed: &Placed,
     (pixels, height): (u32, u32),
-    scale: u32,
+    scale: Scale,
     problems: &[Problem],
 ) -> Vec<Diagnostic> {
     let advice = advice(figure, placed, u64::from(pixels), scale);

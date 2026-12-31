@@ -11,6 +11,8 @@ pub(crate) struct HeatmapScale {
     pub(crate) max: i128,
     pub(crate) edges: Vec<i128>,
     pub(crate) places: u32,
+    /// The most decimals of any value, which every value in a cell is written with.
+    pub(crate) value_places: u32,
 }
 
 impl HeatmapScale {
@@ -55,6 +57,7 @@ impl HeatmapScale {
             max: high,
             edges,
             places,
+            value_places: data_places,
         }
     }
 

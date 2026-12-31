@@ -3,6 +3,7 @@
 //! dollars.
 
 use tympan_engine::{Options, Outcome, Want, run};
+use tympan_model::scale::Scale;
 
 const FIGURES: [(&str, &str); 4] = [
     (
@@ -64,7 +65,7 @@ fn every_math_figure_passes_at_both_widths_in_both_themes() {
             for width in [830, 1660] {
                 let want = Want::Png {
                     width: Some(width),
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: true,
                 };
                 let outcome = check(source, theme, want);

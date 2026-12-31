@@ -11,6 +11,7 @@ use tympan_model::geom::Point;
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
+use tympan_model::scale::Scale;
 
 const EXAMPLE: &str = include_str!("../../../examples/ranges.toml");
 const RIVER: &str = include_str!("../../../gallery/showcase/river.toml");
@@ -502,7 +503,7 @@ fn golden(name: &str, theme: &str, want: Want) {
 fn golden_in_both_themes() {
     let png = Want::Png {
         width: None,
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     for theme in ["light", "dark"] {

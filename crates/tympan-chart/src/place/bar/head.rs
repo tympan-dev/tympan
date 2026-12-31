@@ -144,12 +144,12 @@ pub(super) fn value_axis(job: &Job<'_>, sheet: &Sheet<'_>) -> Result<ValueAxis, 
     let to = chart.y.to.as_ref().map(|n| n.value.parts());
     if plan.axis {
         let step = scale::axis_step(
-            low,
-            high.max(low.saturating_add(1)),
+            (low, high.max(low.saturating_add(1))),
             from.is_some(),
             to.is_some(),
             6,
             crate::place::yaxis::steps_that_fit(chart),
+            crate::place::yaxis::grain(chart),
         );
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));
         high_end = to.unwrap_or_else(|| scale::up(high, step).saturating_mul(step));

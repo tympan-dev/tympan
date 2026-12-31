@@ -2,6 +2,7 @@
 //! themes, snapped at 830 and 1660 pixels.
 
 use tympan_engine::{Options, Want, run};
+use tympan_model::scale::Scale;
 
 const FIGURES: [(&str, &str); 11] = [
     (
@@ -57,7 +58,7 @@ fn every_vocabulary_figure_passes_at_both_widths_in_both_themes() {
             for width in [830, 1660] {
                 let want = Want::Png {
                     width: Some(width),
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: true,
                 };
                 let options = Options {

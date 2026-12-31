@@ -8,7 +8,7 @@ pub fn made(source: &str, theme: &str, width: Option<u32>, scale: u32) -> Outcom
         theme,
         want: Want::Png {
             width,
-            scale,
+            scale: tympan_engine::Scale::parse(&scale.to_string()).expect("a scale"),
             upscale: true,
         },
         geometry: true,

@@ -76,6 +76,13 @@ impl<'a> Surroundings<'a> {
             .any(|edge| block.y0 < edge && edge < block.y1)
     }
 
+    /// How many pieces of the data lines a leader crosses.
+    pub(in crate::place) fn crossings(&self, from: Point, to: Point) -> usize {
+        let data = self.data.iter();
+        data.filter(|&&line| leaders::cross((from, to), line))
+            .count()
+    }
+
     /// How much counts against a name at `block` with this leader: most for each line of
     /// data the leader crosses and for a leader lying along a level line, then for a name
     /// nearer to another point than to its own, then for one across a band's edge.

@@ -101,7 +101,8 @@ impl Axis {
             (least, greatest)
         };
         let steps = i128::try_from(most.max(2)).unwrap_or(2).saturating_sub(1);
-        let step = scale::step(least, greatest, true, true, steps).max(1);
+        let grain = scale::grain(points.iter().copied());
+        let step = scale::step((least, greatest), true, true, steps, grain).max(1);
         let low = least.div_euclid(step).saturating_mul(step);
         let high = scale::up(greatest, step).saturating_mul(step);
         Axis {

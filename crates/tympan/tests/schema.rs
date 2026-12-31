@@ -134,6 +134,24 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     let waffle = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\nkind = \"waffle\"\nzz = 1\n\
                   parts = [{ label = \"A\", count = 10, zz = 1 }]\n";
     fs::write(dir.join("waffle.toml"), waffle).unwrap();
+    // The tables of an import, of a heading, and of what a figure or a pack declares.
+    let declared = "[figure]\nareas = \"a\"\nimports = [{ path = \"editorial\", zz = 1 }]\n\
+                    [box.a]\nareas = \"b\"\nheading = { zz = 1 }\n[box.b]\n\
+                    [preset.p]\nzz = 1\n[shape.s]\nzz = 1\nports = { zz = 1 }\n\
+                    path = \"M 0 0 L {W} 0 L {W} {H} Z\"\n";
+    fs::write(dir.join("declared.toml"), declared).unwrap();
+    for kind in ["nine_slice", "extruded", "proportional"] {
+        let sized = format!(
+            "[figure]\nareas = \"a\"\n[box.a]\n[shape.s]\nsizing = {{ kind = \"{kind}\", zz = 1 }}\n\
+             path = \"M 0 0 L {{W}} 0 L {{W}} {{H}} Z\"\n"
+        );
+        fs::write(dir.join(format!("{kind}.toml")), sized).unwrap();
+    }
+    fs::write(dir.join("pack.toml"), "pack = 1\nzz = 1\n").unwrap();
+    let packed = "[figure]\nareas = \"a\"\nimports = [\"pack.toml\"]\n[box.a]\n";
+    fs::write(dir.join("packed.toml"), packed).unwrap();
+    let declared = tympan(&dir, &["check", "declared.toml"]);
+    let packed = tympan(&dir, &["check", "packed.toml"]);
     let timeline = tympan(&dir, &["check", "timeline.toml"]);
     let heatmap = tympan(&dir, &["check", "heatmap.toml"]);
     let waffle = tympan(&dir, &["check", "waffle.toml"]);
@@ -247,7 +265,32 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         "waffle.parts[0]"
     );
 
+    let declarations = [
+        (
+            "figure.imports[0]",
+            "/$defs/figure/properties/imports/items/anyOf/1",
+        ),
+        ("box.a.heading", "/$defs/box/properties/heading/anyOf/1"),
+        ("preset.p", "/$defs/preset"),
+        ("shape.s", "/$defs/shape"),
+        ("shape.s.ports", "/$defs/shape/properties/ports"),
+    ];
+    for (path, pointer) in declarations {
+        assert_eq!(read_keys(&declared, path), keys(pointer), "{path}");
+    }
+    let sizing: BTreeSet<String> = ["nine_slice", "extruded", "proportional"]
+        .iter()
+        .flat_map(|kind| {
+            let report = tympan(&dir, &["check", &format!("{kind}.toml")]);
+            read_keys(&report, "shape.s.sizing")
+        })
+        .collect();
+    assert_eq!(sizing, keys("/$defs/shape/properties/sizing"));
+    assert_eq!(read_keys(&packed, ""), keys("/$defs/pack"));
+
     let mut asked: BTreeSet<String> = inner.iter().map(|(_, p)| (*p).to_owned()).collect();
+    asked.extend(declarations.map(|(_, p)| p.to_owned()));
+    asked.extend(["/$defs/shape/properties/sizing", "/$defs/pack"].map(str::to_owned));
     asked.extend(timelines.map(|(_, p)| p.to_owned()));
     asked.extend(
         [

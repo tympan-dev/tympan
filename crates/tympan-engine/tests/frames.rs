@@ -5,6 +5,7 @@ use tympan_engine::fixes::apply;
 use tympan_engine::{
     Before, DataFiles, Options, Report, Want, report, run, run_against, run_frames,
 };
+use tympan_model::scale::Scale;
 
 /// The figures here have their data in them.
 struct Alone;
@@ -193,7 +194,7 @@ fn a_reveal_moves_nothing_and_a_comparison_says_it_changed() {
         theme: "",
         want: Want::Png {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
         geometry: false,

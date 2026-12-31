@@ -123,7 +123,8 @@ Keep the figure's source beside the page and name it in a comment:
 
 `tympan md render README.md` draws it in light and dark and writes a `<picture>` after the
 comment, with the figure's `alt` (`format=png width=830` in the comment gives PNGs up to 830
-pixels wide; add `upscale=true` to fill that width). `tympan md check README.md` exits 1 when an image or that
+pixels wide; add `upscale=true` to fill that width, and `scale=1,1.5,2` for sharp images on
+denser screens, named in `srcset`). `tympan md check README.md` exits 1 when an image or that
 markup is missing or older than its source, kit or Tympan, and names the command that repairs
 it. For a pre-commit hook or CI: `tympan md check $(git ls-files '*.md')`. A working page is in
 [examples/markdown](examples/markdown/README.md).

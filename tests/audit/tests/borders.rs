@@ -367,7 +367,7 @@ fn a_line_that_ends_at_a_dashed_border_meets_ink() {
             let (grid, width) = on_grid(&subject, scale);
             let want = Want::Png {
                 width: Some(width),
-                scale: 1,
+                scale: tympan_engine::Scale::ONE,
                 upscale: true,
             };
             let file = render(source, want).artifact.expect("ok");

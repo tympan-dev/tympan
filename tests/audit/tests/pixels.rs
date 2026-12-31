@@ -706,7 +706,7 @@ pub fn at_width_with(
             theme: "",
             want: Want::Png {
                 width,
-                scale: 1,
+                scale: tympan_engine::Scale::ONE,
                 upscale: true,
             },
             geometry: false,
@@ -854,7 +854,7 @@ fn first_still(source: &[u8], width: Option<u32>) -> Option<Vec<u8>> {
         theme: "",
         want: Want::Png {
             width,
-            scale: 1,
+            scale: tympan_engine::Scale::ONE,
             upscale: true,
         },
         geometry: false,
@@ -1199,7 +1199,7 @@ fn ink_stays_inside_what_was_checked() {
                 source,
                 Want::Gif {
                     width,
-                    scale: 1,
+                    scale: tympan_engine::Scale::ONE,
                     upscale: true,
                 },
             )
@@ -1419,7 +1419,7 @@ fn cell_grid_showcase_passes_pixel_audit() {
                         theme,
                         want: Want::Png {
                             width,
-                            scale: 1,
+                            scale: tympan_engine::Scale::ONE,
                             upscale: true,
                         },
                         geometry: false,
@@ -1509,7 +1509,7 @@ fn embedded_charts_showcase_passes_pixel_audit() {
                         theme,
                         want: Want::Png {
                             width,
-                            scale: 1,
+                            scale: tympan_engine::Scale::ONE,
                             upscale: true,
                         },
                         geometry: false,
@@ -1671,7 +1671,7 @@ to_label = "0..*"
                     theme,
                     want: Want::Png {
                         width,
-                        scale: 1,
+                        scale: tympan_engine::Scale::ONE,
                         upscale: true,
                     },
                     geometry: false,

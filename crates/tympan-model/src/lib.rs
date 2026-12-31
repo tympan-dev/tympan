@@ -49,6 +49,7 @@ pub mod path;
 pub mod placed;
 pub mod plan;
 pub mod refined;
+pub mod scale;
 pub mod sequence;
 pub mod shape_pack;
 pub mod span;

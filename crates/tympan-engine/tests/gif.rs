@@ -2,6 +2,7 @@
 //! order, size and determinism.
 
 use tympan_engine::{DataFiles, Options, Outcome, Want, run, run_frames};
+use tympan_model::scale::Scale;
 
 /// The figures here have their data in them.
 struct Alone;
@@ -26,7 +27,7 @@ fn made(source: &str, want: Want) -> Outcome {
 fn animation(source: &str, width: u32) -> Vec<u8> {
     let want = Want::Gif {
         width: Some(width),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     made(source, want).artifact.unwrap()
@@ -59,7 +60,7 @@ fn frames(bytes: &[u8]) -> (usize, Vec<(Image, u16)>) {
 fn still(source: &str, width: u32) -> Image {
     let want = Want::Png {
         width: Some(width),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     let bytes = made(source, want).artifact.unwrap();
@@ -149,7 +150,7 @@ fn a_gif_is_refused_as_a_png_is() {
     for (width, code) in [(20_000, "X001"), (40, "X002")] {
         let want = Want::Gif {
             width: Some(width),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: true,
         };
         let outcome = made(PIPELINE, want);
@@ -169,7 +170,7 @@ fn stills(source: &str, width: u32) -> Vec<Image> {
         theme: "",
         want: Want::Png {
             width: Some(width),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: true,
         },
         geometry: false,
@@ -257,7 +258,7 @@ fn held_and_faded(source: &str, count: usize) {
 fn a_stepped_gif_past_the_limit_of_all_its_frames_is_refused() {
     let want = Want::Gif {
         width: Some(10_000),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
     };
     let outcome = made(STEPPED, want);

@@ -204,6 +204,7 @@ impl Matched {
             ChartPart::Line(n) => ChartPart::Line(*self.lines.get(&n)?),
             ChartPart::Band(n) => ChartPart::Band(*self.bands.get(&n)?),
             ChartPart::Subtitle
+            | ChartPart::Source
             | ChartPart::XTitle
             | ChartPart::XTick(_)
             | ChartPart::XPeriod(_)
@@ -420,6 +421,7 @@ pub(super) fn named(
     let under = |key: &str| spoken(format!("chart.{id}.{key}"));
     match part {
         ChartPart::Subtitle => under("subtitle"),
+        ChartPart::Source => under("source"),
         ChartPart::XTitle => under("x.title"),
         ChartPart::Line(n) => under(&format!("lines[{n}]")),
         ChartPart::Band(n) => under(&format!("bands[{n}]")),

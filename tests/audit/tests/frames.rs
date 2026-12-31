@@ -95,7 +95,7 @@ fn frames_differ_only_where_later_things_are_painted() {
         let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
         let want = Want::Png {
             width: None,
-            scale: 2,
+            scale: tympan_engine::Scale::TWO,
             upscale: false,
         };
         let outcome = drawn(source.as_bytes(), want, true);

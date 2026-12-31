@@ -20,9 +20,11 @@ use self::marks::marks;
 use self::plane::plane;
 use self::texts::{names, y_labels};
 use self::under::under;
+use crate::place::frame::source_line;
 use crate::place::geometry::{NOWHERE, U};
 use crate::place::naming::Plot;
 use crate::place::sheet::{Sheet, finished};
+use crate::place::span;
 
 mod axes;
 mod data;
@@ -172,6 +174,9 @@ pub(super) fn drawn(
         minor_gridlines(&job, &mut sheet, &plane, head.canvas.x1);
     }
 
-    let placed = finished(sheet, head.canvas, kit)?;
+    span::starts(&mut sheet, figure, chart, kit, &[plane.x0])?;
+    let named = (&chart.name.value, chart.source.as_ref());
+    let canvas = source_line(&mut sheet, figure, named, kit, head.canvas)?;
+    let placed = finished(sheet, canvas, kit)?;
     Ok((placed.with_axis(labels.written), short))
 }

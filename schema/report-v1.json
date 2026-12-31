@@ -132,7 +132,8 @@
             "type": "integer"
           },
           "scale": {
-            "type": "integer"
+            "type": "number",
+            "minimum": 1
           },
           "theme": {
             "type": "string"
@@ -2335,6 +2336,7 @@
             "timeline.line",
             "timeline.band",
             "chart.subtitle",
+            "chart.source",
             "chart.axis",
             "chart.unit",
             "chart.series",

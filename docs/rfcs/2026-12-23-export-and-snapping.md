@@ -222,7 +222,8 @@ The author writes one line, an HTML comment naming the source relative to the Ma
 - The images are `<stem>.light.svg` and `<stem>.dark.svg` beside the source. `alt` is the
   figure's `alt`, else its `title`; a figure with neither is refused.
 - `format=png width=PX` (and `scale=N`, default 1) after the path embeds PNGs of that size,
-  snapped as `render` snaps them, with `width="PX"` on the `<img>`. SVG is the default. GIFs are
+  snapped as `render` snaps them, with `width="PX"` on the `<img>`. `scale=1,1.5,2` writes an image
+  at each, `<stem>@1.5x.<theme>.png` past the first, and names them in `srcset` (#488). SVG is the default. GIFs are
   not embedded.
 - `kit=DIR` after the path draws with the kit in `DIR`, relative to the Markdown file. It is
   written in the marker, not given on the command line, so that `md check` needs no flags and

@@ -1,6 +1,7 @@
 //! The values of the options given, by what they are about.
 
 use super::*;
+use tympan_engine::Scale;
 
 /// The values of the options that were given; which of them a command takes is in
 /// [`crate::options`].
@@ -22,7 +23,7 @@ pub struct Drawing {
     pub(super) theme: Option<String>,
     pub(super) themes: Option<Vec<String>>,
     pub(super) width: Option<u32>,
-    pub(super) scale: Option<u32>,
+    pub(super) scale: Option<Scale>,
     pub(super) snap_width: Option<u32>,
     pub upscale: bool,
     pub(super) transparent: bool,
@@ -75,7 +76,7 @@ impl Settings {
                     once(name, &mut all.reporting.format, given)?;
                 }
                 Flag::Width => once(name, &mut all.drawing.width, count(name, &value)?)?,
-                Flag::Scale => once(name, &mut all.drawing.scale, count(name, &value)?)?,
+                Flag::Scale => once(name, &mut all.drawing.scale, scale(name, &value)?)?,
                 Flag::SnapWidth => once(name, &mut all.drawing.snap_width, count(name, &value)?)?,
                 Flag::SelectableText => all.drawing.selectable_text = true,
                 Flag::Upscale => all.drawing.upscale = true,
@@ -117,6 +118,12 @@ pub(super) fn count(name: &str, value: &OsString) -> Result<u32, String> {
         .and_then(|v| v.parse().ok())
         .filter(|&n| n > 0)
         .ok_or_else(|| format!("'{name}' is a whole number of at least 1."))
+}
+
+fn scale(name: &str, value: &OsString) -> Result<Scale, String> {
+    value.to_str().and_then(Scale::parse).ok_or_else(|| {
+        format!("'{name}' is a number of at least 1 in quarters, such as 1.25, 1.5 or 2.")
+    })
 }
 
 /// The names of `--themes`, each of which goes into a file name.

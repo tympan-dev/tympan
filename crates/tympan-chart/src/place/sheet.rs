@@ -303,6 +303,25 @@ impl Sheet<'_> {
     }
 }
 
+/// [`Sheet::set`] for a number or date of an axis: its figures are of one width, so that
+/// the numbers of an axis line up. Words are set with [`Sheet::set`], in figures of their
+/// own widths.
+#[expect(
+    clippy::result_large_err,
+    reason = "a diagnostic is what a run returns"
+)]
+pub(super) fn set_figures(
+    sheet: &Sheet<'_>,
+    text: &str,
+    style: &TextStyle,
+    path: &str,
+    span: Span,
+) -> Result<Set, Diagnostic> {
+    let mut set = sheet.set(text, style, path, span)?;
+    set.even(sheet.measure, text, style);
+    Ok(set)
+}
+
 /// A label where it might stand.
 pub(super) struct Spot<'a> {
     pub(super) set: &'a Set,

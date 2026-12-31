@@ -17,7 +17,7 @@ use super::plan::Job;
 use super::words::{block, block_right_ink};
 use crate::place::frame::{baseline, line_box};
 use crate::place::geometry::{U, down, stretches};
-use crate::place::sheet::{At, Sheet};
+use crate::place::sheet::{At, Sheet, set_figures};
 
 /// The bar or diamond of each item, as it was pushed: its number, its item, its rectangle, the
 /// height of its row and the row's top.
@@ -217,8 +217,7 @@ pub(super) fn tick_names(
         // The year or day under the axis stands apart from the tick's own words, so that it is
         // shown also where they are not; it moves right of one before it that is in its way.
         if let Some(period) = &tick.period {
-            let set = sheet
-                .set(period, strong, &timeline.name.path, timeline.span)
+            let set = set_figures(sheet, period, strong, &timeline.name.path, timeline.span)
                 .map_err(one)?;
             let from = at
                 .saturating_sub(set.width() >> 1)
@@ -232,8 +231,7 @@ pub(super) fn tick_names(
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
             sheet.label(set, At::Centre, middle, y, kit.palette.ink, Some(0), what);
         }
-        let set = sheet
-            .set(&tick.label, note, &timeline.name.path, timeline.span)
+        let set = set_figures(sheet, &tick.label, note, &timeline.name.path, timeline.span)
             .map_err(one)?;
         let half = set.width() >> 1;
         let (anchor, x) = if at.saturating_add(half) > frame.x1 {
