@@ -147,19 +147,35 @@ Alloy 6 and TLA+ formal design before execution.
 | P46 | Editorial Kit v2.1 calibration & reading-rule fixes: flip figure-ground stroke weights (`card 1.5`, `default edge 1.5`, `primary/thick 2.5` composable with dashes, `container/quiet edge 1.0`), raise wrap measures (`box 136`, `note 136/220`, `edge 108`) and modular `widths`, define 4-tier OKLab surfaces (`wash`/`card`/`tint`/`solid`), add `label`/`note` parting & `[text.group]` italic/banner mode, fix `W038`/`W040`/`W024` false positives, and ship opt-in `route = "curve"`, `route = "direct"`, `--` quiet ties, and `join = "whisker"`. | [editorial kit v2.1](../rfcs/2026-12-29-editorial-kit-v21-and-reading-calibration.md), #424, #428 |
 | P47 | Milestone sequencing (amending P41): `0.8.0` delivers the formal verification stack, Kernel v2, Kit v2.1, Surface v2, composable building blocks, hermetic shape packs and certified curves (`#422`–`#428`, `#88`, `#233`); `0.9.0` delivers `tympan arrange` (`#42`), benchmark (`#395`), rule promotion (`#412`) and `tympan mcp` (`#410`) against the settled v2 grammar. | #103 |
 
-## Accepted by the owner (the foundation), 2026-12-31
+## Accepted by the owner (the foundation — Forme draft, superseded later same day), 2026-12-31
 
-After a review of both tools from first principles ([report](../foundation/review/REPORT.md)). The
-model is explained in the [wiki](https://github.com/tympan-dev/tympan/wiki).
+After a review of both tools from first principles ([report](../foundation/review/REPORT.md)).
+Decisions `P48`–`P53` were **superseded on 2026-12-31** by `P55`–`P60` below (retiring the forced
+*Forme* merger while preserving the empirical reports and `P54` Register).
 
 | # | Decision | Recorded in |
 |---|---|---|
-| P48 | One written model of content, medium and reading; completeness is relational completeness, depiction, closure, fidelity and adequacy, never Turing completeness. A new key, form or code names the gate task that needs it. | [foundation](../rfcs/2026-12-31-forme-foundation.md) |
-| P49 | `ok` means that on every bound channel the scene reads as the source states. Enclosures, lines and lengths are always bound. | [fidelity](../rfcs/2026-12-31-fidelity.md) |
-| P50 | The gate of workplace tasks measures completeness; costly decisions wait for experiments that can defeat them. | [gate](../rfcs/2026-12-31-reachability-gate.md) |
-| P51 | The view algebra is the engine's model, with closure. The new notation replaces the TOML source (D2) only after E2 and E3, by the owner's decision in #474. | [algebra](../rfcs/2026-12-31-view-algebra.md) |
-| P52 | Layout is derived from content and stated pins, and taste becomes one cost, as the default only if E3 holds. | [derived layout](../rfcs/2026-12-31-derived-layout.md) |
-| P53 | One kernel, kit and catalogue for figures, pages and slides, with two doors. | [one engine](../rfcs/2026-12-31-one-engine.md) |
-| P54 | The look stays and is refined ("Register"): a figure is set again for the room it gets, and one renderer and kit serve figures, pages and slides. Strokes of whole units and a true grey, which change part of P46, are a trial that the owner decides by eye (#486). | [register](../rfcs/2026-12-31-register.md) |
+| P48 | *(Superseded by P55)* One written model of content, medium and reading; admission rule. | [foundation](../rfcs/2026-12-31-forme-foundation.md) |
+| P49 | *(Superseded by P56, P57)* `ok` means bound channels read as source states. | [fidelity](../rfcs/2026-12-31-fidelity.md) |
+| P50 | *(Superseded by P55)* 37-task mixed Tympan/Frisket gate and experiments. | [gate](../rfcs/2026-12-31-reachability-gate.md) |
+| P51 | *(Superseded by P59)* 3-tuple view algebra and optional Forme notation. | [algebra](../rfcs/2026-12-31-view-algebra.md) |
+| P52 | *(Superseded by P59)* Derived layout seeded from written order; taste as cost. | [derived layout](../rfcs/2026-12-31-derived-layout.md) |
+| P53 | *(Superseded by P55, P57)* Merged one engine for figures, pages and slides. | [one engine](../rfcs/2026-12-31-one-engine.md) |
+| P54 | **Active.** The look stays and is refined ("Register"): a figure is set again for the room it gets, and one renderer and kit serve figures, pages and slides. Strokes of whole units and a true grey, which change part of P46, are a trial that the owner decides by eye (#486). Scheduled in `0.13-M2`. | [register](../rfcs/2026-12-31-register.md) |
+
+## Accepted by the owner ($\mathcal{M}_{\text{tympan}}$ & $\mathcal{B}_{\text{tympan}}$ formalization), 2026-12-31
+
+Supersedes `P48`–`P53` (preserving `P54` Register and the empirical audit reports in
+`docs/foundation/{review,look}/REPORT.md`). Explained in the [wiki](https://github.com/tympan-dev/tympan/wiki)
+and tracked in Master Epic `#501`.
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P55 | **Modular Tympan / Frisket boundary & $\mathcal{M}_{\text{tympan}}$ / $\mathcal{B}_{\text{tympan}}$.** Keep Tympan (2D spatial relational figures) and Frisket (linear prose, slides, Docs sync) as two modular tools sharing one Ring-0/1 stack (`tympan-kernel`, `tympan-kit`, `tympan-text`, `tympan-export`) connected by the Host Offer Re-Typesetting Protocol. Retire Forme's forced prose/Docs `live: bool` merger. Gate completeness with a non-circular 36-task spatial + operational basis (`docs/basis/{tools,tasks}.toml` + `tests/basis.rs`, $k \le 3$, irredundancy & negative-control calibration). | [world model & basis](../rfcs/2026-12-31-tympan-model-and-completeness-basis.md) |
+| P56 | **Axiom A1 (Zero Unchecked Ink) & kernel A3.** Promote curves, curved arrowheads, `SoftBackdrop` Euler zones (with foreign separation & $\ge 30^\circ$ contour transversality), `ShapeEnvelope` departures, and Voronoi label attribution into `tympan_kernel::Scene` both before and after pixel snapping; enforce a `Calibrate.lean` live-caller gate (zero proved dead code); delete `draw_free`, `curve_check.rs`, and post-layout `zones.rs`. | [unified checked scene](../rfcs/2026-12-31-unified-checked-scene-and-kernel-closure.md) |
+| P57 | **Axiom A2 (AST-Blind Perceptual Ink Reader) & Host Offer (`A4`).** Build `tauten.v2.toml`-isolated $\mathcal{P}_{\mathcal{M}}(\Sigma_{\text{ink}})$ closing the `read_B` quiet-channel loophole via salient unbound Gestalt cue rejection and ratio-zero enforcement. Ship the Host Offer Re-Typesetting Protocol `(W_max, s_body, polarity, ground) -> PlacedScene` killing 3.2 pt post-raster shrinking. | [AST-blind reader & Host Offer](../rfcs/2026-12-31-ast-blind-reader-and-host-offer.md) |
+| P58 | **Axiom A7 (Bijective `Loc` Provenance & Collet $\mathcal{B}_2$ Closure).** Eliminate all `location: None` diagnostics; ship `-` stdin/stdout streaming, `--locs` (`collet.loc.v1` JSONL), `--debug-svg` watermarked collision overlays on `!ok`, `tympan query --read \| --why \| --at`, `--kit-default`, and MCP `outputSchema` + `structuredContent`. Decommission the unused 2,221-LOC draft `tympan.plan/v1` (`#312`, keeping `X004` reserved). | [Collet B2 & provenance](../rfcs/2026-12-31-collet-b2-pipe-plane-and-provenance.md) |
+| P59 | **Axioms A5/A6 (Order-Invariant Layout & Mental-Map Stability) & Unified Taste Cost.** Resolve L8 vs written-order seeding via canonical topological+ID layout and idempotent `tympan fmt`; minimize orthogonal inversions & route homotopy flips relative to `--before s0` or pins $\Pi$; replace unpromoted `W022`–`W041` reading warnings with one calibrated scalar Taste Cost (keeping codes reserved). | [order-invariant layout & ported view IR](../rfcs/2026-12-31-order-invariant-layout-and-ported-view-ir.md) |
+| P60 | **Intra-Figure Compositional Closure (`A4`) & Relational Projections $\mathcal{Q}(\mathcal{S})$.** Ship the closed 4-tuple Ported View IR `(Measure, Tracks(t_X, t_Y), Ports, Floor)` with Rust-extracted Lean proofs (retiring `docs/foundation/Forme.lean`), unify all figure kinds & boundary ports $\partial e$ (killing `S003`/`S012` 4-mode dispatch in `judged.rs`), and add `filter \| collapse \| focus \| delta`. | [order-invariant layout & ported view IR](../rfcs/2026-12-31-order-invariant-layout-and-ported-view-ir.md) |
 
 Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), Display P3 (#46). Later, without a release: PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid, stand-alone foreign SVG validator (#43).

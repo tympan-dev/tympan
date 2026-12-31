@@ -1,17 +1,18 @@
 ---
 rfc: "2026-12-31-forme-foundation"
 title: "The foundation: content, medium, reading, and what complete means"
-status: accepted
-implementation: not-started
+status: superseded
+implementation: n/a
 authors:
   - fable
   - opus
 created: 2026-12-31
 updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/455
-milestone: "0.14.0"
+milestone: null
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-31-tympan-model-and-completeness-basis"
 blocked_on: []
 ---
 
@@ -118,3 +119,4 @@ blocks 0.13.0.
 
 - 2026-12-31: Proposed from the [review](../foundation/review/REPORT.md) of Tympan 0.12.1 and Frisket 1.2.1. **Accepted by the owner**
   the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it. The three changes above were made by the agent that prepared the RFCs.
+- 2026-12-31 (superseded): Superseded by [The Tympan world model and completeness basis](2026-12-31-tympan-model-and-completeness-basis.md) (`#501`). Preserves Fable's empirical review (`docs/foundation/review/REPORT.md`) while retiring the forced Tympan+Frisket *Forme* prose/Docs merger and closing the `read_B` quiet-channel loophole.

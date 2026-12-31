@@ -1,17 +1,18 @@
 ---
 rfc: "2026-12-31-reachability-gate"
 title: "The gate: workplace tasks, their questions, and the experiments"
-status: accepted
-implementation: not-started
+status: superseded
+implementation: n/a
 authors:
   - fable
   - opus
 created: 2026-12-31
 updated: 2026-12-31
 issue: https://github.com/tympan-dev/tympan/issues/457
-milestone: "0.14.0"
+milestone: null
 supersedes: []
-superseded_by: []
+superseded_by:
+  - "2026-12-31-tympan-model-and-completeness-basis"
 blocked_on: []
 ---
 
@@ -87,3 +88,4 @@ subjects.
 
 - 2026-12-31: Proposed from the [review](../foundation/review/REPORT.md) of Tympan 0.12.1 and Frisket 1.2.1. **Accepted by the owner**
   the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it.
+- 2026-12-31 (superseded): Superseded by [The Tympan world model and completeness basis](2026-12-31-tympan-model-and-completeness-basis.md) (`#501`), replacing the mixed Tympan+Frisket 37-task Forme list with the non-circular 36-task 2D spatial + operational completeness and irredundancy basis (`docs/basis/{tools,tasks}.toml` + `tests/basis.rs`).
