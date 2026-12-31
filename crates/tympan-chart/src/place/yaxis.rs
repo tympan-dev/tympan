@@ -59,6 +59,13 @@ pub(super) fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> 
     data.chain(sums).chain(lines).chain(bands).chain(ranges)
 }
 
+/// The grain of the y axis: whole where all it holds and its stated ends are.
+pub(super) fn grain(chart: &Chart) -> i128 {
+    let stated = [&chart.y.from, &chart.y.to].into_iter().flatten();
+    let held = shown(chart).map(|(v, _)| v.parts());
+    scale::grain(held.chain(stated.map(|n| n.value.parts())))
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Shown<'a> {
     Row(&'a str, usize),
@@ -166,13 +173,11 @@ pub fn widenings(chart: &Chart) -> Vec<Widening> {
                 Side::To => (&chart.y.to, stated(&chart.y.from), None),
             };
             let bound = bound.as_ref()?;
-            let step = scale::step(
+            let ends = (
                 low.unwrap_or(least).min(least),
                 high.unwrap_or(greatest).max(greatest),
-                low.is_none(),
-                high.is_none(),
-                6,
             );
+            let step = scale::step(ends, low.is_none(), high.is_none(), 6, grain(chart));
             let to = match side {
                 Side::From => least.div_euclid(step).saturating_mul(step),
                 Side::To => scale::up(greatest, step).saturating_mul(step),
@@ -390,7 +395,14 @@ pub(super) fn range(
             .push(figure.subject(None, &chart.name.path, chart.name.span));
         return Err(vec![diagnostic]);
     }
-    let step = scale::axis_step(low, high, from.is_some(), to.is_some(), most, fit);
+    let step = scale::axis_step(
+        (low, high),
+        from.is_some(),
+        to.is_some(),
+        most,
+        fit,
+        grain(chart),
+    );
     let below = low.div_euclid(step.max(1)).saturating_mul(step);
     let low = from.unwrap_or(below);
     // A step more where a marked point found no room above it.

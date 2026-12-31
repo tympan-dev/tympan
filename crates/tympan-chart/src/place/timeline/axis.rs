@@ -102,7 +102,18 @@ pub(super) fn of(timeline: &Timeline, width: i32) -> Axis {
     let high = high.max(low.saturating_add(1));
     let most = i128::from(width.div_euclid(APART).max(2));
     if !timeline.dated {
-        let step = scale::step(low, high, false, false, most).max(1);
+        let stated_ends = [&stated.from, &stated.to].into_iter().flatten();
+        let written = items()
+            .flat_map(|i| [i.begins(), i.ends()])
+            .chain(lines())
+            .chain(
+                timeline
+                    .bands
+                    .iter()
+                    .flat_map(|b| [b.from.begins, b.to.ends]),
+            )
+            .chain(stated_ends.flat_map(|w| [w.begins, w.ends]));
+        let step = scale::step((low, high), false, false, most, scale::grain(written)).max(1);
         let floor = low.div_euclid(step).saturating_mul(step);
         let low = stated.from.as_ref().map_or(floor, |_| low);
         let ceil = scale::up(high, step).saturating_mul(step);

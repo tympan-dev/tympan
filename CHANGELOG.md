@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Whole ticks for whole data (#490):** Where every value on an axis is whole, so are its ticks,
+  on every chart with a number axis. An axis of 0 to 2 is marked 0, 1, 2 and no longer in halves,
+  and weeks 1 to 16 are no longer marked 2.5, 5.0, 7.5.
+
 ## [0.12.2]
 
 ### Changed

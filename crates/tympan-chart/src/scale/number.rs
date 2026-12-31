@@ -18,10 +18,29 @@ pub fn along(value: i128, low: i128, high: i128, length: i32) -> Option<i32> {
     i32::try_from(twice.div_euclid(span.checked_mul(2)?)).ok()
 }
 
-/// The smallest of 1, 2, 2.5 and 5 times a power of ten that divides `[low, high]`, widened to
-/// its multiples where an end is free, into at most `most` steps.
+/// What every step of an axis is a multiple of: one where every value on the axis is whole, so
+/// that its ticks are whole too, and else the finest part of a [`Number`].
 #[must_use]
-pub fn step(low: i128, high: i128, free_low: bool, free_high: bool, most: i128) -> i128 {
+pub fn grain(values: impl IntoIterator<Item = i128>) -> i128 {
+    let one = Number::ONE.parts();
+    let whole = |v: i128| v.checked_rem(one) == Some(0);
+    if values.into_iter().all(whole) {
+        one
+    } else {
+        1
+    }
+}
+
+/// The smallest of 1, 2, 2.5 and 5 times a power of ten that is a multiple of `grain` and divides
+/// `[low, high]`, widened to its multiples where an end is free, into at most `most` steps.
+#[must_use]
+pub fn step(
+    (low, high): (i128, i128),
+    free_low: bool,
+    free_high: bool,
+    most: i128,
+    grain: i128,
+) -> i128 {
     let mut ten = 1_i128;
     loop {
         for tenths in [10, 20, 25, 50] {
@@ -30,6 +49,9 @@ pub fn step(low: i128, high: i128, free_low: bool, free_high: bool, most: i128) 
                 continue;
             }
             let step = product.div_euclid(10).max(1);
+            if step.checked_rem(grain) != Some(0) {
+                continue;
+            }
             let from = if free_low {
                 low.div_euclid(step).saturating_mul(step)
             } else {
@@ -67,14 +89,14 @@ pub fn up(n: i128, d: i128) -> i128 {
 /// there is none, the usual step stands, and the plot runs on past its last label.
 #[must_use]
 pub fn axis_step(
-    low: i128,
-    high: i128,
+    (low, high): (i128, i128),
     stated_low: bool,
     stated_high: bool,
     most: i128,
     fit: i128,
+    grain: i128,
 ) -> i128 {
-    let usual = step(low, high, !stated_low, !stated_high, most);
+    let usual = step((low, high), !stated_low, !stated_high, most, grain);
     let holds = |step: i128| {
         let on = |stated: bool, end: i128| !stated || end.checked_rem(step) == Some(0);
         on(stated_low, low) && on(stated_high, high)
@@ -88,7 +110,11 @@ pub fn axis_step(
         for tenths in [10, 20, 25, 50] {
             let product = ten.saturating_mul(tenths);
             let next = product.div_euclid(10);
-            if product.rem_euclid(10) != 0 || next >= usual || !holds(next) {
+            if product.rem_euclid(10) != 0
+                || next >= usual
+                || next.checked_rem(grain) != Some(0)
+                || !holds(next)
+            {
                 continue;
             }
             let from = if stated_low {
@@ -351,8 +377,8 @@ mod tests {
     #[test]
     fn steps_are_one_two_two_and_a_half_or_five() {
         let n = |s: &str| Number::parse(s).expect(s).parts();
-        assert_eq!(step(0, n("49.7"), true, true, 6), n("10"));
-        assert_eq!(step(n("1.08"), n("2.47"), true, true, 6), n("0.25"));
-        assert_eq!(step(n("0.5"), n("3"), false, false, 6), n("0.5"));
+        assert_eq!(step((0, n("49.7")), true, true, 6, 1), n("10"));
+        assert_eq!(step((n("1.08"), n("2.47")), true, true, 6, 1), n("0.25"));
+        assert_eq!(step((n("0.5"), n("3")), false, false, 6, 1), n("0.5"));
     }
 }
