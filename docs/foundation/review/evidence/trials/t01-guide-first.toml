@@ -1,0 +1,37 @@
+[figure]
+title = "Orders through a print shop"
+alt = "Orders come in, are proofed, printed and sent out. A bad proof goes back."
+areas = """
+intake  proof  press  dispatch
+.       .      paper  .
+"""
+[box.intake]
+label = "Orders"
+note = "by mail or in person"
+color = "blue"
+[box.proof]
+[box.paper]
+symbol = "store"
+color = "jade"
+[box.press]
+color = "iris"
+[box.dispatch]
+[[edge]]
+from = "intake"
+to = "proof"
+label = "files"
+[[edge]]
+from = "proof"
+to = "press"
+label = "signed off"
+[[edge]]
+from = "paper"
+to = "press"
+[[edge]]
+from = "press"
+to = "dispatch"
+[[edge]]
+from = "proof"
+to = "intake"
+label = "needs changes"
+lane = "below"

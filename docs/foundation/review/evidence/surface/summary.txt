@@ -1,0 +1,34 @@
+Surface counts, Tympan 0.12.1 (94296b1e) and Frisket 1.2.1 (9ec73ab). Counted 2026-12-31.
+
+TYMPAN
+  figure schema (`tympan schema figure`)   249 key places, 128 distinct key names, 64 distinct enum values
+    by class (my classification, tympan-keys.tsv): content 55, arrangement 34, style 24, medium or engine 10, reuse 5
+  small grammars inside strings            12: areas, edges, slots, table rows, sequence steps, port, lane, date,
+                                               item path (in [[allow]]), inline marks, math subset, label templates
+  figure forms that exclude each other     4: boxes, one chart, one sequence, one timeline
+  commands                                 11: check, render, fix, arrange, mcp, md render, md check, explain, guide,
+                                               kit check, schema
+  options                                  21 (tympan --help)
+  diagnostic codes (diagnostics.toml)      125: W 41, S 35, G 19, K 12, T 8, X 4, M 3, A 2, I 1
+  kit schema                               139 key places, 99 names
+  plan schema                              200 key places, 88 names
+  guide                                    10 topics, 60,619 bytes; the first topic 18,087 bytes
+  docs/spec/figure.md                      43.7 KB
+  report                                   16 top-level sections; JSON is the default
+  code                                     124,343 lines under crates/*/src; kernel 6,063 (4.9 %); Lean 27,643 lines
+
+FRISKET
+  front matter keys                        11
+  block forms                              9; container kinds 11; leaf kinds 3 and `table`
+  inline forms                             10; reference namespaces 6
+  attribute keys (grep, approximate)       17
+  slide templates 9, kits 3, pages 4, slide sizes 2, themes 2
+  diagnostic codes (grep of crates)        45
+  commands 8, output formats 6
+  guide                                    2,704 bytes (documents) and 1,837 bytes (slides)
+  code                                     20,033 lines under crates/*/src; kernel 1,065; Lean 2,307 lines
+
+MEASURED ON THE PROJECT'S OWN FIGURES (gallery-check.tsv)
+  56 figures (gallery 11, showcase 33, examples 12): 56 ok, 27 clean, 173 warnings, 166 of them "No cure was found"
+  most frequent: W034 hollow-box 69, W023 duplicate-label 25, W028 more-bends 24, W041 against-flow 12
+  bytes: sources 67,214; JSON reports 535,369 (8.0 x); text reports 92,796 (1.4 x)

@@ -1,0 +1,10 @@
+```graph support "A support request"
+alt: A request is triaged, then answered or escalated; escalations return to triage.
+inbox -> triage
+triage -> answer: yes
+triage -> escalate: no
+answer -> close
+escalate -> engineer
+engineer -> triage: new article
+triage = "Known issue?" {decision}
+```

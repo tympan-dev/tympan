@@ -1,0 +1,75 @@
+---
+rfc: "2026-12-31-one-engine"
+title: "One engine for figures, pages and slides"
+status: accepted
+implementation: not-started
+authors:
+  - fable
+  - opus
+created: 2026-12-31
+updated: 2026-12-31
+issue: https://github.com/tympan-dev/tympan/issues/460
+milestone: "0.16.0"
+supersedes: []
+superseded_by: []
+blocked_on: []
+---
+
+# RFC: One engine for figures, pages and slides
+
+## Summary and motivation
+
+**Decision.** One engine: one kernel, one kit, one catalogue of codes, one model. Tympan and
+Frisket stay as two doors to it, figures out and pages or decks out. A page and a slide are scenes
+that the Tympan kernel checks.
+
+**Problem.** Frisket has a kernel of its own whose 38 claims each specify one predicate or
+conversion over a few integers. No theorem speaks of a list of lines, a page or a deck. The Tympan
+kernel's theorems speak of whole scenes and know nothing of figures: rectangles, strokes and curves.
+
+## Observable behaviour
+
+"No line leaves its measure", "no two blocks overlap" and "nothing leaves the slide" are kernel
+verdicts on the page as laid out. A figure is judged at the size at which it is placed.
+
+## Proof obligations
+
+None new if the adapter fits: soundness and exactness of G001 to G009 carry over. What stays tested
+is that the scene handed over is the page that is written to the PDF; the review rightly says that
+this is where a claim must stop. Frisket's theorems on units and on patch arithmetic stay with
+Frisket.
+
+## Design and boundaries
+
+Blocks are boxes, lines of words are labels in slots, a slide slot is a parent. Pages are separate
+scenes, so the limit of 4,096 items holds for each page. Line breaking and page breaking are chosen
+and not proved to be best.
+
+Two repositories or one is decided after E5 (#480). The kernel stays one crate either way. No
+exporter that reflows (DOCX, Google) inherits the claim of fit.
+
+## Compatibility and reversibility
+
+Sources of both tools go on. Published codes keep their meaning; where both have one for the same
+thing, one is retired and never used again. Undoing it is keeping Frisket's checks, which stay
+until the shared ones cover them.
+
+## Alternatives
+
+**Prove more in Frisket's kernel.** The same theorems a second time.
+**Leave the two apart.** Then a verdict never passes from a figure to its page.
+
+## Evidence and rollout
+
+E5 (#480) on one page, at any time from 0.13.0 on. Then the kit (#481) and, in Frisket 2.0.0,
+pages, slide grids and media (tympan-dev/frisket#56, #57, #58).
+
+## Unresolved questions
+
+Whether the Typst output and the live sync stay in Frisket (tympan-dev/frisket#59, for the owner).
+One kit also waits for the review of the look.
+
+## Decision log
+
+- 2026-12-31: Proposed from the [review](../foundation/review/REPORT.md) of Tympan 0.12.1 and Frisket 1.2.1. **Accepted by the owner**
+  the same day, who asked for the model in the [wiki](https://github.com/tympan-dev/tympan/wiki) to read and criticise it. Merging the notations depends on #474 and is not decided here.

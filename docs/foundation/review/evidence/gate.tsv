@@ -1,0 +1,38 @@
+id	task	relations	medium	result_today	what_happened	witness	run
+G01	A process with a decision and a way back	graph, order	figure	pass	relations only; `tympan arrange` wrote the grid; ok, 3 warnings without cure	trials/t10-arrange.toml, t10.png	yes
+G02	Insert one step in the middle of G01, nothing else changes meaning	graph, order, change	figure	fail	`arrange --keep` put the new step after the last one; the line runs under Close and back; ok	trials/t11-edit.toml, t11-edit.png	yes
+G03	An organisation chart of three levels	tree	figure	fail by `arrange`, pass by hand	`arrange` set a child level with its parent; by hand ok, 1 warning	trials/gate/org.toml, org.png, org-hand.toml	yes
+G04	Two groups that share a member	set (overlapping)	figure	fail	ok and clean; the second zone is painted over the first, so the shared box reads as a member of one group only; the reading in words names no zone	trials/t02-zone.toml, t02-zone.png	yes
+G05	A group whose members are not neighbours	set	figure	fail	ok; the zone is drawn round a box that is not a member	trials/t12-zone-foreign.toml, .png	yes
+G06	Swimlanes, a lane for each actor	set, graph, order	figure	pass	guide recipe as printed; ok, 1 warning without cure	trials/gate/lanes.toml	yes
+G07	Who calls whom, in order	graph + order	figure	pass	guide example as printed; ok, clean	trials/gate/seq.toml	yes
+G08	A plan with dates and dependencies	interval, order, graph	figure	pass	ok, clean	trials/gate/plan.toml	yes
+G09	A bar chart of one measure	quantity	figure	pass	ok, clean	trials/gate/bars.toml	yes
+G10	Items by two scores, in four quarters	quantity x quantity, set	figure	partial	scatter ok; a level on y can be drawn, a boundary on x cannot (S021: a band on x must be a data value); the reading names no point	trials/gate/quad.toml	yes
+G11	States with a transition to itself	graph	figure	pass	ok, 6 warnings without cure	trials/gate/states.toml	yes
+G12	Records and their references (entity-relation)	set of attributes, map	figure	pass	ok, 1 warning	trials/gate/er.toml	yes
+G13	A small chart as one node of a diagram	graph, quantity	figure	pass	ok, clean	trials/gate/mixed.toml	yes
+G14	A comparison table of 3 by 3 as a figure	comparison	figure	partial	only as 15 boxes of words: 1075 bytes for what a pipe table says in about 150; no rules, header not aligned with its column	trials/t03-matrix.toml, .png	yes
+G15	A sequence beside the boxes it explains, with a line between them	graph, order, reference	figure	fail	S003: a figure with [sequence] has no grid	trials/t04-seq-in-diagram.toml	yes
+G16	A plan with dates as one part of a diagram	interval, graph	figure	fail	S003: a timeline cannot be placed inside a diagram or beside other charts	trials/t05-timeline-in-diagram.toml	yes
+G17	A remark on a line, a line to a group, a remark on a remark	reference (second order)	figure	fail	S012: an end must be a box; a callout anchors to a box only	trials/t06-edge-targets.toml, t07-callout.toml	yes
+G18	A list of three points inside a box	order	figure	fail	no list in a label; lists are "later" in docs/spec/coverage.md	tympan docs/spec/coverage.md	no (read)
+G19	A one-page decision record: heading, decision, table, figure	order, tree, comparison, reference	page	pass	ok; reads well	trials/fr/d02.pdf	yes
+G20	A list with a second level	tree	page	fail	ok; the PDF sets the inner item as a paragraph that begins with a hyphen, at the left margin; the Typst output nests it	trials/fr/d01.md, d01.pdf, d01.typ	yes
+G21	A footnote	reference	page	fail	ok; `[^one]` is set as the link text [one] and the note as a paragraph "[one]: ..."	trials/fr/d01.pdf	yes
+G22	A reference to a table	reference	page	fail from the guide	a pipe table takes no id (R003); `::: table id` works but the guide does not name it	trials/fr/d01.md (first run), gate/tbl.md	yes
+G23	A displayed formula	text (math)	page	fail	ok; the formula is set as typewriter text `a^2 + b^2 = c^2`	trials/fr/d02.pdf	yes
+G24	Two figures side by side, each readable	comparison, quantity	page	fail	ok, 0 warnings; smallest type is 3.2 pt (Tympan's own G011 says so when the figure states the width)	trials/gate/doc.pdf, doc-target.md	yes
+G25	A small chart in a table cell	comparison x quantity	page	fail	ok; the directive is printed in the cell as words	trials/gate/doc.pdf	yes
+G26	A glossary: term and definition	map	page	fail	ok; "Term : Definition" is one paragraph	trials/fr/d02.pdf	yes
+G27	A checklist with open and done items	set, attribute	page	refused	S006 for `[ ]`, no location in the text report, no fix	trials/fr/d02-first.md	yes
+G28	A reference to a section, in a document without section numbers	reference	page	fail	ok; the text says "Section 2" and no heading carries a number	trials/fr/d01.pdf	yes
+G29	A title slide that shows the deck's title	tree	slide	fail as the guide prints it	ok, "untitled [0 words]"; the slide is blank but for a rule. With `title =` on the slide it works	trials/fr/k02.pdf p.1, gate/cover.md	yes
+G30	A slide of three numbers	quantity, emphasis	slide	pass	ok; reads well	trials/fr/k02.pdf p.2	yes
+G31	A slide: three points beside a figure, every word readable from the back of a room	order, graph	slide	fail	ok; body type about 20 pt, figure type about 6 pt on a 720 pt slide	trials/fr/k02.pdf p.5	yes
+G32	A slide with a table	comparison	slide	pass	ok	trials/fr/k02.pdf p.4	yes
+G33	A slide with a layout of one's own: a wide figure over three cards	tree (layout)	slide	fail	S011: unknown slide template; nine templates, a closed list	trials/fr/k01.md	yes
+G34	The same content as a page and as a deck	change of medium	page, slide	fail	S010: in a deck every block must be inside `::: slide`	trials/gate/as-deck.md	yes
+G35	Too many points on a slide	order	slide	pass (refused well)	L010: the slot overflows; no fix offered, `frisket fix` applied 0 changes	trials/fr/k01.md	yes
+G36	Update a live Google Doc and keep its comments	change	live document	not verified	needs a Google account; not run	-	no
+G37	A figure for a chat message, with its words for those who cannot see it	any	message	partial	`tympan md render` writes light and dark images with `alt`; `reading` omits zones, slots, chart points	trials/t02-zone.toml, gate/quad.toml	yes

@@ -86,3 +86,9 @@ values and that each index row agrees with its file.
 | [Proportion harmonization, fit containers, and bounded L1 spine alignment](2026-12-29-proportion-harmonization-and-l1-alignment.md) | 2026-12-29 | accepted | complete | [#432](https://github.com/tympan-dev/tympan/issues/432) |
 | [First-class zone layout reservation, adaptive scallop envelopes, and OKLab paratext docking](2026-12-29-first-class-zones-and-oklab-paratext-docking.md) | 2026-12-29 | accepted | complete | [#435](https://github.com/tympan-dev/tympan/issues/435) |
 | [The texts a figure draws, with source spans, in every parsed report](2026-12-30-texts-in-the-report.md) | 2026-12-30 | accepted | complete | [#439](https://github.com/tympan-dev/tympan/issues/439) |
+| [The foundation: content, medium, reading, and what complete means](2026-12-31-forme-foundation.md) | 2026-12-31 | accepted | not-started | [#455](https://github.com/tympan-dev/tympan/issues/455) |
+| [Fidelity: ok means the picture says what the source says](2026-12-31-fidelity.md) | 2026-12-31 | accepted | not-started | [#456](https://github.com/tympan-dev/tympan/issues/456) |
+| [The gate: workplace tasks, their questions, and the experiments](2026-12-31-reachability-gate.md) | 2026-12-31 | accepted | not-started | [#457](https://github.com/tympan-dev/tympan/issues/457) |
+| [The view algebra, closure, and a notation that must earn its place](2026-12-31-view-algebra.md) | 2026-12-31 | accepted | not-started | [#458](https://github.com/tympan-dev/tympan/issues/458) |
+| [Layout is derived, pins are stated, and taste is a cost](2026-12-31-derived-layout.md) | 2026-12-31 | accepted | not-started | [#459](https://github.com/tympan-dev/tympan/issues/459) |
+| [One engine for figures, pages and slides](2026-12-31-one-engine.md) | 2026-12-31 | accepted | not-started | [#460](https://github.com/tympan-dev/tympan/issues/460) |

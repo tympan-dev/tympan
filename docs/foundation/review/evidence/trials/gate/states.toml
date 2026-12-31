@@ -1,0 +1,30 @@
+[figure]
+title = "A loan"
+alt = "A book is on the shelf, on loan or overdue; a renewal keeps it on loan."
+areas = "shelf loan overdue"
+[box.shelf]
+[box.loan]
+label = "On loan"
+[box.overdue]
+[[edge]]
+from = "shelf"
+to = "loan"
+label = "borrow"
+[[edge]]
+from = "loan"
+to = "loan"
+label = "renew"
+[[edge]]
+from = "loan"
+to = "overdue"
+label = "due date passes"
+[[edge]]
+from = "overdue"
+to = "shelf"
+label = "return"
+lane = "below"
+[[edge]]
+from = "loan"
+to = "shelf"
+label = "return"
+lane = "above"

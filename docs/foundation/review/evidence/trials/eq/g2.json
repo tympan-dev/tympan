@@ -1,0 +1,386 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.12.1",
+  "ok": true,
+  "sound": true,
+  "clean": true,
+  "figure": "e2.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:442fe22288f76bc54d1676edde4bf1968e21e925c0f38759e572040b2c654829"
+  },
+  "canvas": {
+    "width": 368,
+    "height": 82
+  },
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "excused": 0
+  },
+  "diagnostics": [],
+  "excused": [],
+  "artifacts": [],
+  "reading": {
+    "rows": [
+      [
+        "a",
+        "b",
+        "c"
+      ]
+    ],
+    "groups": [],
+    "lines": [
+      {
+        "id": "a>b",
+        "from": "a",
+        "to": "b",
+        "label": "first",
+        "leaves": "e",
+        "enters": "w",
+        "legs": 1,
+        "way": "straight",
+        "direction": "right",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      },
+      {
+        "id": "b>c",
+        "from": "b",
+        "to": "c",
+        "leaves": "e",
+        "enters": "w",
+        "legs": 1,
+        "way": "straight",
+        "direction": "right",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      }
+    ],
+    "flow": {
+      "most": "right",
+      "with": 2,
+      "against": 0
+    },
+    "crossings": 0,
+    "alone": [],
+    "labels": {
+      "a": "A",
+      "b": "B",
+      "c": "C"
+    }
+  },
+  "judged": [
+    {
+      "width_px": 368,
+      "scale": 1,
+      "theme": "light",
+      "ok": true
+    },
+    {
+      "width_px": 368,
+      "scale": 1,
+      "theme": "dark",
+      "ok": true
+    }
+  ],
+  "geometry": {
+    "items": [
+      {
+        "id": "a",
+        "role": "box",
+        "rect": {
+          "x": 20,
+          "y": 20,
+          "width": 84,
+          "height": 42
+        },
+        "slot": null
+      },
+      {
+        "id": "a.label",
+        "role": "label",
+        "rect": {
+          "x": 57.1943359375,
+          "y": 35.45703125,
+          "width": 9.6044921875,
+          "height": 10.54296875
+        },
+        "slot": {
+          "x": 36,
+          "y": 32,
+          "width": 52,
+          "height": 18
+        }
+      },
+      {
+        "id": "b",
+        "role": "box",
+        "rect": {
+          "x": 152,
+          "y": 20,
+          "width": 84,
+          "height": 42
+        },
+        "slot": null
+      },
+      {
+        "id": "b.label",
+        "role": "label",
+        "rect": {
+          "x": 190.36328125,
+          "y": 35.45703125,
+          "width": 7.6630859375,
+          "height": 10.54296875
+        },
+        "slot": {
+          "x": 168,
+          "y": 32,
+          "width": 52,
+          "height": 18
+        }
+      },
+      {
+        "id": "c",
+        "role": "box",
+        "rect": {
+          "x": 264,
+          "y": 20,
+          "width": 84,
+          "height": 42
+        },
+        "slot": null
+      },
+      {
+        "id": "c.label",
+        "role": "label",
+        "rect": {
+          "x": 301.51953125,
+          "y": 35.3203125,
+          "width": 9.0166015625,
+          "height": 10.81640625
+        },
+        "slot": {
+          "x": 280,
+          "y": 32,
+          "width": 52,
+          "height": 18
+        }
+      },
+      {
+        "id": "a>b",
+        "role": "segment",
+        "rect": {
+          "x": 104,
+          "y": 40.25,
+          "width": 48,
+          "height": 1.5
+        },
+        "slot": null
+      },
+      {
+        "id": "a>b.mark",
+        "role": "mark",
+        "rect": {
+          "x": 144.5,
+          "y": 38,
+          "width": 7.5,
+          "height": 6
+        },
+        "slot": null
+      },
+      {
+        "id": "b>c",
+        "role": "segment",
+        "rect": {
+          "x": 236,
+          "y": 40.25,
+          "width": 28,
+          "height": 1.5
+        },
+        "slot": null
+      },
+      {
+        "id": "b>c.mark",
+        "role": "mark",
+        "rect": {
+          "x": 256.5,
+          "y": 38,
+          "width": 7.5,
+          "height": 6
+        },
+        "slot": null
+      },
+      {
+        "id": "a>b.label",
+        "role": "label",
+        "rect": {
+          "x": 112.4501953125,
+          "y": 22.41015625,
+          "width": 22.998046875,
+          "height": 9.724609375
+        },
+        "slot": {
+          "x": 112,
+          "y": 21.25,
+          "width": 24,
+          "height": 15
+        }
+      }
+    ],
+    "routes": [
+      {
+        "id": "a>b",
+        "points": [
+          [
+            104,
+            41
+          ],
+          [
+            152,
+            41
+          ]
+        ]
+      },
+      {
+        "id": "b>c",
+        "points": [
+          [
+            236,
+            41
+          ],
+          [
+            264,
+            41
+          ]
+        ]
+      }
+    ],
+    "grids": [
+      {
+        "id": null,
+        "columns": [
+          84,
+          84,
+          84
+        ],
+        "column_gaps": [
+          48,
+          28
+        ],
+        "rows": [
+          42
+        ],
+        "row_gaps": []
+      }
+    ]
+  },
+  "contrast": [
+    {
+      "theme": "light",
+      "text_on_fill": {
+        "ratio": 88.8,
+        "needs": 60,
+        "id": "a.label"
+      },
+      "text_on_paper": {
+        "ratio": 100.1,
+        "needs": 75,
+        "id": "a>b.label"
+      },
+      "lines": {
+        "ratio": 64.1,
+        "needs": 30,
+        "id": "a"
+      }
+    },
+    {
+      "theme": "dark",
+      "text_on_fill": {
+        "ratio": 87.4,
+        "needs": 60,
+        "id": "a.label"
+      },
+      "text_on_paper": {
+        "ratio": 89.6,
+        "needs": 75,
+        "id": "a>b.label"
+      },
+      "lines": {
+        "ratio": 39.7,
+        "needs": 30,
+        "id": "a"
+      }
+    }
+  ],
+  "texts": [
+    {
+      "text": "x",
+      "role": "alt",
+      "subject": "figure",
+      "path": "figure.alt",
+      "line": 2,
+      "column": 7,
+      "span": [
+        15,
+        18
+      ]
+    },
+    {
+      "text": "A",
+      "role": "box.label",
+      "subject": "a",
+      "path": "box.a",
+      "line": 9,
+      "column": 5,
+      "span": [
+        103,
+        105
+      ],
+      "fallback": true
+    },
+    {
+      "text": "B",
+      "role": "box.label",
+      "subject": "b",
+      "path": "box.b",
+      "line": 10,
+      "column": 5,
+      "span": [
+        110,
+        112
+      ],
+      "fallback": true
+    },
+    {
+      "text": "C",
+      "role": "box.label",
+      "subject": "c",
+      "path": "box.c",
+      "line": 11,
+      "column": 5,
+      "span": [
+        117,
+        119
+      ],
+      "fallback": true
+    },
+    {
+      "text": "first",
+      "role": "edge.label",
+      "subject": "a>b",
+      "path": "figure.edges",
+      "line": 5,
+      "column": 9,
+      "span": [
+        55,
+        62
+      ]
+    }
+  ]
+}

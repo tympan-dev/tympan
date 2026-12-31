@@ -1,0 +1,10 @@
+[figure]
+alt = "The rack oven bakes 96 loaves a load, the deck oven 24 and the stone oven 8."
+[chart.c]
+kind = "bar"
+x = "oven"
+series = [ { column = "loaves" } ]
+y = { title = "Loaves per load" }
+[chart.c.data]
+oven = ["Deck", "Rack", "Stone"]
+loaves = [24, 96, 8]

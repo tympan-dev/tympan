@@ -1,0 +1,12 @@
+[figure]
+title = "Compact edges"
+alt = "Three boxes joined by a compact edge block."
+areas = "a b c"
+edges = '''
+a -> b: "first" [style = "dashed"]
+b -> c
+c -> a: "back" [lane = "below"]
+'''
+[box.a]
+[box.b]
+[box.c]

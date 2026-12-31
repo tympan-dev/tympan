@@ -1,0 +1,31 @@
+[figure]
+title = "A loaf, from order to shelf"
+alt = "The shop takes an order, the bakery mixes and bakes, the van loads, the shop shelves."
+areas = """
+shop
+bakery
+van
+"""
+
+[box]
+shop = { label = "Shop", color = "blue", heading = "nw", areas = "order . . shelf" }
+bakery = { label = "Bakery", color = "orange", heading = "nw", areas = ". mix bake ." }
+van = { label = "Van", color = "jade", heading = "nw", areas = ". . . load" }
+order = { label = "Take the order" }
+mix = { label = "Mix" }
+bake = { label = "Bake" }
+load = { label = "Load" }
+shelf = { label = "Shelve" }
+
+[[edge]]
+from = "order"
+to = "mix"
+[[edge]]
+from = "mix"
+to = "bake"
+[[edge]]
+from = "bake"
+to = "load"
+[[edge]]
+from = "load"
+to = "shelf"

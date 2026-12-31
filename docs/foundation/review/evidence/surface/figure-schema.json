@@ -1,0 +1,1628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tympan-dev/tympan/blob/main/schema/figure-v1.json",
+  "title": "A Tympan figure, version 1",
+  "description": "The TOML of a figure, as JSON. docs/spec/figure.md defines it.",
+  "type": "object",
+  "properties": {
+    "figure": {
+      "$ref": "#/$defs/figure"
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/box"
+      }
+    },
+    "edge": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "edges": {
+      "description": "Compact multi-line edge block (`from -> to: \"label\" [attrs]`)",
+      "type": "string"
+    },
+    "zone": {
+      "type": "object",
+      "description": "Non-hierarchical z-layer -1 backdrops enclosing named boxes",
+      "additionalProperties": {
+        "$ref": "#/$defs/zone"
+      }
+    },
+    "callout": {
+      "type": "object",
+      "description": "Box-anchored exterior captions",
+      "additionalProperties": {
+        "$ref": "#/$defs/callout"
+      }
+    },
+    "preset": {
+      "type": "object",
+      "description": "Reusable style presets referenced via `use`",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "component": {
+      "type": "object",
+      "description": "Reusable parameterized multi-box component templates",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "shape": {
+      "type": "object",
+      "description": "Declarative parametric shapes audited by the kernel",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "key": {
+      "description": "Legend entries (`[[key]]`) or framed legend card (`[key]`), checked against what is drawn",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        {
+          "$ref": "#/$defs/key_card"
+        }
+      ]
+    },
+    "allow": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "G001 to G009 (and G013 with charts), in a standalone chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W027",
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "reason": {
+            "type": "string"
+          },
+          "max": {
+            "description": "For a reading rule, the largest measured value this exception accepts",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "code",
+          "items",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": {
+        "description": "#RRGGBB or oklch(L C H)",
+        "type": "string"
+      }
+    },
+    "chart": {
+      "type": "object",
+      "description": "One standalone chart, or one or more charts arranged in [figure].areas beside boxes and edges (timelines stay standalone)",
+      "additionalProperties": {
+        "anyOf": [
+          { "$ref": "#/$defs/chart" },
+          { "$ref": "#/$defs/timeline" },
+          { "$ref": "#/$defs/heatmap" },
+          { "$ref": "#/$defs/waffle" }
+        ]
+      }
+    },
+    "sequence": {
+      "$ref": "#/$defs/sequence"
+    }
+  },
+  "required": [
+    "figure"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "tracks": {
+      "type": "array",
+      "items": {
+        "description": "\"fit\" or a size",
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    },
+    "figure": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "Quiet subtitle shown directly beneath the figure title",
+          "type": "string"
+        },
+        "alt": {
+          "description": "What the picture says",
+          "type": "string"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "kit": {
+          "description": "\"tympan\" or the path of a kit directory",
+          "type": "string"
+        },
+        "imports": {
+          "description": "Hermetic shape/preset/component packs (e.g. `[\"editorial\"]` or relative paths)",
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
+        },
+        "edges": {
+          "description": "Compact multi-line edge block (`from -> to: \"label\" [attrs]`)",
+          "type": "string"
+        },
+        "math": {
+          "description": "Set what stands between dollars as math",
+          "type": "boolean"
+        },
+        "wrap": {
+          "description": "Automatically wrap long labels at the kit's wrap_width",
+          "type": "boolean"
+        },
+        "flow": {
+          "description": "Primary reading direction hint for `tympan arrange`",
+          "enum": [
+            "right",
+            "down"
+          ]
+        },
+        "edge_color": {
+          "description": "Default edge colour when an edge states no color",
+          "enum": [
+            "neutral",
+            "target",
+            "source"
+          ]
+        },
+        "target": {
+          "description": "Where the figure is shown: a named preset (`\"compact\"`, `\"wide\"`, etc.), a printed page (width_mm and min_pt), a screen (width_px, and min_px or the kit's), or both",
+          "type": [
+            "object",
+            "string"
+          ],
+          "properties": {
+            "width_mm": {
+              "type": "number"
+            },
+            "min_pt": {
+              "type": "number"
+            },
+            "width_px": {
+              "type": "number"
+            },
+            "min_px": {
+              "type": "number"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "width_mm",
+                "min_pt"
+              ]
+            },
+            {
+              "required": [
+                "width_px"
+              ]
+            }
+          ],
+          "additionalProperties": false
+        },
+        "areas": {
+          "description": "One line per row, one box or chart id per cell, . for empty",
+          "type": "string"
+        },
+        "columns": {
+          "$ref": "#/$defs/tracks"
+        },
+        "rows": {
+          "$ref": "#/$defs/tracks"
+        },
+        "gap": {
+          "description": "Every gap: \"fit\" or a size",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "column_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "row_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "padding": {
+          "description": "A size, [v, h] or [top, right, bottom, left]",
+          "type": [
+            "number",
+            "array"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "box": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Defaults to the id with _ and - replaced by spaces and the first letter capitalised; tables and lifelines keep the id as written",
+          "type": "string"
+        },
+        "table": {
+          "description": "One row per line: name: type, then PK, unique and -> box.row; ... N more columns for rows left out",
+          "type": "string"
+        },
+        "slots": {
+          "description": "Unified compartment rows (`id: \"label\" [meta = ..., color = ..., surface = ...]`, `---`, `... N more`)",
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "color": {
+          "description": "A colour name",
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "shape": {
+          "description": "Built-in box shape or custom shape name from an imported pack",
+          "anyOf": [
+            {
+              "enum": [
+                "rectangle",
+                "cylinder",
+                "document",
+                "hexagon",
+                "queue",
+                "diamond",
+                "pill",
+                "oval",
+                "circle",
+                "person",
+                "cloud",
+                "text"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "border": {
+          "description": "A border of the kit: dashed, dotted, thick, none",
+          "type": "string"
+        },
+        "role": {
+          "description": "Visual emphasis of the box, valid on any shape",
+          "enum": [
+            "primary",
+            "quiet"
+          ]
+        },
+        "surface": {
+          "description": "Orthogonal fill surface treatment",
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "rank": {
+          "description": "Layer rank hint for `tympan arrange`",
+          "enum": [
+            "first",
+            "last"
+          ]
+        },
+        "holds": {
+          "description": "Child box ids for an unarranged container (replaced with `areas` by `tympan arrange`)",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "accent": {
+          "description": "Directional 4-unit accent bar inside one side (`n`, `e`, `s`, `w`)",
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "footer": {
+          "description": "Footer band text at the bottom of a box or slots card",
+          "type": "string"
+        },
+        "copies": {
+          "description": "Stepped stacked copies (1 to 3)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "kind": {
+          "description": "Special content kind (e.g. `\"ellipsis\"`)",
+          "type": "string"
+        },
+        "use": {
+          "description": "Preset name (or list of preset names) from `[preset.*]` or an imported pack",
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "component": {
+          "description": "Component template name from `[component.*]` or an imported pack",
+          "type": "string"
+        },
+        "params": {
+          "description": "Template parameter bindings for `component`",
+          "type": "object"
+        },
+        "text": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "min_width": {
+          "type": "number"
+        },
+        "min_height": {
+          "type": "number"
+        },
+        "align": {
+          "description": "start, center, end, stretch, or [x, y] of them",
+          "type": [
+            "string",
+            "array"
+          ]
+        },
+        "align_with": {
+          "description": "Symmetric centre alignment with another box on x and/or y",
+          "type": "object",
+          "properties": {
+            "x": {
+              "description": "Box id whose horizontal centre equals this box's",
+              "type": "string"
+            },
+            "y": {
+              "description": "Box id whose vertical centre equals this box's",
+              "type": "string"
+            }
+          },
+          "anyOf": [
+            { "required": ["x"] },
+            { "required": ["y"] }
+          ],
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "reveal": {
+          "description": "The first frame it is in, 1 to 64",
+          "type": "integer"
+        },
+        "wrap": {
+          "description": "Automatically wrap this box's label and note; overrides figure.wrap",
+          "type": "boolean"
+        },
+        "heading": {
+          "enum": [
+            "nw",
+            "n",
+            "ne",
+            "sw",
+            "s",
+            "se",
+            "inset",
+            "banner",
+            "badge"
+          ]
+        },
+        "heading_mode": {
+          "description": "Heading rendering mode (`inset`, `banner`, `badge`)",
+          "enum": [
+            "inset",
+            "banner",
+            "badge"
+          ]
+        },
+        "areas": {
+          "description": "One line per row, one box or chart id per cell, . for empty",
+          "type": "string"
+        },
+        "columns": {
+          "$ref": "#/$defs/tracks"
+        },
+        "rows": {
+          "$ref": "#/$defs/tracks"
+        },
+        "gap": {
+          "description": "Every gap: \"fit\" or a size",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "column_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "row_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "padding": {
+          "description": "A size, [v, h] or [top, right, bottom, left]",
+          "type": [
+            "number",
+            "array"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The box the edge leaves, a row of it as box.row, or an array of box ids (not with an array in to)",
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "to": {
+          "description": "The box the edge enters, a row of it as box.row, or an array of box ids (not with an array in from)",
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "from_label": {
+          "type": "string"
+        },
+        "to_label": {
+          "type": "string"
+        },
+        "color": {
+          "description": "A colour name",
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "from_port": {
+          "description": "n, e, s or w, with :share or :+offset",
+          "type": "string"
+        },
+        "to_port": {
+          "description": "n, e, s or w, with :share or :+offset",
+          "type": "string"
+        },
+        "from_head": {
+          "enum": [
+            "none",
+            "triangle",
+            "open",
+            "hollow-triangle",
+            "diamond",
+            "hollow-diamond",
+            "circle",
+            "hollow-circle",
+            "cross",
+            "cf-one",
+            "cf-many",
+            "cf-one-required",
+            "cf-many-required"
+          ]
+        },
+        "to_head": {
+          "enum": [
+            "none",
+            "triangle",
+            "open",
+            "hollow-triangle",
+            "diamond",
+            "hollow-diamond",
+            "circle",
+            "hollow-circle",
+            "cross",
+            "cf-one",
+            "cf-many",
+            "cf-one-required",
+            "cf-many-required"
+          ]
+        },
+        "lane": {
+          "description": "above, below, left, right, row:N or column:N",
+          "type": "string"
+        },
+        "trunk": {
+          "type": "string"
+        },
+        "via": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "label_at": {
+          "type": "integer"
+        },
+        "label_offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "reveal": {
+          "description": "The first frame it is in, 1 to 64",
+          "type": "integer"
+        },
+        "wrap": {
+          "description": "Automatically wrap this edge's labels; overrides figure.wrap",
+          "type": "boolean"
+        },
+        "route": {
+          "description": "Connector routing geometry (`ortho`, `curve`, `direct`)",
+          "enum": [
+            "ortho",
+            "curve",
+            "direct"
+          ]
+        },
+        "join": {
+          "description": "Fan-in/fan-out join geometry (`trunk`, `whisker`)",
+          "enum": [
+            "trunk",
+            "whisker"
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "zone": {
+      "type": "object",
+      "properties": {
+        "over": {
+          "description": "Box ids enclosed by this backdrop zone",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "shape": {
+          "type": "string"
+        },
+        "surface": {
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "color": {
+          "type": "string"
+        },
+        "border": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "heading_mode": {
+          "enum": [
+            "inset",
+            "banner",
+            "badge"
+          ]
+        },
+        "footer": {
+          "type": "string"
+        },
+        "reveal": {
+          "type": "integer"
+        },
+        "use": {
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "over"
+      ],
+      "additionalProperties": false
+    },
+    "callout": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "description": "Box id this callout anchors to",
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "gap": {
+          "type": "number"
+        },
+        "leader": {
+          "type": "boolean"
+        },
+        "reveal": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "to",
+        "side",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "key_card": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "surface": {
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        },
+        "entry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "What this entry explains",
+          "type": "string"
+        },
+        "color": {
+          "description": "A colour name or [colors] entry",
+          "type": "string"
+        },
+        "style": {
+          "description": "An edge style (solid, dashed, dotted, thick) for a line sample",
+          "type": "string"
+        },
+        "border": {
+          "description": "A box border (dashed, dotted, thick) for a box swatch",
+          "type": "string"
+        },
+        "shape": {
+          "description": "A box shape (any BoxShape except text) for a box swatch",
+          "enum": [
+            "rectangle",
+            "cylinder",
+            "document",
+            "hexagon",
+            "queue",
+            "diamond",
+            "pill",
+            "oval",
+            "circle",
+            "person",
+            "cloud"
+          ]
+        },
+        "role": {
+          "description": "A box emphasis role (primary, quiet) for a box swatch",
+          "enum": [
+            "primary",
+            "quiet"
+          ]
+        },
+        "surface": {
+          "description": "A box surface treatment (card, tint, solid, wash, none) for a box swatch",
+          "enum": [
+            "card",
+            "tint",
+            "solid",
+            "wash",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "anyOf": [
+        { "required": ["color"] },
+        { "required": ["style"] },
+        { "required": ["border"] },
+        { "required": ["shape"] },
+        { "required": ["role"] },
+        { "required": ["surface"] }
+      ],
+      "additionalProperties": false
+    },
+    "sequence": {
+      "type": "object",
+      "properties": {
+        "lifelines": {
+          "description": "The participants, left to right",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "description": "One step to a line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lifelines",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "timeline"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "lanes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The ids of the items this one comes after"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "lane",
+              "label",
+              "from",
+              "to"
+            ]
+          },
+          "maxItems": 400
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The ids of the items this one comes after"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "lane",
+              "label",
+              "at"
+            ]
+          },
+          "maxItems": 400
+        },
+        "x": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+            },
+            "to": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              },
+              "label_offset": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "x"
+            ]
+          },
+          "maxItems": 16
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "x"
+            ]
+          },
+          "maxItems": 16
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "lanes"
+      ],
+      "description": "A timeline: spans and milestones in lanes on a time axis"
+    },
+    "heatmap": {
+      "type": "object",
+      "description": "A categorical 2D matrix heat map or an ISO-week daily calendar",
+      "properties": {
+        "kind": {
+          "const": "heatmap"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "data": {
+          "description": "Columns, row objects, or a .csv or .json file beside the figure",
+          "type": [
+            "string",
+            "object",
+            "array"
+          ]
+        },
+        "separator": {
+          "description": "What separates the fields of a .csv file",
+          "enum": [
+            ",",
+            ";",
+            "\t"
+          ]
+        },
+        "decimal": {
+          "description": "The decimal mark of the numbers of a .csv file",
+          "enum": [
+            ".",
+            ","
+          ]
+        },
+        "x": {
+          "description": "Column of x categories, or daily dates YYYY-MM-DD when y is omitted",
+          "type": "string"
+        },
+        "y": {
+          "description": "Column of y categories; omit for an ISO-week calendar",
+          "type": "string"
+        },
+        "value": {
+          "description": "Column of numeric cell values",
+          "type": "string"
+        },
+        "x_order": {
+          "description": "Explicit left-to-right order of x categories",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "y_order": {
+          "description": "Explicit top-to-bottom order of y categories",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "color": {
+          "description": "Kit colour role for a sequential ramp (default blue)",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Number of discrete ramp buckets (2 to 6, default 5)",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "range": {
+          "description": "Pinned [min, max] scale domain",
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "mid": {
+          "description": "Midpoint for a symmetric diverging scale",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "low_color": {
+          "description": "Low-end colour role for a diverging scale (default blue)",
+          "type": "string"
+        },
+        "high_color": {
+          "description": "High-end colour role for a diverging scale (default orange)",
+          "type": "string"
+        },
+        "values": {
+          "description": "Write each cell's formatted value centred inside its cell",
+          "type": "boolean"
+        },
+        "unit": {
+          "description": "Unit written after values and on the key",
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "kind",
+        "data",
+        "x",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "waffle": {
+      "type": "object",
+      "description": "A grid of equal unit squares filled by named parts",
+      "properties": {
+        "kind": {
+          "const": "waffle"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "rows": {
+          "description": "Grid rows (default 10)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 400
+        },
+        "columns": {
+          "description": "Grid columns (default 10)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 400
+        },
+        "parts": {
+          "description": "Named parts filling the grid in order",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "color": {
+                "description": "A colour name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "kind",
+        "parts"
+      ],
+      "additionalProperties": false
+    },
+    "chart": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "line",
+            "bar",
+            "area",
+            "scatter"
+          ]
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "data": {
+          "description": "Columns, row objects, or a .csv or .json file beside the figure",
+          "type": [
+            "string",
+            "object",
+            "array"
+          ]
+        },
+        "by": { "type": "string", "description": "Line charts: the column that names each row's series, for data with one value a row. `series` is then one entry naming the column of values." },
+        "panels": { "type": "boolean", "description": "Line charts: each series in its own plot, on shared scales. Up to 16 series." },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 16, "description": "The columns of panels; chosen when absent." },
+        "separator": {
+          "description": "What separates the fields of a .csv file",
+          "enum": [
+            ",",
+            ";",
+            "\t"
+          ]
+        },
+        "decimal": {
+          "description": "The decimal mark of the numbers of a .csv file",
+          "enum": [
+            ".",
+            ","
+          ]
+        },
+        "x": {
+          "description": "The column along the x axis",
+          "type": [
+            "string",
+            "object"
+          ],
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "time": {
+              "description": "The column counts Unix time",
+              "enum": [
+                "unix",
+                "unix-ms"
+              ]
+            },
+            "scale": {
+              "description": "Scatter charts only",
+              "enum": [
+                "linear",
+                "log"
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "y": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "from": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "to": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "scale": {
+              "enum": [
+                "linear",
+                "log"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string"
+              },
+              "value": {
+                "description": "With by: the one series this entry labels or colours",
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "description": "A colour name",
+                "type": "string"
+              },
+              "end_label": {
+                "type": "boolean"
+              }
+            },
+            "description": "A column to draw, or with by a value whose series it labels or colours",
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 17
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "y": {
+                "description": "A number, a date or a category",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "label_offset": {
+                "description": "Moves the name from where it is placed",
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "required": [
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "y": {
+                "type": "array",
+                "items": {
+                  "description": "A number, or both the names of columns",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "x": {
+                "type": "array",
+                "items": {
+                  "description": "A number, a date or a category",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "label_offset": {
+                "description": "Moves the name from where it is placed",
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "names": {
+          "description": "Scatter charts only",
+          "type": "string"
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "description": "A number, a date or a category",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "name": {
+                "description": "Scatter charts only",
+                "type": "string"
+              },
+              "series": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "label_offset": {
+                "description": "Moves the name from where it is placed",
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "stack": {
+          "description": "Bar and area charts only",
+          "type": "boolean"
+        },
+        "horizontal": {
+          "description": "Bar charts only",
+          "type": "boolean"
+        },
+        "values": {
+          "description": "Bar charts only",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data",
+        "x",
+        "series"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

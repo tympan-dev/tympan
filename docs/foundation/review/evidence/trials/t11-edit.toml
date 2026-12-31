@@ -1,0 +1,40 @@
+[figure]
+areas = """
+  inbox  triage  answer    close     review
+  inbox  triage  escalate  engineer  .
+"""
+title = "A support request"
+alt = "A request is triaged, then answered or escalated; escalations return to triage."
+[box.inbox]
+[box.triage]
+shape = "diamond"
+label = "Known issue?"
+[box.answer]
+[box.escalate]
+[box.engineer]
+[box.close]
+[box.review]
+[[edge]]
+from = "inbox"
+to = "triage"
+[[edge]]
+from = "triage"
+to = "answer"
+label = "yes"
+[[edge]]
+from = "triage"
+to = "escalate"
+label = "no"
+[[edge]]
+from = "escalate"
+to = "engineer"
+[[edge]]
+from = "engineer"
+to = "triage"
+label = "new article"
+[[edge]]
+from = "answer"
+to = "review"
+[[edge]]
+from = "review"
+to = "close"

@@ -1,0 +1,21 @@
+[figure]
+alt = "x"
+areas = "a b c"
+[box.a]
+label = "A"
+[box.b]
+label = "B"
+[box.c]
+label = "C"
+[[edge]]
+id = "a>b"
+from = "a"
+to = "b"
+label = "first"
+style = "dashed"
+to_head = "triangle"
+from_head = "none"
+route = "ortho"
+[[edge]]
+from = "b"
+to = ["c"]

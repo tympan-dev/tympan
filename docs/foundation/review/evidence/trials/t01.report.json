@@ -1,0 +1,496 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.12.1",
+  "ok": true,
+  "sound": true,
+  "clean": false,
+  "figure": "t01-guide-first.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:442fe22288f76bc54d1676edde4bf1968e21e925c0f38759e572040b2c654829"
+  },
+  "canvas": {
+    "width": 674,
+    "height": 235
+  },
+  "counts": {
+    "error": 0,
+    "warning": 6,
+    "excused": 0
+  },
+  "diagnostics": [
+    {
+      "code": "W038",
+      "slug": "empty-quarter",
+      "severity": "warning",
+      "blocks": false,
+      "message": "The bottom-left quarter of the diagram holds no boxes (1 empty quarter, limit 0). No cure was found.",
+      "subjects": [
+        {
+          "id": null,
+          "path": "figure",
+          "file": "t01-guide-first.toml",
+          "line": 1,
+          "column": 1,
+          "span": [
+            0,
+            0
+          ]
+        }
+      ],
+      "measurements": {
+        "empty_quarters": 1,
+        "limit": 0
+      },
+      "cause": null,
+      "fixes": []
+    },
+    {
+      "code": "W041",
+      "slug": "against-flow",
+      "severity": "warning",
+      "blocks": false,
+      "message": "2 edges run against the dominant right flow (3 with flow, limit 0 against). No cure was found.",
+      "subjects": [
+        {
+          "id": null,
+          "path": "figure",
+          "file": "t01-guide-first.toml",
+          "line": 1,
+          "column": 1,
+          "span": [
+            0,
+            0
+          ]
+        }
+      ],
+      "measurements": {
+        "against": 2,
+        "limit": 0,
+        "with": 3
+      },
+      "cause": null,
+      "fixes": []
+    },
+    {
+      "code": "W037",
+      "slug": "full-gap",
+      "severity": "warning",
+      "blocks": false,
+      "message": "Gap 'column_gap[0]' is 90% filled by labels or routes (limit 85%). No cure was found.",
+      "subjects": [
+        {
+          "id": "column_gap[0]",
+          "path": "figure.areas",
+          "file": "t01-guide-first.toml",
+          "line": 4,
+          "column": 9,
+          "span": [
+            137,
+            199
+          ]
+        }
+      ],
+      "measurements": {
+        "fill_percent": 90,
+        "limit": 85,
+        "occupied": 44.0068359375,
+        "gap": 49
+      },
+      "cause": null,
+      "fixes": []
+    },
+    {
+      "code": "W034",
+      "slug": "hollow-box",
+      "severity": "warning",
+      "blocks": false,
+      "message": "Box 'intake' (180 by 62 units) is 82% empty (18% filled, limit 80% empty). No cure was found.",
+      "subjects": [
+        {
+          "id": "intake",
+          "path": "box.intake",
+          "file": "t01-guide-first.toml",
+          "line": 8,
+          "column": 1,
+          "span": [
+            200,
+            212
+          ]
+        }
+      ],
+      "measurements": {
+        "empty_percent": 82,
+        "limit": 80,
+        "width": 180,
+        "height": 62
+      },
+      "cause": null,
+      "fixes": []
+    },
+    {
+      "code": "W034",
+      "slug": "hollow-box",
+      "severity": "warning",
+      "blocks": false,
+      "message": "Box 'dispatch' (112 by 42 units) is 83% empty (17% filled, limit 80% empty). No cure was found.",
+      "subjects": [
+        {
+          "id": "dispatch",
+          "path": "box.dispatch",
+          "file": "t01-guide-first.toml",
+          "line": 18,
+          "column": 1,
+          "span": [
+            358,
+            372
+          ]
+        }
+      ],
+      "measurements": {
+        "empty_percent": 83,
+        "limit": 80,
+        "width": 112,
+        "height": 42
+      },
+      "cause": null,
+      "fixes": []
+    },
+    {
+      "code": "W032",
+      "slug": "parted-pair",
+      "severity": "warning",
+      "blocks": false,
+      "message": "Reciprocal edges 'intake>proof' (e/w) and 'proof>intake' (s/s) meet their boxes on different sides (2 parted ends, limit 0). No cure was found.",
+      "subjects": [
+        {
+          "id": "intake>proof",
+          "path": "edge[0]",
+          "file": "t01-guide-first.toml",
+          "line": 19,
+          "column": 1,
+          "span": [
+            373,
+            381
+          ]
+        },
+        {
+          "id": "proof>intake",
+          "path": "edge[4]",
+          "file": "t01-guide-first.toml",
+          "line": 33,
+          "column": 1,
+          "span": [
+            562,
+            570
+          ]
+        }
+      ],
+      "measurements": {
+        "parted_ends": 2,
+        "limit": 0
+      },
+      "cause": null,
+      "fixes": []
+    }
+  ],
+  "excused": [],
+  "artifacts": [],
+  "reading": {
+    "rows": [
+      [
+        "intake",
+        "proof",
+        "press",
+        "dispatch"
+      ],
+      [
+        "paper"
+      ]
+    ],
+    "groups": [],
+    "lines": [
+      {
+        "id": "intake>proof",
+        "from": "intake",
+        "to": "proof",
+        "label": "files",
+        "leaves": "e",
+        "enters": "w",
+        "legs": 1,
+        "way": "straight",
+        "direction": "right",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      },
+      {
+        "id": "proof>press",
+        "from": "proof",
+        "to": "press",
+        "label": "signed off",
+        "leaves": "e",
+        "enters": "w",
+        "legs": 1,
+        "way": "straight",
+        "direction": "right",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      },
+      {
+        "id": "paper>press",
+        "from": "paper",
+        "to": "press",
+        "leaves": "n",
+        "enters": "s",
+        "legs": 1,
+        "way": "straight",
+        "direction": "up",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      },
+      {
+        "id": "press>dispatch",
+        "from": "press",
+        "to": "dispatch",
+        "leaves": "e",
+        "enters": "w",
+        "legs": 1,
+        "way": "straight",
+        "direction": "right",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      },
+      {
+        "id": "proof>intake",
+        "from": "proof",
+        "to": "intake",
+        "label": "needs changes",
+        "leaves": "s",
+        "enters": "s",
+        "legs": 3,
+        "way": "below",
+        "direction": "left",
+        "heads": [
+          "none",
+          "triangle"
+        ]
+      }
+    ],
+    "flow": {
+      "most": "right",
+      "with": 3,
+      "against": 2
+    },
+    "crossings": 0,
+    "alone": [],
+    "labels": {
+      "dispatch": "Dispatch",
+      "intake": "Orders",
+      "paper": "Paper",
+      "press": "Press",
+      "proof": "Proof"
+    },
+    "under": {
+      "paper": "press"
+    }
+  },
+  "judged": [
+    {
+      "width_px": 674,
+      "scale": 1,
+      "theme": "light",
+      "ok": true
+    },
+    {
+      "width_px": 674,
+      "scale": 1,
+      "theme": "dark",
+      "ok": true
+    }
+  ],
+  "contrast": [
+    {
+      "theme": "light",
+      "text_on_fill": {
+        "ratio": 89.2,
+        "needs": 80,
+        "id": "intake.note"
+      },
+      "text_on_paper": {
+        "ratio": 100.1,
+        "needs": 75,
+        "id": "intake>proof.label"
+      },
+      "lines": {
+        "ratio": 62,
+        "needs": 30,
+        "id": "paper"
+      }
+    },
+    {
+      "theme": "dark",
+      "text_on_fill": {
+        "ratio": 83.9,
+        "needs": 80,
+        "id": "intake.note"
+      },
+      "text_on_paper": {
+        "ratio": 89.6,
+        "needs": 75,
+        "id": "intake>proof.label"
+      },
+      "lines": {
+        "ratio": 37.8,
+        "needs": 30,
+        "id": "press"
+      }
+    }
+  ],
+  "texts": [
+    {
+      "text": "Orders through a print shop",
+      "role": "figure.title",
+      "subject": "figure",
+      "path": "figure.title",
+      "line": 2,
+      "column": 9,
+      "span": [
+        17,
+        46
+      ]
+    },
+    {
+      "text": "Orders come in, are proofed, printed and sent out. A bad proof goes back.",
+      "role": "alt",
+      "subject": "figure",
+      "path": "figure.alt",
+      "line": 3,
+      "column": 7,
+      "span": [
+        53,
+        128
+      ]
+    },
+    {
+      "text": "Orders",
+      "role": "box.label",
+      "subject": "intake",
+      "path": "box.intake.label",
+      "line": 9,
+      "column": 9,
+      "span": [
+        221,
+        229
+      ]
+    },
+    {
+      "text": "by mail or in person",
+      "role": "box.note",
+      "subject": "intake",
+      "path": "box.intake.note",
+      "line": 10,
+      "column": 8,
+      "span": [
+        237,
+        259
+      ]
+    },
+    {
+      "text": "Proof",
+      "role": "box.label",
+      "subject": "proof",
+      "path": "box.proof",
+      "line": 12,
+      "column": 1,
+      "span": [
+        275,
+        286
+      ],
+      "fallback": true
+    },
+    {
+      "text": "Paper",
+      "role": "box.label",
+      "subject": "paper",
+      "path": "box.paper",
+      "line": 13,
+      "column": 1,
+      "span": [
+        287,
+        298
+      ],
+      "fallback": true
+    },
+    {
+      "text": "Press",
+      "role": "box.label",
+      "subject": "press",
+      "path": "box.press",
+      "line": 16,
+      "column": 1,
+      "span": [
+        331,
+        342
+      ],
+      "fallback": true
+    },
+    {
+      "text": "Dispatch",
+      "role": "box.label",
+      "subject": "dispatch",
+      "path": "box.dispatch",
+      "line": 18,
+      "column": 1,
+      "span": [
+        358,
+        372
+      ],
+      "fallback": true
+    },
+    {
+      "text": "files",
+      "role": "edge.label",
+      "subject": "intake>proof",
+      "path": "edge[0].label",
+      "line": 22,
+      "column": 9,
+      "span": [
+        419,
+        426
+      ]
+    },
+    {
+      "text": "signed off",
+      "role": "edge.label",
+      "subject": "proof>press",
+      "path": "edge[1].label",
+      "line": 26,
+      "column": 9,
+      "span": [
+        472,
+        484
+      ]
+    },
+    {
+      "text": "needs changes",
+      "role": "edge.label",
+      "subject": "proof>intake",
+      "path": "edge[4].label",
+      "line": 36,
+      "column": 9,
+      "span": [
+        608,
+        623
+      ]
+    }
+  ]
+}

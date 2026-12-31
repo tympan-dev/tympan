@@ -1,0 +1,14 @@
+[figure]
+alt = "x"
+areas = "a b c"
+[box.a]
+[box.b]
+[box.c]
+[[edge]]
+from = "a"
+to = "b"
+label = "first"
+style = "dashed"
+[[edge]]
+from = "b"
+to = "c"
