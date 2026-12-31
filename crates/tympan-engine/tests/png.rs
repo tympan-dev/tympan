@@ -5,7 +5,7 @@
 
 use tympan_engine::{Bare, Options, Outcome, Want, run};
 use tympan_export::{png, snapped_figure, snapped_scene};
-use tympan_kernel::{Role, admit, check};
+use tympan_kernel::{CurveKind, CurvePiece, Point, Role, admit, check};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
@@ -327,6 +327,55 @@ fn the_examples_pass_at_every_usual_width() {
             let drawing = snapped_figure(placed.scene(), placed.drawing(), pixels).unwrap();
             let scene = snapped_scene(placed.scene(), placed.drawing(), &drawing, pixels).unwrap();
             assert_eq!(check(&admit(scene).unwrap()), [], "{pixels}");
+        }
+    }
+}
+
+/// The pieces of the one curve of a drawing.
+fn curve(drawing: &Drawing) -> Vec<CurvePiece> {
+    let mut found = drawing.ops.iter().filter_map(|op| match &op.kind {
+        OpKind::Curve { pieces, .. } => Some(pieces.clone()),
+        _ => None,
+    });
+    found.next().expect("a curve")
+}
+
+/// The ends of a curve go where its boxes went on the grid, and the rest of it goes with them: a
+/// level line stays level and on one row of pixels, and a bent one has no kink near its ends.
+#[test]
+fn a_curve_is_not_bent_by_the_grid() {
+    let source = include_str!("fixtures/curve-level-when-snapped.toml");
+    let bent = source.replace("from_port = \"e\"", "from_port = \"e:1/6\"");
+    assert_ne!(source, bent);
+    let (level, _) = placed(source);
+    let (bent, _) = placed(&bent);
+    for pixels in 300..700 {
+        let on_grid = snapped_figure(level.scene(), level.drawing(), pixels).unwrap();
+        let row = curve(&on_grid)[0].p0.y;
+        for piece in curve(&on_grid) {
+            let CurveKind::Cubic { c1, c2 } = piece.kind else {
+                panic!("{piece:?}");
+            };
+            let rows = [piece.p0.y, c1.y, c2.y, piece.p3.y];
+            assert_eq!(rows, [row; 4], "{pixels}");
+        }
+        // The middle of one row of pixels, or the edge between the two of a wider line.
+        assert_eq!(row.rem_euclid(512), 0, "{pixels}");
+
+        let on_grid = snapped_figure(bent.scene(), bent.drawing(), pixels).unwrap();
+        for pair in curve(&on_grid).windows(2) {
+            let (CurveKind::Cubic { c2, .. }, CurveKind::Cubic { c1, .. }) =
+                (pair[0].kind, pair[1].kind)
+            else {
+                panic!("{pair:?}");
+            };
+            let at = pair[1].p0;
+            assert_eq!(pair[0].p3, at);
+            let step = |a: Point, b: Point| (f64::from(b.x - a.x), f64::from(b.y - a.y));
+            let ((ax, ay), (bx, by)) = (step(c2, at), step(at, c1));
+            // The tangent of the turn between the two: less than a degree.
+            let kink = (ax * by - ay * bx).abs() / (ax * bx + ay * by);
+            assert!((0.0..0.017).contains(&kink), "{kink} at {pixels}");
         }
     }
 }

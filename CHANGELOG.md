@@ -74,6 +74,9 @@ on Linux x86_64 only.
 - **A crossing of two curves is judged along them (`#523`):** The angle was taken between the ends of the
   two pieces, so curves that ran together in between could pass as a clean crossing. Now they have to
   stand at 30 degrees or more to one another all along, which is proved.
+- **A level curve is sharp at any width (`#502`):** On the pixel grid of a PNG or a snapped SVG, a line
+  with `route = "curve"` or `"direct"` that runs level or plumb lies on whole pixels, like a leg of any
+  other route; it could be spread over two rows. A bent one goes with its ends and has no kink there.
 - **An embedded chart without the paper (#529):** With `--transparent`, the space round each
   point of an embedded scatter chart is painted like the panel it stands on. It was cut through the
   panel, and showed a ring of the page behind.

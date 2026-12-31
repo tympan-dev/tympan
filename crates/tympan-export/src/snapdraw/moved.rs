@@ -1,7 +1,7 @@
 //! A curve and its heads, moved on the pixel grid to where what they join went.
 
 use tympan_kernel::snap::snap_span;
-use tympan_kernel::{Curve, CurveKind, Head};
+use tympan_kernel::{Curve, CurveKind, CurvePiece, Head};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{Point, Rect, union};
 use tympan_model::head::HeadSize;
@@ -20,12 +20,45 @@ pub(super) fn from_to(a: Point, b: Point) -> (i32, i32) {
     (b.x.saturating_sub(a.x), b.y.saturating_sub(a.y))
 }
 
+/// The ends and the control points of a piece.
+fn corners_mut(piece: &mut CurvePiece) -> impl Iterator<Item = &mut Point> {
+    let (one, two) = match &mut piece.kind {
+        CurveKind::Line => (None, None),
+        CurveKind::Quad { ctrl } => (Some(ctrl), None),
+        CurveKind::Cubic { c1, c2 } => (Some(c1), Some(c2)),
+    };
+    [Some(&mut piece.p0), one, two, Some(&mut piece.p3)]
+        .into_iter()
+        .flatten()
+}
+
+fn corners(piece: &CurvePiece) -> Vec<Point> {
+    corners_mut(&mut piece.clone()).map(|p| *p).collect()
+}
+
+/// The parts a piece of a curve is measured in, which put the control points of a cubic and of a
+/// quadratic piece at whole numbers.
+const SHARES: i32 = 6;
+
+/// The number `part` of `whole` equal steps from `a` to `b`, to the nearest unit.
+fn between(a: i32, b: i32, (part, whole): (i32, i32)) -> i32 {
+    let whole = i64::from(whole.max(1));
+    let way = i64::from(b).saturating_sub(i64::from(a));
+    let into = way
+        .saturating_mul(i64::from(part))
+        .saturating_mul(2)
+        .saturating_add(whole)
+        .div_euclid(whole.saturating_mul(2));
+    a.saturating_add(i32::try_from(into).unwrap_or(0))
+}
+
 /// The two contacts of a curve in the figure and on the grid.
 pub(super) struct Moved<'a> {
     pub(super) scale: &'a Scale,
     pub(super) start: (Point, Point),
     pub(super) end: (Point, Point),
-    /// Whether it leads from a box to words.
+    /// Whether both its ends may go along the side they are on: in a head, on the side of a box
+    /// that is drawn as its rectangle, or at words.
     pub(super) rule: bool,
 }
 
@@ -35,8 +68,8 @@ impl Moved<'_> {
         from_to(self.scale.near_point(was), now)
     }
 
-    /// A single straight piece that runs along an axis is a rule, and its sides go to pixel
-    /// edges as a rule's do.
+    /// A line that runs along an axis from end to end is a rule, and its sides go to pixel edges
+    /// as a rule's do.
     fn as_rule(&self, op: &mut Op, was: &Op) {
         let (
             OpKind::Curve { pieces, .. },
@@ -47,7 +80,7 @@ impl Moved<'_> {
         else {
             return;
         };
-        let ([piece], [old]) = (pieces.as_mut_slice(), old.as_slice()) else {
+        let Some(first) = old.first().map(|piece| piece.p0) else {
             return;
         };
         let centre = |c: i32| {
@@ -55,30 +88,48 @@ impl Moved<'_> {
             low.saturating_mul(PIXEL)
                 .midpoint(high.saturating_mul(PIXEL))
         };
-        if old.p0.x == old.p3.x {
-            let x = centre(old.p0.x);
-            (piece.p0.x, piece.p3.x) = (x, x);
-        } else if old.p0.y == old.p3.y {
-            let y = centre(old.p0.y);
-            (piece.p0.y, piece.p3.y) = (y, y);
+        let all =
+            |at: fn(&Point) -> i32| old.iter().flat_map(corners).all(|p| at(&p) == at(&first));
+        let points = pieces.iter_mut().flat_map(corners_mut);
+        if all(|p| p.x) {
+            let x = centre(first.x);
+            points.for_each(|p| p.x = x);
+        } else if all(|p| p.y) {
+            let y = centre(first.y);
+            points.for_each(|p| p.y = y);
         }
     }
 
+    /// Moves each end by what its contact moved, and what is between them by a share of both that
+    /// goes evenly from the one to the other. So a line that is level stays level, and a smooth one
+    /// smooth, where moving the ends alone would bend it there.
     pub(super) fn curve(&self, op: &mut Op, was: &Op) {
         let OpKind::Curve { pieces, .. } = &mut op.kind else {
             return;
         };
         let (at_start, at_end) = (self.by(self.start), self.by(self.end));
-        if let Some(first) = pieces.first_mut() {
-            first.p0 = plus(first.p0, at_start);
-            if let CurveKind::Cubic { c1, .. } = &mut first.kind {
-                *c1 = plus(*c1, at_start);
-            }
-        }
-        if let Some(last) = pieces.last_mut() {
-            last.p3 = plus(last.p3, at_end);
-            if let CurveKind::Cubic { c2, .. } = &mut last.kind {
-                *c2 = plus(*c2, at_end);
+        let steps = i32::try_from(pieces.len()).map_or(i32::MAX, |n| n.saturating_mul(SHARES));
+        for (n, piece) in (0_i32..).zip(pieces.iter_mut()) {
+            let first = n.saturating_mul(SHARES);
+            let shift = |p: &mut Point, share: i32| {
+                let way = (first.saturating_add(share), steps);
+                *p = plus(
+                    *p,
+                    (
+                        between(at_start.0, at_end.0, way),
+                        between(at_start.1, at_end.1, way),
+                    ),
+                );
+            };
+            shift(&mut piece.p0, 0);
+            shift(&mut piece.p3, SHARES);
+            match &mut piece.kind {
+                CurveKind::Line => {}
+                CurveKind::Quad { ctrl } => shift(ctrl, SHARES / 2),
+                CurveKind::Cubic { c1, c2 } => {
+                    shift(c1, SHARES / 3);
+                    shift(c2, SHARES / 3 * 2);
+                }
             }
         }
         if self.rule {

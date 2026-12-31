@@ -1,0 +1,18 @@
+# A curve between rows at one height is a level line, and one below it is not.
+[figure]
+areas = "intake engine"
+column_gap = 73
+[box.intake]
+label = "Intake"
+width = 150
+height = 91
+[box.engine]
+label = "Engine"
+width = 150
+height = 117
+[[edge]]
+from = "intake"
+to = "engine"
+route = "curve"
+from_port = "e"
+to_port = "w"

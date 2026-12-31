@@ -229,15 +229,16 @@ pub fn snapped_figure(
         let Some((start, end)) = contacts(scene, line) else {
             continue;
         };
+        // An end on an outline has to stay where the outline went, and one on a leg beside it.
+        let free = |item: usize, headed: bool| {
+            let role = scene.items.get(item).map(|i| i.role);
+            headed || matches!(role, Some(Role::Box | Role::Label)) && !ends.shaped(item)
+        };
         let moved = Moved {
             scale: &scale,
             start: (start, ends.contact(line.from, start, line.tail.is_some())),
             end: (end, ends.contact(line.to, end, line.head.is_some())),
-            rule: !ends.shaped(line.from)
-                && scene
-                    .items
-                    .get(line.to)
-                    .is_some_and(|i| i.role == Role::Label),
+            rule: free(line.from, line.tail.is_some()) && free(line.to, line.head.is_some()),
         };
         let ops = on_grid.ops.iter_mut().zip(&drawing.ops);
         let mut heads = 0_usize;
