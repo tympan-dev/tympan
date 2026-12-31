@@ -1,5 +1,8 @@
 # Contributing to Tympan
 
+Thank you for your interest! We're not accepting pull requests for now. Bug reports and ideas are
+very welcome as issues.
+
 **Suspected vulnerability?** Follow [SECURITY.md](SECURITY.md). Do not put details in a public
 issue or PR.
 
