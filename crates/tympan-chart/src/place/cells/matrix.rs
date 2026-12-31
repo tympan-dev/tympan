@@ -139,7 +139,12 @@ fn measure(
     opened: &Opened<'_>,
     matrix: Matrix<'_>,
 ) -> Result<Headings, Vec<Diagnostic>> {
-    let &Heat { chart, spec, .. } = heat;
+    let &Heat {
+        chart,
+        spec,
+        ref scale,
+        ..
+    } = heat;
     let Matrix {
         x_categories,
         y_categories,
@@ -178,7 +183,7 @@ fn measure(
         if spec.values
             && let Some(v) = cell
         {
-            let text = styled(*v, v.places());
+            let text = styled(*v, scale.value_places);
             let set = sheet
                 .set(&text, &val_style, &chart.name.path, chart.span)
                 .map_err(one)?;

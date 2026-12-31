@@ -14,6 +14,11 @@ on Linux x86_64 only.
   subtitles, names, categories) are set with the widths their figures have, so "12-hour" no longer
   reads "12 - hour". The ticks of an axis and the values in cells still line up. Where this leaves a
   marked point's name reachable only across the lines, the axis is now given room above for it.
+- **Two-sided heat maps (#522):** With `mid`, the steps beside the middle are now the palest and
+  each side deepens in its own hue, where the middle jumped between two saturated colours and both
+  ends were nearly black. All values of a map are written with as many decimals as the most precise
+  one (`−1.0` beside `−1.2`), and a key that goes below zero writes its ranges with "to", not
+  `−1.8––1.2`.
 
 ## [0.12.2]
 

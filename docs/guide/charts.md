@@ -112,7 +112,7 @@ data = { town = ["Ash", "Northby", "Oxley"], people = [900, 6100, 38000], librar
 
 ## Heat maps, calendars and waffle charts
 
-`kind = "heatmap"` draws a 2D category grid (`x`, `y`, `value`, optional `x_order`/`y_order`, `color`, `steps` 2–6, `range`, diverging `mid`/`low_color`/`high_color`, `values`, `unit`), or an ISO-week calendar (7 weekday rows, up to 53 weeks) when `x` is `YYYY-MM-DD` dates and `y` is omitted. `kind = "waffle"` fills a `rows` × `columns` grid (default 10 × 10, cap 400 cells, S016) column-major bottom-to-top from `parts = [{ label, count, color }]`.
+`kind = "heatmap"` draws a 2D category grid (`x`, `y`, `value`, optional `x_order`/`y_order`, `color`, `steps` 2–6, `range`, diverging `mid`/`low_color`/`high_color` (each side deepens away from a pale middle), `values`, `unit`), or an ISO-week calendar (7 weekday rows, up to 53 weeks) when `x` is `YYYY-MM-DD` dates and `y` is omitted. `kind = "waffle"` fills a `rows` × `columns` grid (default 10 × 10, cap 400 cells, S016) column-major bottom-to-top from `parts = [{ label, count, color }]`.
 
 ```toml oven.toml
 [figure]
