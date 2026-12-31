@@ -2,6 +2,7 @@
 
 use tympan_engine::fixes::apply;
 use tympan_engine::{Options, Report, Want, run};
+use tympan_model::scale::Scale;
 
 fn checked(source: &str) -> Report {
     let options = Options {
@@ -151,7 +152,7 @@ fn a_width_asked_on_the_command_line_is_offered_breaks_as_the_figures_own_is() {
         theme: "",
         want: Want::Png {
             width: Some(260),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
         geometry: false,

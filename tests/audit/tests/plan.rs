@@ -968,7 +968,7 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
             theme,
             Want::Check {
                 width: Some(width),
-                scale: 2,
+                scale: tympan_engine::Scale::TWO,
                 upscale: false,
                 plan: true,
             },

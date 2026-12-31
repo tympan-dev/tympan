@@ -12,6 +12,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use tympan_engine::Scale;
 
 use tympan_engine::{DataFiles, Options, Want, run_with};
 
@@ -269,7 +270,7 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
     for theme in ["light", "dark"] {
         let (svg, _) = render(name, &source, theme, Want::Svg);
         files.push((format!("out/{name}.{theme}.svg"), svg));
-        for scale in [1, 2] {
+        for (scale, times) in [(Scale::ONE, 1), (Scale::TWO, 2)] {
             let want = Want::Png {
                 width: Some(830),
                 scale,
@@ -280,7 +281,7 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
                 shown.push(png.clone());
                 at = Some(report);
             }
-            files.push((format!("out/{name}.{theme}.{}.png", 830 * scale), png));
+            files.push((format!("out/{name}.{theme}.{}.png", 830 * times), png));
         }
     }
     let baseline = |tool: &str, width: u32| {
@@ -362,7 +363,7 @@ fn block(figure: &Figure) -> String {
     let source = fs::read(gallery().join(format!("tympan/{name}.toml"))).expect("a source");
     let want = Want::Png {
         width: Some(830),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: false,
     };
     let (png, _) = render(name, &source, "light", want);
@@ -501,7 +502,7 @@ fn outdated(name: &str) -> Vec<String> {
     let source = fs::read(showcase.join(format!("{name}.toml"))).expect("a source");
     let small = Want::Png {
         width: Some(830),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: false,
     };
     let mut made = vec![
@@ -512,7 +513,7 @@ fn outdated(name: &str) -> Vec<String> {
     if stepped(&source) {
         let gif = Want::Gif {
             width: Some(830),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         };
         made.push(("light.gif", "light", gif));

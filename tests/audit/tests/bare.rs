@@ -213,12 +213,12 @@ fn over_its_paper_a_picture_is_the_opaque_one_and_no_patch_of_paper_is_in_it() {
     let figures = figures();
     let png = Want::Png {
         width: None,
-        scale: 1,
+        scale: tympan_engine::Scale::ONE,
         upscale: false,
     };
     let bare = Want::Bare(Bare::Png {
         width: None,
-        scale: 1,
+        scale: tympan_engine::Scale::ONE,
         upscale: false,
     });
     let looked = parallel(figures.len(), |n| {

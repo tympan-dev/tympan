@@ -9,6 +9,10 @@ on Linux x86_64 only.
 
 - **A source line (#492):** `source` in a chart or a timeline writes where the data is from in a
   quiet line under it. A report names it `chart.source`, an exception `<chart>.source`.
+- **PNG at 1.5x, and `srcset` (#488):** `--scale` takes quarters (1.25, 1.5, 1.75), each fitted to
+  its own pixel grid, where it took whole numbers. A Markdown PNG marker takes several,
+  `scale=1,1.5,2`: `md render` writes an image of each and names them in `srcset`, and `md check`
+  checks all of them. In a report, `judged[].scale` is a number and no longer only an integer.
 
 ### Changed
 

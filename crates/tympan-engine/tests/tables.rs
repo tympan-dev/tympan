@@ -3,6 +3,7 @@
 
 use tympan_engine::fixes::apply;
 use tympan_engine::{Before, Options, Outcome, Report, Severity, Want, run, run_against};
+use tympan_model::scale::Scale;
 
 const LIBRARY: &str = include_str!("fixtures/tables.toml");
 
@@ -33,12 +34,12 @@ fn tables_in_a_container_and_beside_plain_boxes_pass() {
             for want in [
                 Want::Png {
                     width,
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: true,
                 },
                 Want::Gif {
                     width,
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: true,
                 },
             ] {

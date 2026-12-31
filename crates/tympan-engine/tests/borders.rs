@@ -7,6 +7,7 @@
 use serde_json::Value;
 use tympan_engine::{Options, Outcome, Want, report, run};
 use tympan_model::drawing::OpKind;
+use tympan_model::scale::Scale;
 
 fn drawn(source: &str, want: Want) -> (Outcome, Value) {
     let options = Options {
@@ -165,7 +166,7 @@ fn a_round_corner_is_judged_under_the_border() {
     };
     let enlarged = |width| Want::Check {
         width,
-        scale: 1,
+        scale: Scale::ONE,
         upscale: true,
         plan: false,
     };
@@ -180,7 +181,7 @@ fn a_round_corner_is_judged_under_the_border() {
         border,
         Want::Check {
             width: Some(110),
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
             plan: false,
         },

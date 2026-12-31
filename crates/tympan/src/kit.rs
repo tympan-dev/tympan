@@ -1,6 +1,7 @@
 //! `kit check`: reads a kit directory alone, and writes the pictures of its specimen.
 
 use std::path::{Path, PathBuf};
+use tympan_engine::Scale;
 
 use tympan_engine::kitcheck::{SPECIMEN, check as check_kit};
 use tympan_engine::{Artifact, Code, Format as ArtifactFormat, Want, failure};
@@ -31,7 +32,7 @@ pub fn check(job: &KitJob) -> Printed {
         None => Want::ReportOnly,
         Some(_) if png => Want::Png {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         },
         Some(_) => Want::Svg,

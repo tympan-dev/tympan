@@ -23,6 +23,7 @@ use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::placed::Placed;
+use tympan_model::scale::Scale;
 use tympan_model::sequence::{Sequence, StepKind};
 use tympan_text::Fonts;
 
@@ -326,7 +327,7 @@ fn refused(
     figure: &Figure,
     placed: &Placed,
     asked: u64,
-    scale: u32,
+    scale: Scale,
     error: &ExportError,
 ) -> Diagnostic {
     match error {
@@ -531,7 +532,7 @@ most = [10, 20, 20, 20, 20]
                         &placed,
                         PngOptions {
                             width_px: w,
-                            scale: 1,
+                            scale: Scale::ONE,
                         },
                     )
                     .is_err()

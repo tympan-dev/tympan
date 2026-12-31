@@ -3,6 +3,7 @@
 mod source;
 
 use source::{Fence, Line, Stripped, before, fence_of, lines, strip, without_code};
+use tympan_model::scale::Scale;
 
 use super::*;
 
@@ -56,7 +57,7 @@ fn meant(comment: &str) -> Option<Meant> {
             "kit" if !value.is_empty() => kit.replace(value.to_owned()).is_none(),
             "format" if matches!(value, "svg" | "png") => format.replace(value).is_none(),
             "width" => count().is_some_and(|n| width.replace(n).is_none()),
-            "scale" => count().is_some_and(|n| scale.replace(n).is_none()),
+            "scale" => scales_of(value).is_some_and(|all| scale.replace(all).is_none()),
             "upscale" => value
                 .parse::<bool>()
                 .is_ok_and(|b| upscale.replace(b).is_none()),
@@ -65,14 +66,14 @@ fn meant(comment: &str) -> Option<Meant> {
         if !taken {
             return Some(Meant::Wrong(format!(
                 "'{word}' is not something a marker takes: after the path, kit=DIR, and for a \
-                 PNG format=png width=PX scale=N upscale=true|false."
+                 PNG format=png width=PX scale=N or 1,1.5,2 upscale=true|false."
             )));
         }
     }
     let png = match (format, width) {
         (Some("png"), Some(width)) => Some(Png {
             width,
-            scale: scale.unwrap_or(1),
+            scales: scale.unwrap_or_else(|| vec![Scale::ONE]),
             upscale,
         }),
         (Some("png"), None) => {
@@ -88,6 +89,14 @@ fn meant(comment: &str) -> Option<Meant> {
         }
     };
     Some(Meant::Open(source.to_owned(), kit, png))
+}
+
+/// The scales of `scale=`: one, or several that rise from 1.
+fn scales_of(value: &str) -> Option<Vec<Scale>> {
+    let all: Vec<Scale> = value.split(',').map(Scale::parse).collect::<Option<_>>()?;
+    let rising = all.windows(2).all(|pair| pair.first() < pair.last());
+    let from_one = all.len() == 1 || all.first() == Some(&Scale::ONE);
+    (rising && from_one).then_some(all)
 }
 
 /// The scan's state between lines.

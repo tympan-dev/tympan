@@ -12,6 +12,7 @@
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
+use tympan_model::scale::Scale;
 
 use tympan_engine::{Bare, KitFiles, Options, Want, run, run_with};
 use tympan_kit::Builtin;
@@ -150,7 +151,7 @@ to = "note"
             theme,
             Want::Png {
                 width: Some(830),
-                scale: 2,
+                scale: Scale::TWO,
                 upscale: false,
             },
         );
@@ -483,7 +484,7 @@ color = "orange"
         "light",
         Want::Bare(Bare::Png {
             width: None,
-            scale: 1,
+            scale: Scale::ONE,
             upscale: false,
         }),
     );

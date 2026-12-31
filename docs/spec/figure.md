@@ -88,7 +88,8 @@ an explicit type requirement.
 `check` also snaps the scene to the pixel grid and checks it again, like `render` for a PNG.
 `--width PX` selects that grid; otherwise `check` uses the screen page, rounded to the nearest
 whole pixel (ties up, at least one). `--scale N` multiplies that width for the device, not for
-the type-size rule. Both options take positive whole numbers; the scale defaults to 1. A PNG
+the type-size rule. The width is a positive whole number. The scale is at least 1, in quarters
+(1, 1.25, 1.5, 2), and defaults to 1; the pixels are width times scale to the nearest whole number. A PNG
 without `--width` still uses the canvas width. X001 (size limit) and X002 (snapping finding)
 fail either command with exit status 1.
 
@@ -100,7 +101,9 @@ warning. A plain SVG retains its own size.
 
 Markdown PNG markers write the fitted width before scaling on `<img>`. An explicit
 `upscale=true` or `upscale=false` on the marker takes precedence over `--upscale` on `md render`
-and `md check`. Use the same options on both; the PNG stamp includes the width policy. SVG
+and `md check`. Use the same options on both; the PNG stamp includes the width policy. A marker's
+`scale=1,1.5,2`, a list that starts at 1 and rises, writes `name.light.png`, `name@1.5x.light.png`
+and `name@2x.light.png` (and dark alike) and names the larger ones in `srcset`. SVG
 markers have no width attribute.
 
 `check` and `render` judge the geometry in every kit theme, even when `--theme` names one.

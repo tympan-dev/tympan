@@ -132,7 +132,8 @@
             "type": "integer"
           },
           "scale": {
-            "type": "integer"
+            "type": "number",
+            "minimum": 1
           },
           "theme": {
             "type": "string"

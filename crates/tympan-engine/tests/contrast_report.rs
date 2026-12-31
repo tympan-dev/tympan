@@ -3,6 +3,7 @@
 use tympan_engine::embed::embed;
 use tympan_engine::{Code, KitFiles, Options, Outcome, Report, Want, run};
 use tympan_model::chart::NoData;
+use tympan_model::scale::Scale;
 
 struct Kit(&'static [u8]);
 
@@ -211,7 +212,7 @@ fn a_figure_with_an_error_says_no_ratio_as_it_gets_no_warning() {
 
 const PNG: Want = Want::Png {
     width: Some(240),
-    scale: 2,
+    scale: Scale::TWO,
     upscale: true,
 };
 
@@ -219,7 +220,7 @@ const PNG: Want = Want::Png {
 fn a_single_theme_run_judges_the_selected_theme_first_then_the_rest_of_the_kit() {
     let check = Want::Check {
         width: Some(240),
-        scale: 2,
+        scale: Scale::TWO,
         upscale: true,
         plan: false,
     };
@@ -244,7 +245,10 @@ fn a_single_theme_run_judges_the_selected_theme_first_then_the_rest_of_the_kit()
         } else {
             assert_eq!(judged(&report), themes);
             for grid in report.content.judged.as_slice() {
-                assert_eq!((grid.width_px, grid.scale, grid.ok), (240, 2, true));
+                assert_eq!(
+                    (grid.width_px, grid.scale, grid.ok),
+                    (240, Scale::TWO, true)
+                );
             }
         }
     }
@@ -254,7 +258,7 @@ fn a_single_theme_run_judges_the_selected_theme_first_then_the_rest_of_the_kit()
 fn a_snap_that_fails_in_every_theme_is_reported_once() {
     let want = Want::Check {
         width: Some(1),
-        scale: 1,
+        scale: Scale::ONE,
         upscale: false,
         plan: false,
     };
@@ -263,7 +267,7 @@ fn a_snap_that_fails_in_every_theme_is_reported_once() {
     assert_eq!(judged(&report), ["light", "dark", "dusk"]);
     assert_eq!(measured(&report), judged(&report));
     for grid in report.content.judged.as_slice() {
-        assert_eq!((grid.width_px, grid.scale, grid.ok), (1, 1, false));
+        assert_eq!((grid.width_px, grid.scale, grid.ok), (1, Scale::ONE, false));
     }
     let errors: Vec<_> = report
         .findings()

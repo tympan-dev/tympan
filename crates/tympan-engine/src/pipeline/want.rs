@@ -1,6 +1,7 @@
 //! What a run is asked to produce.
 
 use super::*;
+use tympan_model::scale::Scale;
 
 /// What a run is to produce.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -12,7 +13,7 @@ pub enum Want {
         /// The width before scaling. Absent: the figure's screen page, else 830.
         width: Option<u32>,
         /// Device pixels to one of `width`, at least 1.
-        scale: u32,
+        scale: Scale,
         /// Allow the page to enlarge the figure before device scaling.
         upscale: bool,
         /// Include a drawing plan, as for [`Want::Plan`].
@@ -28,7 +29,7 @@ pub enum Want {
         /// Its width before the scale; `None` is one pixel to a scene unit.
         width: Option<u32>,
         /// Device pixels to one of `width`, at least 1.
-        scale: u32,
+        scale: Scale,
         /// Allow a width greater than the canvas.
         upscale: bool,
     },
@@ -37,7 +38,7 @@ pub enum Want {
         /// The width before the scale; the canvas's own when absent.
         width: Option<u32>,
         /// Device pixels to one of `width`.
-        scale: u32,
+        scale: Scale,
         /// Allow a width greater than the canvas.
         upscale: bool,
     },
@@ -94,7 +95,7 @@ pub enum Bare {
         /// Its width before the scale; `None` is one pixel to a scene unit.
         width: Option<u32>,
         /// Device pixels to one of `width`, at least 1.
-        scale: u32,
+        scale: Scale,
         /// Allow a width greater than the canvas.
         upscale: bool,
     },
@@ -158,7 +159,7 @@ impl Want {
         };
         let natural = raster::whole_width(placed.drawing().width);
         let (width_px, scale, upscale) = match self {
-            Want::ReportOnly | Want::Plan => (page(), 1, false),
+            Want::ReportOnly | Want::Plan => (page(), Scale::ONE, false),
             Want::Check {
                 width,
                 scale,
@@ -176,7 +177,7 @@ impl Want {
                 upscale,
             } => (width.unwrap_or(natural), scale, upscale),
             Want::SnappedSvg { width, upscale } | Want::SelectableSnappedSvg { width, upscale } => {
-                (width, 1, upscale)
+                (width, Scale::ONE, upscale)
             }
             Want::Svg | Want::SelectableSvg | Want::Bare(_) => return None,
         };

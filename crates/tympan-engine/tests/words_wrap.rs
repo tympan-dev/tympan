@@ -3,6 +3,7 @@
 
 use serde_json::Value;
 use tympan_engine::{KitFiles, Options, Outcome, Want, run};
+use tympan_model::scale::Scale;
 
 struct WrapKit(&'static str);
 
@@ -438,7 +439,7 @@ fn finish_line_388_figures_pass_at_830px_with_no_hand_newlines_or_w014() {
                 theme: "light",
                 want: Want::Check {
                     width: Some(width),
-                    scale: 1,
+                    scale: Scale::ONE,
                     upscale: false,
                     plan: false,
                 },
