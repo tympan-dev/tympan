@@ -1,7 +1,8 @@
 # World charter
 
-> **Draft, proposed by an agent, not accepted; only the owner accepts. Every "proposed" below is a
-> choice for the owner.**
+> **Accepted by the owner on 1 January 2027, as proposed.** The choices marked "proposed" below are
+> in force. Where this page records evidence against a choice, that choice is expected to be revised
+> when the first checks are run; a revision is proposed to the owner, never made by an agent.
 
 This page states what Tympan's world holds, who can act on it, what the tool does to it, and which
 properties its verbs are to have. It was read from the code at `593a0457` (2026-12-31); no test,
