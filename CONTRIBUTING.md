@@ -3,8 +3,9 @@
 Thank you for your interest! We're not accepting pull requests for now. Bug reports and ideas are
 very welcome as issues.
 
-**Suspected vulnerability?** Follow [SECURITY.md](SECURITY.md). Do not put details in a public
-issue or PR.
+**Found a fault?** This is a personal project with one maintainer and user. Report any fault,
+including one that breaks a stated guarantee, as an ordinary issue with the input that triggers
+it. Never paste a real secret into an issue; use an invented value.
 
 ## I want to...
 

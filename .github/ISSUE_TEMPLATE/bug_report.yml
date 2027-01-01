@@ -4,7 +4,7 @@ labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
-      value: "Suspected vulnerability? Stop here and follow [SECURITY.md](https://github.com/tympan-dev/tympan/blob/main/SECURITY.md). Something drawn wrong is a **rendering defect**: use that form."
+      value: "Report any fault here, including one that breaks a stated guarantee, with the input that triggers it. Never paste a real secret; use an invented value. Something drawn wrong is a **rendering defect**: use that form."
   - type: textarea
     id: actual
     attributes:
