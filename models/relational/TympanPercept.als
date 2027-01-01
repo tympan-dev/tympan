@@ -12,8 +12,19 @@
  *
  * `Layout` and the `Tool*` facts are the honest tool: meaning to claims, claims to paint. They do
  * not say that the paint is well placed. The gates judge claims against rectangles and points.
- * Every assert says that for an accepted figure a reading equals the meaning, so each needs the
- * tool, the gates and the geometry together.
+ *
+ * What the asserts compare. A2_Boxes, A2_Zones, the edge asserts and A3 say that for an accepted
+ * figure a reading equals the meaning: they need the tool, the gates and the geometry together.
+ * A2_Order is one way only: a stated order is read, and the reader also sees orders that are not
+ * stated. A1 is about ink on ink, A4 about a picture placed as it was offered, and A0 refuses one
+ * source in a cramped slot. A5 is not about the checker at all: see there.
+ *
+ * Taken of the tool and the source, checked by nothing: every box, zone and note is painted (#543);
+ * paint fills its claimed rectangle to within a step; the words, hues and signs painted are the
+ * source's; the claims are the source's; no two things have the same words (#544). These are facts,
+ * each under a member of `Assumption`. A tool that breaks one is not stopped by a gate, and its
+ * `Limit_*` run shows an accepted figure that is then misread. A line with no piece or no head
+ * is the exception: `GateChain` refuses it.
  *
  * Everything else is the adversary's: where things are, what is painted besides the items, which
  * hues a vision cannot part, the paint order, what the host does.
@@ -25,14 +36,20 @@
  *
  * Kernel vocabulary (tympan_kernel::scene): Item, its `rect`, Curve {from, to, pieces, head, tail}.
  * A route of straight segments is a run of pieces here too. Each gate names the rule it stands for
- * and, where the code has none yet, the issue that plans it. So this is a model of the
- * checker as designed, and not of the code.
+ * and, where the code has none yet, the issue that asks for it: zones #503, attribution #504, kit
+ * looks #494, the offer #507, and a line that starts where a head lands #542. So this is a model of
+ * the checker as designed, and not of the code.
  *
- * Laws: see `assert` A0 to A5. Not modelled: of A2 the metric clause (G015), tree order and nested
- * containers, notched contours, and lines with no head or two; of A3 contrast and the em-size floor
- * by role, leaders and series-colour ties; of A4 view
- * closure, polarity, px_ratio and kit_digest; of A5 derived layout; A6 (planned, #513) and A7
- * (planned, #508 to #511).
+ * Laws: see `assert` A0 to A5. Not modelled: of A1 strokes, a zone's border over words
+ * (`Limit_BorderOnWords`) and a line on a line; of A2 the metric clause (G015), tree order and nested
+ * containers, notched contours, lines with no head or two, a line that ends on the middle of another
+ * (`Limit_TouchingLines`) and orders that are seen but not stated (`Limit_UnstatedOrder`); of A3
+ * contrast and the em-size floor by role, leaders and series-colour ties; of A4 view closure,
+ * polarity, px_ratio and kit_digest; of A5 the command itself and derived layout; A6 (planned, #513)
+ * and A7 (planned, #508 to #511).
+ *
+ * Each check has a scope of its own, and several have one line, one label or two boxes: the scope is
+ * part of what a check says.
  *
  * Run: python3 models/relational/calibrate.py
  */
@@ -65,6 +82,25 @@ fun sides[s: set Pos]: set Pos { s - inner[s] }
 fun span[s: set Pos]: set Pos { s.*(pos/next) & s.*(pos/prev) }
 
 // ================================================================================================
+// What is taken and checked by nothing
+// ================================================================================================
+
+abstract sig Assumption {}
+one sig
+  AllPainted,    // every box, zone and note has its ink (#543)
+  FullSize,      // paint fills its rectangle to within a step
+  OwnWords,      // the words painted are the source's
+  OwnColours,    // hue and sign are those of the look
+  TrueClaims,    // what the checker is told is what the source says
+  UniqueWords    // no two things of the source have the same words (#544)
+extends Assumption {}
+
+// Those that hold. The asserts about readings are of figures in which all do.
+sig Taken in Assumption {}
+
+pred Honest { Assumption in Taken }
+
+// ================================================================================================
 // 1. Meaning
 // ================================================================================================
 
@@ -89,8 +125,8 @@ sig Note {
 }
 
 fact DistinctWords {
-  // A reader knows things by their words, so the source does not use one twice.
-  all w: Word | lone (name.w + says.w)
+  // A reader knows things by their words. No rule asks it of the source (#544).
+  UniqueWords in Taken => all w: Word | lone (name.w + says.w)
 }
 
 // ================================================================================================
@@ -180,18 +216,18 @@ sig Look {
 one sig Plain extends Look {}
 
 sig BoxItem extends Item {
-  ink: disj one BoxInk,
+  ink: disj lone BoxInk,
   look: one Look,
   precedes: set BoxItem
 }
 
 sig ZoneItem extends Item {
-  ink: disj one ZoneInk,
+  ink: disj lone ZoneInk,
   holds: set BoxItem
 }
 
 sig TextItem extends Item {
-  ink: disj one TextInk,
+  ink: disj lone TextInk,
   of: one (BoxItem + Curve)
 }
 
@@ -200,8 +236,8 @@ fun paint: Item -> Ink { (BoxItem <: ink) + (ZoneItem <: ink) + (TextItem <: ink
 // tympan_kernel::scene::Curve, and a route of segments. Its pieces are listed from `initial` on.
 sig Curve {
   from, to: one BoxItem,
-  initial: disj one Piece,
-  head: disj one HeadInk
+  initial: disj lone Piece,
+  head: disj lone HeadInk
 }
 one sig Pieces { next_piece: Piece lone -> lone Piece }
 
@@ -216,9 +252,7 @@ fact RectanglesHaveNoHoles {
 // The honest tool: meaning to claims, claims to paint. Not that the paint is well placed.
 // ================================================================================================
 
-// Every thing of the source has one item, and every item is of one thing of the source and has its
-// ink. This is taken of the tool and not checked by a gate: covered.rs finds paint without an item,
-// and nothing finds an item without paint.
+// Every thing of the source has one item, and every item is of one thing of the source.
 one sig Layout {
   box: Entity one -> one BoxItem,
   band: Zone one -> one ZoneItem,
@@ -229,28 +263,42 @@ one sig Layout {
 one sig Kit { look: Category lone -> one (Look - Plain) }
 
 fact ToolClaims {
-  all c: Connector | Layout.curve[c].from = Layout.box[c.src]
-  all c: Connector | Layout.curve[c].to = Layout.box[c.dst]
-  all n: Zone | Layout.band[n].holds = Layout.box[n.members]
-  all n: Note | Layout.text[n].of = Layout.box[n.about] + Layout.curve[n.about]
-  all e: Entity | Layout.box[e].precedes = Layout.box[e.ahead]
-  all e: Entity | some e.group => Layout.box[e].look = Kit.look[e.group]
-  all e: Entity | no e.group => Layout.box[e].look = Plain
+  TrueClaims in Taken => {
+    all c: Connector | Layout.curve[c].from = Layout.box[c.src]
+    all c: Connector | Layout.curve[c].to = Layout.box[c.dst]
+    all n: Zone | Layout.band[n].holds = Layout.box[n.members]
+    all n: Note | Layout.text[n].of = Layout.box[n.about] + Layout.curve[n.about]
+    all e: Entity | Layout.box[e].precedes = Layout.box[e.ahead]
+    all e: Entity | some e.group => Layout.box[e].look = Kit.look[e.group]
+    all e: Entity | no e.group => Layout.box[e].look = Plain
+  }
+}
+
+// covered.rs finds paint without an item. Nothing finds an item without paint.
+fact ToolPaintsAll {
+  AllPainted in Taken => all i: Item | some i.paint
 }
 
 fact ToolPaints {
-  all e: Entity | Layout.box[e].ink.word = e.name
-  all n: Note | Layout.text[n].ink.word = n.says
-  all i: BoxItem | i.ink.hue = i.look.lookHue
-  all i: BoxItem | i.ink.sign = i.look.lookSign
+  OwnWords in Taken => {
+    all e: Entity | Layout.box[e].ink.word in e.name
+    all n: Note | Layout.text[n].ink.word in n.says
+  }
+  OwnColours in Taken => {
+    all i: BoxItem & paint.Ink | i.ink.hue = i.look.lookHue
+    all i: BoxItem & paint.Ink | i.ink.sign = i.look.lookSign
+  }
   Plain.lookHue = Slate
   no Plain.lookSign
 }
 
-// Rectangles are rounded outward, and by no more than a step on each side (hard rule 2).
+// Rectangles are rounded outward, and by no more than a step on each side (hard rule 2). covered.rs
+// checks that paint is inside its rectangle, and not this.
 fact ToolRounds {
-  all i: Item, r: Raster | inner[i.rx[r]] in i.paint.x[r]
-  all i: Item, r: Raster | inner[i.ry[r]] in i.paint.y[r]
+  FullSize in Taken => {
+    all i: paint.Ink, r: Raster | inner[i.rx[r]] in i.paint.x[r]
+    all i: paint.Ink, r: Raster | inner[i.ry[r]] in i.paint.y[r]
+  }
 }
 
 // ================================================================================================
@@ -323,11 +371,11 @@ pred GateCross {
     no p.end[r] & (q.start[r] + q.end[r])
   // Lines may share one contact, not both: one could hide the other all the way.
   all disj c, d: Curve, r: Raster | c.initial.start[r] != d.initial.start[r] or c.final.end[r] != d.final.end[r]
-  // No line starts where a head lands. The kernel lets lines share a contact: not checked there.
+  // No line starts where a head lands (#542). The kernel has no such rule.
   all c, d: Curve, r: Raster | c.initial.start[r] != d.final.end[r]
 }
 
-// G004 and G005 of zones (#503).
+// G004 and G005 of zones (#503): not in the code yet.
 pred GateZones {
   all n: ZoneItem, i: n.holds, r: Raster | i.rx[r] in inner[inner[n.rx[r]]] and i.ry[r] in inner[inner[n.ry[r]]]
   all n: ZoneItem, i: BoxItem - n.holds, r: Raster | not meet[wide[n.rx[r]], wide[n.ry[r]], i.rx[r], i.ry[r]]
@@ -352,30 +400,31 @@ fun near4[t: TextItem, r: Raster]: set BoxItem + Piece {
   { p: Piece | meet[wide[wide[wide[wide[t.rx[r]]]]], wide[wide[wide[wide[t.ry[r]]]]], p.x[r], p.y[r]] }
 }
 
-// Attribution (#504): the target is within 2 steps and everything else more than 2 further off.
+// Attribution (#504), not in the code yet: the target is within 2 steps and everything else more than 2 further off.
 pred GateAttribution {
   all t: TextItem, r: Raster | some (t.of + t.of.pieces) & near2[t, r]
   all t: TextItem, r: Raster | near4[t, r] in t.of + t.of.pieces + t.of.(from + to)
-  // The boxes at the ends of the line it is of are not rivals, but they are not nearer either.
+  // The boxes at the ends of the line it is of are not rivals, but they are not nearer either. #504
+  // asks for a relative rule, weaker than this one.
   all t: TextItem, r: Raster | no t.of.(from + to) & near2[t, r]
 }
 
 fun apart[v: Vision]: Hue -> Hue { { g, h: Hue | g != h and h not in g.blends[v] and g not in h.blends[v] } }
 
-// Kit checks (#494), of the looks a figure uses and of the neutral one.
+// Kit checks (#494), not in the code yet: of the looks a figure uses and of the neutral one.
 pred GateKit {
   all disj l, m: BoxItem.look + Plain | l.lookHue -> m.lookHue in apart[NormalVision]
   all disj l, m: BoxItem.look + Plain, v: Dichromacy + Monochrome |
     l.lookHue -> m.lookHue in apart[v] or l.lookSign != m.lookSign
 }
 
-// G011 and contrast, against what the host offers (#507).
+// G011 and contrast, against what the host offers (#507): not in the code yet.
 pred GateOffer {
   all k: Written | Offer.least in k.size.*(pos/prev)
   no Ink.hue & Offer.ground.swallows
 }
 
-// The report says ok.
+// The report says ok. Nothing here looks at whether an item has its ink, its size or its words.
 lone sig Ok {}
 
 fact Report {
@@ -384,7 +433,8 @@ fact Report {
     GateChain and GateThrough and GateCross and GateZones and GateAttribution and GateKit and GateOffer)
 }
 
-// The host placed the picture.
+// The host placed the picture as it was offered: at its own size on the ground that was named. What a
+// host does otherwise is not called a placement, here by definition (#507).
 lone sig Placed {}
 
 fact HostDuty {
@@ -521,7 +571,7 @@ fun shownIllegible: set Ink {
 }
 
 // ================================================================================================
-// A5: the formatter
+// A5: a formatter that is planned (#512) and not written
 // ================================================================================================
 
 // A source file as its bytes say it: entries on lines, in any order, with blank lines. Two files
@@ -547,6 +597,9 @@ fact CanonicalWriter {
 // The laws
 // ================================================================================================
 
+// What a law of readings is about.
+pred Accepted { some Ok and Honest }
+
 // A0, the refusing half. In a slot with room for one row, three boxes in a stated order and a zone
 // of the outer two: every contour round those two has the middle one in it (T07). No arrangement
 // is accepted. The accepting half is the `Accepts*` runs: with more height, the same source passes.
@@ -555,10 +608,12 @@ pred OneRow { Offer.below = pos/first.(pos/next).(pos/next).(pos/next).(pos/next
 pred ZoneRoundStranger {
   some disj e, f, g: Entity, n: Zone | f in e.ahead and g in f.ahead and e + g in n.members and f not in n.members
 }
-assert A0_NoRoomIsRefused { OneRow and ZoneRoundStranger => no Ok }
+assert A0_NoRoomIsRefused { OneRow and ZoneRoundStranger => not Accepted }
 check A0_NoRoomIsRefused for 3 but exactly 1 Raster, 10 Pos, 1 Line, 1 Entry, 0 Doc, 1 Zone, 0 Connector, 0 Note, 6 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot expect 0
 
-// A1: no ink is on other ink, whoever painted it, on any raster.
+// A1: no words, box or line lies on a box or on words, whoever painted it, and nothing but zones is
+// under a zone's fill. This holds of a dishonest tool too. It does not speak of a zone's border over
+// words, nor of lines on lines, and there is one line in the scope.
 assert A1_NothingSmudged {
   some Ok => all r: Raster | no readSmudged[r]
 }
@@ -566,34 +621,36 @@ check A1_NothingSmudged for 3 but exactly 1 Raster, 7 Pos, 1 Line, 1 Entry, 0 Do
 
 // A2: the boxes that are read are the entities, each once and by its name.
 assert A2_Boxes {
-  some Ok => all w: Word | #((BoxInk <: word).w) = #(name.w)
+  Accepted => all w: Word | #((BoxInk <: word).w) = #(name.w)
 }
 check A2_Boxes for 4 but exactly 1 Raster, 4 Pos, 1 Line, 1 Entry, 0 Doc, 1 Zone, 1 Connector, 1 Note, 7 Ink, 5 Item, 1 Curve, 5 Word, 2 Spot expect 0
 
-// A2: what comes before what, all the way along, is read from left to right.
+// A2: each order that is stated, all the way along, is read from left to right. The other way round
+// does not hold: of boxes beside each other an order is seen that nobody stated.
 assert A2_Order {
-  some Ok => all r: Raster | ~name.(^ahead).name in readBefore[r]
+  Accepted => all r: Raster | ~name.(^ahead).name in readBefore[r]
 }
 check A2_Order for 4 but exactly 1 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot expect 0
 
 // A2: the contours that are read are the zones: for every set of names as many of one as of the
-// other, and no box of which it is in doubt whether it is in.
+// other, and no box of which it is in doubt whether it is in. In the scope are
+// zones inside each other and zones that overlap with a member of their own each: `Reads*Zones`.
 assert A2_Zones {
-  some Ok => all r: Raster {
+  Accepted => all r: Raster {
     readContours[r] = ZoneInk
     all k: ZoneInk | readSurelyIn[k, r] = readMaybeIn[k, r]
     all n: Zone | #{ k: readContours[r] | readMaybeIn[k, r] = n.members.name } = #{ m: Zone | m.members = n.members }
     all k: readContours[r] | some n: Zone | readMaybeIn[k, r] = n.members.name
   }
 }
-check A2_Zones for 3 but exactly 1 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 3 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 5 Item, 0 Curve, 4 Word, 0 Spot expect 0
+check A2_Zones for 3 but exactly 1 Raster, 13 Pos, 1 Line, 1 Entry, 0 Doc, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot expect 0
 
 // A2: the edges that are read are the connectors, self-loops and parallel ones included. Each
 // head that lands on a box is the end of one edge, that edge is a connector, every connector is
 // read, there are as many of the one as of the other, and no line or head is of none. With two
 // connectors, which is the scope, that settles how often each pair is read.
 assert A2_EdgesAreConnectors {
-  some Ok => all r: Raster {
+  Accepted => all r: Raster {
     all q: arrivals[r] | some c: Connector | readEdge[q, r] = c.src.name -> c.dst.name
     no readLoose[r]
   }
@@ -601,23 +658,23 @@ assert A2_EdgesAreConnectors {
 check A2_EdgesAreConnectors for 1 but exactly 1 Raster, 5 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 2 Connector, 0 Note, 7 Ink, 3 Piece, 2 HeadInk, 2 Item, 2 Curve, 2 Word, 5 Spot expect 0
 
 assert A2_ConnectorsAreEdges {
-  some Ok => all r: Raster {
+  Accepted => all r: Raster {
     all c: Connector | some q: arrivals[r] | readEdge[q, r] = c.src.name -> c.dst.name
     #arrivals[r] = #Connector
   }
 }
 check A2_ConnectorsAreEdges for 1 but exactly 1 Raster, 5 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 2 Connector, 0 Note, 6 Ink, 2 Piece, 2 HeadInk, 2 Item, 2 Curve, 2 Word, 4 Spot expect 0
 
-// A2, with a joint in each of two lines: every piece leads to one head, so the eye does not change
+// A2, with a joint in each of two lines, both self-loops on one box: every piece leads to one head, so the eye does not change
 // lines where they bend.
 assert A2_OneHeadToALine {
-  some Ok => all r: Raster, p: Piece | one p.*(goesOn[r]) & arrivals[r]
+  Accepted => all r: Raster, p: Piece | one p.*(goesOn[r]) & arrivals[r]
 }
 check A2_OneHeadToALine for 1 but exactly 1 Raster, 5 Pos, 1 Line, 1 Entry, 0 Doc, 1 Entity, 0 Zone, 2 Connector, 0 Note, 7 Ink, 4 Piece, 2 HeadInk, 1 Item, 2 Curve, 1 Word, 5 Spot expect 0
 
 // A2, among strangers: a third box is at no end of a line that is not its own.
 assert A2_LinesKeepOffStrangers {
-  some Ok => all r: Raster, c: Connector, e: Entity - c.(src + dst), q: arrivals[r] |
+  Accepted => all r: Raster, c: Connector, e: Entity - c.(src + dst), q: arrivals[r] |
     e.name not in readEdge[q, r].Word + Word.(readEdge[q, r])
 }
 check A2_LinesKeepOffStrangers for 1 but exactly 1 Raster, 6 Pos, 1 Line, 1 Entry, 0 Doc, 3 Entity, 0 Zone, 1 Connector, 0 Note, 6 Ink, 2 Piece, 3 Item, 1 Curve, 3 Word, 3 Spot expect 0
@@ -625,7 +682,7 @@ check A2_LinesKeepOffStrangers for 1 but exactly 1 Raster, 6 Pos, 1 Line, 1 Entr
 // A3: in every vision the boxes that look alike are those of one group, and those that look like
 // none are those without.
 assert A3_Groups {
-  some Ok => all v: Vision {
+  Accepted => all v: Vision {
     readGroups[v] = { u, w: Word | some e, f: Entity | e.name = u and f.name = w and e.group = f.group }
     readUngrouped[v] = { e: Entity | no e.group }.name
   }
@@ -634,7 +691,7 @@ check A3_Groups for 4 but exactly 1 Raster, 4 Pos, 1 Line, 1 Entry, 0 Doc, 0 Zon
 
 // A3: every floating label is read once, and is taken to be of its target and of nothing else.
 assert A3_LabelsOfBoxes {
-  some Ok => all r: Raster, n: Note | n.about in Entity => {
+  Accepted => all r: Raster, n: Note | n.about in Entity => {
     one (TextInk <: word).(n.says)
     no readLabelEdges[(TextInk <: word).(n.says), r]
     readLabelBoxes[(TextInk <: word).(n.says), r] = n.about.name
@@ -643,7 +700,7 @@ assert A3_LabelsOfBoxes {
 check A3_LabelsOfBoxes for 1 but exactly 1 Raster, 7 Pos, 1 Line, 1 Entry, 0 Doc, 3 Entity, 0 Zone, 1 Connector, 1 Note, 7 Ink, 2 Piece, 2 TextInk, 4 Item, 1 Curve, 4 Word, 3 Spot expect 0
 
 assert A3_LabelsOfLines {
-  some Ok => all r: Raster, n: Note | n.about in Connector => {
+  Accepted => all r: Raster, n: Note | n.about in Connector => {
     one (TextInk <: word).(n.says)
     no readLabelBoxes[(TextInk <: word).(n.says), r]
     one readLabelEdges[(TextInk <: word).(n.says), r]
@@ -652,21 +709,23 @@ assert A3_LabelsOfLines {
 }
 check A3_LabelsOfLines for 1 but exactly 1 Raster, 7 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 2 Connector, 1 Note, 7 Ink, 2 Piece, 2 TextInk, 3 Item, 2 Curve, 3 Word, 4 Spot expect 0
 
-// A4: a placed picture is shown whole and every word and colour of it can be made out, whatever
-// the host could have done to it.
+// A4: a picture placed as it was offered is shown whole, and every word and colour of it can be made
+// out. This is thin: `Placed` is defined as that.
 assert A4_PlacedIsLegible {
   some Placed => no shownIllegible and all r: Raster | no shownCut[r]
 }
 check A4_PlacedIsLegible for 3 but exactly 1 Raster, 5 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 1 Zone, 1 Connector, 1 Note, 7 Ink, 4 Item, 1 Curve, 4 Word, 2 Spot expect 0
 
-// A5: formatting keeps the meaning, a second time changes nothing, and two files have the same
-// formatted bytes exactly when they mean the same.
-assert A5_Canonical {
+// A5, of a planned command: there is no `tympan fmt` (#512). This is a statement about a definition
+// and not about the tool or the checker: for a writer that emits the entries in the order of their
+// keys (`CanonicalWriter`, which is all it uses), formatting keeps the meaning, a second time changes
+// nothing, and two files have the same formatted bytes exactly when they mean the same.
+assert A5_PlannedWriter {
   all d: Doc | parse[d.fmt] = parse[d]
   all d: Doc | d.fmt.fmt.text = d.fmt.text
   all c, d: Doc | c.fmt.text = d.fmt.text <=> parse[c] = parse[d]
 }
-check A5_Canonical for 1 but exactly 1 Raster, 1 Pos, 4 Line, 4 Entry, 5 Doc, 1 Hue, 1 Look, 3 Vision, 0 Item, 0 Ink, 0 Entity, 0 Spot expect 0
+check A5_PlannedWriter for 1 but exactly 1 Raster, 1 Pos, 4 Line, 4 Entry, 5 Doc, 1 Hue, 1 Look, 3 Vision, 0 Item, 0 Ink, 0 Entity, 0 Spot expect 0
 
 // ================================================================================================
 // Accepted figures (A0, the accepting half): each shape the laws speak of passes all gates
@@ -692,17 +751,32 @@ pred Drawable {
 
 // T08: two zones with a common member, each with one of its own, and a stranger.
 pred AcceptsOverlappingZones {
-  Drawable and some Ok
+  Drawable and Accepted
   some disj m, n: Zone, disj e, f, g, h: Entity | m.members = e + f and n.members = f + g and h not in (m + n).members
 }
 run AcceptsOverlappingZones for 2 but exactly 2 Raster, 13 Pos, 1 Line, 1 Entry, 0 Doc, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot expect 1
 
+// The same two shapes in the scope of the check A2_Zones, as the reader has them.
+pred ReadsOverlappingZones {
+  Drawable and Accepted
+  some r: Raster, disj j, k: readContours[r] | some readSurelyIn[j, r] & readSurelyIn[k, r] and
+    some readSurelyIn[j, r] - readMaybeIn[k, r] and some readSurelyIn[k, r] - readMaybeIn[j, r]
+}
+run ReadsOverlappingZones for 3 but exactly 1 Raster, 13 Pos, 1 Line, 1 Entry, 0 Doc, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot expect 1
+
+pred ReadsNestedZones {
+  Drawable and Accepted
+  some r: Raster, disj j, k: readContours[r] | readMaybeIn[j, r] in readSurelyIn[k, r] and
+    some readSurelyIn[j, r] and some readSurelyIn[k, r] - readMaybeIn[j, r]
+}
+run ReadsNestedZones for 3 but exactly 1 Raster, 13 Pos, 1 Line, 1 Entry, 0 Doc, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot expect 1
+
 // T07: the source that one row cannot hold, with more height.
-pred AcceptsZoneRoundStranger { Drawable and some Ok and ZoneRoundStranger }
+pred AcceptsZoneRoundStranger { Drawable and Accepted and ZoneRoundStranger }
 run AcceptsZoneRoundStranger for 2 but exactly 2 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 3 Entity, 1 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 3 Word, 0 Spot expect 1
 
 pred AcceptsNestedZones {
-  Drawable and some Ok
+  Drawable and Accepted
   some disj m, n: Zone | m.members in n.members and m.members != n.members
   ZoneInk in Opaque
 }
@@ -710,7 +784,7 @@ run AcceptsNestedZones for 2 but exactly 2 Raster, 13 Pos, 1 Line, 1 Entry, 0 Do
 
 // T06: a self-loop, a pair both ways, and two edges from one box to the same other one.
 pred AcceptsSelfLoopAndReciprocal {
-  Drawable and some Ok
+  Drawable and Accepted
   some disj e, f: Entity, disj c, d, k: Connector |
     c.src = e and c.dst = e and d.src = e and d.dst = f and k.src = f and k.dst = e and
     // The loop stands out from its box.
@@ -719,7 +793,7 @@ pred AcceptsSelfLoopAndReciprocal {
 run AcceptsSelfLoopAndReciprocal for 2 but exactly 2 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 3 Connector, 0 Note, 10 Ink, 5 Piece, 3 HeadInk, 2 Item, 3 Curve, 2 Word, 8 Spot expect 1
 
 pred AcceptsParallelEdges {
-  Drawable and some Ok
+  Drawable and Accepted
   some disj c, d: Connector | c.src = d.src and c.dst = d.dst and c.src != c.dst
 }
 run AcceptsParallelEdges for 2 but exactly 2 Raster, 8 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 2 Connector, 0 Note, 6 Ink, 2 Item, 2 Curve, 2 Word, 6 Spot expect 1
@@ -727,7 +801,7 @@ run AcceptsParallelEdges for 2 but exactly 2 Raster, 8 Pos, 1 Line, 1 Entry, 0 D
 // Two lines that cross, one of them of two pieces.
 pred AcceptsCrossing {
   some r: Raster {
-    Drawable and some Ok
+    Drawable and Accepted
     some disj c, d: Connector | no c.(src + dst) & d.(src + dst) and c.src != c.dst and d.src != d.dst and
       some p: (Layout.curve[c]).pieces, q: (Layout.curve[d]).pieces |
         p.start[r].col = p.end[r].col and q.start[r].row = q.end[r].row and p.start[r].col in inner[inner[q.x[r]]] and q.start[r].row in inner[inner[p.y[r]]]
@@ -738,7 +812,7 @@ run AcceptsCrossing for 2 but exactly 2 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 
 
 // A label of a line and a label of a box.
 pred AcceptsLabels {
-  Drawable and some Ok
+  Drawable and Accepted
   some n: Note | n.about in Connector and n.about.src != n.about.dst
   some n: Note | n.about in Entity
 }
@@ -747,14 +821,14 @@ run AcceptsLabels for 2 but exactly 2 Raster, 14 Pos, 1 Line, 1 Entry, 0 Doc, 2 
 // Two groups whose hues blend without colour vision but not with it, told apart by a sign, and a
 // box of no group.
 pred AcceptsMonochromeGroups {
-  Drawable and some Ok
+  Drawable and Accepted
   some disj e, f, g: Entity | no g.group and some e.group and some f.group and
     Kit.look[f.group].lookHue in Kit.look[e.group].lookHue.blends[Monochrome]
 }
 run AcceptsMonochromeGroups for 3 but exactly 2 Raster, 8 Pos, 1 Line, 1 Entry, 0 Doc, 0 Zone, 0 Connector, 0 Note, 3 Ink, 3 Item, 0 Curve, 3 Word, 0 Spot expect 1
 
 pred AcceptsPlacement {
-  Drawable and some Placed
+  Drawable and Honest and some Placed
   some Connector and some Zone and some Note
   some Ground.swallows
 }
@@ -768,12 +842,13 @@ pred AcceptsReorderedSource {
 run AcceptsReorderedSource for 1 but exactly 2 Raster, 1 Pos, 4 Line, 3 Entry, 5 Doc, 1 Hue, 1 Look, 3 Vision, 0 Item, 0 Ink, 0 Entity, 0 Spot expect 1
 
 // ================================================================================================
-// Refused figures: the tool was honest, the drawing misleads, and only the named gates say so
+// Figures that mislead, from an honest tool. Each is refused, and all gates but the one or two left
+// out of its list hold. The last two are of a host: the figure is accepted, and not placed.
 // ================================================================================================
 
 // T07 in one row: drawn, and refused for the stranger.
 pred RefusedNoRoom {
-  Drawable and no Ok and OneRow and ZoneRoundStranger
+  Drawable and Honest and no Ok and OneRow and ZoneRoundStranger
   GateCovered and GateCanvas and GateClear and GateTracks and GateChain and
   GateThrough and GateCross and GateAttribution and GateKit and GateOffer
 }
@@ -782,7 +857,7 @@ run RefusedNoRoom for 2 but exactly 1 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 3 
 // A contour that is of no zone, with a box in it.
 pred MisreadPhantomContour {
   some r: Raster {
-    Drawable and no Ok and no Zone
+    Drawable and Honest and no Ok and no Zone
     some readMaybeIn[readContours[r], r]
     GateCanvas and GateClear and GateTracks and GateChain and GateThrough and
     GateCross and GateZones and GateAttribution and GateKit and GateOffer
@@ -793,7 +868,7 @@ run MisreadPhantomContour for 2 but exactly 1 Raster, 8 Pos, 1 Line, 1 Entry, 0 
 // A piece with a head that is of no connector and ends nowhere.
 pred MisreadDanglingArrow {
   some r: Raster {
-    Drawable and no Ok and no Connector
+    Drawable and Honest and no Ok and no Connector
     some BoxInk and some h: HeadInk & readLoose[r] | no h.tip[r] & atBoxes[r]
     GateCanvas and GateClear and GateTracks and GateChain and GateThrough and
     GateCross and GateZones and GateAttribution and GateKit and GateOffer
@@ -804,7 +879,7 @@ run MisreadDanglingArrow for 2 but exactly 1 Raster, 8 Pos, 1 Line, 1 Entry, 0 D
 // A connector drawn into another box than it goes to.
 pred MisreadWrongBox {
   some r: Raster {
-    Drawable and no Ok
+    Drawable and Honest and no Ok
     some c: Connector, e: Entity - c.(src + dst) | some q: arrivals[r] | readEdge[q, r] = c.src.name -> e.name
     GateCovered and GateCanvas and GateClear and GateTracks and
     GateCross and GateZones and GateAttribution and GateKit and GateOffer
@@ -815,7 +890,7 @@ run MisreadWrongBox for 2 but exactly 1 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc, 3
 // #523: a curve that runs along another line for a stretch and leaves again, and the eye changes from one to the other.
 pred MisreadShallowCrossing {
   some r: Raster {
-    Drawable and no Ok
+    Drawable and Honest and no Ok
     some disj e, f: Entity | some q: arrivals[r] | e.name -> f.name in readEdge[q, r] and no c: Connector | c.src = e and c.dst = f
     GateCovered and GateCanvas and GateClear and GateTracks and GateChain and
     GateThrough and GateZones and GateAttribution and GateKit and GateOffer
@@ -829,10 +904,10 @@ pred MisreadShallowCrossing {
 }
 run MisreadShallowCrossing for 1 but exactly 1 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 1
 
-// A line that leaves where the head of another lands: two heads on one line, or none.
+// #542: a line that leaves where the head of another lands: two heads on one line, or none.
 pred MisreadSharedPort {
   some r: Raster {
-    Drawable and no Ok
+    Drawable and Honest and no Ok
     no Piece.shallow
     some c, d: Connector | c.dst = d.src and c.src != d.dst
     some readLoose[r]
@@ -845,7 +920,7 @@ run MisreadSharedPort for 2 but exactly 1 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc,
 // Nested zones, the outer one filled and painted last: the inner one is not seen.
 pred MisreadHiddenZone {
   some r: Raster {
-    Drawable and no Ok
+    Drawable and Honest and no Ok
     some n: Zone | no k: readContours[r] | readMaybeIn[k, r] = n.members.name
     some disj m, n: Zone | m.members in n.members
     no BoxInk & Opaque
@@ -857,7 +932,7 @@ run MisreadHiddenZone for 2 but exactly 1 Raster, 13 Pos, 1 Line, 1 Entry, 0 Doc
 
 // Two groups and the neutral hue that are one grey, with nothing else to tell them apart.
 pred MisreadInMonochrome {
-  Drawable and no Ok
+  Drawable and Honest and no Ok
   some disj e, f: Entity | e.group != f.group and
     e.name -> f.name in readGroups[Monochrome] and e.name -> f.name not in readGroups[NormalVision]
   GateCovered and GateCanvas and GateClear and GateTracks and GateChain and
@@ -868,7 +943,7 @@ run MisreadInMonochrome for 3 but exactly 1 Raster, 8 Pos, 1 Line, 1 Entry, 0 Do
 // A label clear of everything, and nearer to another box than to its own.
 pred MisreadLabel {
   some r: Raster {
-    Drawable and no Ok
+    Drawable and Honest and no Ok
     some n: Note, e: Entity - n.about | readLabelBoxes[(TextInk <: word).(n.says), r] = e.name
     GateCovered and GateCanvas and GateClear and GateTracks and GateChain and
     GateThrough and GateCross and GateZones and GateKit and GateOffer
@@ -876,11 +951,11 @@ pred MisreadLabel {
 }
 run MisreadLabel for 2 but exactly 1 Raster, 10 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 0 Connector, 1 Note, 3 Ink, 3 Item, 0 Curve, 3 Word, 0 Spot expect 1
 
-// A label of a line that is nearer to the box at the line's end than to the line: read as the
-// box's. #504 as written lets this pass, for it leaves the boxes at the ends out altogether.
+// #504: a label of a line that is nearer to the box at the line's end than to the line: read as the
+// box's.
 pred MisreadLabelAtOwnEnd {
   some r: Raster {
-    Drawable and no Ok
+    Drawable and Honest and no Ok
     some n: Note | n.about in Connector and readLabelBoxes[(TextInk <: word).(n.says), r] = n.about.src.name
     all t: TextItem, r: Raster | some t.of.pieces & near2[t, r]
     GateCovered and GateCanvas and GateClear and GateTracks and GateChain and
@@ -890,17 +965,90 @@ pred MisreadLabelAtOwnEnd {
 run MisreadLabelAtOwnEnd for 2 but exactly 1 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 1 Connector, 1 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot expect 1
 
 // #507: a host that shrinks an accepted picture until the words are too small, and one that
-// shrinks it by less. Neither is a placement.
+// shrinks it by less and does not mislead. Neither is a placement.
 pred MisreadShrunkByHost {
-  Drawable and some Ok and no Placed
+  Drawable and Accepted and no Placed
   some Written & shownIllegible and Host.ground = Offer.ground
 }
 run MisreadShrunkByHost for 2 but exactly 1 Raster, 5 Pos, 1 Line, 1 Entry, 0 Doc, 1 Entity, 0 Zone, 0 Connector, 0 Note, 1 Ink, 1 Item, 0 Curve, 1 Word, 0 Spot expect 1
 
 pred RefusedShrunkButLegible {
   some r: Raster {
-    Drawable and some Ok and no Placed
+    Drawable and Accepted and no Placed
     some Written and no shownIllegible and no shownCut[r] and Host.ground = Offer.ground
   }
 }
 run RefusedShrunkButLegible for 2 but exactly 1 Raster, 5 Pos, 1 Line, 1 Entry, 0 Doc, 1 Entity, 0 Zone, 0 Connector, 0 Note, 1 Ink, 1 Item, 0 Curve, 1 Word, 0 Spot expect 1
+
+// ================================================================================================
+// Limits: accepted figures that are misread, which no gate stops
+// ================================================================================================
+
+pred Without[a: Assumption] { Drawable and some Ok and Taken = Assumption - a }
+
+// #543: a box that was not painted, and one that is not missed.
+pred Limit_NotPainted {
+  Without[AllPainted]
+  some e: Entity | e.name not in BoxInk.word
+  some BoxInk
+}
+run Limit_NotPainted for 2 but exactly 1 Raster, 6 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot expect 1
+
+// A contour painted too small to hold one of its members.
+pred Limit_PaintedSmall {
+  Without[FullSize]
+  some r: Raster, n: Zone | no k: readContours[r] | readMaybeIn[k, r] = n.members.name
+}
+run Limit_PaintedSmall for 2 but exactly 1 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 1 Zone, 0 Connector, 0 Note, 3 Ink, 3 Item, 0 Curve, 2 Word, 0 Spot expect 1
+
+// Two boxes with each other's words: the stated order is read the other way round.
+pred Limit_WrongWords {
+  Without[OwnWords]
+  some r: Raster, e: Entity, f: e.ahead | f.name -> e.name in readBefore[r]
+}
+run Limit_WrongWords for 2 but exactly 1 Raster, 6 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot expect 1
+
+// A box of one group in the hue of another.
+pred Limit_WrongColours {
+  Without[OwnColours]
+  some e, f: Entity | some e.group and some f.group and e.group != f.group and e.name -> f.name in readGroups[NormalVision]
+}
+run Limit_WrongColours for 3 but exactly 1 Raster, 6 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot expect 1
+
+// The checker is told of a line to another box than the source says.
+pred Limit_WrongClaims {
+  Without[TrueClaims]
+  some r: Raster, q: arrivals[r], c: Connector, e: Entity - c.(src + dst) | readEdge[q, r] = c.src.name -> e.name
+}
+run Limit_WrongClaims for 2 but exactly 1 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc, 3 Entity, 0 Zone, 1 Connector, 0 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot expect 1
+
+// #544: two boxes with the same words. The line that is read could be of either.
+pred Limit_SameWords {
+  Without[UniqueWords]
+  some r: Raster, q: arrivals[r], c: Connector, e: Entity - c.(src + dst) |
+    e.name = c.src.name and c.dst.name != e.name and readEdge[q, r] = e.name -> c.dst.name
+}
+run Limit_SameWords for 2 but exactly 1 Raster, 9 Pos, 1 Line, 1 Entry, 0 Doc, 3 Entity, 0 Zone, 1 Connector, 0 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot expect 1
+
+// An order that is seen and not stated.
+pred Limit_UnstatedOrder {
+  Drawable and Accepted
+  no ahead
+  some r: Raster | some readBefore[r]
+}
+run Limit_UnstatedOrder for 2 but exactly 1 Raster, 6 Pos, 1 Line, 1 Entry, 0 Doc, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot expect 1
+
+// A label with the border of a zone through it.
+pred Limit_BorderOnWords {
+  Drawable and Accepted
+  some r: Raster, t: TextInk, k: ZoneInk | some inner[t.x[r]] & sides[k.x[r]] and t.y[r] in inner[k.y[r]]
+}
+run Limit_BorderOnWords for 2 but exactly 1 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 1 Entity, 1 Zone, 0 Connector, 1 Note, 3 Ink, 3 Item, 0 Curve, 2 Word, 0 Spot expect 1
+
+// A line that ends on the middle of another. An eye sees a fork; `goesOn` joins lines at their ends.
+pred Limit_TouchingLines {
+  Drawable and Accepted
+  some r: Raster, disj p, q: Piece, s: ends[p, r] - ends[q, r] |
+    q not in p.*(goesOn[r]) and one q.y[r] and s.row in q.y[r] and s.col in inner[inner[q.x[r]]]
+}
+run Limit_TouchingLines for 2 but exactly 1 Raster, 11 Pos, 1 Line, 1 Entry, 0 Doc, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 1

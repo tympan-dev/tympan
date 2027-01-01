@@ -18,9 +18,11 @@ algebra, and TLA+ / TLC protocols).
 | `AlignmentAlgebra.als` | Nested container `strictLeft` partial orders + symmetric `align_with` equivalence classes | `QuotientAcyclicIffFeasible` | `NonVacuousNestedAlign` | `MutantSameRowOnlyCheck`, `MutantDirectedAlignOnly` |
 | `ArrangeGrid.als` | `tympan arrange` discrete CSS-grid spans + `--keep` relative order preservation | `ArrangeGridSound` | `NonVacuousKeepGrid` | `MutantLShapedSpan`, `MutantKeepDropsOrder` |
 
-`models/relational/TympanPercept.als` is registered in `bounded.toml` too and runs the same way. It is a
-model of the checker as designed (laws `A0`–`A5` of the
-[world model RFC](../docs/rfcs/2026-12-31-tympan-model-and-completeness-basis.md#what-the-relational-model-checks)).
+`models/relational/TympanPercept.als` is registered in `bounded.toml` too and is run by
+`scripts/bounded`. It is a model of the checker as designed and not evidence about the code: which parts
+of the laws `A0`–`A4` it checks, at what size, and what it takes for granted is in the
+[world model RFC](../docs/rfcs/2026-12-31-tympan-model-and-completeness-basis.md#what-the-relational-model-checks).
+Its `A5` is about a writer for the planned `tympan fmt`.
 `models/relational/calibrate.py` also runs tauten's `alloy-referee` on it.
 
 ### TLA+ / TLC (`*.tla` + `*.cfg`)

@@ -52,7 +52,11 @@ probes = ["NonVacuousHarmonizedFit"]
 violates = ["MutantShrinkBelowMin", "MutantUnboundedPeerStretch"]
 
 # The laws of the checker as designed, and not of the code: models/relational/TympanPercept.als says
-# what is in it. `violates` are figures that mislead, each refused by the gate it is there for.
+# what is in it. `A5_PlannedWriter` is about a command that is not written. `violates` holds witnesses
+# and not mutants of the model: `Misread*` and `RefusedNoRoom` are figures of an honest tool that a
+# gate refuses; the two `*Shrunk*` are accepted and not placed by the host, and the second of them
+# does not mislead; `Limit_*` are accepted and misread, because something the model takes for granted
+# is missing or the model does not look at it.
 [alloy.TympanPercept]
 file = "models/relational/TympanPercept.als"
 passes = [
@@ -69,10 +73,12 @@ passes = [
   "A3_LabelsOfBoxes",
   "A3_LabelsOfLines",
   "A4_PlacedIsLegible",
-  "A5_Canonical",
+  "A5_PlannedWriter",
 ]
 probes = [
   "AcceptsOverlappingZones",
+  "ReadsOverlappingZones",
+  "ReadsNestedZones",
   "AcceptsZoneRoundStranger",
   "AcceptsNestedZones",
   "AcceptsSelfLoopAndReciprocal",
@@ -96,6 +102,15 @@ violates = [
   "MisreadLabelAtOwnEnd",
   "MisreadShrunkByHost",
   "RefusedShrunkButLegible",
+  "Limit_NotPainted",
+  "Limit_PaintedSmall",
+  "Limit_WrongWords",
+  "Limit_WrongColours",
+  "Limit_WrongClaims",
+  "Limit_SameWords",
+  "Limit_UnstatedOrder",
+  "Limit_BorderOnWords",
+  "Limit_TouchingLines",
 ]
 
 # ---- TLA+ / TLC temporal protocol models ----

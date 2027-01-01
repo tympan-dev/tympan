@@ -65,7 +65,7 @@ and label nudges, each still checked. With `[figure.target]` the type size at a 
 checked. A failing report offers fixes it has tried, as bytes of the source to replace, and says
 which errors follow from which.
 The checker is proved sound in Lean 4 (**66 claims proved, 264 mutants killed, 0 panics, 0 unsafe**,
-backed by **6 Alloy 6** and **4 TLA+** bounded specs) across boxes, labels, orthogonal routes,
+backed by **5 Alloy 6** and **4 TLA+** bounded specs) across boxes, labels, orthogonal routes,
 certified Bézier curves, nine-slice adaptive scallop envelopes, and the lines of charts: when it
 reports nothing, the geometry it was given breaks none of their rules, apart from what an
 `[[allow]]` names. Line, bar, area, scatter, heatmap, calendar, and waffle charts are drawn from

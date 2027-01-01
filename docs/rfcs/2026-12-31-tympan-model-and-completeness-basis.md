@@ -72,9 +72,11 @@ irredundancy basis, and a strict **modular boundary** between Tympan and Frisket
 3. **Eight Falsifiable Laws (`A0` Liveness + `A1`–`A7`).** The bounded Alloy 6 model
    [`models/relational/TympanPercept.als`](../../models/relational/TympanPercept.als) checks the
    *design* of the checker for parts of **`A0`–`A5`**: for a small figure that passes the designed
-   gates, a reader of the ink alone recovers what the source says. What of each law is in it is
+   gates, a reader of the ink alone recovers what the source says, if the tool paints every thing,
+   whole and with its own words and colours, and no two things have the same words. What of each law is in it is
    stated under [What the relational model checks](#what-the-relational-model-checks). It is not
-   evidence about the code. **`A6`** (`--before` rank-inversion counting, `#513`) and **`A7`**
+   evidence about the code. Of **`A5`** it has only a definition: `tympan fmt` is planned (`#512`).
+   **`A6`** (`--before` rank-inversion counting, `#513`) and **`A7`**
    (item-level `Loc`, `collet.loc.v1`, and MCP `outputSchema`, `#508`–`#511`) are planned: there is no
    proof and no enforcement yet.
 4. **Core CLI Surface** (`check`, `render`, `query`, `fmt`, `fix`, `md`, `guide`/`schema`/`kit`, and
@@ -204,8 +206,8 @@ $\theta_{\text{Gestalt}}$ blocking heuristics):
 
 Every law is paired with the concrete degenerate tool $T_{\text{awful}}$ it defeats. The table states
 the laws in full. Names in code such as `MisreadWrongBox` are commands of the relational model that
-show the defect; which part of a law the model checks is in the table after this one. `A6` and `A7`
-are planned (`#513`, `#508`–`#511`).
+show the defect; which part of a law the model checks is in the table after this one. `A5`
+(`#512`), `A6` (`#513`) and `A7` (`#508`–`#511`) are planned.
 
 | Law | Formal Statement | Degenerate Tool $T_{\text{awful}}$ Defeated |
 |---|---|---|
@@ -222,19 +224,31 @@ are planned (`#513`, `#508`–`#511`).
 
 The model keeps three vocabularies apart: the meaning of the source, the checked scene with its ink,
 and a reader whose functions are of ink alone. An honest tool turns meaning into claims and claims
-into paint; gates judge claims against geometry; the asserts say that the reading of an accepted
-figure equals the meaning. Everything is bounded (one to four boxes, one or two lines, a grid of four
-to eleven steps; each check has its own scope). The gates are the checker as designed. Those for zones (`#503`), attribution (`#504`),
-kit looks (`#494`) and the offer (`#507`) are not in the code yet.
+into paint; gates judge claims against geometry. The asserts for boxes, zones, edges, groups and
+labels say that the reading of an accepted figure equals the meaning. Those for order, smudging,
+placement and the cramped slot say less, as the table states.
 
-| Law | In the model | Not in the model |
-|---|---|---|
-| **A0** | A figure that is drawn and accepted for each of: crossing lines, a self-loop with a pair both ways, parallel lines, overlapping zones, nested zones, a zone round a stranger, labels, monochrome groups, an embedded picture. A zone round a stranger in a slot with room for one row is always refused. | That *every* figure within bounds is accepted. |
-| **A1** | No ink on words, boxes on boxes, lines through boxes or ink under a zone's fill, whoever painted it, on any one raster. | Stroke widths; `Calibrate.lean`. |
-| **A2** | Boxes, stated order, zones and edges are read exactly: none missing and no phantom. | The ratio baseline (`G015`), trees and nested containers, notched contours, lines with no head or two. |
-| **A3** | Groups and ungrouped boxes are read exactly in normal, dichromatic and monochrome vision; a label is read as its target's and nothing else's. | Contrast by role and size; leaders and series-colour ties. |
-| **A4** | A picture the host places is whole, its type is legible and its colours show on the ground. | View closure, `polarity`, `px_ratio`, `kit_digest`. |
-| **A5** | `fmt` keeps the meaning, is idempotent, and gives the same bytes exactly for the same meaning. | Derived layout; that the output bytes do not depend on order. |
+**The gates are the checker as designed.** Not in the code yet: zones (`#503`), attribution
+(`#504`), kit looks (`#494`), the offer (`#507`), and the rule that no line starts where the head of
+another lands (`#542`), on which the edge asserts rest.
+
+**Taken of the tool and the source, checked by nothing:** every box, zone and note is painted
+(`#543`); paint fills its claimed rectangle to within a step; the words, hues and signs painted are
+the source's; the claims given to the checker are the source's; no two things have the same words
+(`#544`). A tool that breaks one of these is not stopped by any gate. For each, a `Limit_*` run of the
+model shows an accepted figure that is then misread.
+
+**Everything is bounded**, and each check has a scope of its own. The third column is part of what a
+check says.
+
+| Law | In the model | Largest figure checked | Not in the model |
+|---|---|---|---|
+| **A0** | Some chosen figures are drawn and accepted: crossing lines, a self-loop with a pair both ways, parallel lines, overlapping zones, nested zones, a zone round a stranger, labels, monochrome groups, a placed picture. A zone round a stranger in a slot with room for one row is refused. | The refusal: three boxes, one zone, 10 steps | That *every* figure within bounds is accepted. |
+| **A1** | No words, box or line lies on a box or on words, and only zones are under a zone's fill, whoever painted it, on any one raster. | Two boxes, a zone, a line, two labels, 7 steps | Strokes; a zone's border over words (`Limit_BorderOnWords`); lines on lines; `Calibrate.lean`. |
+| **A2** | Boxes, zones (also nested and overlapping ones) and edges are read exactly: none missing and no phantom. Every stated order is read. | Boxes: 4. Order: 4 boxes, 9 steps. Zones: 2, with 4 boxes, 13 steps. Edges: 2 between 2 boxes, 5 steps | Orders that are seen and not stated: the reader sees them and the model does not forbid it (`Limit_UnstatedOrder`). A line that ends on the middle of another (`Limit_TouchingLines`). Two lines with four different boxes. The ratio baseline (`G015`), trees and nested containers, notched contours, lines with no head or two. |
+| **A3** | Groups and ungrouped boxes are read exactly in normal, dichromatic and monochrome vision; a label is read as its target's and nothing else's. | Groups: 4 boxes. Labels: one label, with 3 boxes and a line, or 2 boxes and 2 lines, 7 steps | Contrast by role and size; leaders and series-colour ties; labels beside each other. |
+| **A4** | A picture that the host places as it was offered, which is at 1:1 on the offered ground, is whole, its type is legible and its colours show. This is close to the definition of "placed". | Two boxes, 5 steps | View closure, `polarity`, `px_ratio`, `kit_digest`. |
+| **A5** (planned) | Nothing about Tympan: there is no `tympan fmt` yet. The model shows that a writer which emits the entries in the order of their keys would keep the meaning, be idempotent, and give the same bytes exactly for the same meaning. | 4 entries on 4 lines | The command (`#512`), derived layout, and that the output bytes do not depend on order. |
 
 [`models/relational/calibrate.py`](../../models/relational/calibrate.py) runs the model and then
 tauten's `alloy-referee`, which makes its own mutants and reports clauses no assert needs and asserts
@@ -247,7 +261,7 @@ that restate a gate.
 | `tympan check` | Verify source + medium + Host Offer -> `tympan.report/v1` | `-` stdin, `--locs` (`collet.loc.v1`), `--debug-svg` on `!ok` |
 | `tympan render` | Emit verified SVG / PNG / GIF (refuses bytes on `!ok`) | `-` stdin/stdout (`--format svg\|png`), Host Offer flags, `1.5x` |
 | `tympan query` | Inspect ink & constraints (`--read`, `--why ID`, `--at X,Y`, `--delta`) | `-` stdin, JSON/JSONL, zero prose scraping |
-| `tympan fmt` | Canonical idempotent TOML formatter (`A5`) | `-` stdin/stdout or in-place |
+| `tympan fmt` | Canonical idempotent TOML formatter (`A5`); planned (`#512`) | `-` stdin/stdout or in-place |
 | `tympan fix` | Apply kernel-tried fixes only (never inserts `[[allow]]`) | `-` stdin/stdout or in-place |
 | `tympan guide` / `schema` / `kit` | Self-describing docs, JSON Schemas, `--kit-default`, `kit check` | Deterministic stdout, zero temp files |
 | `tympan mcp` | Structured MCP transport over the 6 morphisms | Strict `outputSchema` + `structuredContent` on every tool |
@@ -372,7 +386,7 @@ margin $\delta_{\text{attr}}$, and owner visual sign-off on Register's 1u/2u str
 ## Decision log
 
 - **2027-01-01 (`#501`):** The relational model is rebuilt: its asserts had been the gates in other words.
-  What it checks of each law is now stated beside the laws, and `A6` and `A7` are called planned.
+  What it checks of each law is now stated beside the laws, with what it takes for granted, and `A5`, `A6` and `A7` are called planned.
 - **2026-12-31:** Accepted by the owner (superseding `2026-12-31-forme-foundation`,
   `2026-12-31-reachability-gate`, and `2026-12-31-one-engine`). Establishes $\mathcal{M}_{\text{tympan}}$,
   $\mathcal{B}_{\text{tympan}}$, the modular Tympan/Frisket Host Offer boundary, and the complete
