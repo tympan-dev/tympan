@@ -178,4 +178,10 @@ and tracked in Master Epic `#501`.
 | P59 | **Axioms A5/A6 (Order-Invariant Layout & Mental-Map Stability) & Unified Taste Cost.** Resolve L8 vs written-order seeding via canonical topological+ID layout and idempotent `tympan fmt`; minimize orthogonal inversions & route homotopy flips relative to `--before s0` or pins $\Pi$; replace unpromoted `W022`–`W041` reading warnings with one calibrated scalar Taste Cost (keeping codes reserved). | [order-invariant layout & ported view IR](../rfcs/2026-12-31-order-invariant-layout-and-ported-view-ir.md) |
 | P60 | **Intra-Figure Compositional Closure (`A4`) & Relational Projections $\mathcal{Q}(\mathcal{S})$.** Ship the closed 4-tuple Ported View IR `(Measure, Tracks(t_X, t_Y), Ports, Floor)` with Rust-extracted Lean proofs (retiring `docs/foundation/Forme.lean`), unify all figure kinds & boundary ports $\partial e$ (killing `S003`/`S012` 4-mode dispatch in `judged.rs`), and add `filter \| collapse \| focus \| delta`. | [order-invariant layout & ported view IR](../rfcs/2026-12-31-order-invariant-layout-and-ported-view-ir.md) |
 
+## Accepted by the owner (world charter), 2027-01-01
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P61 | The world charter is accepted as proposed: the choices it marks "proposed" are in force. Questions it leaves open stay open. Where it records evidence against a choice, a revision is expected when the first checks are run, and is proposed to the owner, never made by an agent (`#501`). | [world charter](../foundation/world-charter.md) |
+
 Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), Display P3 (#46). Later, without a release: PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid, stand-alone foreign SVG validator (#43).
