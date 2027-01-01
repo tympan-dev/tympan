@@ -4,12 +4,13 @@
 
 Tympan is pre-release. Only the `main` branch receives fixes.
 
-## Reporting a vulnerability
+## Reporting a fault
 
-Report privately through GitHub's
-[security advisory form](https://github.com/tympan-dev/tympan/security/advisories/new). Please do
-not open a public issue. Include the commit, the input that triggers the problem and what an
-attacker gains. You will get an acknowledgement within a week.
+This is a personal project with one maintainer and user. Report any fault, including one that
+breaks a stated guarantee, as an ordinary
+[issue](https://github.com/tympan-dev/tympan/issues/new/choose). Include the commit, the input
+that triggers it, and the expected and actual result. Never paste a real secret into an issue;
+use an invented value.
 
 ## Scope
 
@@ -21,5 +22,5 @@ Tympan compiles files to files. In scope:
   executes in a viewer (SVG injection through a label, an id or a symbol);
 - a panic or unbounded time or memory on an input file;
 - a report that says `ok` for a figure with an undeclared overlap, clipped item or label outside
-  its slot. That is the guarantee the project exists for, and breaking it is treated as a
-  security bug.
+  its slot. That is the guarantee the project exists for, and a wrong `ok` is the most
+  serious kind of fault.
