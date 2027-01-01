@@ -24,6 +24,8 @@ import tomllib
 
 FORMAT = "tympan-bounded/1"
 ROOT = Path(__file__).resolve().parents[1]
+# Where models are: each file there has to be registered in bounded.toml.
+SPEC_DIRS = ("spec", "models/relational")
 SPEC_EXTENSIONS = {".als", ".tla", ".cfg"}
 
 
@@ -75,13 +77,14 @@ def declared_spec_files(manifest: dict) -> set[str]:
 
 
 def discover_spec_files(root: Path) -> set[str]:
-    spec_dir = root / "spec"
-    if not spec_dir.is_dir():
-        raise BoundedError("missing spec/ directory")
     found: set[str] = set()
-    for path in sorted(spec_dir.rglob("*")):
-        if path.is_file() and path.suffix in SPEC_EXTENSIONS:
-            found.add(path.relative_to(root).as_posix())
+    for name in SPEC_DIRS:
+        spec_dir = root / name
+        if not spec_dir.is_dir():
+            raise BoundedError(f"missing {name}/ directory")
+        for path in sorted(spec_dir.rglob("*")):
+            if path.is_file() and path.suffix in SPEC_EXTENSIONS:
+                found.add(path.relative_to(root).as_posix())
     return found
 
 
@@ -125,7 +128,7 @@ def validate_manifest_coverage(root: Path, manifest: dict) -> set[str]:
     orphans = sorted(on_disk - declared)
     if orphans:
         raise BoundedError(
-            f"undeclared spec file(s) in spec/ (register in bounded.toml): {', '.join(orphans)}"
+            f"undeclared spec file(s) (register in bounded.toml): {', '.join(orphans)}"
         )
 
     return declared
@@ -306,7 +309,8 @@ def run_self_test(root: Path) -> None:
     import tempfile
 
     def make_sandbox(tmp: Path) -> Path:
-        shutil.copytree(root / "spec", tmp / "spec")
+        for name in SPEC_DIRS:
+            shutil.copytree(root / name, tmp / name)
         shutil.copy2(root / "bounded.toml", tmp / "bounded.toml")
         shutil.copy2(root / "bounded.json", tmp / "bounded.json")
         (tmp / "scripts").mkdir(parents=True, exist_ok=True)
@@ -361,6 +365,13 @@ def run_self_test(root: Path) -> None:
         lambda sb: (sb / "spec" / "Orphan.als").write_text("module Orphan\nsig A {}\n", encoding="utf-8"),
     )
 
+    expect_fail(
+        "orphan-relational-als",
+        lambda sb: (sb / "models/relational/Orphan.als").write_text(
+            "module Orphan\nsig A {}\n", encoding="utf-8"
+        ),
+    )
+
     # 6. Add an undeclared .tla file.
     expect_fail(
         "orphan-tla",
@@ -381,7 +392,7 @@ def run_self_test(root: Path) -> None:
 
     expect_fail("tamper-json", tamper_json)
 
-    print("bounded check self-test ok: 8/8 checks passed")
+    print("bounded check self-test ok: 9/9 checks passed")
 
 
 def require_docker_image(image: str) -> str:
@@ -523,8 +534,7 @@ def run_bounded(root: Path) -> None:
             f"--memory-swap={memory}",
             f"--cpu-shares={cpu_shares}",
             "--pids-limit=2048",
-            "-v",
-            f"{root / 'spec'}:/work/spec:ro",
+            *(arg for name in SPEC_DIRS for arg in ("-v", f"{root / name}:/work/{name}:ro")),
             "-v",
             f"{out_dir}:/out",
             image,

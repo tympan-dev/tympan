@@ -51,6 +51,53 @@ passes = ["HarmonizationAndFitSafe"]
 probes = ["NonVacuousHarmonizedFit"]
 violates = ["MutantShrinkBelowMin", "MutantUnboundedPeerStretch"]
 
+# The laws of the checker as designed, and not of the code: models/relational/TympanPercept.als says
+# what is in it. `violates` are figures that mislead, each refused by the gate it is there for.
+[alloy.TympanPercept]
+file = "models/relational/TympanPercept.als"
+passes = [
+  "A0_NoRoomIsRefused",
+  "A1_NothingSmudged",
+  "A2_Boxes",
+  "A2_Order",
+  "A2_Zones",
+  "A2_EdgesAreConnectors",
+  "A2_ConnectorsAreEdges",
+  "A2_OneHeadToALine",
+  "A2_LinesKeepOffStrangers",
+  "A3_Groups",
+  "A3_LabelsOfBoxes",
+  "A3_LabelsOfLines",
+  "A4_PlacedIsLegible",
+  "A5_Canonical",
+]
+probes = [
+  "AcceptsOverlappingZones",
+  "AcceptsZoneRoundStranger",
+  "AcceptsNestedZones",
+  "AcceptsSelfLoopAndReciprocal",
+  "AcceptsParallelEdges",
+  "AcceptsCrossing",
+  "AcceptsLabels",
+  "AcceptsMonochromeGroups",
+  "AcceptsPlacement",
+  "AcceptsReorderedSource",
+]
+violates = [
+  "RefusedNoRoom",
+  "MisreadPhantomContour",
+  "MisreadDanglingArrow",
+  "MisreadWrongBox",
+  "MisreadShallowCrossing",
+  "MisreadSharedPort",
+  "MisreadHiddenZone",
+  "MisreadInMonochrome",
+  "MisreadLabel",
+  "MisreadLabelAtOwnEnd",
+  "MisreadShrunkByHost",
+  "RefusedShrunkButLegible",
+]
+
 # ---- TLA+ / TLC temporal protocol models ----
 
 [tla.FixLoop]
