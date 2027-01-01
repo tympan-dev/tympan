@@ -107,6 +107,26 @@ A derived `Debug`, or `PartialEq` on a type holding an `Option`, is for tests an
 list it in `exclude` under `[package.metadata.charon]` in the kernel's `Cargo.toml`. A new
 `pub mod` needs nothing: the whole crate is translated.
 
+## The project flow
+
+Tympan follows the flow of the tauten repository, from "why build it" to proved code and back. The
+method and its skills live there, under `skills/`: `project-flow`, `world-charter`,
+`objective-check`, `rust-architecture` and `second-opinion` (on `main`; not in a release yet).
+`skills/project-flow` says which step a piece of work is at: read it before new work.
+
+| Document | Where | Status |
+|---|---|---|
+| Brief | None written. The nearest are D1 to D6 in `docs/spec/decisions.md` and the world model RFC (#501) | |
+| Inventory | None kept. The charter cites the code at the commit it names | |
+| Charter | `docs/foundation/world-charter.md` | Accepted by the owner on 2027-01-01 (P61). Older than the flow's template; re-cut to it at its first amendment, not before |
+
+- An agent never records a proposal as the owner's answer.
+- An agent never accepts an RFC. The owner's delegation in the next section says otherwise and stands
+  as written until the owner chooses. Proposed: an RFC that adds, changes or removes a verb waits for
+  the owner, and the rest stays delegated. Against it: it slows the work the delegation is meant to
+  speed up.
+- An agent never removes a feature on its own.
+
 ## Issues, milestones, RFCs
 
 All work is a GitHub issue in a milestone; a commit names its issue (`Refs #N`, `Closes #N` on
