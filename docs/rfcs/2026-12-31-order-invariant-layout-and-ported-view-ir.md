@@ -61,7 +61,7 @@ relational projections **$\mathcal{Q}(\mathcal{S})$** in Milestone `0.14-M5`:
 
 ## Observable behaviour
 
-- **Order invariance (`A5`):** Reordering `[box.*]` or edge declarations in TOML produces zero diff
+- **Order invariance (`A5`, planned: there is no `tympan fmt` yet):** Reordering `[box.*]` or edge declarations in TOML produces zero diff
   in rendered SVG/PNG; `tympan fmt` formats any figure to one canonical TOML representation.
 - **Mental-map diff (`A6`):** `tympan check v2.toml --before v1.toml` minimizes inversions/flips
   and reports `stability: { orthogonal_inversions, route_homotopy_flips, forced_flips: [...] }`.

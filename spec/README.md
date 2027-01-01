@@ -18,6 +18,13 @@ algebra, and TLA+ / TLC protocols).
 | `AlignmentAlgebra.als` | Nested container `strictLeft` partial orders + symmetric `align_with` equivalence classes | `QuotientAcyclicIffFeasible` | `NonVacuousNestedAlign` | `MutantSameRowOnlyCheck`, `MutantDirectedAlignOnly` |
 | `ArrangeGrid.als` | `tympan arrange` discrete CSS-grid spans + `--keep` relative order preservation | `ArrangeGridSound` | `NonVacuousKeepGrid` | `MutantLShapedSpan`, `MutantKeepDropsOrder` |
 
+`models/relational/TympanPercept.als` is registered in `bounded.toml` too and is run by
+`scripts/bounded`. It is a model of the checker as designed and not evidence about the code: which parts
+of the laws `A0`–`A4` it checks, at what size, and what it takes for granted is in the
+[world model RFC](../docs/rfcs/2026-12-31-tympan-model-and-completeness-basis.md#what-the-relational-model-checks).
+Its `A5` is about a writer for the planned `tympan fmt`.
+`models/relational/calibrate.py` also runs tauten's `alloy-referee` on it.
+
 ### TLA+ / TLC (`*.tla` + `*.cfg`)
 
 | Model | Scope | Passing `.cfg` | Reachability probe | Negative controls (violated invariant) |
@@ -35,5 +42,5 @@ scripts/bounded check               # offline SHA-256 & completeness gate (< 50 
 scripts/bounded check --self-test   # verify tampered specs and orphan files are rejected
 ```
 
-Every `.als`, `.tla`, and `.cfg` file under `spec/` must be registered in `bounded.toml`.
+Every `.als`, `.tla`, and `.cfg` file under `spec/` and `models/relational/` must be registered in `bounded.toml`.
 `scripts/bounded check` runs offline with zero Docker or JVM dependencies.

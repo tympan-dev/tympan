@@ -169,14 +169,350 @@
       },
       "file": "spec/SceneAlgebra.als",
       "solver": "sat4j"
+    },
+    "TympanPercept": {
+      "commands": {
+        "A0_NoRoomIsRefused": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A1_NothingSmudged": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_Boxes": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_ConnectorsAreEdges": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_EdgesAreConnectors": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_LinesKeepOffStrangers": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_OneHeadToALine": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_Order": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_Zones": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A3_Groups": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A3_LabelsOfBoxes": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A3_LabelsOfLines": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A4_PlacedIsLegible": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A5_PlannedWriter": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "AcceptsCrossing": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsLabels": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsMonochromeGroups": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsNestedZones": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsOverlappingZones": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsParallelEdges": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsPlacement": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsReorderedSource": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsSelfLoopAndReciprocal": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "AcceptsZoneRoundStranger": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_BorderOnWords": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_NotPainted": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_PaintedSmall": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_SameWords": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_TouchingLines": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_UnstatedOrder": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_WrongClaims": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_WrongColours": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_WrongWords": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadDanglingArrow": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadHiddenZone": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadInMonochrome": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadLabel": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadLabelAtOwnEnd": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadPhantomContour": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadShallowCrossing": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadSharedPort": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadShrunkByHost": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadWrongBox": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "ReadsNestedZones": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "ReadsOverlappingZones": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "RefusedNoRoom": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "RefusedShrunkButLegible": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "models/relational/TympanPercept.als",
+      "solver": "sat4j"
     }
   },
   "failures": 0,
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "2d7920863baeba896d8d64cdd9bcb72ec88ebd54a0038ccdb93b8f89c782588e",
-    "scripts/bounded": "8fa75dadc4295d5493fa7d006b8edbc34bbdb49736ffac9fb74af322bcd4d303",
+    "bounded.toml": "08c4da78456e73b9021278cbb385b422e38879667ecdbca7d97c79e34f53b78b",
+    "models/relational/TympanPercept.als": "6c7e33ae0f0fb7cb2755bbdcd161bffa297579acec40dc35ec6b8ce28563a0ec",
+    "scripts/bounded": "7c2718b461d7770c0a8add38f9d9592a329850acf682c38da9cb990e9f04c4bc",
     "spec/AlignmentAlgebra.als": "6521104475aba299a939fb8ac79295165bb3f17f08dd8ad5b577d4d6081df8e1",
     "spec/AlignmentSearch.cfg": "c00c1231b842039199ccd695335f59594f0e95fc34c91a0ec3085025de30359f",
     "spec/AlignmentSearch.mutant-AcceptWorse.cfg": "bc27615f1d81b867df0acb01392e74899cccb21b39f05fd9f304b3a7e97d98b2",
