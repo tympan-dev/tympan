@@ -18,7 +18,7 @@ are marked `superseded`; the empirical audit reports below are preserved as hist
 
 | File | Holds |
 |---|---|
-| [world-charter.md](world-charter.md) | **Draft, not accepted.** The entities, outside actors, shipped verbs and proposed objectives, with the evidence each has today and the choices left to the owner (`#501`). |
+| [world-charter.md](world-charter.md) | **Accepted 2027-01-01** (P61). The entities, outside actors, shipped verbs and objectives, with the evidence each has today and the questions still open (`#501`). |
 | [Forme.lean](Forme.lean) | Historical Lean sketch over a toy model (not linked to shipped Rust; not run by the gate). Scheduled for deletion in `#515` once the 4-tuple Ported View IR is proved over extracted `tympan-kernel`. |
 | [review/REPORT.md](review/REPORT.md) | Empirical review of Tympan 0.12.1 and Frisket 1.2.1 (2026-12-31), preserved as evidence for concrete defects (`t02-zone`, `t12-zone-foreign`, `org.png`, 3.2 pt embedded figures, 166/173 uncured warnings). Where the accepted $\mathcal{M}_{\text{tympan}}$ RFCs differ (e.g., modular Tympan/Frisket boundary, AST-blind Gestalt rejection, 4-tuple View Interface), the accepted RFCs hold. |
 | [review/evidence](review/evidence) | Trial sources, witness renders, and surface counts from the empirical review. |
