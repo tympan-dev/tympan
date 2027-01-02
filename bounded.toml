@@ -3,7 +3,7 @@
 # Verified offline by `scripts/bounded check` (zero JVM/Docker, < 50 ms) inside `scripts/gate`.
 # Refreshed by `scripts/bounded run` inside the pinned `tympan-bounded:v1` container.
 
-format = "tympan-bounded/1"
+format = "tympan-bounded/2"
 image = "tympan-bounded:v1"
 dockerfile = "spec/Dockerfile.bounded"
 
@@ -11,7 +11,7 @@ dockerfile = "spec/Dockerfile.bounded"
 version = "6.2.0"
 jar = "/opt/alloy/org.alloytools.alloy.dist.jar"
 sha256 = "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d"
-solver = "sat4j"
+solver = "glucose"
 
 [tools.tlc]
 version = "1.7.4"
@@ -51,29 +51,36 @@ passes = ["HarmonizationAndFitSafe"]
 probes = ["NonVacuousHarmonizedFit"]
 violates = ["MutantShrinkBelowMin", "MutantUnboundedPeerStretch"]
 
-# The laws of the checker as designed, and not of the code: models/relational/TympanPercept.als says
-# what is in it. `A5_PlannedWriter` is about a command that is not written. `violates` holds witnesses
-# and not mutants of the model: `Misread*` and `RefusedNoRoom` are figures of an honest tool that a
-# gate refuses; the two `*Shrunk*` are accepted and not placed by the host, and the second of them
-# does not mislead; `Limit_*` are accepted and misread, because something the model takes for granted
-# is missing or the model does not look at it.
+# The laws of the checker as designed, and not of the code: the head of models/relational/TympanPercept.als
+# says what they are evidence for. `probes` are accepted figures. `witnesses` are figures that the model as
+# it stands has to hold, and no mutants: `Case_*` meets the condition of a check, `Breach_*` breaks its
+# conclusion once the gate it is about is content, `Misread*` and `RefusedNoRoom` are refused, `Limit_*` are
+# accepted and misread, because of something taken for granted or not looked at. `controls` is the record
+# of repaired defects put back one by one, made by `controls_by`, which does not read this file.
 [alloy.TympanPercept]
 file = "models/relational/TympanPercept.als"
+controls = "models/relational/controls.json"
+controls_by = "models/relational/controls.py"
 passes = [
+  "A0_RoomyBoxesAreAccepted",
+  "A0_RoomyZonesAreAccepted",
+  "A0_RoomyLinesAreAccepted",
+  "A0_RoomyLabelsAreAccepted",
   "A0_NoRoomIsRefused",
-  "A1_NothingSmudged",
+  "A1_NothingOverlaid",
+  "A1_NothingBuried",
+  "A1_LinesPart",
   "A2_Boxes",
   "A2_Order",
   "A2_Zones",
-  "A2_EdgesAreConnectors",
-  "A2_ConnectorsAreEdges",
+  "A2_ThreeEdges",
+  "A2_EdgesAmongFour",
   "A2_OneHeadToALine",
   "A2_LinesKeepOffStrangers",
   "A3_Groups",
   "A3_LabelsOfBoxes",
   "A3_LabelsOfLines",
-  "A4_PlacedIsLegible",
-  "A5_PlannedWriter",
+  "A4_ShownIsLegible",
 ]
 probes = [
   "AcceptsOverlappingZones",
@@ -87,9 +94,8 @@ probes = [
   "AcceptsLabels",
   "AcceptsMonochromeGroups",
   "AcceptsPlacement",
-  "AcceptsReorderedSource",
 ]
-violates = [
+witnesses = [
   "RefusedNoRoom",
   "MisreadPhantomContour",
   "MisreadDanglingArrow",
@@ -100,8 +106,17 @@ violates = [
   "MisreadInMonochrome",
   "MisreadLabel",
   "MisreadLabelAtOwnEnd",
-  "MisreadShrunkByHost",
-  "RefusedShrunkButLegible",
+  "MisreadLinesOnLines",
+  "MisreadFork",
+  "MisreadStruckWords",
+  "MisreadSmallOffer",
+  "Limit_LeftOut",
+  "Limit_SharedLook",
+  "Limit_BuriedLine",
+  "Limit_BentTogether",
+  "Limit_LowFloor",
+  "Limit_ShrunkByHost",
+  "Limit_HarmlessShrink",
   "Limit_NotPainted",
   "Limit_PaintedSmall",
   "Limit_WrongWords",
@@ -110,7 +125,38 @@ violates = [
   "Limit_SameWords",
   "Limit_UnstatedOrder",
   "Limit_BorderOnWords",
-  "Limit_TouchingLines",
+  "Case_A0_RoomyBoxesAreAccepted",
+  "Case_A0_RoomyZonesAreAccepted",
+  "Case_A0_RoomyLinesAreAccepted",
+  "Case_A0_RoomyLabelsAreAccepted",
+  "Case_A1_NothingOverlaid",
+  "Case_A1_NothingBuried",
+  "Case_A1_LinesPart",
+  "Case_A2_Boxes",
+  "Case_A2_Order",
+  "Case_A2_ThreeEdges",
+  "Case_A2_EdgesAmongFour",
+  "Case_A2_OneHeadToALine",
+  "Case_A2_LinesKeepOffStrangers",
+  "Case_A3_Groups",
+  "Case_A3_LabelsOfBoxes",
+  "Case_A3_LabelsOfLines",
+  "Case_A4_ShownIsLegible",
+  "Breach_A1_NothingOverlaid",
+  "Breach_A1_NothingBuried",
+  "Breach_A1_LinesPart",
+  "Breach_A2_Boxes",
+  "Breach_A2_Order",
+  "Breach_A2_Zones",
+  "Breach_A2_ThreeEdges",
+  "Breach_A2_EdgesAmongFour",
+  "Breach_A2_OneHeadToALine",
+  "Breach_A2_LinesKeepOffStrangers",
+  "Breach_A3_Groups",
+  "Breach_A3_LabelsOfBoxes",
+  "Breach_A3_LabelsOfLines",
+  "Breach_A4_ShownIsLegible",
+  "Breach_A0_NoRoomIsRefused",
 ]
 
 # ---- TLA+ / TLC temporal protocol models ----

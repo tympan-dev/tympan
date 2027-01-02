@@ -6,6 +6,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "6 but 4 Int",
           "type": "check",
           "verdict": "ok"
         },
@@ -13,6 +14,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "6 but 4 Int",
           "type": "check",
           "verdict": "ok"
         },
@@ -20,6 +22,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "6 but 4 Int",
           "type": "run",
           "verdict": "ok"
         },
@@ -27,12 +30,13 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "5 but 4 Int",
           "type": "check",
           "verdict": "ok"
         }
       },
       "file": "spec/AlignmentAlgebra.als",
-      "solver": "sat4j"
+      "solver": "glucose"
     },
     "ArrangeGrid": {
       "commands": {
@@ -40,6 +44,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "4 but 3 OldRow, 3 OldCol, 4 Row, 4 Col",
           "type": "check",
           "verdict": "ok"
         },
@@ -47,6 +52,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "3",
           "type": "check",
           "verdict": "ok"
         },
@@ -54,6 +60,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "3",
           "type": "check",
           "verdict": "ok"
         },
@@ -61,12 +68,13 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "4 but 2 OldRow, 2 OldCol, 4 Row, 4 Col",
           "type": "run",
           "verdict": "ok"
         }
       },
       "file": "spec/ArrangeGrid.als",
-      "solver": "sat4j"
+      "solver": "glucose"
     },
     "ConnectorGrammar": {
       "commands": {
@@ -74,6 +82,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "5",
           "type": "check",
           "verdict": "ok"
         },
@@ -81,6 +90,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "5",
           "type": "run",
           "verdict": "ok"
         },
@@ -88,6 +98,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "5",
           "type": "run",
           "verdict": "ok"
         },
@@ -95,12 +106,13 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "5",
           "type": "run",
           "verdict": "ok"
         }
       },
       "file": "spec/ConnectorGrammar.als",
-      "solver": "sat4j"
+      "solver": "glucose"
     },
     "ProportionHarmonization": {
       "commands": {
@@ -108,6 +120,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "4 but 5 Int",
           "type": "check",
           "verdict": "ok"
         },
@@ -115,6 +128,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "4 but 5 Int",
           "type": "run",
           "verdict": "ok"
         },
@@ -122,6 +136,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "4 but 5 Int",
           "type": "run",
           "verdict": "ok"
         },
@@ -129,12 +144,13 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "4 but 5 Int",
           "type": "run",
           "verdict": "ok"
         }
       },
       "file": "spec/ProportionHarmonization.als",
-      "solver": "sat4j"
+      "solver": "glucose"
     },
     "SceneAlgebra": {
       "commands": {
@@ -142,6 +158,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "4",
           "type": "check",
           "verdict": "ok"
         },
@@ -149,6 +166,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "4",
           "type": "check",
           "verdict": "ok"
         },
@@ -156,6 +174,7 @@
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
+          "scope": "4",
           "type": "check",
           "verdict": "ok"
         },
@@ -163,12 +182,13 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "4 but 5 Box",
           "type": "run",
           "verdict": "ok"
         }
       },
       "file": "spec/SceneAlgebra.als",
-      "solver": "sat4j"
+      "solver": "glucose"
     },
     "TympanPercept": {
       "commands": {
@@ -176,13 +196,63 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 12 Pos, 1 Zone, 0 Connector, 0 Note, 6 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot",
           "type": "check",
           "verdict": "ok"
         },
-        "A1_NothingSmudged": {
+        "A0_RoomyBoxesAreAccepted": {
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 7 Pos, 4 Entity, 0 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot, 4 Look, 4 Hue",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A0_RoomyLabelsAreAccepted": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A0_RoomyLinesAreAccepted": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 6 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A0_RoomyZonesAreAccepted": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 13 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A1_LinesPart": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 9 Ink, 4 Piece, 4 Item, 2 Curve, 4 Word, 6 Spot",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A1_NothingBuried": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 2 Zone, 1 Connector, 2 Note, 9 Ink, 6 Item, 1 Curve, 4 Word, 4 Spot",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A1_NothingOverlaid": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 2 Connector, 2 Note, 9 Ink, 5 Item, 2 Curve, 4 Word, 4 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -190,20 +260,15 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 3 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
           "type": "check",
           "verdict": "ok"
         },
-        "A2_ConnectorsAreEdges": {
+        "A2_EdgesAmongFour": {
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
-          "type": "check",
-          "verdict": "ok"
-        },
-        "A2_EdgesAreConnectors": {
-          "expected": "UNSAT",
-          "kind": "pass",
-          "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 6 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -211,6 +276,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 1 Connector, 0 Note, 8 Ink, 3 Piece, 4 Item, 1 Curve, 4 Word, 4 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -218,6 +284,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 5 Piece, 2 HeadInk, 2 Item, 2 Curve, 2 Word, 6 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -225,6 +292,15 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "4 but exactly 1 Raster, 9 Pos, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "A2_ThreeEdges": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 3 Connector, 0 Note, 9 Ink, 4 Piece, 3 HeadInk, 2 Item, 3 Curve, 2 Word, 7 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -232,6 +308,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 14 Pos, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -239,6 +316,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "4 but exactly 1 Raster, 9 Pos, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -246,6 +324,7 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 1 Connector, 2 Note, 8 Ink, 2 Piece, 2 TextInk, 5 Item, 1 Curve, 5 Word, 3 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -253,20 +332,15 @@
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 2 Entity, 0 Zone, 2 Connector, 2 Note, 8 Ink, 2 Piece, 2 TextInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
           "type": "check",
           "verdict": "ok"
         },
-        "A4_PlacedIsLegible": {
+        "A4_ShownIsLegible": {
           "expected": "UNSAT",
           "kind": "pass",
           "outcome": "UNSAT",
-          "type": "check",
-          "verdict": "ok"
-        },
-        "A5_PlannedWriter": {
-          "expected": "UNSAT",
-          "kind": "pass",
-          "outcome": "UNSAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
           "type": "check",
           "verdict": "ok"
         },
@@ -274,6 +348,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 11 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 9 Ink, 3 Piece, 4 Item, 2 Curve, 4 Word, 8 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -281,6 +356,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 14 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 4 Item, 1 Curve, 4 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -288,6 +364,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "3 but exactly 2 Raster, 8 Pos, 0 Zone, 0 Connector, 0 Note, 3 Ink, 3 Item, 0 Curve, 3 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -295,6 +372,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 13 Pos, 2 Entity, 2 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -302,6 +380,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 13 Pos, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -309,6 +388,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 8 Pos, 2 Entity, 0 Zone, 2 Connector, 0 Note, 6 Ink, 2 Item, 2 Curve, 2 Word, 6 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -316,13 +396,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
-          "type": "run",
-          "verdict": "ok"
-        },
-        "AcceptsReorderedSource": {
-          "expected": "SAT",
-          "kind": "probe",
-          "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 13 Pos, 2 Entity, 1 Zone, 1 Connector, 1 Note, 6 Ink, 4 Item, 1 Curve, 3 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -330,6 +404,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 9 Pos, 2 Entity, 0 Zone, 3 Connector, 0 Note, 10 Ink, 5 Piece, 3 HeadInk, 2 Item, 3 Curve, 2 Word, 8 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -337,139 +412,487 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "2 but exactly 2 Raster, 11 Pos, 3 Entity, 1 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 3 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A0_NoRoomIsRefused": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 12 Pos, 1 Zone, 0 Connector, 0 Note, 6 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A1_LinesPart": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 9 Ink, 4 Piece, 4 Item, 2 Curve, 4 Word, 6 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A1_NothingBuried": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 2 Zone, 1 Connector, 2 Note, 9 Ink, 6 Item, 1 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A1_NothingOverlaid": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 2 Connector, 2 Note, 9 Ink, 5 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_Boxes": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 3 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_EdgesAmongFour": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 6 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_LinesKeepOffStrangers": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 1 Connector, 0 Note, 8 Ink, 3 Piece, 4 Item, 1 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_OneHeadToALine": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 5 Piece, 2 HeadInk, 2 Item, 2 Curve, 2 Word, 6 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_Order": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "4 but exactly 1 Raster, 9 Pos, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_ThreeEdges": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 3 Connector, 0 Note, 9 Ink, 4 Piece, 3 HeadInk, 2 Item, 3 Curve, 2 Word, 7 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A2_Zones": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 14 Pos, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A3_Groups": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "4 but exactly 1 Raster, 9 Pos, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A3_LabelsOfBoxes": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 1 Connector, 2 Note, 8 Ink, 2 Piece, 2 TextInk, 5 Item, 1 Curve, 5 Word, 3 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A3_LabelsOfLines": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 2 Entity, 0 Zone, 2 Connector, 2 Note, 8 Ink, 2 Piece, 2 TextInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Breach_A4_ShownIsLegible": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A0_RoomyBoxesAreAccepted": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 7 Pos, 4 Entity, 0 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot, 4 Look, 4 Hue",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A0_RoomyLabelsAreAccepted": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A0_RoomyLinesAreAccepted": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 6 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A0_RoomyZonesAreAccepted": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 13 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A1_LinesPart": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 9 Ink, 4 Piece, 4 Item, 2 Curve, 4 Word, 6 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A1_NothingBuried": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 2 Zone, 1 Connector, 2 Note, 9 Ink, 6 Item, 1 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A1_NothingOverlaid": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 2 Connector, 2 Note, 9 Ink, 5 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A2_Boxes": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 3 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A2_EdgesAmongFour": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 6 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A2_LinesKeepOffStrangers": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 1 Connector, 0 Note, 8 Ink, 3 Piece, 4 Item, 1 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A2_OneHeadToALine": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 5 Piece, 2 HeadInk, 2 Item, 2 Curve, 2 Word, 6 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A2_Order": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "4 but exactly 1 Raster, 9 Pos, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A2_ThreeEdges": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 3 Connector, 0 Note, 9 Ink, 4 Piece, 3 HeadInk, 2 Item, 3 Curve, 2 Word, 7 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A3_Groups": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "4 but exactly 1 Raster, 9 Pos, 0 Zone, 0 Connector, 0 Note, 5 Ink, 4 Item, 0 Curve, 5 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A3_LabelsOfBoxes": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 1 Connector, 2 Note, 8 Ink, 2 Piece, 2 TextInk, 5 Item, 1 Curve, 5 Word, 3 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A3_LabelsOfLines": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 2 Entity, 0 Zone, 2 Connector, 2 Note, 8 Ink, 2 Piece, 2 TextInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Case_A4_ShownIsLegible": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_BentTogether": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_BorderOnWords": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 11 Pos, 1 Entity, 1 Zone, 0 Connector, 1 Note, 3 Ink, 3 Item, 0 Curve, 2 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_BuriedLine": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 1 Connector, 0 Note, 4 Ink, 2 Item, 1 Curve, 2 Word, 2 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_HarmlessShrink": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 5 Pos, 1 Entity, 0 Zone, 0 Connector, 0 Note, 1 Ink, 1 Item, 0 Curve, 1 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_LeftOut": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 6 Pos, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_LowFloor": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 5 Pos, 1 Entity, 0 Zone, 0 Connector, 0 Note, 1 Ink, 1 Item, 0 Curve, 1 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_NotPainted": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 6 Pos, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_PaintedSmall": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 11 Pos, 2 Entity, 1 Zone, 0 Connector, 0 Note, 3 Ink, 3 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_SameWords": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 1 Connector, 0 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot",
           "type": "run",
           "verdict": "ok"
         },
-        "Limit_TouchingLines": {
+        "Limit_SharedLook": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 6 Pos, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "Limit_ShrunkByHost": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 5 Pos, 1 Entity, 0 Zone, 0 Connector, 0 Note, 1 Ink, 1 Item, 0 Curve, 1 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_UnstatedOrder": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 6 Pos, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_WrongClaims": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 1 Connector, 0 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_WrongColours": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 6 Pos, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "Limit_WrongWords": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 6 Pos, 2 Entity, 0 Zone, 0 Connector, 0 Note, 2 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadDanglingArrow": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 8 Pos, 0 Zone, 0 Note, 4 Ink, 2 Item, 0 Curve, 2 Word, 2 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadFork": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 8 Pos, 3 Entity, 0 Zone, 2 Connector, 0 Note, 7 Ink, 2 Piece, 2 HeadInk, 3 Item, 2 Curve, 3 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadHiddenZone": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 13 Pos, 2 Entity, 2 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadInMonochrome": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 8 Pos, 0 Zone, 0 Connector, 0 Note, 3 Ink, 3 Item, 0 Curve, 3 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadLabel": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 10 Pos, 2 Entity, 0 Zone, 0 Connector, 1 Note, 3 Ink, 3 Item, 0 Curve, 3 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadLabelAtOwnEnd": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 1 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadLinesOnLines": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadPhantomContour": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 8 Pos, 0 Connector, 0 Note, 3 Ink, 2 Item, 0 Curve, 2 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadShallowCrossing": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "1 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadSharedPort": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 2 Connector, 0 Note, 7 Ink, 3 Item, 2 Curve, 3 Word, 4 Spot",
           "type": "run",
           "verdict": "ok"
         },
-        "MisreadShrunkByHost": {
+        "MisreadSmallOffer": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 5 Pos, 1 Entity, 0 Zone, 0 Connector, 0 Note, 1 Ink, 1 Item, 0 Curve, 1 Word, 0 Spot",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MisreadStruckWords": {
+          "expected": "SAT",
+          "kind": "witness",
+          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 1 Connector, 0 Note, 4 Ink, 2 Item, 1 Curve, 2 Word, 2 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "MisreadWrongBox": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 9 Pos, 3 Entity, 0 Zone, 1 Connector, 0 Note, 5 Ink, 3 Item, 1 Curve, 3 Word, 2 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -477,6 +900,7 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 14 Pos, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
@@ -484,35 +908,32 @@
           "expected": "SAT",
           "kind": "probe",
           "outcome": "SAT",
+          "scope": "3 but exactly 1 Raster, 14 Pos, 4 Entity, 2 Zone, 0 Connector, 0 Note, 6 Ink, 6 Item, 0 Curve, 4 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         },
         "RefusedNoRoom": {
           "expected": "SAT",
-          "kind": "mutant",
+          "kind": "witness",
           "outcome": "SAT",
-          "type": "run",
-          "verdict": "ok"
-        },
-        "RefusedShrunkButLegible": {
-          "expected": "SAT",
-          "kind": "mutant",
-          "outcome": "SAT",
+          "scope": "2 but exactly 1 Raster, 11 Pos, 3 Entity, 1 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 3 Word, 0 Spot",
           "type": "run",
           "verdict": "ok"
         }
       },
       "file": "models/relational/TympanPercept.als",
-      "solver": "sat4j"
+      "solver": "glucose"
     }
   },
   "failures": 0,
-  "format": "tympan-bounded/1",
+  "format": "tympan-bounded/2",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "08c4da78456e73b9021278cbb385b422e38879667ecdbca7d97c79e34f53b78b",
-    "models/relational/TympanPercept.als": "6c7e33ae0f0fb7cb2755bbdcd161bffa297579acec40dc35ec6b8ce28563a0ec",
-    "scripts/bounded": "7c2718b461d7770c0a8add38f9d9592a329850acf682c38da9cb990e9f04c4bc",
+    "bounded.toml": "7a40f9509d50a9b988b277e0a83464ae19aa9461f4ac603c5f455c0902806852",
+    "models/relational/TympanPercept.als": "9b25f4e9c41f6e9cf3093bd4b125fa2f796d2e2fb526a57bc2049778c69dc566",
+    "models/relational/controls.json": "1e96178f8769bd12a6f977ea1b61dd416bb0139b3e384c79f35163c7764bdc29",
+    "models/relational/controls.py": "6e07f43fb58f29b2cf955cbee968824f40ad2c81ff675a017a8fef2804d926c7",
+    "scripts/bounded": "1f08906727d07799b61b45f7fb7238f663b9827a6f46516f85293c3fd4861cb0",
     "spec/AlignmentAlgebra.als": "6521104475aba299a939fb8ac79295165bb3f17f08dd8ad5b577d4d6081df8e1",
     "spec/AlignmentSearch.cfg": "c00c1231b842039199ccd695335f59594f0e95fc34c91a0ec3085025de30359f",
     "spec/AlignmentSearch.mutant-AcceptWorse.cfg": "bc27615f1d81b867df0acb01392e74899cccb21b39f05fd9f304b3a7e97d98b2",
@@ -763,7 +1184,7 @@
     "alloy": {
       "jar": "/opt/alloy/org.alloytools.alloy.dist.jar",
       "sha256": "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d",
-      "solver": "sat4j",
+      "solver": "glucose",
       "version": "6.2.0"
     },
     "tlc": {
