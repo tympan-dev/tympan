@@ -1,0 +1,72 @@
+{
+ "model_sha256": "9b25f4e9c41f6e9cf3093bd4b125fa2f796d2e2fb526a57bc2049778c69dc566",
+ "solver": "glucose",
+ "controls": {
+  "no gate keeps lines off the words of a box": {
+   "check": "A1_NothingOverlaid",
+   "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 2 Connector, 2 Note, 9 Ink, 5 Item, 2 Curve, 4 Word, 4 Spot",
+   "outcome": "SAT",
+   "seconds": 4.6
+  },
+  "a zone may be painted after the boxes": {
+   "check": "A1_NothingBuried",
+   "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 2 Zone, 1 Connector, 2 Note, 9 Ink, 6 Item, 1 Curve, 4 Word, 4 Spot",
+   "outcome": "SAT",
+   "seconds": 2.9
+  },
+  "lines may be painted under boxes": {
+   "check": "A2_OneHeadToALine",
+   "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 5 Piece, 2 HeadInk, 2 Item, 2 Curve, 2 Word, 6 Spot",
+   "outcome": "SAT",
+   "seconds": 3.7
+  },
+  "the report listens to one gate only": {
+   "check": "A2_Boxes",
+   "scope": "3 but exactly 1 Raster, 8 Pos, 3 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
+   "outcome": "SAT",
+   "seconds": 3.5
+  },
+  "every figure with a zone is refused": {
+   "check": "A0_RoomyZonesAreAccepted",
+   "scope": "3 but exactly 1 Raster, 13 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot",
+   "outcome": "SAT",
+   "seconds": 4.1
+  },
+  "every figure with two boxes is refused": {
+   "check": "A0_RoomyBoxesAreAccepted",
+   "scope": "3 but exactly 1 Raster, 7 Pos, 4 Entity, 0 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot, 4 Look, 4 Hue",
+   "outcome": "SAT",
+   "seconds": 3.3
+  },
+  "every figure with a line is refused": {
+   "check": "A0_RoomyLinesAreAccepted",
+   "scope": "1 but exactly 1 Raster, 6 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot",
+   "outcome": "SAT",
+   "seconds": 3.4
+  },
+  "every figure with a label is refused": {
+   "check": "A0_RoomyLabelsAreAccepted",
+   "scope": "1 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot",
+   "outcome": "SAT",
+   "seconds": 3.6
+  },
+  "an offer below the floor is taken": {
+   "check": "A4_ShownIsLegible",
+   "scope": "3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 1 Connector, 1 Note, 8 Ink, 5 Item, 1 Curve, 4 Word, 3 Spot",
+   "outcome": "SAT",
+   "seconds": 2.7
+  },
+  "flat lines may lie on each other": {
+   "check": "A1_LinesPart",
+   "scope": "3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 9 Ink, 4 Piece, 4 Item, 2 Curve, 4 Word, 6 Spot",
+   "outcome": "SAT",
+   "seconds": 5.3
+  },
+  "a line may run back along itself or end on itself": {
+   "check": "A2_ThreeEdges",
+   "scope": "1 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 3 Connector, 0 Note, 9 Ink, 4 Piece, 3 HeadInk, 2 Item, 3 Curve, 2 Word, 7 Spot",
+   "outcome": "SAT",
+   "seconds": 5.8
+  }
+ }
+}

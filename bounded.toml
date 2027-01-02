@@ -55,12 +55,12 @@ violates = ["MutantShrinkBelowMin", "MutantUnboundedPeerStretch"]
 # says what they are evidence for. `probes` are accepted figures. `witnesses` are figures that the model as
 # it stands has to hold, and no mutants: `Case_*` meets the condition of a check, `Breach_*` breaks its
 # conclusion once the gate it is about is content, `Misread*` and `RefusedNoRoom` are refused, `Limit_*` are
-# accepted and misread, because of something taken for granted or not looked at. The mutants are generated:
-# `faults` is their record, made by `faults_by`, which does not read this file.
+# accepted and misread, because of something taken for granted or not looked at. `controls` is the record
+# of repaired defects put back one by one, made by `controls_by`, which does not read this file.
 [alloy.TympanPercept]
 file = "models/relational/TympanPercept.als"
-faults = "models/relational/mutants.json"
-faults_by = "models/relational/mutants.py"
+controls = "models/relational/controls.json"
+controls_by = "models/relational/controls.py"
 passes = [
   "A0_RoomyBoxesAreAccepted",
   "A0_RoomyZonesAreAccepted",

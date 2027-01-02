@@ -71,12 +71,11 @@ irredundancy basis, and a strict **modular boundary** between Tympan and Frisket
      depiction equivalences and an explicit enumerated list of forbidden false cues).
 3. **Eight Falsifiable Laws (`A0` Liveness + `A1`–`A7`).** The bounded Alloy 6 model
    [`models/relational/TympanPercept.als`](../../models/relational/TympanPercept.als) checks the
-   *design* of the checker for parts of **`A0`–`A5`**: for a small figure that passes the designed
+   *design* of the checker for parts of **`A0`–`A4`**: for a small figure that passes the designed
    gates, a reader of the ink alone recovers what the source says, if the tool paints every thing,
    whole and with its own words and colours, and no two things have the same words. What of each law is in it is
    stated under [What the relational model checks](#what-the-relational-model-checks). It is not
-   evidence about the code. Of **`A5`** it has only a definition: `tympan fmt` is planned (`#512`).
-   **`A6`** (`--before` rank-inversion counting, `#513`) and **`A7`**
+   evidence about the code. **`A5`** (`tympan fmt`, `#512`), **`A6`** (`--before` rank-inversion counting, `#513`) and **`A7`**
    (item-level `Loc`, `collet.loc.v1`, and MCP `outputSchema`, `#508`–`#511`) are planned: there is no
    proof and no enforcement yet.
 4. **Core CLI Surface** (`check`, `render`, `query`, `fmt`, `fix`, `md`, `guide`/`schema`/`kit`, and
@@ -98,7 +97,7 @@ irredundancy basis, and a strict **modular boundary** between Tympan and Frisket
   invariance).
 - **Unchecked kernel bypasses & proved dead code:** curved routes/arrowheads bypass `Scene` via
   `draw_free` (`crates/tympan-layout/src/route/paint/line.rs:97`), `[zone.*]` bypasses `Scene` in
-  `zones.rs`, `raster.rs` never snaps/re-checks curves, and `proofs/Calibrate.lean` calibrates
+  `zones.rs`, and `proofs/Calibrate.lean` calibrates
   functions with zero live production callers (`soft_backdrop_member_contained`,
   `adaptive_scallop_hull_ok`, `port_departure_ok`).
 - **Forced Tympan+Frisket merger:** merging linear prose, Markdown authoring, and Google Docs
@@ -212,10 +211,10 @@ show the defect; which part of a law the model checks is in the table after this
 | Law | Formal Statement | Degenerate Tool $T_{\text{awful}}$ Defeated |
 |---|---|---|
 | **A0 · Non-Vacuous Liveness** | Every well-formed relational figure within stated room/floor bounds for each supported `(law × encoding)` and `(view × slot)` pair is accepted (`ok = true`). | `AlwaysRefuse` (`ok = false` on every input, which vacuously satisfies every safety-only `ok => ...` implication; the `Accepts*` runs). |
-| **A1 · Zero Unchecked Ink & Hull Binding** | Every emitted `Op` (curves, heads, Euler zones, shapes) enters `tympan_kernel::check` on continuous and snapped grids, every `Op`'s hull lies inside its checked `Scene` item, and every theorem in `Calibrate.lean` guards a live checked property (never discarded). | `draw_free` curve/head bypass (`MisreadPhantomContour`, `MisreadDanglingArrow`), post-layout `zones.rs`, unsnapped curves in `raster.rs`, called-but-discarded checks (`!ok \|\| true`). |
+| **A1 · Zero Unchecked Ink & Hull Binding** | Every emitted `Op` (curves, heads, Euler zones, shapes) enters `tympan_kernel::check` on continuous and snapped grids, every `Op`'s hull lies inside its checked `Scene` item, and every theorem in `Calibrate.lean` guards a live checked property (never discarded). | `draw_free` curve/head bypass (`MisreadPhantomContour`, `MisreadDanglingArrow`), post-layout `zones.rs`, called-but-discarded checks (`!ok \|\| true`). |
 | **A2 · Concrete Geometric Depiction & Enumerated False-Cue Ban** | `ok` holds only when all 6 concrete depiction clauses hold on $\text{erase}(\Sigma_{\text{ink}})$ (`sound` reserved for Lean-proved clauses) and zero enumerated false cues occur (stranger in zone, occluded zone contour, `< 30°` local-tangent curve crossing `#523`, unbound chromatic hue, non-zero ratio bar, phantom unowned boxes). | Zone swallowing stranger (`trials/zone.toml`, `RefusedNoRoom`), occluded zone (`MisreadHiddenZone`), cubic hugging a line at `0.85°` with `90°` chords (`#523`, `MisreadShallowCrossing`), an edge drawn to another box (`MisreadWrongBox`), arbitrary chromatic hue on ungrouped boxes. |
 | **A3 · Role-Indexed Contrast, Multi-Channel Gamut & Voronoi Attribution** | Em-size floor (`print_size_exact`, `G011`), role/size/weight-indexed APCA `apca_threshold(role, size, weight)`, true-grey neutral `slate` (`>= 10` normal, `#489`), **multi-channel class discriminability** per vision mode (normal, dichromacy, monochrome: hue distance OR secondary label/dash/shape/spatial channel), local-tangent crossings $\ge 30^\circ$, and Voronoi/leader label attribution (excluding incident endpoints). | Ambiguous labels (`MisreadLabel`, `MisreadLabelAtOwnEnd`), 3.2 pt labels, cyan/slate `9.9 < 10` light-line proximity (`MisreadInMonochrome`), or an unsatisfiable monochrome-hue-only rule (`AcceptsMonochromeGroups` passes) that rejects Tympan's own 8-hue kit (where 26/36 line pairs have greyscale $|\Delta L|\times 100 < 10$). |
-| **A4 · Compositional View Closure & Bilateral Host Offer** | Views compose via two-pass `(Measure, Tracks, Ports, Obstacles, Floor)` (laminar boxes + Euler zone overlay layer); bilateral `HostOffer(W_max, H_max, s_body, s_min, ground, polarity, px_ratio, kit_digest)` binds both Tympan's re-typesetting/refusal duty and the Host's 1:1 `figure_parity_ok` placement duty. | Post-raster photograph shrinking to 3.2 pt in Frisket (`MisreadShrunkByHost`); `judged.rs:79-105` 4-mode exclusion. |
+| **A4 · Compositional View Closure & Bilateral Host Offer** | Views compose via two-pass `(Measure, Tracks, Ports, Obstacles, Floor)` (laminar boxes + Euler zone overlay layer); bilateral `HostOffer(W_max, H_max, s_body, s_min, ground, polarity, px_ratio, kit_digest)` binds both Tympan's re-typesetting/refusal duty and the Host's 1:1 `figure_parity_ok` placement duty. | Post-raster photograph shrinking to 3.2 pt in Frisket (`Limit_ShrunkByHost`); `judged.rs:79-105` 4-mode exclusion. |
 | **A5 · Canonical `fmt` & Order Invariance** | Two sources $s_1, s_2$ with equivalent content, views, and pins (with explicit `id`s on parallel multi-edges; topological rank scoped to `order`/`tree` laws) satisfy `fmt(s_1) = fmt(s_2)` *iff* they carry equal semantic content, and produce identical derived layout and bytes. | Order-sensitive `noOpFmt` (`fmt(s) = s`) and meaning-collapsing constant `fmt(s) = c`, plus declaration-order layout seeding. |
 | **A6 · Checkable Mental-Map Stability** | Relative to `--before s0` or pins $\Pi$, `stability::count_inversions` reports the exact orthogonal rank-inversion count (`Loc`-annotated) and preserves zero inversions among untouched acyclic items. | Unchecked "shuffle all and claim forced" heuristics or silent reshuffling on mid-flow insertion (`#464`). |
 | **A7 · Total Item-Level `Loc` & Collet $\mathcal{B}_2$ Pipe Plane** | Total non-null `Loc` pointing to the offending item/key span (`FileRoot` restricted to a closed list of whole-file codes); `-` stdin/stdout; `--locs` (`collet.loc.v1`); `--debug-svg` watermarked draft on `!ok` (amendment to P9); `query`; `--kit-default`; MCP `outputSchema`. | 17–18 `location: None` sites, blanket `1:1` `FileRoot` dummy locations, 2,221-LOC unused `tympan.plan/v1-draft`, unschematized MCP text blobs. |
@@ -228,31 +227,52 @@ into paint; gates judge claims against geometry. The asserts for boxes, zones, e
 labels say that the reading of an accepted figure equals the meaning. Those for order, smudging,
 placement and the cramped slot say less, as the table states.
 
+**What it is evidence for.** That the designed gates, taken together and up to the size in the table, let
+no figure through that is misread in the ways the laws name, and do not refuse a figure that is laid out
+with room. Of the [charter](../foundation/world-charter.md) it bears on one clause, the false `ok` of 4.1,
+and on the stronger goal of 4.2, for box diagrams alone. **It is not evidence about the program**, and it
+says nothing of files and failed runs (4.1, `#539`), `[[allow]]`, ignored keys (4.2), closure (4.3, `#538`),
+the class of figures (4.4, `#518`) or running a verb twice (4.5, `#537`).
+
 **The gates are the checker as designed.** Not in the code yet: zones (`#503`), attribution
-(`#504`), kit looks (`#494`), the offer (`#507`), and the rule that no line starts where the head of
-another lands (`#542`), on which the edge asserts rest.
+(`#504`), kit looks (`#494`), the offer of a host (`#507`), and the rule that no line starts where the head
+of another lands (`#542`), on which the edge checks rest.
 
-**Taken of the tool and the source, checked by nothing:** every box, zone and note is painted
-(`#543`); paint fills its claimed rectangle to within a step; the words, hues and signs painted are
-the source's; the claims given to the checker are the source's; no two things have the same words
-(`#544`). A tool that breaks one of these is not stopped by any gate. For each, a `Limit_*` run of the
-model shows an accepted figure that is then misread.
+**What is taken for granted, and its fate.** Each is a member of `Assumption` in the model. Without it an
+accepted figure is misread, and a run shows that figure. Nothing else about the tool is a fact: what the
+layout, the painter and the host do is either here or a gate.
 
-**Everything is bounded**, and each check has a scope of its own. The third column is part of what a
-check says.
+| Taken | Fate | Without it |
+|---|---|---|
+| Every thing of the source has one item, and every item is of one thing | limit: nothing in the run compares the scene with the source. `reading_sides_rows_and_groups_match_the_placed_scene` compares a part over the corpus | `Limit_LeftOut` |
+| The claims given to the checker are the source's | limit, as above | `Limit_WrongClaims` |
+| Each category has a look of its own | limit: nothing asks it of a source | `Limit_SharedLook` |
+| Every box, zone and note is painted | limit, `#543` | `Limit_NotPainted` |
+| Paint fills its rectangle to within a step, and the words of a box stand on it | limit, `#543` | `Limit_PaintedSmall` |
+| The words, hues and signs painted are the source's | limit, `#543` | `Limit_WrongWords`, `Limit_WrongColours` |
+| Lines and heads are painted after every box | limit: `covered.rs` does not look at the order of its entries | `Limit_BuriedLine` |
+| The angle test misses no meeting of lines that slant or bend | granted for the code by `transverse_crossing_sound` and `check_sound_curves_pair` ([kernel record](../spec/kernel.md)), which leave out ink near a contact that two lines share | `Limit_BentTogether` |
+| No two things have the same words | limit, `#544` | `Limit_SameWords` |
+| The kit's least type size can be read | limit: a number about eyes | `Limit_LowFloor` |
+| The host shows the picture 1:1 on the ground it named | limit: a host that rescales is out of scope for now (charter Q1, `#507`) | `Limit_ShrunkByHost` |
+
+**Everything is bounded**, and each check has a scope of its own: nothing was found up to the size in the
+third column, which is no proof.
 
 | Law | In the model | Largest figure checked | Not in the model |
 |---|---|---|---|
-| **A0** | Some chosen figures are drawn and accepted: crossing lines, a self-loop with a pair both ways, parallel lines, overlapping zones, nested zones, a zone round a stranger, labels, monochrome groups, a placed picture. A zone round a stranger in a slot with room for one row is refused. | The refusal: three boxes, one zone, 10 steps | That *every* figure within bounds is accepted. |
-| **A1** | No words, box or line lies on a box or on words, and only zones are under a zone's fill, whoever painted it, on any one raster. | Two boxes, a zone, a line, two labels, 7 steps | Strokes; a zone's border over words (`Limit_BorderOnWords`); lines on lines; `Calibrate.lean`. |
-| **A2** | Boxes, zones (also nested and overlapping ones) and edges are read exactly: none missing and no phantom. Every stated order is read. | Boxes: 4. Order: 4 boxes, 9 steps. Zones: 2, with 4 boxes, 13 steps. Edges: 2 between 2 boxes, 5 steps | Orders that are seen and not stated: the reader sees them and the model does not forbid it (`Limit_UnstatedOrder`). A line that ends on the middle of another (`Limit_TouchingLines`). Two lines with four different boxes. The ratio baseline (`G015`), trees and nested containers, notched contours, lines with no head or two. |
-| **A3** | Groups and ungrouped boxes are read exactly in normal, dichromatic and monochrome vision; a label is read as its target's and nothing else's. | Groups: 4 boxes. Labels: one label, with 3 boxes and a line, or 2 boxes and 2 lines, 7 steps | Contrast by role and size; leaders and series-colour ties; labels beside each other. |
-| **A4** | A picture that the host places as it was offered, which is at 1:1 on the offered ground, is whole, its type is legible and its colours show. This is close to the definition of "placed". | Two boxes, 5 steps | View closure, `polarity`, `px_ratio`, `kit_digest`. |
-| **A5** (planned) | Nothing about Tympan: there is no `tympan fmt` yet. The model shows that a writer which emits the entries in the order of their keys would keep the meaning, be idempotent, and give the same bytes exactly for the same meaning. | 4 entries on 4 lines | The command (`#512`), derived layout, and that the output bytes do not depend on order. |
+| **A0** | A figure laid out with room is accepted: separate boxes in groups and in a stated order, separate and nested zones, straight lines that cross in the open, labels near their own. The `Accepts*` runs are accepted figures of harder shapes. A zone round a stranger in a slot with room for one row is refused. | 4 boxes, 7 steps; 3 boxes, 2 zones, 13 steps; 4 boxes, 2 lines, 6 steps; 2 boxes, 1 line, 2 labels, 11 steps. The refusal: 3 boxes, 1 zone, 12 steps | That *every* figure within bounds is accepted: bent lines, self-loops and overlapping zones are runs and no check. |
+| **A1** | No words, box or line lies on a box or on words, a box's own words included; nothing but zones is under a fill; no line lies along another or ends on its middle. Whoever painted it. | 2 boxes, 1 zone, 2 lines, 2 labels, 8 steps; fills: 2 boxes, 2 zones, 1 line, 2 labels, 8 steps; lines: 4 boxes, 2 lines, 8 steps | A zone's border over words (`Limit_BorderOnWords`); what heads and strokes hide; a line along the border of its own box. |
+| **A2** | Boxes are read by words that can be made out, zones (also nested and overlapping ones) and edges exactly: none missing, each as often as stated, and no phantom. Every stated order is read. | Boxes: 3 boxes, 1 zone, 1 line, 1 label, 8 steps. Order: 4 boxes, 9 steps. Zones: 4 boxes, 2 zones, 14 steps. Edges: 2 boxes, 3 lines, 7 steps; 4 boxes, 2 lines, 6 steps | Orders that are seen and not stated (`Limit_UnstatedOrder`). The ratio baseline (`G015`), trees and nested containers, notched contours, lines with no head or two. |
+| **A3** | Groups and ungrouped boxes are read exactly in normal, dichromatic and monochrome vision; a label is read as its target's and nothing else's. | Groups: 4 boxes, 9 steps. Labels: 3 boxes, 1 line, 2 labels, 9 steps; 2 boxes, 2 lines, 2 labels, 9 steps | Contrast by role and size; leaders and series-colour ties. |
+| **A4** | A picture that the host shows as it was offered is whole, its type is legible and its colours show; an offer below the kit's floor is refused. | 2 boxes, 1 zone, 1 line, 1 label, 8 steps | View closure, `polarity`, `px_ratio`, `kit_digest`. |
+| **A5** | Nothing. What stood here restated the definition of a writer that does not exist (`#512`). | | All of it. |
 
-[`models/relational/calibrate.py`](../../models/relational/calibrate.py) runs the model and then
-tauten's `alloy-referee`, which makes its own mutants and reports clauses no assert needs and asserts
-that restate a gate.
+[`models/relational/controls.py`](../../models/relational/controls.py) puts repaired defects back, one by
+one, and asks the check that has to see each; its record is committed. That every clause of every gate is
+seen by some check has **not** been measured (`#555`).
+[`models/relational/calibrate.py`](../../models/relational/calibrate.py) runs the model, and tauten's
+`alloy-referee` on it.
 
 ## Six Orthogonal CLI Morphisms
 
@@ -385,6 +405,11 @@ margin $\delta_{\text{attr}}$, and owner visual sign-off on Register's 1u/2u str
 
 ## Decision log
 
+- **2027-01-03 (`#549`):** The relational model is repaired after an outside review. Statements that read no
+  geometry or restated a fact are replaced, whether flat lines lie on each other is computed, what is taken
+  of the tool is a list with fates, a figure with room has to be accepted, and eleven repaired defects were
+  put back and seen by a check. The part about `A5` is removed. Two sentences that said curves are not snapped
+  and checked again are corrected: they are (`crates/tympan-export/src/snapdraw/curved.rs`).
 - **2027-01-01 (`#501`):** The relational model is rebuilt: its asserts had been the gates in other words.
   What it checks of each law is now stated beside the laws, with what it takes for granted, and `A5`, `A6` and `A7` are called planned.
 - **2026-12-31:** Accepted by the owner (superseding `2026-12-31-forme-foundation`,

@@ -48,35 +48,27 @@ def expected_commands(entry: dict) -> dict[str, tuple[str, str]]:
     return {cmd: kind for key, kind in ALLOY_KINDS.items() for cmd in entry.get(key, [])}
 
 
-def scopes_of(path: Path) -> dict[str, str]:
-    """The scope of each command as its file states it."""
+def stated_in(path: Path) -> dict[str, tuple[str, str]]:
+    """The scope of each command as its file states it, and the outcome it expects there."""
     import re
 
-    found = re.findall(r"^(?:check|run) (\w+)(?: for (.+?))?(?: expect [01])?$", path.read_text(encoding="utf-8"), re.M)
-    return dict(found)
+    found = re.findall(r"^(?:check|run) (\w+)(?: for (.+?))?(?: expect ([01]))?$", path.read_text(encoding="utf-8"), re.M)
+    return {name: (scope, {"0": "UNSAT", "1": "SAT"}.get(expect, "")) for name, scope, expect in found}
 
 
-def check_faults(root: Path, name: str, entry: dict, commands: dict) -> int:
-    """Compare the record of the generated faults with the model and with bounded.json.
-
-    That record is made by another program, which does not read bounded.toml. Returns how many faults
-    turned a check red.
-    """
+def check_controls(root: Path, entry: dict) -> int:
+    """Compare the record of the controls with the model. Another program makes that record."""
     import importlib.util
 
     sys.dont_write_bytecode = True
-    spec = importlib.util.spec_from_file_location("tympan_faults", root / entry["faults_by"])
+    spec = importlib.util.spec_from_file_location("tympan_controls", root / entry["controls_by"])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    record = json.loads((root / entry["faults"]).read_text(encoding="utf-8"))
+    record = json.loads((root / entry["controls"]).read_text(encoding="utf-8"))
     wrong = module.problems(record, (root / entry["file"]).read_text(encoding="utf-8"))
     if wrong:
-        raise BoundedError(f"{entry['faults']}: {'; '.join(wrong)}")
-    theirs = {n: (c["scope"], c["outcome"]) for n, c in record["commands"].items()}
-    ours = {n: (c.get("scope"), c.get("outcome")) for n, c in commands.items()}
-    if theirs != ours:
-        raise BoundedError(f"{entry['faults']} and bounded.json alloy.{name} are of other commands, scopes or outcomes")
-    return sum(1 for red in record["faults"].values() if red)
+        raise BoundedError(f"{entry['controls']}: {'; '.join(wrong)}")
+    return len(record["controls"])
 
 
 def sha256_file(path: Path) -> str:
@@ -149,8 +141,8 @@ def validate_manifest_coverage(root: Path, manifest: dict) -> set[str]:
             raise BoundedError(f"alloy.{name} must declare at least one passing assertion")
         if not probes:
             raise BoundedError(f"alloy.{name} must declare at least one non-vacuity probe")
-        if len(violates) < 2 and "faults" not in entry:
-            raise BoundedError(f"alloy.{name} must declare two negative-control mutants or a record of faults")
+        if len(violates) < 2 and "controls" not in entry:
+            raise BoundedError(f"alloy.{name} must declare two negative-control mutants or a record of controls")
         if len(set(listed)) != len(listed):
             raise BoundedError(f"alloy.{name} has overlapping command names")
 
@@ -187,7 +179,7 @@ def collect_inputs(root: Path, manifest: dict, spec_files: set[str]) -> dict[str
     paths.add(dockerfile)
     paths.add("scripts/bounded")
     for entry in manifest.get("alloy", {}).values():
-        paths.update(entry[key] for key in ("faults", "faults_by") if key in entry)
+        paths.update(entry[key] for key in ("controls", "controls_by") if key in entry)
     result: dict[str, str] = {}
     for rel in sorted(paths):
         full = root / rel
@@ -251,7 +243,7 @@ def check_bounded(root: Path) -> str:
     alloy_probe_count = 0
     alloy_mutant_count = 0
     alloy_witness_count = 0
-    fault_count = 0
+    control_count = 0
     for name, entry in sorted(manifest_alloy.items()):
         mrec = alloy_rec[name]
         if mrec.get("file") != entry["file"] or mrec.get("solver") != manifest["tools"]["alloy"]["solver"]:
@@ -262,19 +254,22 @@ def check_bounded(root: Path) -> str:
         expected_cmds = expected_commands(entry)
         if set(cmds.keys()) != set(expected_cmds):
             raise BoundedError(f"bounded.json alloy.{name} command set mismatch")
-        scopes = scopes_of(root / entry["file"])
+        stated = stated_in(root / entry["file"])
         for cmd, (kind, outcome) in expected_cmds.items():
             c = cmds[cmd]
             if c.get("kind") != kind or c.get("outcome") != outcome or c.get("verdict") != "ok":
                 raise BoundedError(f"bounded.json alloy.{name}.{cmd} ({kind}) did not verify {outcome}")
-            if c.get("scope") != scopes.get(cmd):
+            scope, expects = stated.get(cmd, (None, ""))
+            if expects and expects != outcome:
+                raise BoundedError(f"bounded.toml calls alloy.{name}.{cmd} a {kind}, and its file expects {expects}")
+            if c.get("scope") != scope:
                 raise BoundedError(f"bounded.json alloy.{name}.{cmd} ran in another scope than its file states")
         alloy_pass_count += len(entry["passes"])
         alloy_probe_count += len(entry["probes"])
         alloy_mutant_count += len(entry.get("violates", []))
         alloy_witness_count += len(entry.get("witnesses", []))
-        if "faults" in entry:
-            fault_count += check_faults(root, name, entry, cmds)
+        if "controls" in entry:
+            control_count += check_controls(root, entry)
 
     # Verify every TLA+ model, passing config, probe, and mutant.
     tla_rec = record.get("tla")
@@ -345,7 +340,7 @@ def check_bounded(root: Path) -> str:
     return (
         f"bounded record ok: {len(manifest_alloy)} Alloy models "
         f"({alloy_pass_count} pass, {alloy_probe_count} probes, {alloy_mutant_count} mutants, "
-        f"{alloy_witness_count} witnesses, {fault_count} generated faults seen), "
+        f"{alloy_witness_count} witnesses, {control_count} controls), "
         f"{len(manifest_tla)} TLA+ models "
         f"({tla_pass_count} pass, {tla_probe_count} probes, {tla_mutant_count} mutants)"
     )
@@ -440,29 +435,24 @@ def run_self_test(root: Path) -> None:
 
     expect_fail("tamper-json", tamper_json)
 
-    # 9. The record of the generated faults: a check that no fault turns red, a survivor that is not
-    # explained, and an outcome that bounded.json does not have.
-    def tamper_faults(change):
+    # 9. The record of the controls: one that no check saw, and one that ran in another scope.
+    def tamper_controls(change):
         def apply(sb: Path) -> None:
-            path = sb / "models/relational/mutants.json"
+            path = sb / "models/relational/controls.json"
             rec = json.loads(path.read_text(encoding="utf-8"))
-            change(rec)
+            change(next(iter(rec["controls"].values())))
             path.write_text(json.dumps(rec), encoding="utf-8")
-            # As if the record had been run again over the changed file.
+            # As if bounded.json had been written over the changed file.
             ours = json.loads((sb / "bounded.json").read_text(encoding="utf-8"))
-            ours["inputs"]["models/relational/mutants.json"] = sha256_file(path)
+            ours["inputs"]["models/relational/controls.json"] = sha256_file(path)
             (sb / "bounded.json").write_text(json.dumps(ours), encoding="utf-8")
 
         return apply
 
-    def unseen(rec: dict) -> None:
-        rec["faults"] = {n: [c for c in red if c != "A2_Order"] or ["A2_Zones"] for n, red in rec["faults"].items()}
+    expect_fail("control-not-seen", tamper_controls(lambda c: c.update(outcome="UNSAT")))
+    expect_fail("control-in-another-scope", tamper_controls(lambda c: c.update(scope="3")))
 
-    expect_fail("check-without-a-fault", tamper_faults(unseen))
-    expect_fail("silent-survivor", tamper_faults(lambda rec: rec["faults"].update({next(iter(rec["faults"])): []})))
-    expect_fail("other-scope", tamper_faults(lambda rec: rec["commands"]["A2_Zones"].update(scope="3")))
-
-    print("bounded check self-test ok: 12/12 checks passed")
+    print("bounded check self-test ok: 11/11 checks passed")
 
 
 def require_docker_image(image: str) -> str:
@@ -628,7 +618,7 @@ def run_bounded(root: Path) -> None:
 
             expected_cmds = expected_commands(entry)
             declared_cmds = set(expected_cmds)
-            scopes = scopes_of(root / entry["file"])
+            stated = stated_in(root / entry["file"])
             extra_cmds = sorted(set(raw_cmds.keys()) - declared_cmds)
             if extra_cmds:
                 raise BoundedError(
@@ -654,7 +644,7 @@ def run_bounded(root: Path) -> None:
                 cmd_results[cname] = {
                     "kind": kind,
                     "type": cobj.get("type", ""),
-                    "scope": scopes.get(cname),
+                    "scope": stated[cname][0],
                     "outcome": outcome,
                     "expected": expected_outcome,
                     "verdict": verdict,

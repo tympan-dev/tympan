@@ -22,8 +22,9 @@ algebra, and TLA+ / TLC protocols).
 `scripts/bounded`. It is a model of the checker as designed and not evidence about the code: which parts
 of the laws `A0`–`A4` it checks, at what size, and what it takes for granted is in the
 [world model RFC](../docs/rfcs/2026-12-31-tympan-model-and-completeness-basis.md#what-the-relational-model-checks).
-Its `A5` is about a writer for the planned `tympan fmt`.
-`models/relational/calibrate.py` also runs tauten's `alloy-referee` on it.
+Its figures are `probes` and `witnesses` in `bounded.toml`: none of them is a mutant. `scripts/bounded check`
+compares each command with the scope and the outcome that the model file states, and the record of
+`models/relational/controls.py`, which puts repaired defects back. `models/relational/calibrate.py` also runs tauten's `alloy-referee`.
 
 ### TLA+ / TLC (`*.tla` + `*.cfg`)
 
