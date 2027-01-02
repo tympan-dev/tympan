@@ -116,7 +116,7 @@ one sig
   TrueClaims,      // what the checker is told is what the source says
   OwnLooks,        // each category has a look of its own, and not the neutral one
   AllPainted,      // every box, zone and note has its ink (#543)
-  FullSize,        // paint fills its rectangle to within a step
+  FullSize,        // paint fills its rectangle to within a step, and the words of a box stand on it
   OwnWords,        // the words painted are the source's
   OwnColours,      // hue and sign are those of the look
   LinesOverBoxes,  // a line and its head are painted after every box
@@ -322,13 +322,14 @@ fact ToolLaysOut {
 
 fact ToolClaims {
   TrueClaims in Taken => {
-    all c: Connector | Layout.curve[c].from = Layout.box[c.src]
-    all c: Connector | Layout.curve[c].to = Layout.box[c.dst]
-    all n: Zone | Layout.band[n].holds = Layout.box[n.members]
-    all n: Note | Layout.text[n].of = Layout.box[n.about] + Layout.curve[n.about]
-    all e: Entity | Layout.box[e].precedes = Layout.box[e.ahead]
-    all e: Entity | some e.group => Layout.box[e].look = Kit.look[e.group]
-    all e: Entity | no e.group => Layout.box[e].look = Plain
+    // Of a thing that has an item: that each has one is another assumption.
+    all c: Connector | Layout.curve[c].from in Layout.box[c.src]
+    all c: Connector | Layout.curve[c].to in Layout.box[c.dst]
+    all n: Zone | some Layout.band[n] => Layout.band[n].holds = Layout.box[n.members]
+    all n: Note | Layout.text[n].of in Layout.box[n.about] + Layout.curve[n.about]
+    all e: Entity | some Layout.box[e] => Layout.box[e].precedes = Layout.box[e.ahead]
+    all e: Entity | some e.group => Layout.box[e].look in Kit.look[e.group]
+    all e: Entity | no e.group => Layout.box[e].look in Plain
   }
 }
 
@@ -354,6 +355,9 @@ fact ToolRounds {
   FullSize in Taken => {
     all i: paint.Ink, r: Raster | inner[i.rx[r]] in i.paint.x[r]
     all i: paint.Ink, r: Raster | inner[i.ry[r]] in i.paint.y[r]
+    // And where a step is missing there are no words.
+    all i: BoxItem & paint.Ink, r: Raster | i.tx[r] in i.ink.x[r]
+    all i: BoxItem & paint.Ink, r: Raster | i.ty[r] in i.ink.y[r]
   }
 }
 
@@ -401,6 +405,7 @@ pred GateCanvas {
 }
 
 // G002 of the words of a box, and G008 of a box's own words: they are in it, and no line is on them.
+// The kernel holds them within its border, which is thinner than a step here (`FullSize`).
 pred GateWords {
   all i: BoxItem, r: Raster | i.tx[r] in i.rx[r] and i.ty[r] in i.ry[r]
   all i: BoxItem, k: Curve.(pieces + head), r: Raster | not meet[i.tx[r], i.ty[r], k.x[r], k.y[r]]
@@ -419,12 +424,15 @@ pred GateTracks {
   all i: BoxItem, j: i.precedes, r: Raster | no j.rx[r] & i.rx[r].*(pos/prev)
 }
 
-// G009: a line is one chain from the outline of `from` to the outline of `to`, head at the end.
+// G009: a line is one chain from the outline of `from` to the outline of `to`, head at the end, and a
+// flat part of it does not run back along itself or end on its own middle.
 pred GateChain {
   all c: Curve, r: Raster | c.initial.start[r] in outline[c.from, r]
   all c: Curve, r: Raster | some c.final.end[r] & outline[c.to, r]
   all c: Curve, p: c.pieces, q: p.(Pieces.next_piece), r: Raster | p.end[r] = q.start[r]
   all c: Curve, r: Raster | c.head.tip[r] = c.final.end[r]
+  all c: Curve, disj p, q: c.pieces, r: Raster | not alongFlat[p, q, r]
+  all c: Curve, disj p, q: c.pieces, r: Raster | no s: p.(start + end)[r] | onFlat[s, q, r]
 }
 
 // G006: a line keeps off foreign boxes, does not enter its own, and does not come back to them.
@@ -628,8 +636,8 @@ fun readEdge[q: Piece, r: Raster]: Word -> Word {
 // Ends of lines on the middle of another, where an eye sees a fork.
 fun forks[r: Raster]: set Piece {
   { p: Piece | some q: Piece - p, s: ends[p, r] - ends[q, r] |
-      (lone q.y[r] and s.row in q.y[r] and s.col in within[q.x[r]]) or
-      (lone q.x[r] and s.col in q.x[r] and s.row in within[q.y[r]]) }
+      (lone q.y[r] and s.row in q.y[r] and s.col in q.x[r] & within[q.x[r]]) or
+      (lone q.x[r] and s.col in q.x[r] and s.row in q.y[r] & within[q.y[r]]) }
 }
 
 // Lines and heads that are not of exactly one edge, or lie on another one from end to end.
@@ -727,7 +735,7 @@ pred RoomyZones {
     (pos/lt[m.z, n.z] and n.x[r] in within[within[within[m.x[r]]]] and n.y[r] in within[within[within[m.y[r]]]])
 }
 pred RoomyLines {
-  no merges and no measured
+  no merges and no measured and no Pieces.next_piece
   all c: Curve | one c.pieces and some c.head and c.from != c.to
   all c: Curve, r: Raster | let p = c.pieces, a = c.from.ink, b = c.to.ink {
     // From one box straight to the next, touching each where it ends and nowhere else.
@@ -756,7 +764,7 @@ pred RoomyLabels {
 // all takes two hues for one. The type is as large as it gets and the ground hides nothing.
 pred RoomyLooks {
   all disj l, m: Look, v: Vision |
-    l.lookHue != m.lookHue and (v = NormalVision or l.lookSign = m.lookSign => l.lookHue -> m.lookHue not in blurs[v])
+    l.lookHue != m.lookHue and ((v = NormalVision or l.lookSign = m.lookSign) => l.lookHue -> m.lookHue not in blurs[v])
   no Offer.ground.swallows & Ink.hue
   all k: Written | k.size = pos/last
   Kit.floor = pos/first
@@ -772,11 +780,11 @@ pred Roomy {
 assert A0_RoomyBoxesAreAccepted { Roomy => some Ok }
 check A0_RoomyBoxesAreAccepted for 3 but exactly 1 Raster, 7 Pos, 4 Entity, 0 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot, 4 Look, 4 Hue expect 0
 assert A0_RoomyZonesAreAccepted { Roomy => some Ok }
-check A0_RoomyZonesAreAccepted for 3 but exactly 1 Raster, 11 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot expect 0
+check A0_RoomyZonesAreAccepted for 3 but exactly 1 Raster, 13 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot expect 0
 assert A0_RoomyLinesAreAccepted { Roomy => some Ok }
-check A0_RoomyLinesAreAccepted for 3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 0
+check A0_RoomyLinesAreAccepted for 1 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 0
 assert A0_RoomyLabelsAreAccepted { Roomy => some Ok }
-check A0_RoomyLabelsAreAccepted for 3 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot expect 0
+check A0_RoomyLabelsAreAccepted for 1 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot expect 0
 
 // A0, the refusing half. In a slot with room for one row, three boxes in a stated order and a zone
 // of the outer two: every contour round those two has the middle one in it (T07). No arrangement is
@@ -808,8 +816,8 @@ check A1_NothingBuried for 3 but exactly 1 Raster, 8 Pos, 2 Entity, 2 Zone, 1 Co
 pred LinesPart {
   all r: Raster, disj c, d: Curve |
     no c.pieces.(liesAlong[r]) & d.pieces and no q: d.pieces, s: ends[c.pieces, r] - ends[q, r] |
-      (lone q.y[r] and s.row in q.y[r] and s.col in within[q.x[r]]) or
-      (lone q.x[r] and s.col in q.x[r] and s.row in within[q.y[r]])
+      (lone q.y[r] and s.row in q.y[r] and s.col in q.x[r] & within[q.x[r]]) or
+      (lone q.x[r] and s.col in q.x[r] and s.row in q.y[r] & within[q.y[r]])
 }
 assert A1_LinesPart { some Ok and BendsMeasured in Taken => LinesPart }
 check A1_LinesPart for 3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 9 Ink, 4 Piece, 4 Item, 2 Curve, 4 Word, 6 Spot expect 0
@@ -1214,7 +1222,7 @@ run Limit_BuriedLine for 2 but exactly 1 Raster, 7 Pos, 2 Entity, 0 Zone, 1 Conn
 // Two lines that bend into each other, which the angle test did not see.
 pred Limit_BentTogether {
   Without[BendsMeasured]
-  some r: Raster | some merges[r] and some readLoose[r] and not EdgesAreRead
+  some r: Raster | some Piece.merges[r] and some readLoose[r] and not EdgesAreRead
 }
 run Limit_BentTogether for 2 but exactly 1 Raster, 9 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 1
 
@@ -1307,11 +1315,11 @@ run Limit_BorderOnWords for 2 but exactly 1 Raster, 11 Pos, 1 Entity, 1 Zone, 0 
 pred Case_A0_RoomyBoxesAreAccepted { Roomy and #BoxInk = 4 and some ahead and some group and some Entity - group.Category }
 run Case_A0_RoomyBoxesAreAccepted for 3 but exactly 1 Raster, 7 Pos, 4 Entity, 0 Zone, 0 Connector, 0 Note, 4 Ink, 4 Item, 0 Curve, 4 Word, 0 Spot, 4 Look, 4 Hue expect 1
 pred Case_A0_RoomyZonesAreAccepted { Roomy and #ZoneInk = 2 and some Entity - Zone.members }
-run Case_A0_RoomyZonesAreAccepted for 3 but exactly 1 Raster, 11 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot expect 1
+run Case_A0_RoomyZonesAreAccepted for 3 but exactly 1 Raster, 13 Pos, 3 Entity, 2 Zone, 0 Connector, 0 Note, 5 Ink, 5 Item, 0 Curve, 3 Word, 0 Spot expect 1
 pred Case_A0_RoomyLinesAreAccepted { Roomy and #Piece = 2 and some r: Raster | let p = Piece | some disj a, b: p | b in a.(overlap[r]) }
-run Case_A0_RoomyLinesAreAccepted for 3 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 1
+run Case_A0_RoomyLinesAreAccepted for 1 but exactly 1 Raster, 8 Pos, 4 Entity, 0 Zone, 2 Connector, 0 Note, 8 Ink, 2 Piece, 2 HeadInk, 4 Item, 2 Curve, 4 Word, 4 Spot expect 1
 pred Case_A0_RoomyLabelsAreAccepted { Roomy and some Note.about & Connector and some Note.about & Entity }
-run Case_A0_RoomyLabelsAreAccepted for 3 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot expect 1
+run Case_A0_RoomyLabelsAreAccepted for 1 but exactly 1 Raster, 11 Pos, 2 Entity, 0 Zone, 1 Connector, 2 Note, 6 Ink, 1 Piece, 1 HeadInk, 4 Item, 1 Curve, 4 Word, 2 Spot expect 1
 pred Case_A1_NothingOverlaid { Drawable and some Ok and some ZoneInk and some HeadInk and some TextInk and some BoxInk }
 run Case_A1_NothingOverlaid for 3 but exactly 1 Raster, 8 Pos, 2 Entity, 1 Zone, 2 Connector, 2 Note, 9 Ink, 5 Item, 2 Curve, 4 Word, 4 Spot expect 1
 pred Case_A1_NothingBuried { Drawable and some Ok and LinesOverBoxes in Taken and some ZoneInk & Opaque and some BoxInk & Opaque and some HeadInk and some TextInk }

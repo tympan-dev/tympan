@@ -11,7 +11,7 @@ dockerfile = "spec/Dockerfile.bounded"
 version = "6.2.0"
 jar = "/opt/alloy/org.alloytools.alloy.dist.jar"
 sha256 = "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d"
-solver = "sat4j"
+solver = "glucose"
 
 [tools.tlc]
 version = "1.7.4"

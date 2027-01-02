@@ -16,16 +16,17 @@ tried on every check that the gate carries (its `Breach_*` run names it), and th
 check of the accepting half, so that each check is seen to fail. A fault that no check sees is a survivor.
 
 The result is mutants.json, which is committed: the digest of the model, the outcome, scope and time of
-each command as it stands, and for each fault the check that saw it. `--check` compares it with the
+each command as it stands, and for each fault the check that saw it; where the time ran out before one did, that is said. `--check` compares it with the
 files and runs nothing; `scripts/bounded check` does that too. So the record is of a run that did not
 read `bounded.toml`.
 
-  mutants.py [--only REGEX] [--keep] [--timeout SECONDS]    run (ALLOY: the Alloy 6.2 command line)
+  mutants.py [--only REGEX] [--keep] [--timeout SECONDS] [--jobs N]    run (ALLOY: the Alloy 6.2 command line)
   mutants.py --check                                       compare the record with the model
 """
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -41,7 +42,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MODEL = HERE / "TympanPercept.als"
 RECORD = HERE / "mutants.json"
-SOLVER = "sat4j"
+SOLVER = "glucose"
 
 COMMAND = re.compile(r"^(check|run) (\w+) for (.+) expect ([01])$", re.M)
 # The facts that say what the tool and the host do. The other facts define what ink is.
@@ -167,6 +168,8 @@ def problems(record: dict, text: str) -> list[str]:
     survived = sorted(n for n, red in record.get("faults", {}).items() if not red)
     if survived != sorted(record.get("survivors", {})):
         out.append("the survivors are not those that are explained")
+    if "not explained" in record.get("survivors", {}).values():
+        out.append("a survivor has no explanation")
     return out
 
 
@@ -176,6 +179,7 @@ def main() -> int:
     parser.add_argument("--only", default="", help="only faults whose name matches")
     parser.add_argument("--keep", action="store_true", help="keep the results the record has for the same mutated text")
     parser.add_argument("--timeout", type=int, default=1800)
+    parser.add_argument("--jobs", type=int, default=1, help="faults tried at once")
     args = parser.parse_args()
     text = MODEL.read_text(encoding="utf-8")
     record = json.loads(RECORD.read_text(encoding="utf-8")) if RECORD.is_file() else {}
@@ -206,21 +210,33 @@ def main() -> int:
 
     now = commands(text)
     checks = [n for n, c in now.items() if c[0] == "check"]
-    table, last = {}, {}
-    for name, mutated, whole in faults(text):
-        if not re.search(args.only, name):
-            continue
-        red = [n for n, o in outcome(mutated, whole).items() if o == "SAT"] if whole else []
+    last: dict[str, list[str]] = {}
+    unanswered: dict[str, list[str]] = {}
+
+    def attempt(fault: tuple[str, str, list[str]]) -> tuple[str, list[str]]:
+        name, mutated, whole = fault
+        found = outcome(mutated, whole) if whole else {}
+        red = [n for n, o in found.items() if o == "SAT"]
         if not red:
             about = re.sub(r"\.\d+$", "", name.split()[1])
-            linked = [n for n in last.get(about, [])] + [n for n in checks if n not in last.get(about, [])]
-            for check in linked:
-                if check not in whole and outcome(mutated, [check])[check] == "SAT":
+            first = list(last.get(about, []))
+            for check in first + [n for n in checks if n not in first]:
+                if check in whole:
+                    continue
+                found.update(outcome(mutated, [check]))
+                if found[check] == "SAT":
                     red = [check]
-                    last.setdefault(about, []).insert(0, check)
+                    if check not in last.setdefault(about, []):
+                        last[about].insert(0, check)
                     break
-        table[name] = red
-        print(f"  {name:44} {', '.join(red) or 'SURVIVES'}", flush=True)
+        late = [n for n, o in found.items() if o == "no answer"]
+        if late and not red:
+            unanswered[name] = late
+        print(f"  {name:44} {', '.join(red) or 'SURVIVES'}{' (no answer: ' + ', '.join(late) + ')' if late else ''}", flush=True)
+        return name, red
+
+    with ThreadPoolExecutor(args.jobs) as pool:
+        table = dict(pool.map(attempt, [f for f in faults(text) if re.search(args.only, f[0])]))
     if args.only:
         return 0
     stands = {}
@@ -229,7 +245,8 @@ def main() -> int:
         stands[name] = {"kind": kind, "scope": scope, "outcome": got.get(name, "no answer"), "seconds": round(took)}
     why = record.get("survivors", {})
     record = {"model_sha256": hashlib.sha256(text.encode()).hexdigest(), "solver": SOLVER, "commands": stands, "faults": table,
-              "survivors": {n: why.get(n, "not explained") for n, red in table.items() if not red}, "runs": runs}
+              "survivors": {n: why.get(n, "not explained") for n, red in table.items() if not red},
+              "unanswered": unanswered, "runs": runs}
     RECORD.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for line in problems(record, text):
         print(f"mutants: {line}", file=sys.stderr)
